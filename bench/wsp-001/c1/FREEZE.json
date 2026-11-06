@@ -1,0 +1,19 @@
+{
+ "frozen_at_utc": "2026-11-05T23:48:59+00:00",
+ "statement": "Inputs, configurations, metrics, runner, analyzer and the tolerance rule are fixed. No comparison on sets A, B or C has been run. A mechanics-only smoke test on throwaway 8-token inputs (not A/B/C) ran before the freeze; its numbers were not read.",
+ "protocol_sha256": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+ "doc_sha256": "5c4549e760ca82425fdf7873f4264d6a9b113c246016c630de2115934f8cf0f9",
+ "code_sha256": {
+  "wsp001_c1_run.py": "86ea6470ea0db568299fe3a1bd4d05774007e1a9ac438a68830a1e17b5e0db85",
+  "wsp001_c1_metrics.py": "b3bfa56a7e5e7ce2e9d078dea3b943c5fed8a36dc964d2e6a7a8829855df61ec",
+  "wsp001_c1_analyze.py": "ab9250337cc043e08bfa1b8ffd6328dd1ca15c200984db8e68c9f022f0820ebc",
+  "wsp001_c1_inputs.py": "0ae3213fa2d8d488043dd02f0cf0fe017480f9b42d08a50d1440ca31b1b372da",
+  "test_wsp001_c1_metrics.py": "bf4dda679a0898972f63995ae59dc00435bde7ee6026d0132e2790958f801aaf"
+ },
+ "git_base": "ff364ba638b8daf9d53069a96514179b50a69942",
+ "model": {
+  "repo": "Qwen/Qwen3.5-0.8B",
+  "revision": "2fc06364715b967f1860aea9cf38778875588b17"
+ },
+ "venv": "~/chris-models/wsp001/c1/venv (torch 2.14.0, transformers 5.5.0, numpy 2.5.4)"
+}
