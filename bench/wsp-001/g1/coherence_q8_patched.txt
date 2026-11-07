@@ -1,0 +1,8 @@
+PASS a compiled Q8_0 representation exists
+PASS BF16 catalogue payload digest equals the recomputed digest
+PASS Q8_0 source_representation_digest equals the recomputed BF16 payload digest (the pack derives from THIS source)
+PASS Q8_0 catalogue payload and segment digests equal the recomputed digests
+PASS candidate.json's recorded source digests equal the catalogue's BF16 digests
+PASS the pack and the source carry the same tensor names
+FAIL every quantised tensor equals ggml's encoding of the BF16 source and every other tensor equals its source, byte for byte  186 quantised + 132 preserved checked, 1 differ, first: 0.linear_attn.in_proj_qkv.weight
+REPRESENTATION_COHERENCE: FAIL

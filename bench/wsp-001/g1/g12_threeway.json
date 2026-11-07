@@ -1,0 +1,18 @@
+{
+ "15.mlp.down_proj.weight": {
+  "apply_edit_py": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+  "manifest": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+  "larql_container": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+  "published_checkpoint": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+  "f32_low_bits_zero": true,
+  "all_equal": true
+ },
+ "19.mlp.down_proj.weight": {
+  "apply_edit_py": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+  "manifest": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+  "larql_container": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+  "published_checkpoint": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+  "f32_low_bits_zero": true,
+  "all_equal": true
+ }
+}

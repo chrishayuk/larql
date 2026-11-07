@@ -1,0 +1,64 @@
+{
+ "F1_drop_one_edit_resealed": {
+  "larql_exit": 0,
+  "larql_tail": [
+   "  ledger weight_patches.json (2 patch op(s) as origin)"
+  ],
+  "compiled": true,
+  "exact_exit": 1,
+  "exact_fails": [
+   "FAIL the set of changed elements in the segment equals the published diff's  130187 changed, 130188 declared",
+   "FAIL 15.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor  6ce29070fc15db9e",
+   "FAIL ledger: every (row, col, old, new) equals the observed base and patched bits"
+  ],
+  "rejected": true
+ },
+ "F2_delta_bits_changed_not_resealed": {
+  "larql_exit": 1,
+  "larql_tail": [
+   "  the composed behaviour is in the stored bytes \u2014 no overlay required"
+  ],
+  "compiled": true,
+  "exact_exit": 1,
+  "exact_fails": [
+   "FAIL every file outside the edited segment is byte-identical, and nothing unexpected was added  5 identical; DIFFER ['tokenizer_config.json', 'chat_template.jinja']",
+   "FAIL target.decoder_stack@BF16+F32: digests differ from the base's",
+   "FAIL the container names its ledger",
+   "FAIL the set of changed elements in the segment equals the published diff's  0 changed, 130188 declared",
+   "FAIL 15.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor  ef60d2c687bab194",
+   "FAIL 19.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor  638eedeb701b94aa"
+  ],
+  "rejected": true
+ },
+ "F3_wrong_source_binding_resealed": {
+  "larql_exit": 1,
+  "larql_tail": [
+   "  the composed behaviour is in the stored bytes \u2014 no overlay required"
+  ],
+  "compiled": true,
+  "exact_exit": 1,
+  "exact_fails": [
+   "FAIL every file outside the edited segment is byte-identical, and nothing unexpected was added  5 identical; DIFFER ['tokenizer_config.json', 'chat_template.jinja']",
+   "FAIL target.decoder_stack@BF16+F32: digests differ from the base's",
+   "FAIL the container names its ledger",
+   "FAIL the set of changed elements in the segment equals the published diff's  0 changed, 130188 declared",
+   "FAIL 15.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor  ef60d2c687bab194",
+   "FAIL 19.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor  638eedeb701b94aa"
+  ],
+  "rejected": true
+ },
+ "F4_one_value_changed_resealed": {
+  "larql_exit": 0,
+  "larql_tail": [
+   "  ledger weight_patches.json (2 patch op(s) as origin)"
+  ],
+  "compiled": true,
+  "exact_exit": 1,
+  "exact_fails": [
+   "FAIL every changed element holds exactly the published bits  130187 of 130188 exact",
+   "FAIL 15.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor  778f2d642d54d2f1"
+  ],
+  "rejected": true
+ },
+ "all_rejected": true
+}

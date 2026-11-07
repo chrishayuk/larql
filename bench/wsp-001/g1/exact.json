@@ -1,0 +1,127 @@
+{
+ "verdict": "PASS",
+ "checks": [
+  {
+   "check": "each edited tensor is held by exactly one canonical representation, the same one",
+   "pass": true,
+   "detail": "{'15.mlp.down_proj.weight': 'target.decoder_stack@BF16+F32', '19.mlp.down_proj.weight': 'target.decoder_stack@BF16+F32'}"
+  },
+  {
+   "check": "every file outside the edited segment is byte-identical, and nothing unexpected was added",
+   "pass": true,
+   "detail": "7 identical"
+  },
+  {
+   "check": "target.decoder_stack@BF16+F32: catalogue digests equal the recomputed digests of the edited segment",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "target.decoder_stack@BF16+F32: digests differ from the base's",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "target.decoder_stack@BF16+F32: every other catalogue field unchanged",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "target.embedding@BF16: catalogue entry unchanged",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "target.final_norm@BF16: catalogue entry unchanged",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "vision.perception_tower@BF16: catalogue entry unchanged",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "no representation added or removed",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "model identity unchanged",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "the container names its ledger",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "segments/target.decoder_stack.bin: header bytes (tensor table) identical",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "the set of changed elements in the segment equals the published diff's",
+   "pass": true,
+   "detail": "130188 changed, 130188 declared"
+  },
+  {
+   "check": "every changed element holds exactly the published bits",
+   "pass": true,
+   "detail": "130188 of 130188 exact"
+  },
+  {
+   "check": "15.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor",
+   "pass": true,
+   "detail": "82e2d733ea64feae"
+  },
+  {
+   "check": "19.mlp.down_proj.weight: LARQL container bytes == manifest edited_sha256 == published checkpoint tensor",
+   "pass": true,
+   "detail": "8ef3c61bc36af113"
+  },
+  {
+   "check": "ledger: schema v2, targets are exactly the edited tensors in the edited representation",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "ledger: every (row, col, old, new) equals the observed base and patched bits",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "ledger: source index digest == sha256 of the base container's index.json",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "ledger: result canonical digests == the catalogue's",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "ledger: origins == the .vlp's op digests",
+   "pass": true,
+   "detail": ""
+  }
+ ],
+ "per_tensor_sha256": {
+  "15.mlp.down_proj.weight": {
+   "larql_container": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+   "published_checkpoint": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+   "manifest_edited": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53"
+  },
+  "19.mlp.down_proj.weight": {
+   "larql_container": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+   "published_checkpoint": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+   "manifest_edited": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2"
+  }
+ },
+ "inputs": {
+  "base_index_sha256": "3583bb49cb0df471f6e8bcff9d7ce31893484536ffb15c37b2f51d309a801c13",
+  "patched_index_sha256": "6171c02d861b02a03f2c0b8125b8743ea869005415fd525ad0bda391318cc637",
+  "vlp_sha256": "ec142c0024f9fbd3172d94a711f384e43204682ca60f29db0a301b3e33eb411c"
+ }
+}

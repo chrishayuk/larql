@@ -166,3 +166,52 @@ Each entry records:
 - **Status:**
   - The G0.5 PASS is **confirmed**.
   - The selectivity is **observed and reported only**. It is not a gated or pre-registered claim.
+
+### D15. The published edit imports exactly, but the program does not fall out of it (2026-11-07)
+- **What:** the p50c diff became a LARQL `.vlp` patch, 130,188 elements over 2 tensors, 10.4 MB. It
+  compiled in 5.5 s into a container whose two edited tensors are byte-identical to the published
+  checkpoint and whose other bytes are unchanged. The check was independent and covered every byte.
+  - Recovering the program from that result is a different matter. The direction comes back clearly:
+    rank-1 residual 0.23–0.29%, α = 6.0003 / 5.9999. Yet re-applying it reproduces only about 91% of the
+    touched bits, and the figure is the same for every fitting choice.
+  - Two different directions were used, one per layer (\|cos\| = 0.85).
+- **Consequence:**
+  - "We can package the edit" is established.
+  - "We can state the edit as a program" currently needs about 12k fixups, or the original `u`.
+  - The ~9% is consistent across the fitting methods tried. It is an observed limitation, not a proven
+    bound; recoveries that use the rounding intervals themselves are untried.
+- **Evidence:** `docs/wsp-001-g1.md`, `bench/wsp-001/g1/`.
+- **Status:**
+  - The exact reproduction is **confirmed**. All four sources agree for both tensors: the published
+    checkpoint, the published `apply_edit.py` (run sandboxed), the manifest and the LARQL container.
+  - The structured figures are **measured, as an investigation**. They are not a G2 verdict.
+
+### D16. A failed APPLY in one-shot `lql` still writes a container (2026-11-07)
+- **What:** `larql lql "USE c; APPLY PATCH bad.vlp; COMPILE CURRENT INTO VINDEX out;"` refuses the bad
+  patch, continues to the next statement, and writes an **unpatched** "clean container" at `out`. The
+  process exits 1.
+  - That no-op compile also rewrote `tokenizer_config.json` and `chat_template.jinja`, so the copy is not
+    byte-identical to its source.
+- **Consequence:** a scripted patch pipeline that checks for the output path, not the exit status, would
+  accept an unedited model as the edited one. Caught here only by the independent check.
+- **Status:** observed in LARQL from `aad8914c`, on a code path this G1 work did not touch. Not yet
+  filed, and not yet checked on main.
+
+### D17. `vindex3 verify` names the source artifact after its directory (2026-11-07)
+- **What:** verifying the patched container against the published checkpoint downloaded to `…/edited`
+  produced 6 extra semantic failures, with every `source_bindings.artifact` reading `edited` against
+  `Qwen3.5-0`. The bytes matched.
+  - Through a symlink named like the base snapshot, only the 2 known out-of-scope failures remain.
+- **Consequence:** part of verify's semantic identity is a path name. It is harmless here, but it is an
+  identity inferred from a location, not declared.
+- **Status:** observed; not filed.
+
+### D18. Q8_0 bytes disagree with ggml in degenerate blocks, and decode identically (2026-11-07)
+- **What:** in layer 0 `linear_attn.in_proj_qkv`, 448 blocks hold only values of about ±1.2e-37. Their
+  fp16 scale underflows to 0. LARQL saturates the codes to ±127; ggml's reference computes `1/d = ∞` and
+  casts that to int8, which is undefined. Both store scale 0 and both decode to exactly 0.
+- **Consequence:** Stage 1's byte-exact coherence checker reports FAIL on any Qwen3.5-0.8B Q8_0 pack,
+  patched or not. A byte oracle that relies on undefined behaviour is not a sound oracle for those blocks.
+- **Status:**
+  - observed, identical in the unpatched control; not caused by any patch;
+  - **open**: the evidence is scoped numerical equivalence, not universal byte-exact coherence.

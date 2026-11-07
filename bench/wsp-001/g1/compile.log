@@ -1,0 +1,25 @@
+Using: /Users/christopherhay/chris-models/wsp001/g04/qwen35-0.8b.vindex3 (VINDEX3, model: Qwen3.5-0, component target, 24 layers, execution closed)
+Supported: SELECT, DESCRIBE, WALK, EXPLAIN WALK, SHOW RELATIONS/LAYERS/FEATURES/ENTITIES/PATCHES/MODELS, SHOW COMPONENTS/REPRESENTATIONS/PROVENANCE/AUTHORITY, INFER [TOP n] [GENERATE n], EXPLAIN INFER, TRACE, STATS, USE, EXTRACT [FORMAT VINDEX2|VINDEX3], INSERT [MODE KNN|COMPOSE], DELETE, UPDATE, UPDATE WEIGHTS, MERGE, BEGIN/SAVE/APPLY/REMOVE PATCH, COMPILE [CURRENT] INTO VINDEX, DIFF [PHYSICAL], COMPACT INTO VINDEX. Tokenizer: present.
+Applied: /Users/christopherhay/chris-models/wsp001/g1/p50c_import.vlp (2 operations: 0 inserts, 2 updates, 0 deletes; 130188 stored-weight edit(s), bound to this container and pending COMPILE)
+Compiled: /Users/christopherhay/chris-models/wsp001/g1/p50c-import.vindex3 (VINDEX3, clean container; weight patch of 130188 element(s) of 15.mlp.down_proj.weight, 19.mlp.down_proj.weight)
+  re-derived: (none)
+  edited source (canonical) payload 386c83f35c8a5c8f
+  ledger weight_patches.json (2 patch op(s) as origin)
+        5.45 real         4.91 user         0.44 sys
+          3475832832  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              223846  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 170  voluntary context switches
+                 372  involuntary context switches
+         74213646239  instructions retired
+         19452278310  cycles elapsed
+          3446869016  peak memory footprint

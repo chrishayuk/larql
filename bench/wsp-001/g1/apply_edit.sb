@@ -1,0 +1,5 @@
+(version 1)
+(allow default)
+(deny network*)
+(deny file-write*)
+(allow file-write* (subpath "/Users/christopherhay/chris-models/wsp001/g1/apply_b") (literal "/dev/null") (subpath "/private/var/folders"))

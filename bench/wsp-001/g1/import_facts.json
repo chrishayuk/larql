@@ -1,0 +1,33 @@
+{
+ "inputs": {
+  "edit.npz": "e92a92aafd1f1068b4fd94aa0fbe081ba3ddea2047ee7bcac7161d861be299e7",
+  "manifest.json": "83185c1db46e3dafb34af645f8c5ce033c09cc99d4512b9e1b8e3aba9d269225",
+  "container_index_sha256": "3583bb49cb0df471f6e8bcff9d7ce31893484536ffb15c37b2f51d309a801c13"
+ },
+ "tensors": {
+  "15.mlp.down_proj.weight": {
+   "representation": "target.decoder_stack@BF16+F32",
+   "elements": 65260,
+   "columns": 64,
+   "delta_not_exact_in_f32": 1,
+   "base_sha256": "ef60d2c687bab19464dca9c8bfd7777e46ad226df0c9e25643b0bab04b5a1cca",
+   "edited_sha256": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+   "op_digest": "983c51b8cdf869ed14d4896d1a1d274dbe1aa0ff1a1011cd3dc4a398da7523e2"
+  },
+  "19.mlp.down_proj.weight": {
+   "representation": "target.decoder_stack@BF16+F32",
+   "elements": 64928,
+   "columns": 64,
+   "delta_not_exact_in_f32": 1,
+   "base_sha256": "638eedeb701b94aa861f4438e615c07ec6c60ee703db1bfee2de577bb6498c3e",
+   "edited_sha256": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+   "op_digest": "133795a1066e2d76f0f5520f716e44e9f670f5c08c72cc45c315662de1edfc8e"
+  }
+ },
+ "vlp": {
+  "path": "/Users/christopherhay/chris-models/wsp001/g1/p50c_import.vlp",
+  "bytes": 10384078,
+  "sha256": "ec142c0024f9fbd3172d94a711f384e43204682ca60f29db0a301b3e33eb411c",
+  "elements": 130188
+ }
+}
