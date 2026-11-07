@@ -194,8 +194,9 @@ Each entry records:
     byte-identical to its source.
 - **Consequence:** a scripted patch pipeline that checks for the output path, not the exit status, would
   accept an unedited model as the edited one. Caught here only by the independent check.
-- **Status:** observed in LARQL from `aad8914c`, on a code path this G1 work did not touch. Not yet
-  filed, and not yet checked on main.
+- **Status:** reproduced on main `3d9a0ceb` and filed as **#730**. Fix in progress: after a failure, a
+  batch refuses every artifact-writing statement, and the regression test fails on main. Until it is
+  merged, `larql lql` is **not** safe for automated patch pipelines.
 
 ### D17. `vindex3 verify` names the source artifact after its directory (2026-11-07)
 - **What:** verifying the patched container against the published checkpoint downloaded to `…/edited`
@@ -204,7 +205,7 @@ Each entry records:
   - Through a symlink named like the base snapshot, only the 2 known out-of-scope failures remain.
 - **Consequence:** part of verify's semantic identity is a path name. It is harmless here, but it is an
   identity inferred from a location, not declared.
-- **Status:** observed; not filed.
+- **Status:** observed; tracked as **#731**, open.
 
 ### D18. Q8_0 bytes disagree with ggml in degenerate blocks, and decode identically (2026-11-07)
 - **What:** in layer 0 `linear_attn.in_proj_qkv`, 448 blocks hold only values of about ±1.2e-37. Their
@@ -214,4 +215,5 @@ Each entry records:
   patched or not. A byte oracle that relies on undefined behaviour is not a sound oracle for those blocks.
 - **Status:**
   - observed, identical in the unpatched control; not caused by any patch;
-  - **open**: the evidence is scoped numerical equivalence, not universal byte-exact coherence.
+  - **open**, tracked as **#732**: the evidence is scoped numerical equivalence, not universal
+    byte-exact coherence.
