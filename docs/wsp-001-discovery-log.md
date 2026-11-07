@@ -135,3 +135,19 @@ Each entry records:
 - **Status:** confirmed as repeatability across those two executions. It does not prove that
   contention cannot matter. It does mean that, in C-1, any non-zero difference came from a
   declared axis, not from run-to-run noise.
+
+### D13. LARQL is just another correct fp32 implementation, and the "bf16 floor" is the reference's (2026-11-07)
+- **What:** on unedited Qwen3.5-0.8B, G0.4 passed with 0 misses.
+  - LARQL is about 7e-6 rel_rms from HF fp32 at the logits, the same distance as HF's own fp32
+    variants.
+  - Top-1 agrees at all 5,707 positions, and all 8 greedy streams are identical over 128 tokens.
+  - Against HF loaded the way the Qwen3.8 oracles load it (silently bf16), the same LARQL run sits
+    at 6e-3 to 1.1e-2. That is PARITY-FLOOR-1's magnitude and its depth growth, and it is the
+    same column as "bf16 HF vs fp32 HF".
+- **Consequence:** the open PARITY-FLOOR-1 is very likely a reference-precision artifact, not a
+  LARQL error. Proving that for Qwen3.8 needs that model's oracle re-run through the text_config
+  load.
+- **Evidence:** `bench/wsp-001/g04/g04_results.json`, `h_bf16_report.json`, `docs/wsp-001-g04.md`.
+- **Status:**
+  - The G0.4 PASS is **confirmed**.
+  - PARITY-FLOOR-1 as a bf16 reference artifact: **sufficient on 0.8B, unconfirmed on Qwen3.8**.

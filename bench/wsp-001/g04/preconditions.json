@@ -1,0 +1,20 @@
+{
+ "checks": {
+  "container_coherent": true,
+  "target_payloads_present": true,
+  "target_payloads_byte_equal": true,
+  "semantic_failures_only_out_of_scope": true,
+  "census_24_LLLF": true,
+  "plan_closed": true
+ },
+ "semantic_failures": [
+  "plan.admissible",
+  "vision.execution_surface"
+ ],
+ "census": "LLLFLLLFLLLFLLLFLLLFLLLF",
+ "target_payload_sha256": {
+  "target.decoder_stack@BF16+F32": "570054002971df8880d60de4a6fcca89f61442f45b0b40435836ebb3d9217e01",
+  "target.embedding@BF16": "3247e63f0f265462e2fba5316dfb2819941ea8ed62ab5b2c4904e4aab5b9d7aa",
+  "target.final_norm@BF16": "30832e6642a9c1555485d5c9553a35e539278c33ce3b7a9665e06cd2c5598381"
+ }
+}

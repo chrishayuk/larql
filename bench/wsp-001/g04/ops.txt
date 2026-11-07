@@ -1,0 +1,27 @@
+embedding: target.embedding vocab 248320 scale absent
+layer   0: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   1: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   2: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   3: Full position MRope { theta: 10000000.0, rotary_fraction: 0.25, basis: RotaryWidth, section: [11, 11, 10], interleaved: true }  11/11 operands accounted
+layer   4: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   5: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   6: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   7: Full position MRope { theta: 10000000.0, rotary_fraction: 0.25, basis: RotaryWidth, section: [11, 11, 10], interleaved: true }  11/11 operands accounted
+layer   8: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer   9: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  10: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  11: Full position MRope { theta: 10000000.0, rotary_fraction: 0.25, basis: RotaryWidth, section: [11, 11, 10], interleaved: true }  11/11 operands accounted
+layer  12: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  13: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  14: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  15: Full position MRope { theta: 10000000.0, rotary_fraction: 0.25, basis: RotaryWidth, section: [11, 11, 10], interleaved: true }  11/11 operands accounted
+layer  16: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  17: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  18: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  19: Full position MRope { theta: 10000000.0, rotary_fraction: 0.25, basis: RotaryWidth, section: [11, 11, 10], interleaved: true }  11/11 operands accounted
+layer  20: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  21: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  22: GatedDelta(16k/16v heads) state 262144 elems  14/14 operands accounted
+layer  23: Full position MRope { theta: 10000000.0, rotary_fraction: 0.25, basis: RotaryWidth, section: [11, 11, 10], interleaved: true }  11/11 operands accounted
+output: target.embedding multiplier absent
+plan closed: 24 layer(s), every executable operand accounted

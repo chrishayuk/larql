@@ -1,0 +1,32 @@
+{
+ "frozen_at_utc": "2026-11-06T23:45:21+00:00",
+ "statement": "Doc, scripts, tolerances (C-1 results.json), preconditions fixed. LARQL has not run on any A/B/C input. Before the freeze: a mechanics smoke test on throwaway ids 100..800 (numbers not compared), and control tests of the compare script on R0-derived candidates (exact -> PASS, planted 1e-3 at L9 -> FAIL located at L9).",
+ "sha256": {
+  "docs/wsp-001-g04.md": "979c1c717075181b0c940c61fc3d43634df8ad6a44cd604f37e18dfdb4f8ae15",
+  "scripts/wsp001_g04_larql.py": "f4e98b1870b5fad15c150a6d872d033d5bbd3fcd539fd0e387fa9feb778f581f",
+  "scripts/wsp001_g04_compare.py": "1623f21de5c6e3f6e096ec562b92130f68d8b72cbb28c6e7ed673bca46f0d444",
+  "scripts/wsp001_g04_hf_bf16.py": "34a708f9214639d557fd18f3e0e53de1e01eba8c87b0211d37bf1f3faee67b50",
+  "scripts/wsp001_g04_pre.py": "7feaee505f67487ab90c1c89654e22f4ddb98004bf6ebb0f8f4027706fa15661",
+  "scripts/wsp001_c1_metrics.py": "b3bfa56a7e5e7ce2e9d078dea3b943c5fed8a36dc964d2e6a7a8829855df61ec",
+  "bench/wsp-001/c1/protocol.json": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+  "bench/wsp-001/c1/results.json": "e911f541dd185bfd595554a404db8bbe9fd6d163012426255ed2e93a8e466f78",
+  "bench/wsp-001/g04/preconditions.json": "b5a9afef539a13f267c67608864cb90d0588b633a2d9d64f14fa0cfe4e6e0670"
+ },
+ "larql_binary": {
+  "path": "/Users/christopherhay/chris-source/larql-wsp001-c1/target/release/larql",
+  "sha256": "2e7b8cc48efb0889786afcee6c16943ae508d89fd3109f6780a46c53c23113c5",
+  "built_from_commit": "733a26018036bd842cd643bd53924074ba96530c",
+  "source_base": "origin/main 53d09ff3 (no Rust changes on this branch)"
+ },
+ "container": {
+  "path": "/Users/christopherhay/chris-models/wsp001/g04/qwen35-0.8b.vindex3",
+  "target_payload_sha256": {
+   "target.decoder_stack@BF16+F32": "570054002971df8880d60de4a6fcca89f61442f45b0b40435836ebb3d9217e01",
+   "target.embedding@BF16": "3247e63f0f265462e2fba5316dfb2819941ea8ed62ab5b2c4904e4aab5b9d7aa",
+   "target.final_norm@BF16": "30832e6642a9c1555485d5c9553a35e539278c33ce3b7a9665e06cd2c5598381"
+  }
+ },
+ "reference": {
+  "R0_dir": "/Users/christopherhay/chris-models/wsp001/c1/runs/R0"
+ }
+}
