@@ -12,6 +12,7 @@ mod instance_evidence;
 mod lowerings;
 mod measure;
 mod observe;
+mod prefill_dump;
 mod realizations;
 mod residency_admission;
 mod residency_faults;
