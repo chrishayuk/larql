@@ -1,0 +1,35 @@
+{
+ "control_1 HF thinking-off vs LARQL thinking-on (must differ)": {
+  "equal": false,
+  "hf_tail": [
+   74455,
+   198,
+   248068,
+   271,
+   248069,
+   271
+  ],
+  "larql_tail": [
+   198,
+   248045,
+   74455,
+   198,
+   248068,
+   198
+  ]
+ },
+ "info LARQL default (no LARQL_THINKING) vs HF thinking-on": {
+  "equal": false,
+  "larql_default_tail": [
+   74455,
+   198,
+   248068,
+   271,
+   248069,
+   271
+  ]
+ },
+ "info LARQL default vs HF thinking-off": {
+  "equal": true
+ }
+}

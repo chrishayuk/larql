@@ -1,0 +1,83 @@
+{
+ "verdict": "PASS",
+ "prompts": {
+  "A.math0": {
+   "n_hf": 39,
+   "n_larql": 39,
+   "equal": true,
+   "first_difference": null,
+   "hf_equals_frozen_protocol_ids": true
+  },
+  "A.math1": {
+   "n_hf": 31,
+   "n_larql": 31,
+   "equal": true,
+   "first_difference": null,
+   "hf_equals_frozen_protocol_ids": true
+  },
+  "A.prose": {
+   "n_hf": 141,
+   "n_larql": 141,
+   "equal": true,
+   "first_difference": null
+  },
+  "A.code": {
+   "n_hf": 146,
+   "n_larql": 146,
+   "equal": true,
+   "first_difference": null
+  },
+  "A.loop_phrase": {
+   "n_hf": 32,
+   "n_larql": 32,
+   "equal": true,
+   "first_difference": null
+  },
+  "B.math0": {
+   "n_hf": 22,
+   "n_larql": 22,
+   "equal": true,
+   "first_difference": null,
+   "hf_equals_frozen_protocol_ids": true
+  },
+  "B.math1": {
+   "n_hf": 29,
+   "n_larql": 29,
+   "equal": true,
+   "first_difference": null,
+   "hf_equals_frozen_protocol_ids": true
+  },
+  "B.prose": {
+   "n_hf": 134,
+   "n_larql": 134,
+   "equal": true,
+   "first_difference": null
+  },
+  "B.code": {
+   "n_hf": 119,
+   "n_larql": 119,
+   "equal": true,
+   "first_difference": null
+  },
+  "B.loop_phrase": {
+   "n_hf": 28,
+   "n_larql": 28,
+   "equal": true,
+   "first_difference": null
+  }
+ },
+ "files": {
+  "container chat_template.jinja": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+  "snapshot chat_template.jinja": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+  "container tokenizer.json": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+  "snapshot tokenizer.json": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+  "container tokenizer_config.json": "49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c",
+  "snapshot tokenizer_config.json": "49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c"
+ },
+ "inputs": {
+  "larql_sha256": "a981a7265342701dddd2cdc02b7afc65c1ff65a14c0b24b0a65db20231b75f19",
+  "container_index_sha256": "3583bb49cb0df471f6e8bcff9d7ce31893484536ffb15c37b2f51d309a801c13",
+  "protocol_sha256": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+  "transformers": "5.5.0"
+ }
+}
