@@ -1,0 +1,48 @@
+{
+ "g1_container": "/Users/christopherhay/chris-models/wsp001/g1/p50c-import.vindex3",
+ "rebuilt_container": "/Users/christopherhay/chris-models/wsp001/g14/p50c-import.vindex3",
+ "same_file_set": true,
+ "files": {
+  "chat_template.jinja": {
+   "g1_aad8914c": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+   "rebuilt_4a1849a6": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+  },
+  "index.json": {
+   "g1_aad8914c": "6171c02d861b02a03f2c0b8125b8743ea869005415fd525ad0bda391318cc637",
+   "rebuilt_4a1849a6": "6171c02d861b02a03f2c0b8125b8743ea869005415fd525ad0bda391318cc637"
+  },
+  "segments/target.decoder_stack.bin": {
+   "g1_aad8914c": "788d53133b7158151b864d4dc3f48c526497322b85b8c0585dda837814123151",
+   "rebuilt_4a1849a6": "788d53133b7158151b864d4dc3f48c526497322b85b8c0585dda837814123151"
+  },
+  "segments/target.embedding.bin": {
+   "g1_aad8914c": "5359cbbf2b857f694aef886d6472139f8eb09c06f419b3bc987264e0d7c47a41",
+   "rebuilt_4a1849a6": "5359cbbf2b857f694aef886d6472139f8eb09c06f419b3bc987264e0d7c47a41"
+  },
+  "segments/target.final_norm.bin": {
+   "g1_aad8914c": "946a8cfe6eebc05dac9d77a9af3468095c979e810b1fa83b79ed4a371956807b",
+   "rebuilt_4a1849a6": "946a8cfe6eebc05dac9d77a9af3468095c979e810b1fa83b79ed4a371956807b"
+  },
+  "segments/vision.perception_tower.bin": {
+   "g1_aad8914c": "90993e6d73e82f87c98820cb7490934b9827472de0a305cf33b1730a84843e75",
+   "rebuilt_4a1849a6": "90993e6d73e82f87c98820cb7490934b9827472de0a305cf33b1730a84843e75"
+  },
+  "system_graph.json": {
+   "g1_aad8914c": "d2395327f05e491f6e0d31770dff4897429b2ccbbb98f35d009867a6dec008b9",
+   "rebuilt_4a1849a6": "d2395327f05e491f6e0d31770dff4897429b2ccbbb98f35d009867a6dec008b9"
+  },
+  "tokenizer.json": {
+   "g1_aad8914c": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+   "rebuilt_4a1849a6": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+  },
+  "tokenizer_config.json": {
+   "g1_aad8914c": "49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c",
+   "rebuilt_4a1849a6": "49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c"
+  },
+  "weight_patches.json": {
+   "g1_aad8914c": "11c372340904e1b314541305c3816a21608ef2dbd9d8466cbcd6021598ab0489",
+   "rebuilt_4a1849a6": "11c372340904e1b314541305c3816a21608ef2dbd9d8466cbcd6021598ab0489"
+  }
+ },
+ "verdict": "IDENTICAL"
+}

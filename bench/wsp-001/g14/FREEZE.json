@@ -1,0 +1,97 @@
+{
+ "frozen_at_utc": "2026-11-07T18:01:36+00:00",
+ "statement": "G1.4: G0.4's protocol, scripts and C-1 tolerances unchanged, applied to the edited p50c container against R0-edited. Preconditions pass; the rebuilt container is byte-identical to G1's. LARQL has not run the edited container on any A/B/C input; only a mechanics check on throwaway ids 100..800 (numbers not compared).",
+ "sha256": {
+  "docs/wsp-001-g14.md": "710766c67d3e3e3c09ec252e4103259ebcac8870efa693777e41a1d2501892f8",
+  "scripts/wsp001_g04_larql.py": "f4e98b1870b5fad15c150a6d872d033d5bbd3fcd539fd0e387fa9feb778f581f",
+  "scripts/wsp001_g04_compare.py": "1623f21de5c6e3f6e096ec562b92130f68d8b72cbb28c6e7ed673bca46f0d444",
+  "scripts/wsp001_g04_pre.py": "7feaee505f67487ab90c1c89654e22f4ddb98004bf6ebb0f8f4027706fa15661",
+  "scripts/wsp001_c1_metrics.py": "b3bfa56a7e5e7ce2e9d078dea3b943c5fed8a36dc964d2e6a7a8829855df61ec",
+  "scripts/wsp001_g1_exact.py": "f4b9b21fde2e4a2bf77e19b90298ea6fd7698ab843a111ec1830a3d17cf40f0f",
+  "bench/wsp-001/c1/protocol.json": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+  "bench/wsp-001/c1/results.json": "e911f541dd185bfd595554a404db8bbe9fd6d163012426255ed2e93a8e466f78",
+  "bench/wsp-001/g14/preconditions.json": "6510db9201fb1f10462282625f4cff0363df7e925ba92afda8f4087722e35f48",
+  "bench/wsp-001/g14/verify.json": "ca00658308ac934ba77fa2d8750bb681ff159466652ae660399ccd13da14ac81",
+  "bench/wsp-001/g14/ops.txt": "240b5137a584e4248e3b5db987a9bd3f9a7c8a687d9489e5493094d2575b1a39",
+  "bench/wsp-001/g14/ops.json": "1dd154262987be0ea49f7f34b830d617fe9e12fc7d7d65039c0817aa9b244bde",
+  "bench/wsp-001/g14/exact.json": "54993fbf1b35a2f6c883c91586c02942349fc519ec46d4d8c46d97123d4b883a",
+  "bench/wsp-001/g14/rebuild_identity.json": "bf9f849d783e1820a0cb3770f93d76c5a09e4f5337994496a411a57dda5dbd07",
+  "bench/wsp-001/g05/r0_edited_run.json": "f17cb5bce55c1115435464e2f558de703ad5dbcea733743febd25c074a6a64de"
+ },
+ "larql_binary": {
+  "path": "/Users/christopherhay/chris-models/wsp001/g14/larql-4a1849a6",
+  "sha256": "a981a7265342701dddd2cdc02b7afc65c1ff65a14c0b24b0a65db20231b75f19",
+  "built_from_commit": "4a1849a61a4392a827045c1d5b93dc3c81e4fad5",
+  "source": "merged main (PR #733 after #734), clean detached worktree",
+  "build": "cargo build --release -p larql-cli --bin larql"
+ },
+ "container": {
+  "path": "/Users/christopherhay/chris-models/wsp001/g14/p50c-import.vindex3",
+  "index_sha256": "6171c02d861b02a03f2c0b8125b8743ea869005415fd525ad0bda391318cc637",
+  "representation_payload_sha256": {
+   "target.decoder_stack@BF16+F32": "386c83f35c8a5c8f243555304c08367799cdf1c8c11c9c972606b9b5f65fbf9a",
+   "target.embedding@BF16": "3247e63f0f265462e2fba5316dfb2819941ea8ed62ab5b2c4904e4aab5b9d7aa",
+   "target.final_norm@BF16": "30832e6642a9c1555485d5c9553a35e539278c33ce3b7a9665e06cd2c5598381",
+   "vision.perception_tower@BF16": "5ff8e75a475a39c94dd49d6adf43574a0b3c6ed1ba1ce291fb8d077c6a4e22eb"
+  },
+  "target_payload_sha256": {
+   "target.decoder_stack@BF16+F32": "386c83f35c8a5c8f243555304c08367799cdf1c8c11c9c972606b9b5f65fbf9a",
+   "target.embedding@BF16": "3247e63f0f265462e2fba5316dfb2819941ea8ed62ab5b2c4904e4aab5b9d7aa",
+   "target.final_norm@BF16": "30832e6642a9c1555485d5c9553a35e539278c33ce3b7a9665e06cd2c5598381"
+  },
+  "identical_to": "/Users/christopherhay/chris-models/wsp001/g1/p50c-import.vindex3 (built by aad8914c)"
+ },
+ "execution": {
+  "argv_prefix": [
+   "<larql>",
+   "vindex3",
+   "exec",
+   "<container>",
+   "--backend",
+   "reference"
+  ],
+  "arms": {
+   "P": [
+    "--tokens",
+    "<ids>",
+    "--dump-layers",
+    "<dir>"
+   ],
+   "TF": [
+    "--tokens",
+    "<ids>",
+    "--logit-dump",
+    "<file>"
+   ],
+   "G": [
+    "--tokens",
+    "<ids>",
+    "--generate",
+    "<greedy_new_tokens>"
+   ]
+  },
+  "plan_sha256": "1dd154262987be0ea49f7f34b830d617fe9e12fc7d7d65039c0817aa9b244bde",
+  "plan_identical_to_unedited_g04": true,
+  "host": {
+   "platform": "macOS-27.0.1-arm64-arm-64bit",
+   "machine": "arm64",
+   "env_threads": {
+    "RAYON_NUM_THREADS": null,
+    "OMP_NUM_THREADS": null,
+    "LARQL_THREADS": null
+   }
+  }
+ },
+ "reference": {
+  "R0_dir": "/Users/christopherhay/chris-models/wsp001/g05/runs/R0",
+  "R0_run_json_sha256": "f17cb5bce55c1115435464e2f558de703ad5dbcea733743febd25c074a6a64de",
+  "checkpoint": "RikiyaT/Qwen3.5-0.8B-weight-space-programming @ d1671a17"
+ },
+ "declared": [
+  "D17 (#731) same-name symlink for verify",
+  "final norm gated at last position only",
+  "TF mode crossing",
+  "G0.6 256-token not covered (128-token greedy only)",
+  "G0.2/G0.3 separate"
+ ]
+}

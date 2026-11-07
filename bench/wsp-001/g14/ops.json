@@ -1,0 +1,3776 @@
+{
+  "plan": {
+    "component": "target",
+    "embedding": {
+      "table": {
+        "object": "target.embedding",
+        "tensor": "weight",
+        "dtype": "BF16",
+        "shape": [
+          248320,
+          1024
+        ]
+      },
+      "vocab_size": 248320
+    },
+    "layers": [
+      {
+        "layer": 0,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "0.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "0.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "0.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "0.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "0.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "0.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 1,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "1.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "1.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "1.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "1.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "1.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "1.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 2,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "2.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "2.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "2.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "2.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "2.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "2.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 3,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "3.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_q_heads": 8,
+          "num_kv_heads": 2,
+          "head_dim": 256,
+          "score_scale": 0.0625,
+          "span": "full",
+          "position": {
+            "kind": "m_rope",
+            "theta": 10000000.0,
+            "rotary_fraction": 0.25,
+            "basis": "rotary_width",
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "interleaved": true
+          },
+          "qk_norm": {
+            "scope": "per_head",
+            "weight_offset": 1.0,
+            "q": {
+              "object": "target.decoder_stack",
+              "tensor": "3.self_attn.q_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            },
+            "k": {
+              "object": "target.decoder_stack",
+              "tensor": "3.self_attn.k_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            }
+          },
+          "parameter_free_qk_norm": {
+            "q": false,
+            "k": false,
+            "v": false
+          },
+          "q": {
+            "object": "target.decoder_stack",
+            "tensor": "3.self_attn.q_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              4096,
+              1024
+            ]
+          },
+          "k": {
+            "object": "target.decoder_stack",
+            "tensor": "3.self_attn.k_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "v": {
+            "object": "target.decoder_stack",
+            "tensor": "3.self_attn.v_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "o": {
+            "object": "target.decoder_stack",
+            "tensor": "3.self_attn.o_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          },
+          "output_gate": {
+            "spec": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "projection": {
+              "object": "target.decoder_stack",
+              "tensor": "3.self_attn.q_proj.weight",
+              "dtype": "BF16",
+              "shape": [
+                4096,
+                1024
+              ]
+            }
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "3.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "3.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "3.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "3.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 11,
+        "operands_present": 11
+      },
+      {
+        "layer": 4,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "4.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "4.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "4.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "4.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "4.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "4.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 5,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "5.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "5.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "5.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "5.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "5.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "5.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 6,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "6.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "6.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "6.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "6.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "6.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "6.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 7,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "7.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_q_heads": 8,
+          "num_kv_heads": 2,
+          "head_dim": 256,
+          "score_scale": 0.0625,
+          "span": "full",
+          "position": {
+            "kind": "m_rope",
+            "theta": 10000000.0,
+            "rotary_fraction": 0.25,
+            "basis": "rotary_width",
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "interleaved": true
+          },
+          "qk_norm": {
+            "scope": "per_head",
+            "weight_offset": 1.0,
+            "q": {
+              "object": "target.decoder_stack",
+              "tensor": "7.self_attn.q_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            },
+            "k": {
+              "object": "target.decoder_stack",
+              "tensor": "7.self_attn.k_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            }
+          },
+          "parameter_free_qk_norm": {
+            "q": false,
+            "k": false,
+            "v": false
+          },
+          "q": {
+            "object": "target.decoder_stack",
+            "tensor": "7.self_attn.q_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              4096,
+              1024
+            ]
+          },
+          "k": {
+            "object": "target.decoder_stack",
+            "tensor": "7.self_attn.k_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "v": {
+            "object": "target.decoder_stack",
+            "tensor": "7.self_attn.v_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "o": {
+            "object": "target.decoder_stack",
+            "tensor": "7.self_attn.o_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          },
+          "output_gate": {
+            "spec": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "projection": {
+              "object": "target.decoder_stack",
+              "tensor": "7.self_attn.q_proj.weight",
+              "dtype": "BF16",
+              "shape": [
+                4096,
+                1024
+              ]
+            }
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "7.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "7.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "7.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "7.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 11,
+        "operands_present": 11
+      },
+      {
+        "layer": 8,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "8.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "8.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "8.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "8.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "8.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "8.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 9,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "9.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "9.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "9.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "9.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "9.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "9.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 10,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "10.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "10.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "10.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "10.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "10.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "10.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 11,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "11.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_q_heads": 8,
+          "num_kv_heads": 2,
+          "head_dim": 256,
+          "score_scale": 0.0625,
+          "span": "full",
+          "position": {
+            "kind": "m_rope",
+            "theta": 10000000.0,
+            "rotary_fraction": 0.25,
+            "basis": "rotary_width",
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "interleaved": true
+          },
+          "qk_norm": {
+            "scope": "per_head",
+            "weight_offset": 1.0,
+            "q": {
+              "object": "target.decoder_stack",
+              "tensor": "11.self_attn.q_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            },
+            "k": {
+              "object": "target.decoder_stack",
+              "tensor": "11.self_attn.k_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            }
+          },
+          "parameter_free_qk_norm": {
+            "q": false,
+            "k": false,
+            "v": false
+          },
+          "q": {
+            "object": "target.decoder_stack",
+            "tensor": "11.self_attn.q_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              4096,
+              1024
+            ]
+          },
+          "k": {
+            "object": "target.decoder_stack",
+            "tensor": "11.self_attn.k_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "v": {
+            "object": "target.decoder_stack",
+            "tensor": "11.self_attn.v_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "o": {
+            "object": "target.decoder_stack",
+            "tensor": "11.self_attn.o_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          },
+          "output_gate": {
+            "spec": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "projection": {
+              "object": "target.decoder_stack",
+              "tensor": "11.self_attn.q_proj.weight",
+              "dtype": "BF16",
+              "shape": [
+                4096,
+                1024
+              ]
+            }
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "11.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "11.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "11.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "11.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 11,
+        "operands_present": 11
+      },
+      {
+        "layer": 12,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "12.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "12.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "12.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "12.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "12.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "12.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 13,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "13.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "13.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "13.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "13.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "13.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "13.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 14,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "14.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "14.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "14.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "14.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "14.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "14.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 15,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "15.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_q_heads": 8,
+          "num_kv_heads": 2,
+          "head_dim": 256,
+          "score_scale": 0.0625,
+          "span": "full",
+          "position": {
+            "kind": "m_rope",
+            "theta": 10000000.0,
+            "rotary_fraction": 0.25,
+            "basis": "rotary_width",
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "interleaved": true
+          },
+          "qk_norm": {
+            "scope": "per_head",
+            "weight_offset": 1.0,
+            "q": {
+              "object": "target.decoder_stack",
+              "tensor": "15.self_attn.q_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            },
+            "k": {
+              "object": "target.decoder_stack",
+              "tensor": "15.self_attn.k_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            }
+          },
+          "parameter_free_qk_norm": {
+            "q": false,
+            "k": false,
+            "v": false
+          },
+          "q": {
+            "object": "target.decoder_stack",
+            "tensor": "15.self_attn.q_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              4096,
+              1024
+            ]
+          },
+          "k": {
+            "object": "target.decoder_stack",
+            "tensor": "15.self_attn.k_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "v": {
+            "object": "target.decoder_stack",
+            "tensor": "15.self_attn.v_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "o": {
+            "object": "target.decoder_stack",
+            "tensor": "15.self_attn.o_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          },
+          "output_gate": {
+            "spec": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "projection": {
+              "object": "target.decoder_stack",
+              "tensor": "15.self_attn.q_proj.weight",
+              "dtype": "BF16",
+              "shape": [
+                4096,
+                1024
+              ]
+            }
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "15.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "15.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "15.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "15.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 11,
+        "operands_present": 11
+      },
+      {
+        "layer": 16,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "16.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "16.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "16.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "16.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "16.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "16.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 17,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "17.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "17.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "17.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "17.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "17.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "17.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 18,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "18.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "18.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "18.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "18.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "18.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "18.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 19,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "19.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_q_heads": 8,
+          "num_kv_heads": 2,
+          "head_dim": 256,
+          "score_scale": 0.0625,
+          "span": "full",
+          "position": {
+            "kind": "m_rope",
+            "theta": 10000000.0,
+            "rotary_fraction": 0.25,
+            "basis": "rotary_width",
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "interleaved": true
+          },
+          "qk_norm": {
+            "scope": "per_head",
+            "weight_offset": 1.0,
+            "q": {
+              "object": "target.decoder_stack",
+              "tensor": "19.self_attn.q_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            },
+            "k": {
+              "object": "target.decoder_stack",
+              "tensor": "19.self_attn.k_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            }
+          },
+          "parameter_free_qk_norm": {
+            "q": false,
+            "k": false,
+            "v": false
+          },
+          "q": {
+            "object": "target.decoder_stack",
+            "tensor": "19.self_attn.q_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              4096,
+              1024
+            ]
+          },
+          "k": {
+            "object": "target.decoder_stack",
+            "tensor": "19.self_attn.k_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "v": {
+            "object": "target.decoder_stack",
+            "tensor": "19.self_attn.v_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "o": {
+            "object": "target.decoder_stack",
+            "tensor": "19.self_attn.o_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          },
+          "output_gate": {
+            "spec": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "projection": {
+              "object": "target.decoder_stack",
+              "tensor": "19.self_attn.q_proj.weight",
+              "dtype": "BF16",
+              "shape": [
+                4096,
+                1024
+              ]
+            }
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "19.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "19.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "19.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "19.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 11,
+        "operands_present": 11
+      },
+      {
+        "layer": 20,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "20.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "20.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "20.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "20.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "20.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "20.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 21,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "21.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "21.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "21.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "21.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "21.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "21.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 22,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "22.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_key_heads": 16,
+          "num_value_heads": 16,
+          "key_head_dim": 128,
+          "value_head_dim": 128,
+          "conv_kernel": 4,
+          "state_dtype": "float32",
+          "in_proj_qkv": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.in_proj_qkv.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1024
+            ]
+          },
+          "in_proj_a": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.in_proj_a.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_b": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.in_proj_b.weight",
+            "dtype": "BF16",
+            "shape": [
+              16,
+              1024
+            ]
+          },
+          "in_proj_z": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.in_proj_z.weight",
+            "dtype": "BF16",
+            "shape": [
+              2048,
+              1024
+            ]
+          },
+          "conv1d": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.conv1d.weight",
+            "dtype": "BF16",
+            "shape": [
+              6144,
+              1,
+              4
+            ]
+          },
+          "a_log": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.A_log",
+            "dtype": "F32",
+            "shape": [
+              16
+            ]
+          },
+          "dt_bias": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.dt_bias",
+            "dtype": "BF16",
+            "shape": [
+              16
+            ]
+          },
+          "norm": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.norm.weight",
+            "dtype": "F32",
+            "shape": [
+              128
+            ]
+          },
+          "out_proj": {
+            "object": "target.decoder_stack",
+            "tensor": "22.linear_attn.out_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "22.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "22.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "22.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "22.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 14,
+        "operands_present": 14
+      },
+      {
+        "layer": 23,
+        "pre_attention_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "23.input_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "declared_norm_eps": 9.999999974752427e-7,
+        "attention": {
+          "num_q_heads": 8,
+          "num_kv_heads": 2,
+          "head_dim": 256,
+          "score_scale": 0.0625,
+          "span": "full",
+          "position": {
+            "kind": "m_rope",
+            "theta": 10000000.0,
+            "rotary_fraction": 0.25,
+            "basis": "rotary_width",
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "interleaved": true
+          },
+          "qk_norm": {
+            "scope": "per_head",
+            "weight_offset": 1.0,
+            "q": {
+              "object": "target.decoder_stack",
+              "tensor": "23.self_attn.q_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            },
+            "k": {
+              "object": "target.decoder_stack",
+              "tensor": "23.self_attn.k_norm.weight",
+              "dtype": "BF16",
+              "shape": [
+                256
+              ]
+            }
+          },
+          "parameter_free_qk_norm": {
+            "q": false,
+            "k": false,
+            "v": false
+          },
+          "q": {
+            "object": "target.decoder_stack",
+            "tensor": "23.self_attn.q_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              4096,
+              1024
+            ]
+          },
+          "k": {
+            "object": "target.decoder_stack",
+            "tensor": "23.self_attn.k_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "v": {
+            "object": "target.decoder_stack",
+            "tensor": "23.self_attn.v_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          "o": {
+            "object": "target.decoder_stack",
+            "tensor": "23.self_attn.o_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              2048
+            ]
+          },
+          "output_gate": {
+            "spec": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "projection": {
+              "object": "target.decoder_stack",
+              "tensor": "23.self_attn.q_proj.weight",
+              "dtype": "BF16",
+              "shape": [
+                4096,
+                1024
+              ]
+            }
+          }
+        },
+        "pre_ffn_norm": {
+          "kind": "rms_norm",
+          "eps": 9.999999974752427e-7,
+          "weight_offset": 1.0,
+          "weight": {
+            "object": "target.decoder_stack",
+            "tensor": "23.post_attention_layernorm.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024
+            ]
+          }
+        },
+        "ffn": {
+          "intermediate_size": 3584,
+          "activation": "silu",
+          "gate_policy": {
+            "kind": "gated"
+          },
+          "gate": {
+            "object": "target.decoder_stack",
+            "tensor": "23.mlp.gate_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "up": {
+            "object": "target.decoder_stack",
+            "tensor": "23.mlp.up_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              3584,
+              1024
+            ]
+          },
+          "down": {
+            "object": "target.decoder_stack",
+            "tensor": "23.mlp.down_proj.weight",
+            "dtype": "BF16",
+            "shape": [
+              1024,
+              3584
+            ]
+          }
+        },
+        "operands_accounted": 11,
+        "operands_present": 11
+      }
+    ],
+    "final_norm": {
+      "kind": "rms_norm",
+      "eps": 9.999999974752427e-7,
+      "weight_offset": 1.0,
+      "weight": {
+        "object": "target.final_norm",
+        "tensor": "weight",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ]
+      }
+    },
+    "output": {
+      "projection": {
+        "object": "target.embedding",
+        "tensor": "weight",
+        "dtype": "BF16",
+        "shape": [
+          248320,
+          1024
+        ]
+      }
+    }
+  },
+  "defects": []
+}
