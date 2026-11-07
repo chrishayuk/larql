@@ -1,0 +1,28 @@
+{
+ "frozen_at_utc": "2026-11-07T10:44:16+00:00",
+ "branch_head": "3201e93895ce62802487d5d5e83dc64fe139b92a",
+ "sha256": {
+  "docs/wsp-001-g05.md": "0eb064e59aab3147257f0fa1c68fea479bb0cfc2cb5df2b582371c784a3e6325",
+  "scripts/wsp001_g05_identity.py": "b7a85c215163deb847f8b39774a4a2cb762863b729020f3a87bd2787056dd007",
+  "scripts/wsp001_g05_discriminate.py": "b96cc39f53103c363903cbdcca0ab75692177bc2058a6b32bc483cc41c3db2e0",
+  "scripts/wsp001_c1_metrics.py": "b3bfa56a7e5e7ce2e9d078dea3b943c5fed8a36dc964d2e6a7a8829855df61ec",
+  "scripts/wsp001_c1_run.py": "86ea6470ea0db568299fe3a1bd4d05774007e1a9ac438a68830a1e17b5e0db85",
+  "bench/wsp-001/c1/protocol.json": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+  "bench/wsp-001/c1/FREEZE.json": "9117c1ba4608d156beba07e4ef989e8ac76c853f8b1f19f2ab89ebc7d656e3f9",
+  "bench/wsp-001/c1/results.json": "e911f541dd185bfd595554a404db8bbe9fd6d163012426255ed2e93a8e466f78",
+  "bench/wsp-001/g04/g04_results.json": "4c3fe40238c5551b1a255053588678c1b3144618b16ad9946246384b3293e3aa",
+  "bench/wsp-001/g05/identity.json": "59cc4d75357e9f058f7c189b2aa13fff960e8f90edbfa414e6725d0ff851b71b",
+  "bench/wsp-001/g05/p50c_published_manifest.json": "83185c1db46e3dafb34af645f8c5ce033c09cc99d4512b9e1b8e3aba9d269225",
+  "bench/wsp-001/g05/controls/C1.result.json": "1067d3fab9e0ea4bbf51eefbda62636212aacdd63148440601dfb8fb759b535e",
+  "bench/wsp-001/g05/controls/C2.result.json": "60ffddf1a4deaf2b8bc3a66964bca6c347ca5d745364a36a1428e0eb5c06d5ce",
+  "bench/wsp-001/g05/controls/C3.result.json": "e40796c70c952108f0ceec27b1e80fdf7211ae4701bc4e86d86cd7703bcf26c9"
+ },
+ "edited_checkpoint": {
+  "repo": "RikiyaT/Qwen3.5-0.8B-weight-space-programming",
+  "revision": "d1671a178705bcab7644806d23c535517f35723b",
+  "safetensors_sha256": "fd1e42acdd118ac1b300d37500fd2885e75f5a09de3a33010d802bf7f737b553"
+ },
+ "r0_edited_dir": "~/chris-models/wsp001/g05/runs/R0",
+ "r0_base_dir": "~/chris-models/wsp001/c1/runs/R0",
+ "larql_base_dir": "~/chris-models/wsp001/g04/larql"
+}

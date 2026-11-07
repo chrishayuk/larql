@@ -1,0 +1,68 @@
+{
+ "checks": {
+  "same_tensor_names": true,
+  "same_dtype_and_shape": true,
+  "differing_set_equals_manifest": true,
+  "base_hashes_match_published": true,
+  "edited_hashes_match_published": true,
+  "changed_entries_match_published": true,
+  "config_json_identical": true
+ },
+ "tensor_count": {
+  "base": 488,
+  "edited": 488
+ },
+ "differing": [
+  "model.language_model.layers.15.mlp.down_proj.weight",
+  "model.language_model.layers.19.mlp.down_proj.weight"
+ ],
+ "edited_tensors": {
+  "model.language_model.layers.15.mlp.down_proj.weight": {
+   "base_sha256": "ef60d2c687bab19464dca9c8bfd7777e46ad226df0c9e25643b0bab04b5a1cca",
+   "edited_sha256": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+   "base_matches_published": true,
+   "edited_matches_published": true,
+   "changed_entries": 65260,
+   "changed_entries_published": 65260,
+   "changed_columns": 64,
+   "dtype": [
+    "BF16",
+    "BF16"
+   ],
+   "shape": [
+    [
+     1024,
+     3584
+    ],
+    [
+     1024,
+     3584
+    ]
+   ]
+  },
+  "model.language_model.layers.19.mlp.down_proj.weight": {
+   "base_sha256": "638eedeb701b94aa861f4438e615c07ec6c60ee703db1bfee2de577bb6498c3e",
+   "edited_sha256": "8ef3c61bc36af113ad58e89dbb0a4a14dcba5a45cb750c15ab515c82ddd12eb2",
+   "base_matches_published": true,
+   "edited_matches_published": true,
+   "changed_entries": 64928,
+   "changed_entries_published": 64928,
+   "changed_columns": 64,
+   "dtype": [
+    "BF16",
+    "BF16"
+   ],
+   "shape": [
+    [
+     1024,
+     3584
+    ],
+    [
+     1024,
+     3584
+    ]
+   ]
+  }
+ },
+ "manifest_sha256": "83185c1db46e3dafb34af645f8c5ce033c09cc99d4512b9e1b8e3aba9d269225"
+}

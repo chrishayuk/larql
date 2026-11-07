@@ -1,0 +1,52 @@
+A.math0 done
+A.math1 done
+A.prose done
+A.loop done
+A.code done
+A.random done
+A.len1 done
+A.len63 done
+A.len64 done
+A.len65 done
+A.len129 done
+A.long done
+B.math0 done
+B.math1 done
+B.prose done
+B.loop done
+B.code done
+B.random done
+B.len2 done
+B.len127 done
+B.len128 done
+B.len192 done
+B.len257 done
+B.long done
+{
+ "verdict": "PASS",
+ "L15": {
+  "outcome": "PASS",
+  "numerator_max_larql_rel_rms": 8.688327581556579e-06,
+  "denominator_median_edit_rel_rms": 0.21751005135781254,
+  "ratio": 3.994448774812682e-05
+ },
+ "L19": {
+  "outcome": "PASS",
+  "numerator_max_larql_rel_rms": 6.409401144395217e-06,
+  "denominator_median_edit_rel_rms": 0.19193613213711985,
+  "ratio": 3.3393405780503684e-05
+ },
+ "final_norm": {
+  "outcome": "PASS",
+  "numerator_max_larql_rel_rms": 7.247534034172558e-06,
+  "denominator_median_edit_rel_rms": 0.17879034514468323,
+  "ratio": 4.0536495571433715e-05
+ },
+ "logits": {
+  "outcome": "PASS",
+  "numerator_max_larql_rel_rms": 7.4671774049623735e-06,
+  "denominator_median_edit_rel_rms": 0.22686004928617834,
+  "ratio": 3.291534771528994e-05,
+  "kl_ratio": 3.4030423828149354e-08
+ }
+}

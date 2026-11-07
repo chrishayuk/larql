@@ -151,3 +151,18 @@ Each entry records:
 - **Status:**
   - The G0.4 PASS is **confirmed**.
   - PARITY-FLOOR-1 as a bf16 reference artifact: **sufficient on 0.8B, unconfirmed on Qwen3.8**.
+
+### D14. The published edit is sparse in weights but large and selective in effect (2026-11-07)
+- **What:** the p50c edit changes 130,188 BF16 entries in 2 of 488 tensors (64 columns each). It
+  still moves the median position's residual by about 20% rel_rms at L15, L19, final norm and logits.
+  - The effect is concentrated in repetitive contexts: loop and long_loop medians are 0.51–0.55,
+    against 0.03 for chat_math and prose.
+  - G0.5 passed with ratios of about 3–4e-5 against a 0.1 threshold. LARQL's worst disagreement
+    (8.7e-6) is about 3,700 times below the edit effect even in the least-affected kind.
+- **Consequence:** at these inputs, numerical precision is not the bottleneck for attributing effects
+  to this program. Every later gate (G1.4, G4) can resolve the p50c edit's internal effect with
+  orders of magnitude to spare.
+- **Evidence:** `bench/wsp-001/g05/g05_results.json`, `identity.json`, `docs/wsp-001-g05.md`.
+- **Status:**
+  - The G0.5 PASS is **confirmed**.
+  - The selectivity is **observed and reported only**. It is not a gated or pre-registered claim.
