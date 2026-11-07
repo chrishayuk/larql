@@ -1,0 +1,1774 @@
+{
+  "schema": 6,
+  "planner": {
+    "package": "larql-vindex",
+    "package_version": "0.2.1",
+    "semantics_version": 23
+  },
+  "artifacts": [
+    {
+      "name": "Qwen3.5-0",
+      "source": {
+        "path": "/Users/christopherhay/chris-models/wsp001/c1/model/Qwen3.5-0.8B"
+      },
+      "model_type": "qwen3_5_text",
+      "findings": [
+        {
+          "id": 0,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.hidden_size",
+          "declared": 1024,
+          "resolved": 1024,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 1,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.num_hidden_layers",
+          "declared": 24,
+          "resolved": 24,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 2,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.intermediate_size",
+          "declared": 3584,
+          "resolved": 3584,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 3,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.num_attention_heads",
+          "declared": 8,
+          "resolved": 8,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 4,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.num_key_value_heads",
+          "declared": 2,
+          "resolved": 2,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 5,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.head_dim",
+          "declared": 256,
+          "resolved": 256,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 6,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.vocab_size",
+          "declared": 248320,
+          "resolved": 248320,
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 7,
+          "cluster": "position_rope",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rope_parameters.rope_theta",
+          "declared": 10000000.0,
+          "resolved": {
+            "basis": "rotary_width",
+            "interleaved": true,
+            "kind": "m_rope",
+            "rotary_fraction": 0.25,
+            "section": [
+              11,
+              11,
+              10
+            ],
+            "theta": 10000000.0
+          },
+          "detail": "declared and resolved agree"
+        },
+        {
+          "id": 8,
+          "cluster": "attention_schedule",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.layer_types",
+          "declared": 24,
+          "resolved": 24,
+          "detail": "declared interleave honoured (18 recurrent / 6 softmax, of 24 layers)"
+        },
+        {
+          "id": 9,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "root",
+          "subject": "architectures",
+          "declared": [
+            "Qwen3_5ForConditionalGeneration"
+          ],
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 10,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "interface_semantic",
+          "component": "root",
+          "subject": "image_token_id",
+          "declared": 248056,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 11,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "root",
+          "subject": "model_type",
+          "declared": "qwen3_5",
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 12,
+          "cluster": "attention_bias",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.attention_bias",
+          "declared": false,
+          "resolved": false,
+          "carriage": "represented",
+          "detail": "carried to `represented` at ExecutionSurface.attention.attention_bias → AttentionOp.{q,k,v,o}_bias (closure-paired)"
+        },
+        {
+          "id": 13,
+          "cluster": "inert_training_only",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.attention_dropout",
+          "declared": 0.0,
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 14,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.attn_output_gate",
+          "declared": true,
+          "resolved": true,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.attention.output_gate → GateOp → the gated attention op"
+        },
+        {
+          "id": 15,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.dtype",
+          "declared": "bfloat16",
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 16,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.eos_token_id",
+          "declared": 248044,
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 17,
+          "cluster": "attention_schedule",
+          "category": "unrepresented",
+          "class": "alias",
+          "component": "text",
+          "subject": "text_config.full_attention_interval",
+          "declared": 4,
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 18,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.head_dim",
+          "declared": 256,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 19,
+          "cluster": "ffn_activation",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.hidden_act",
+          "declared": "silu",
+          "resolved": "silu",
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.ffn.activation → FfnOp.activation"
+        },
+        {
+          "id": 20,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.hidden_size",
+          "declared": 1024,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 21,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.initializer_range",
+          "declared": 0.02,
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 22,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.intermediate_size",
+          "declared": 3584,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 23,
+          "cluster": "attention_schedule",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.layer_types",
+          "declared": [
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention"
+          ],
+          "resolved": [
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention",
+            "linear_attention",
+            "linear_attention",
+            "linear_attention",
+            "full_attention"
+          ],
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at Component.attention[].{operator,span} → LayerAttention::{GatedDelta,Softmax}"
+        },
+        {
+          "id": 24,
+          "cluster": "mixer_ssm_geometry",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.linear_conv_kernel_dim",
+          "declared": 4,
+          "resolved": 4,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.linear_attention.conv_kernel → GatedDeltaOp.conv_kernel"
+        },
+        {
+          "id": 25,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.linear_key_head_dim",
+          "declared": 128,
+          "resolved": 128,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.linear_attention.key_head_dim → GatedDeltaOp.key_head_dim"
+        },
+        {
+          "id": 26,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.linear_num_key_heads",
+          "declared": 16,
+          "resolved": 16,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.linear_attention.key_heads → GatedDeltaOp.num_key_heads"
+        },
+        {
+          "id": 27,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.linear_num_value_heads",
+          "declared": 16,
+          "resolved": 16,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.linear_attention.value_heads → GatedDeltaOp.num_value_heads"
+        },
+        {
+          "id": 28,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.linear_value_head_dim",
+          "declared": 128,
+          "resolved": 128,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.linear_attention.value_head_dim → GatedDeltaOp.value_head_dim"
+        },
+        {
+          "id": 29,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.mamba_ssm_dtype",
+          "declared": "float32",
+          "resolved": "float32",
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.linear_attention.state_dtype → GatedDeltaState precision"
+        },
+        {
+          "id": 30,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.max_position_embeddings",
+          "declared": 262144,
+          "carriage": "parsed",
+          "detail": "stops at the parser by judgement — no schema field — a KV-allocation bound, read by no generic op"
+        },
+        {
+          "id": 31,
+          "cluster": "moe_routing",
+          "category": "unrepresented",
+          "class": "training_only",
+          "component": "text",
+          "subject": "text_config.mlp_only_layers",
+          "declared": [],
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 32,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.model_type",
+          "declared": "qwen3_5_text",
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 33,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.mtp_num_hidden_layers",
+          "declared": 1,
+          "carriage": "parsed",
+          "detail": "rule claims `represented` at no schema field — the multi-token-prediction head is not represented yet, but no built component answered the probe"
+        },
+        {
+          "id": 34,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.mtp_use_dedicated_embeddings",
+          "declared": false,
+          "carriage": "parsed",
+          "detail": "rule claims `represented` at no schema field — the multi-token-prediction head is not represented yet, but no built component answered the probe"
+        },
+        {
+          "id": 35,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.num_attention_heads",
+          "declared": 8,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 36,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.num_hidden_layers",
+          "declared": 24,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 37,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.num_key_value_heads",
+          "declared": 2,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 38,
+          "cluster": "norm_geometry",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rms_norm_eps",
+          "declared": 1e-6,
+          "resolved": 9.999999974752427e-7,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at ExecutionSurface.norm.pre.eps → NormOp.eps"
+        },
+        {
+          "id": 39,
+          "cluster": "position_mrope",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rope_parameters.mrope_interleaved",
+          "declared": true,
+          "resolved": true,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at Component.attention[].position (PositionPolicy::MRope.interleaved) → mrope_axis_table → mrope_rotate"
+        },
+        {
+          "id": 40,
+          "cluster": "position_mrope",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rope_parameters.mrope_section",
+          "declared": [
+            11,
+            11,
+            10
+          ],
+          "resolved": [
+            11,
+            11,
+            10
+          ],
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at Component.attention[].position (PositionPolicy::MRope.section) → mrope_axis_table → mrope_rotate"
+        },
+        {
+          "id": 41,
+          "cluster": "position_rope",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rope_parameters.partial_rotary_factor",
+          "declared": 0.25,
+          "resolved": 0.25,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at Component.attention[].position (PositionPolicy::{PartialRope,MRope}.rotary_fraction) → AttentionOp.position"
+        },
+        {
+          "id": 42,
+          "cluster": "position_rope",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rope_parameters.rope_theta",
+          "declared": 10000000,
+          "resolved": 10000000.0,
+          "carriage": "lowered",
+          "detail": "carried to `lowered` at Component.attention[].position (PositionPolicy::Rope) → AttentionOp.position"
+        },
+        {
+          "id": 43,
+          "cluster": "position_rope",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "text",
+          "subject": "text_config.rope_parameters.rope_type",
+          "declared": "default",
+          "resolved": "default",
+          "carriage": "represented",
+          "detail": "carried to `represented` at Component.attention[].position (PositionPolicy::Rope | Linear | Yarn | Llama3)"
+        },
+        {
+          "id": 44,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.tie_word_embeddings",
+          "declared": true,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 45,
+          "cluster": "inert_generation_policy",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "text",
+          "subject": "text_config.use_cache",
+          "declared": true,
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 46,
+          "cluster": "shape_and_tensor_naming",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "text",
+          "subject": "text_config.vocab_size",
+          "declared": 248320,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 47,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "root",
+          "subject": "tie_word_embeddings",
+          "declared": true,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 48,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "root",
+          "subject": "transformers_version",
+          "declared": "4.57.0.dev0",
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 49,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "interface_semantic",
+          "component": "root",
+          "subject": "video_token_id",
+          "declared": 248057,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 50,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "vision",
+          "subject": "vision_config.deepstack_visual_indexes",
+          "declared": [],
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 51,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.depth",
+          "declared": 12,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 52,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "execution_semantic",
+          "component": "vision",
+          "subject": "vision_config.hidden_act",
+          "declared": "gelu_pytorch_tanh",
+          "carriage": "parsed",
+          "detail": "rule claims `lowered` at ExecutionSurface.ffn.activation → FfnOp.activation, but no built component answered the probe"
+        },
+        {
+          "id": 53,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.hidden_size",
+          "declared": 768,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 54,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.in_channels",
+          "declared": 3,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 55,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "vision",
+          "subject": "vision_config.initializer_range",
+          "declared": 0.02,
+          "detail": "identity or training-time fact, inert for a forward pass"
+        },
+        {
+          "id": 56,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.intermediate_size",
+          "declared": 3072,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 57,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "metadata_only",
+          "component": "vision",
+          "subject": "vision_config.model_type",
+          "declared": "qwen3_5",
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 58,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.num_heads",
+          "declared": 12,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 59,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "vision",
+          "subject": "vision_config.num_position_embeddings",
+          "declared": 2304,
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 60,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.out_hidden_size",
+          "declared": 1024,
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 61,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.patch_size",
+          "declared": 16,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 62,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.spatial_merge_size",
+          "declared": 2,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 63,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision_config.temporal_patch_size",
+          "declared": 2,
+          "carriage": "parsed",
+          "detail": "read by a registered parser"
+        },
+        {
+          "id": 64,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "root",
+          "subject": "vision_end_token_id",
+          "declared": 248054,
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 65,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "root",
+          "subject": "vision_start_token_id",
+          "declared": 248053,
+          "detail": "declared by the checkpoint, read by nothing in any registered parser"
+        },
+        {
+          "id": 66,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "target",
+          "subject": "target.decoder_stack",
+          "detail": "placed as `decoder_stack` (996229824 bytes from this artifact; encodings: BF16+F32)"
+        },
+        {
+          "id": 67,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "target",
+          "subject": "target.embedding",
+          "detail": "placed as `embedding` (508559360 bytes from this artifact; encodings: BF16)"
+        },
+        {
+          "id": 68,
+          "cluster": "unclustered",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "target",
+          "subject": "target.final_norm",
+          "detail": "placed as `final_norm` (2048 bytes from this artifact; encodings: BF16)"
+        },
+        {
+          "id": 69,
+          "cluster": "modality_vision",
+          "category": "representable",
+          "class": "tensor_semantic",
+          "component": "vision",
+          "subject": "vision.perception_tower",
+          "detail": "placed as `perception_tower` (201185792 bytes from this artifact; encodings: BF16)"
+        },
+        {
+          "id": 70,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "",
+          "subject": "mtp.fc",
+          "detail": "no placement rule owns this group — judge it before conversion"
+        },
+        {
+          "id": 71,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "",
+          "subject": "mtp.layers",
+          "detail": "no placement rule owns this group — judge it before conversion"
+        },
+        {
+          "id": 72,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "",
+          "subject": "mtp.norm",
+          "detail": "no placement rule owns this group — judge it before conversion"
+        },
+        {
+          "id": 73,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "",
+          "subject": "mtp.pre_fc_norm_embedding",
+          "detail": "no placement rule owns this group — judge it before conversion"
+        },
+        {
+          "id": 74,
+          "cluster": "decode_multi_token_prediction",
+          "category": "unrepresented",
+          "class": "unknown",
+          "component": "",
+          "subject": "mtp.pre_fc_norm_hidden",
+          "detail": "no placement rule owns this group — judge it before conversion"
+        },
+        {
+          "id": 75,
+          "cluster": "attention_schedule",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "target",
+          "subject": "attention_policy",
+          "detail": "per-layer policy recorded on component `target`: 0 sliding / 6 full / 18 gated-delta recurrent, 0 NoPE layer(s)"
+        },
+        {
+          "id": 76,
+          "cluster": "execution_surface",
+          "category": "representable",
+          "class": "execution_semantic",
+          "component": "target",
+          "subject": "target.execution_surface",
+          "detail": "execution surface complete (attention, ffn, norm, head)"
+        },
+        {
+          "id": 77,
+          "cluster": "modality_vision",
+          "category": "unrepresented",
+          "class": "execution_semantic",
+          "component": "vision",
+          "subject": "vision.execution_surface",
+          "detail": "execution surface incomplete — missing: norm_eps (declares neither `layer_norm_eps` nor `rms_norm_eps`, so the norm kind is undeclared too — this build will not choose one)"
+        }
+      ]
+    }
+  ],
+  "interfaces": [],
+  "admissible": false,
+  "capabilities": [
+    {
+      "capability": "text_generation",
+      "admissible": true,
+      "available": true,
+      "supported": true,
+      "required": 51,
+      "blocking": 0,
+      "blocker_ids": []
+    },
+    {
+      "capability": "image_conditioned",
+      "admissible": false,
+      "available": true,
+      "supported": false,
+      "required": 71,
+      "blocking": 7,
+      "blocker_ids": [
+        50,
+        52,
+        59,
+        60,
+        64,
+        65,
+        77
+      ]
+    },
+    {
+      "capability": "audio_conditioned",
+      "admissible": true,
+      "available": false,
+      "supported": false,
+      "required": 51,
+      "blocking": 0,
+      "blocker_ids": []
+    },
+    {
+      "capability": "drafting",
+      "admissible": false,
+      "available": false,
+      "supported": false,
+      "required": 58,
+      "blocking": 7,
+      "blocker_ids": [
+        33,
+        34,
+        70,
+        71,
+        72,
+        73,
+        74
+      ]
+    }
+  ],
+  "summary": {
+    "representable": 62,
+    "mismatched": 0,
+    "unrepresented": 16,
+    "interfaces": 0,
+    "blocking": 14
+  },
+  "graph": {
+    "schema": 6,
+    "components": [
+      {
+        "id": "target",
+        "role": "primary_text",
+        "source_artifact": "Qwen3.5-0",
+        "num_layers": 24,
+        "hidden_size": 1024,
+        "attention": [
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "gated_delta",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "linear_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "m_rope",
+              "theta": 10000000.0,
+              "rotary_fraction": 0.25,
+              "basis": "rotary_width",
+              "section": [
+                11,
+                11,
+                10
+              ],
+              "interleaved": true
+            },
+            "geometry": {
+              "head_dim": 256,
+              "num_kv_heads": 2
+            },
+            "declared_span": "full_attention"
+          }
+        ],
+        "execution": {
+          "context_length": 262144,
+          "attention": {
+            "num_q_heads": 8,
+            "num_kv_heads": 2,
+            "head_dim": 256,
+            "score_scale": 0.0625,
+            "qk_norm_scope": "per_head",
+            "qk_norm_weight_offset": 1.0,
+            "parameter_free_qk_norm": {
+              "q": false,
+              "k": false,
+              "v": false
+            },
+            "output_gate": {
+              "source": "fused_query_projection",
+              "activation": "sigmoid",
+              "combine": "elementwise_multiply",
+              "placement": "after_aggregation_before_output_projection"
+            },
+            "attention_bias": false
+          },
+          "ffn": {
+            "intermediate_size": 3584,
+            "activation": "silu",
+            "ffn_type": "gated",
+            "gate_policy": {
+              "kind": "gated"
+            }
+          },
+          "norm": {
+            "pre": {
+              "kind": "rms_norm",
+              "eps": 9.999999974752427e-7,
+              "weight_offset": 1.0
+            },
+            "final_norm": {
+              "kind": "rms_norm",
+              "eps": 9.999999974752427e-7,
+              "weight_offset": 1.0
+            },
+            "placement": "pre_only"
+          },
+          "head": {
+            "vocab_size": 248320,
+            "head_reuses_embedding": true
+          },
+          "linear_attention": {
+            "key_heads": 16,
+            "key_head_dim": 128,
+            "value_heads": 16,
+            "value_head_dim": 128,
+            "conv_kernel": 4,
+            "state_dtype": "float32"
+          },
+          "residual_topology": {
+            "kind": "single_stream"
+          }
+        }
+      },
+      {
+        "id": "vision",
+        "role": "perception",
+        "source_artifact": "Qwen3.5-0",
+        "num_layers": 12,
+        "hidden_size": 768,
+        "attention": [
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          },
+          {
+            "operator": "softmax",
+            "span": "full",
+            "position": {
+              "kind": "none"
+            },
+            "declared_span": "full_attention"
+          }
+        ],
+        "perception": {
+          "modality": "image",
+          "transform": {
+            "encoder": {
+              "depth": 12,
+              "width": 768,
+              "num_heads": 12
+            }
+          }
+        }
+      }
+    ],
+    "objects": [
+      {
+        "id": "target.decoder_stack",
+        "component": "target",
+        "kind": "decoder_stack",
+        "source_bindings": [
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.language_model.layers",
+            "tensors": 318,
+            "bytes": 996229824
+          }
+        ],
+        "representations": [
+          {
+            "encoding": "BF16+F32",
+            "fidelity": "canonical"
+          }
+        ]
+      },
+      {
+        "id": "target.embedding",
+        "component": "target",
+        "kind": "embedding",
+        "source_bindings": [
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.language_model.embed_tokens",
+            "tensors": 1,
+            "bytes": 508559360
+          }
+        ],
+        "representations": [
+          {
+            "encoding": "BF16",
+            "fidelity": "canonical"
+          }
+        ]
+      },
+      {
+        "id": "target.final_norm",
+        "component": "target",
+        "kind": "final_norm",
+        "source_bindings": [
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.language_model.norm",
+            "tensors": 1,
+            "bytes": 2048
+          }
+        ],
+        "representations": [
+          {
+            "encoding": "BF16",
+            "fidelity": "canonical"
+          }
+        ]
+      },
+      {
+        "id": "vision.perception_tower",
+        "component": "vision",
+        "kind": "perception_tower",
+        "source_bindings": [
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.visual.blocks",
+            "tensors": 144,
+            "bytes": 170108928
+          },
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.visual.merger.linear_fc1",
+            "tensors": 2,
+            "bytes": 18880512
+          },
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.visual.merger.linear_fc2",
+            "tensors": 2,
+            "bytes": 6293504
+          },
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.visual.merger.norm",
+            "tensors": 2,
+            "bytes": 3072
+          },
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.visual.patch_embed.proj",
+            "tensors": 2,
+            "bytes": 2360832
+          },
+          {
+            "artifact": "Qwen3.5-0",
+            "tensor_prefix": "model.visual.pos_embed",
+            "tensors": 1,
+            "bytes": 3538944
+          }
+        ],
+        "representations": [
+          {
+            "encoding": "BF16",
+            "fidelity": "canonical"
+          }
+        ]
+      }
+    ],
+    "edges": []
+  }
+}
+plan: 62 representable, 0 mismatched, 16 unrepresented, 0 interfaces — 14 blocking
+admissible for TextGeneration: 0 of 51 finding(s) in its closure block; whole-model completeness NOT asserted (14 blocking finding(s) outside this closure)
+exit=0

@@ -217,3 +217,42 @@ Each entry records:
   - observed, identical in the unpatched control; not caused by any patch;
   - **open**, tracked as **#732**: the evidence is scoped numerical equivalence, not universal
     byte-exact coherence.
+
+### D19. Thinking defaults to off on both sides (2026-11-07)
+- **What:** with no flag, HF's `apply_chat_template` and LARQL's `run` both render this model's template with
+  thinking off, emitting an empty `<think>\n\n</think>\n\n`. The template opens a thinking block only when
+  `enable_thinking` is explicitly true.
+  - G0.3 passes because it sets thinking on explicitly on both sides: `enable_thinking=True` and
+    `LARQL_THINKING=1`.
+- **Consequence:** the source evaluated with thinking enabled. A behavioural run that relies on the default
+  would measure a different protocol and could not be compared with the source.
+- **Status:** a protocol fact, not a defect. G4-E states thinking explicitly and qualifies it per prompt.
+
+### D20. A container with no output head is "closed" and "coherent", and only execution refuses it (2026-11-07)
+- **What:** G0.7's tied-embedding falsifier set `head_reuses_embedding` to false on a clone of the base
+  container.
+  - Every scoring arm refuses: "plan carries no output head".
+  - But `vindex3 ops` reports the plan closed, `vindex3 inspect` reports the container coherent, and the
+    forward-only `exec` exits 0.
+- **Consequence:** structural closure and executable completeness are judged differently. G0.4's static
+  preconditions alone would pass a model that cannot produce a logit. G0.4 and G1.4 are unaffected: their
+  compare scripts require logits.
+- **Status:** open, tracked as **#743**.
+
+### D21. A refused `--logit-dump` leaves an empty file (2026-11-07)
+- **What:** the refusal above still created a 0-byte output file at the `--logit-dump` path.
+- **Consequence:** the same class of problem as D16, an artifact that looks like a result after a failure.
+  The WSP-001 scripts check exit status, so no recorded result is affected.
+- **Status:** open, tracked as **#744**.
+
+### D22. p10c needs the source's double rounding; some G3 faults change no byte at real scale (2026-11-07)
+- **What:** the published p10c and p25c forms were read as data, for G2 design r3.
+  - p10c: rank 1, f64 factors. `bf16(f32(w))` plus the 320 published fixups reproduces 30 of 30 tensors.
+    `bf16(w)` plus the same fixups reproduces 0 of 30: the chains differ on 672 elements.
+  - An independent review of G2 r2 then measured faults on p50c's L15. Perturbing `u` by 1 f64 ulp, reversing
+    the reduction order, FMA in the reduction, and changing the association each change 0 output bytes.
+- **Consequence:**
+  - The rounding chain must be declared per op.
+  - Stage-2's "`u` ± 1 ulp" fault cannot be rejected by recomputation on p50c. It is split into a
+    digest-detected fault and an output-changing fault, which G2 r3 puts to the user for decision.
+- **Status:** design input. Measurements are in `bench/wsp-001/g2/published_forms.json`.
