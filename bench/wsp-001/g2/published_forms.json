@@ -1,0 +1,1217 @@
+{
+ "p10c": {
+  "manifest_top_keys": [
+   "changed_entries_total",
+   "changed_tensors",
+   "note",
+   "tensors"
+  ],
+  "npz_keys_sample": [
+   "t0_a",
+   "t0_b",
+   "t0_idx",
+   "t0_val",
+   "t10_a",
+   "t10_b",
+   "t10_idx",
+   "t10_val"
+  ],
+  "n_npz_keys": 120,
+  "tensors": [
+   {
+    "name": "model.language_model.layers.10.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1838146,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.05493580922484398,
+    "submitted_file": "model.language_model.layers.10.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.9277280687591337
+    ],
+    "next_singular_value": 3.428152667929459e-08,
+    "fixups": 8,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 16,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.10.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3207668,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.051333144307136536,
+    "submitted_file": "model.language_model.layers.10.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7821171351310175
+    ],
+    "next_singular_value": 3.7218787164125245e-08,
+    "fixups": 15,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 34,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.11.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3199525,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.054964613169431686,
+    "submitted_file": "model.language_model.layers.11.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.8517762886592875
+    ],
+    "next_singular_value": 3.659262143001914e-08,
+    "fixups": 15,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 30,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.11.self_attn.o_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1854441,
+    "changed_columns": 2047,
+    "changed_rows": 1024,
+    "relative_change": 0.05992481857538223,
+    "submitted_file": "model.language_model.layers.11.self_attn.o_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     1.0101292854587012
+    ],
+    "next_singular_value": 3.01375381326668e-08,
+    "fixups": 12,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 13,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.12.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1806630,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.05624445155262947,
+    "submitted_file": "model.language_model.layers.12.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.9117072442469344
+    ],
+    "next_singular_value": 3.3945419987861745e-08,
+    "fixups": 4,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 13,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.12.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3126907,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.04759728163480759,
+    "submitted_file": "model.language_model.layers.12.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7241585751752946
+    ],
+    "next_singular_value": 3.032027070757311e-08,
+    "fixups": 10,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 27,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.13.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1821858,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.05046062171459198,
+    "submitted_file": "model.language_model.layers.13.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.8455694195429829
+    ],
+    "next_singular_value": 3.222547074635867e-08,
+    "fixups": 10,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 18,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 2,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.13.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3143337,
+    "changed_columns": 3583,
+    "changed_rows": 1024,
+    "relative_change": 0.04933406412601471,
+    "submitted_file": "model.language_model.layers.13.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7567976688256712
+    ],
+    "next_singular_value": 3.03810228336433e-08,
+    "fixups": 22,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 26,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.14.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1786208,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.05435195192694664,
+    "submitted_file": "model.language_model.layers.14.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.9197394240429396
+    ],
+    "next_singular_value": 3.1520301305766884e-08,
+    "fixups": 7,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 16,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.14.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3077921,
+    "changed_columns": 3583,
+    "changed_rows": 1024,
+    "relative_change": 0.047771573066711426,
+    "submitted_file": "model.language_model.layers.14.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7230200779103314
+    ],
+    "next_singular_value": 3.2597179426975695e-08,
+    "fixups": 13,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 16,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.15.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3036185,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.04826560243964195,
+    "submitted_file": "model.language_model.layers.15.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7932866727437545
+    ],
+    "next_singular_value": 3.23187831405446e-08,
+    "fixups": 17,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 29,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 1,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.15.self_attn.o_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1778365,
+    "changed_columns": 2048,
+    "changed_rows": 1023,
+    "relative_change": 0.04519134759902954,
+    "submitted_file": "model.language_model.layers.15.self_attn.o_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.9048957353852906
+    ],
+    "next_singular_value": 3.606971893584172e-08,
+    "fixups": 10,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 12,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.16.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1752956,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.05341992527246475,
+    "submitted_file": "model.language_model.layers.16.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.8567866000580242
+    ],
+    "next_singular_value": 3.8895478002341324e-08,
+    "fixups": 3,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 15,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.16.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3003946,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.03942633792757988,
+    "submitted_file": "model.language_model.layers.16.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.6449563755049785
+    ],
+    "next_singular_value": 2.9817892174436014e-08,
+    "fixups": 13,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 23,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.17.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1758590,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.05442897230386734,
+    "submitted_file": "model.language_model.layers.17.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.8434715708682597
+    ],
+    "next_singular_value": 3.298056303692799e-08,
+    "fixups": 7,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 15,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.17.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3013386,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.03964937850832939,
+    "submitted_file": "model.language_model.layers.17.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.649271000690037
+    ],
+    "next_singular_value": 2.7836820605996363e-08,
+    "fixups": 9,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 33,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.18.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1711544,
+    "changed_columns": 2047,
+    "changed_rows": 1024,
+    "relative_change": 0.043359823524951935,
+    "submitted_file": "model.language_model.layers.18.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.6344217444199896
+    ],
+    "next_singular_value": 3.581585742680354e-08,
+    "fixups": 4,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 21,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.18.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 2954165,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.033895980566740036,
+    "submitted_file": "model.language_model.layers.18.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.5564310225663136
+    ],
+    "next_singular_value": 3.081745008036365e-08,
+    "fixups": 8,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 29,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.19.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3043697,
+    "changed_columns": 3582,
+    "changed_rows": 1024,
+    "relative_change": 0.043583743274211884,
+    "submitted_file": "model.language_model.layers.19.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7516000514027067
+    ],
+    "next_singular_value": 3.112374451633747e-08,
+    "fixups": 14,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 20,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.19.self_attn.o_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1727860,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.04200572147965431,
+    "submitted_file": "model.language_model.layers.19.self_attn.o_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     1.0163287322014107
+    ],
+    "next_singular_value": 4.080652013065697e-08,
+    "fixups": 11,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 16,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.20.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1758062,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.04719921573996544,
+    "submitted_file": "model.language_model.layers.20.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7191985145810754
+    ],
+    "next_singular_value": 3.3226863334057284e-08,
+    "fixups": 8,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 15,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 1,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.20.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 2982508,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.03701665624976158,
+    "submitted_file": "model.language_model.layers.20.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.6474957045833085
+    ],
+    "next_singular_value": 2.8292475051575494e-08,
+    "fixups": 10,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 34,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.21.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1770315,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.044985078275203705,
+    "submitted_file": "model.language_model.layers.21.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7544415717079371
+    ],
+    "next_singular_value": 3.1430118909459847e-08,
+    "fixups": 12,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 21,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.21.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3061835,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.04144355654716492,
+    "submitted_file": "model.language_model.layers.21.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7332559345107644
+    ],
+    "next_singular_value": 2.920620373538147e-08,
+    "fixups": 9,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 32,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.22.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1795459,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.052491795271635056,
+    "submitted_file": "model.language_model.layers.22.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.9287629916403395
+    ],
+    "next_singular_value": 3.656976741319556e-08,
+    "fixups": 7,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 16,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.22.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3103784,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.04379760101437569,
+    "submitted_file": "model.language_model.layers.22.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7668888764502528
+    ],
+    "next_singular_value": 2.868892393790691e-08,
+    "fixups": 8,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 34,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.8.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1769753,
+    "changed_columns": 2048,
+    "changed_rows": 1024,
+    "relative_change": 0.054116517305374146,
+    "submitted_file": "model.language_model.layers.8.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.898750612658312
+    ],
+    "next_singular_value": 3.940962581924754e-08,
+    "fixups": 9,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 22,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 1,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.8.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3069682,
+    "changed_columns": 3583,
+    "changed_rows": 1024,
+    "relative_change": 0.046284954994916916,
+    "submitted_file": "model.language_model.layers.8.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.7123425484116729
+    ],
+    "next_singular_value": 3.417208162579994e-08,
+    "fixups": 18,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 29,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   },
+   {
+    "name": "model.language_model.layers.9.linear_attn.out_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 1844797,
+    "changed_columns": 2048,
+    "changed_rows": 1023,
+    "relative_change": 0.05436759442090988,
+    "submitted_file": "model.language_model.layers.9.linear_attn.out_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.8862558841309899
+    ],
+    "next_singular_value": 4.002252313340725e-08,
+    "fixups": 13,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     2048
+    ],
+    "single_vs_double_rounding_differ": 25,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 2,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 2097152
+   },
+   {
+    "name": "model.language_model.layers.9.mlp.down_proj.weight",
+    "shape": [
+     1024,
+     3584
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 3187452,
+    "changed_columns": 3584,
+    "changed_rows": 1024,
+    "relative_change": 0.052509866654872894,
+    "submitted_file": "model.language_model.layers.9.mlp.down_proj.weight.npy",
+    "form": "lowrank",
+    "rank": 1,
+    "singular_values_kept": [
+     0.8160795234835869
+    ],
+    "next_singular_value": 3.670037479037195e-08,
+    "fixups": 14,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "a_dtype": "float64",
+    "a_shape": [
+     1024,
+     1
+    ],
+    "b_dtype": "float64",
+    "b_shape": [
+     1,
+     3584
+    ],
+    "single_vs_double_rounding_differ": 22,
+    "noop_fixups_under_double": 0,
+    "noop_fixups_under_single": 0,
+    "double_chain_reproduces_edited_sha": true,
+    "single_chain_plus_same_fixups_reproduces": false,
+    "touched_elements": 3670016
+   }
+  ]
+ },
+ "p25c": {
+  "manifest_top_keys": [
+   "changed_entries_total",
+   "changed_tensors",
+   "note",
+   "tensors"
+  ],
+  "npz_keys_sample": [
+   "t0_idx",
+   "t0_val"
+  ],
+  "n_npz_keys": 2,
+  "tensors": [
+   {
+    "name": "model.language_model.layers.15.self_attn.o_proj.weight",
+    "shape": [
+     1024,
+     2048
+    ],
+    "dtype": "bfloat16",
+    "changed_entries": 262144,
+    "changed_columns": 256,
+    "changed_rows": 1024,
+    "relative_change": 0.3233015537261963,
+    "submitted_file": "model.language_model.layers.15.self_attn.o_proj.weight.npy",
+    "form": "sparse",
+    "fixups": 262144,
+    "idx_dtype": "int32",
+    "val_dtype": "uint16",
+    "val_unique": [
+     0
+    ],
+    "n_cols_touched": 256,
+    "n_rows_touched": 1024,
+    "base_negatives_in_touched": 131095,
+    "base_zero_in_touched": 0,
+    "sparse_reproduces_edited_sha": true
+   }
+  ]
+ },
+ "_source": {
+  "repo": "github.com/RikiyaT/lm_understand-logs",
+  "commit": "4d09ba6d6a7e891dd8063974dfe81b3d78e3494f",
+  "path": "exp8_math/runs/<run>/edit/",
+  "sha256": {
+   "p10c/edit.npz": "363d37753f76ac214c614748ad4a119b9394cf30801ad54af1e4bc27eefe468f",
+   "p10c/manifest.json": "2bb4a93a93e3dc6d9673835a50f46d773a04faa66f312ba25cd7ae765acd4b99",
+   "p25c/edit.npz": "66e4a61c6fcfc52f86b3e99f872635a6866bd262395f218e45f47fe4ab4246b0",
+   "p25c/manifest.json": "04cb002659910548f42f6f046165817d8a23312b07ae495a831a322c51156986"
+  },
+  "base": "Qwen/Qwen3.5-0.8B @ 2fc06364",
+  "read_as": "data only, numpy allow_pickle=False",
+  "measured_utc": "2026-11-07"
+ }
+}

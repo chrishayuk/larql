@@ -1,0 +1,11 @@
+{
+ "frozen_at_utc": "2026-11-07T23:08:36+00:00",
+ "statement": "Stage 2 amendment 1 and G2 design r3 frozen after independent review, before any G2 implementation. The stage-2 text is unchanged; the amendment amends G1.1, G2 and G3 by reference.",
+ "parent_commit": "4b64a537ab7cec1dc9e848bc65f6caba1988ef7c",
+ "sha256": {
+  "docs/wsp-001-stage2-amendment-1.md": "781e8da0147d7d464dcd9bf0a616a56d2a05da2b4fa7e245807bf4bb5d176bb4",
+  "docs/wsp-001-g2-design.md": "f47de21f12265631586c0a265b279dbf163c4535d7a7890cacdc0d66aa7bf0b7",
+  "docs/wsp-001-stage2.md": "74babbc904766441ca03c2aaae5bb75b62a36b85494268e313c27cb30503d446",
+  "bench/wsp-001/g2/published_forms.json": "9f500540df57a71fd315ce3d61cbc549beb845ed56df09dfcb6fe4f732305dac"
+ }
+}
