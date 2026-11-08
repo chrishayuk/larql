@@ -1,0 +1,29 @@
+{
+ "frozen_at_utc": "2026-11-07T20:14:11+00:00",
+ "statement": "G0.6 at 256 tokens, base (gate) and edited (G1.4's 256-token half). No 256-token run has been made.",
+ "sha256": {
+  "docs/wsp-001-g06.md": "693a0021c10e49e0c79bdd8bed6c154c63b044b8877121b9c23eb5d8b69ebac1",
+  "scripts/wsp001_g06_greedy.py": "2489defe6cd4692f0ae8ded37dcdf55fad9fca35af44f50be3a0bbc33e4e9620",
+  "scripts/wsp001_c1_run.py": "86ea6470ea0db568299fe3a1bd4d05774007e1a9ac438a68830a1e17b5e0db85",
+  "scripts/wsp001_c1_metrics.py": "b3bfa56a7e5e7ce2e9d078dea3b943c5fed8a36dc964d2e6a7a8829855df61ec",
+  "bench/wsp-001/c1/protocol.json": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+  "bench/wsp-001/c1/results.json": "e911f541dd185bfd595554a404db8bbe9fd6d163012426255ed2e93a8e466f78"
+ },
+ "larql_binary": {
+  "path": "/Users/christopherhay/chris-models/wsp001/g14/larql-4a1849a6",
+  "sha256": "a981a7265342701dddd2cdc02b7afc65c1ff65a14c0b24b0a65db20231b75f19",
+  "built_from_commit": "4a1849a61a4392a827045c1d5b93dc3c81e4fad5"
+ },
+ "runs": {
+  "base": {
+   "hf_model_dir": "/Users/christopherhay/chris-models/wsp001/c1/model/Qwen3.5-0.8B",
+   "container": "/Users/christopherhay/chris-models/wsp001/g04/qwen35-0.8b.vindex3",
+   "container_index_sha256": "3583bb49cb0df471f6e8bcff9d7ce31893484536ffb15c37b2f51d309a801c13"
+  },
+  "edited": {
+   "hf_model_dir": "/Users/christopherhay/chris-models/wsp001/g05/edited",
+   "container": "/Users/christopherhay/chris-models/wsp001/g14/p50c-import.vindex3",
+   "container_index_sha256": "6171c02d861b02a03f2c0b8125b8743ea869005415fd525ad0bda391318cc637"
+  }
+ }
+}
