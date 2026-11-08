@@ -1,0 +1,11 @@
+2-D BF16 text tensors: 751894528 elements; not exact in f16: 266897 (3.55e-04); flushed to 0: 15889
+     54169 inexact,     309 to zero  model.language_model.embed_tokens.weight
+     16172 inexact,   14345 to zero  model.language_model.layers.0.linear_attn.in_proj_qkv.weight
+      2342 inexact,       9 to zero  model.language_model.layers.10.mlp.down_proj.weight
+      2326 inexact,      15 to zero  model.language_model.layers.12.mlp.down_proj.weight
+      2303 inexact,      17 to zero  model.language_model.layers.11.mlp.down_proj.weight
+      2278 inexact,      14 to zero  model.language_model.layers.8.mlp.down_proj.weight
+      2266 inexact,      12 to zero  model.language_model.layers.7.mlp.down_proj.weight
+      2266 inexact,       8 to zero  model.language_model.layers.14.mlp.down_proj.weight
+L15: edited elements 65260; of those inexact in f16 after the edit 31; whole tensor inexact base 2051 edited 2037
+L19: edited elements 64928; of those inexact in f16 after the edit 32; whole tensor inexact base 1774 edited 1773
