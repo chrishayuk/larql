@@ -1,0 +1,78 @@
+{
+ "verdict": "PASS",
+ "tau": 0.0011311738234098812,
+ "prompts": {
+  "A.math0": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "A.math1": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "A.prose": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "A.code": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "B.math0": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "B.math1": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "B.prose": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  },
+  "B.code": {
+   "first_divergence": null,
+   "ref_margin_at_divergence": null,
+   "compared": 256,
+   "hf_len": 256,
+   "larql_len": 256,
+   "pass": true
+  }
+ },
+ "inputs": {
+  "hf": "/Users/christopherhay/chris-models/wsp001/g06/hf_base.json",
+  "hf_sha256": "25d3b86625415432bdf1d5c6088b78c8cf50b60023f3f61e56d65e596de1916c",
+  "larql": "/Users/christopherhay/chris-models/wsp001/g06/larql_base.json",
+  "larql_sha256": "d73d50cf7a01907266552423d15c05149996b2cfcc75bfe1fd461aeac32457e0",
+  "hf_model_dir": "/Users/christopherhay/chris-models/wsp001/c1/model/Qwen3.5-0.8B",
+  "larql_container": "/Users/christopherhay/chris-models/wsp001/g04/qwen35-0.8b.vindex3"
+ }
+}
