@@ -1,0 +1,28 @@
+{
+ "frozen_at_utc": "2026-11-08T10:21:12+00:00",
+ "statement": "PQ-1 frozen before any production run: production vs G0.6's HF fp32 references, 8 prompts x 256 tokens, base and edited; C-1 greedy_agreement and tau unchanged.",
+ "sha256": {
+  "docs/wsp-001-s3p1-prodqual.md": "3e639e04c2ee533933d7ea71612b4df65a9f651f15264cce4552a27b6bc11c4b",
+  "scripts/wsp001_prodqual.py": "9b24fb3b9681a8213b0c5a90ad0c71fbb04c5a88fdce963cf3c7ded73578cc47",
+  "scripts/wsp001_g06_greedy.py": "2489defe6cd4692f0ae8ded37dcdf55fad9fca35af44f50be3a0bbc33e4e9620",
+  "scripts/wsp001_c1_metrics.py": "b3bfa56a7e5e7ce2e9d078dea3b943c5fed8a36dc964d2e6a7a8829855df61ec",
+  "bench/wsp-001/c1/protocol.json": "ed2fbf01b073788ddb6a85971f3c7f0a73412580d2487c7925a8aea1a06109ac",
+  "bench/wsp-001/c1/results.json": "e911f541dd185bfd595554a404db8bbe9fd6d163012426255ed2e93a8e466f78",
+  "~/chris-models/wsp001/g06/hf_base.json": "25d3b86625415432bdf1d5c6088b78c8cf50b60023f3f61e56d65e596de1916c",
+  "~/chris-models/wsp001/g06/hf_edited.json": "050746cabdc90f39fec6d6f64de36703a03caced68afed704b847b0028cfb352"
+ },
+ "references": {
+  "hf_base": "~/chris-models/wsp001/g06/hf_base.json",
+  "hf_edited": "~/chris-models/wsp001/g06/hf_edited.json"
+ },
+ "larql_sha256": "a981a7265342701dddd2cdc02b7afc65c1ff65a14c0b24b0a65db20231b75f19",
+ "containers": {
+  "base": "3583bb49cb0df471f6e8bcff9d7ce31893484536ffb15c37b2f51d309a801c13",
+  "edited": "6171c02d861b02a03f2c0b8125b8743ea869005415fd525ad0bda391318cc637"
+ },
+ "refrozen_before_any_run": {
+  "at_utc": "2026-11-08T10:24:48+00:00",
+  "reason": "check_freeze joined '~/...' reference paths onto the repo root before expanding them, so the first invocation failed at the freeze check, before any production run. Path expansion fixed; no criterion, input or comparison changed.",
+  "superseded_script_sha256": "c0ddbb976ac5ad08e3d425c103fdca29933fceac34fa997846a6278906b7331a"
+ }
+}

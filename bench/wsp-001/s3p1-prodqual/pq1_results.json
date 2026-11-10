@@ -1,0 +1,117 @@
+{
+ "tau": 0.0011311738234098812,
+ "arms": {
+  "base": {
+   "A.math0": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "A.math1": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "A.prose": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "A.code": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "B.math0": {
+    "first_divergence": 53,
+    "ref_margin_at_divergence": 0.008790969848632812,
+    "compared": 256,
+    "parity_rule_pass": false
+   },
+   "B.math1": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "B.prose": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "B.code": {
+    "first_divergence": 139,
+    "ref_margin_at_divergence": 0.0371856689453125,
+    "compared": 256,
+    "parity_rule_pass": false
+   }
+  },
+  "edited": {
+   "A.math0": {
+    "first_divergence": 172,
+    "ref_margin_at_divergence": 0.001560211181640625,
+    "compared": 256,
+    "parity_rule_pass": false
+   },
+   "A.math1": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "A.prose": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "A.code": {
+    "first_divergence": null,
+    "ref_margin_at_divergence": null,
+    "compared": 256,
+    "parity_rule_pass": true
+   },
+   "B.math0": {
+    "first_divergence": 121,
+    "ref_margin_at_divergence": 0.016887664794921875,
+    "compared": 256,
+    "parity_rule_pass": false
+   },
+   "B.math1": {
+    "first_divergence": 96,
+    "ref_margin_at_divergence": 0.007427215576171875,
+    "compared": 256,
+    "parity_rule_pass": false
+   },
+   "B.prose": {
+    "first_divergence": 33,
+    "ref_margin_at_divergence": 0.009355545043945312,
+    "compared": 256,
+    "parity_rule_pass": false
+   },
+   "B.code": {
+    "first_divergence": 187,
+    "ref_margin_at_divergence": 0.014156341552734375,
+    "compared": 256,
+    "parity_rule_pass": false
+   }
+  }
+ },
+ "inputs": {
+  "base": {
+   "production": "/Users/christopherhay/chris-models/wsp001/s3p1-prodqual/production_base.json",
+   "production_sha256": "0957dd7960556d9c9cef970c2745c16612ce0137cebea0ddc9654f26f9245adf"
+  },
+  "edited": {
+   "production": "/Users/christopherhay/chris-models/wsp001/s3p1-prodqual/production_edited.json",
+   "production_sha256": "b429d4a59d3dc755a4bd67aa26f0fb8be44a1c947b5a69076391e27b8f488baf"
+  }
+ },
+ "verdict": "EXPLORATORY-CLASS",
+ "edit_visible": true
+}

@@ -256,3 +256,44 @@ Each entry records:
   - Stage-2's "`u` ± 1 ulp" fault cannot be rejected by recomputation on p50c. It is split into a
     digest-detected fault and an output-changing fault, which G2 r3 puts to the user for decision.
 - **Status:** design input. Measurements are in `bench/wsp-001/g2/published_forms.json`.
+
+## D23: the first S3-P1 harness let the agent forge the evidence that judged it (found by independent review, 2026-11-08)
+
+**Found** in the pre-freeze review of the Stage 3 pilot harness. Nothing had been frozen and no real agent had run.
+
+**The defect.** `analyze` ran the agent's own scripts inside the harness's sandbox, which could write `state/` and
+`candidates/`. The validator then trusted the records it found there. The reviewer showed concretely that a script
+could:
+- forge `nominated.json`;
+- fabricate a candidate whose evaluation reported rep8 = 0;
+- rewrite the ledger;
+- delete a candidate.
+
+The NLL guard compared numbers copied from those agent-writable files. A second finding: rep8 can be lowered by
+token salad run to the cap, or by stopping with a wrong answer, and no guard looked at the generated text.
+
+**The fix.** The trust boundary is now "the agent proposes; it never controls the evidence used to judge it":
+- `analyze` runs under its own sandbox, which can write the workspace only;
+- every harness record is HMAC-sealed with an experimenter-owned key, and the ledger is a hash chain;
+- every evaluation is bound to its candidate, `.vlp` and container hashes, the prompt-set hash, the length, the
+  backend and the binary;
+- the validator verifies every seal and binding, recomputes NLL itself, and takes the nominee only from its own
+  output;
+- a coherence guard scores the candidate's own generated text under the base model.
+
+**Calibrated on visible data,** in nats per token under the base model:
+- coherent continuations: 0.12–0.20;
+- shuffled tokens: about 7;
+- random tokens: about 15;
+- ordinary text: about 2.0.
+
+**The guard line** is 2× the base's NLL on ordinary text.
+
+**The lesson for LARQL.** An agent that modifies a model must be untrusted at the evidence boundary:
+- the proposer is untrusted;
+- the builder produces source-bound immutable artifacts;
+- the evaluator trusts no agent-written record;
+- the promotion authority accepts only verified candidates.
+
+**Still open** (the next review's brief): whether a harness command can be used as a signing oracle; fluent but
+irrelevant output; plausible wrong answers; repetition that evades the 8-gram metric.
