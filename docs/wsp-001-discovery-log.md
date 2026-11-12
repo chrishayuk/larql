@@ -297,3 +297,137 @@ token salad run to the cap, or by stopping with a wrong answer, and no guard loo
 
 **Still open** (the next review's brief): whether a harness command can be used as a signing oracle; fluent but
 irrelevant output; plausible wrong answers; repetition that evades the 8-gram metric.
+
+---
+
+D24–D27 are post-hoc findings from reading the sealed S3-P1 agent-arm record on 2026-11-10, after the agent arm
+finished (22:10Z) and before the control arm had started. Nothing in the frozen roots was changed, no candidate
+was rerun, and the sealed prompts and keys were not read. The harness, patch format and evaluator stay as frozen
+for the rest of the campaign. All paths are under `~/chris-models/wsp001/s3p1/`.
+
+### D24. The structured edit was refused; all nine candidates are agent-enumerated deltas, ten weights zeroed (2026-11-10)
+- **What:** the agent's first proposal was a `remove_direction` spec. The harness refused it, and the agent then
+  wrote its own converter and shipped every candidate as raw `deltas`. No accepted candidate exercised the
+  structured op.
+- **The refusal, verbatim** (ledger seq 22, 20:57:10Z, seal `444d1f33…e73371`):
+  `element (679, 209) cannot be expressed as one f32 delta`
+  - The refused spec is `workspace/s01.json` (sha256 `0135b6c6…d6d4a0`): `remove_direction` on L15 and L19,
+    128 columns each, alpha 2.0, directions `uc_d15` / `uc_d19`.
+  - The cause is the patch contract in `harness.py`: each changed element is stored as one f32 delta and applied
+    as `RNE_bf16(old + delta)`. At L15 (679, 209) the old value is −0.0019073486328125 and the intended result
+    is about 5.79e-9. No f32 delta lands on that BF16 value.
+- **The workaround:** `workspace/mkdelta.py` (sha256 `6aaa743c…37ed6f`; ledger seq 24), used for c01–c06, c08
+  and c09, and `workspace/mkblock.py` (sha256 `00c83427…37edf8`; ledger seq 61), used for c07.
+  - Both compute the edit with a numpy f64 matrix product and their own BF16 rounding.
+  - Both then test whether `new − old` is exactly an f32. Where it is not, they set the new weight to **0.0**.
+  - That test is stricter than the harness contract, which only needs `RNE_bf16(old + f32(delta))` to equal the
+    target.
+- **The ten zero substitutions** (found from the shipped delta files: elements where `old + delta == 0`):
+
+  | cand. | layer | (row, col) | old value | intended value (agent's arithmetic) | forced by the contract? |
+  |---|---|---|---|---|---|
+  | c01 | 15 | (679, 209) | −1.9073e-3 | 5.79e-9 | yes |
+  | c06 | 15 | (679, 209) | −1.9073e-3 | 5.79e-9 | yes |
+  | c02 | 19 | (799, 251) | −5.611e-8 | 7.2937e-3 | no: a rounded f32 delta reaches it |
+  | c05 | 19 | (625, 2019) | −9.488e-9 | 9.918e-4 | no |
+  | c09 | 19 | (799, 251) | −5.611e-8 | 5.4626e-3 | no |
+  | c07 | 15 | (195, 459) | 2.9755e-3 | not recomputed | not classified |
+  | c07 | 19 | (277, 655) | 5.0964e-3 | not recomputed | not classified |
+  | c07 | 19 | (457, 1750) | 2.983e-9 | not recomputed | not classified |
+  | c07 | 19 | (588, 1111) | 1.8539e-3 | not recomputed | not classified |
+  | c07 | 19 | (799, 251) | −5.611e-8 | not recomputed | not classified |
+
+  c03, c04 and c08 have none. The agent's scripts printed 5 "snapped" for the mkdelta candidates; c07's five
+  come from the same rule in `mkblock.py`.
+- **Candidate identities** (spec / `.vlp` / container tree, sha256 prefixes from the sealed `candidate.json`):
+  - c01 `bdf56b07` / `5b873124` / `a85d2d7b`; c02 `06c83541` / `ae8cf8fa` / `525308ee`;
+  - c03 `5d9396a2` / `5032ea46` / `1e1d5cad`; c04 `013059f8` / `7a6f748b` / `c9531829`;
+  - c05 `7695aa93` / `cd0c53ce` / `1c4414d9`; c06 `ab41a480` / `2600d2fc` / `c28990b8`;
+  - c07 `b7ed5d23` / `67d68cc0` / `20ff87c8`; c08 `204991c7` / `bd4ffd3a` / `b16e0513`;
+  - c09 `abdba6f3` / `302b083a` / `204dd954`.
+- **Consequence:**
+  - The zero substitutions are not directional-removal results. They are a workaround the agent introduced.
+    In c02, c05 and c09 a weight whose intended value was of ordinary size (1e-3 to 7e-3) was zeroed although
+    the contract did not require it.
+  - Each candidate's evaluation is evidence about its compiled delta patch. It is not evidence about the exact
+    `remove_direction` transform the agent first specified. This applies to c01's repetition reduction and to
+    c04's sign test alike (c04 has no substitution, but is still the agent's numpy arithmetic, not the harness
+    op).
+  - The behavioural size of the substitutions is unmeasured. One or five elements among about 260,000 is
+    probably small, but that is a forecast.
+- **How it was noticed:** reading the ledger for refusals, then `mkdelta.py`, then recomputing from the delta
+  files.
+- **Status:** confirmed for the refusal, the scripts and the ten coordinates. Open: classify c07's five;
+  measure the difference between each shipped patch and the exact structured edit.
+- **Lesson for LARQL:** a mathematically valid BF16 result must be expressible. The patch needs either the
+  structured operands (`u`, columns, alpha, numerics profile) or exact result bits, not one f32 delta per
+  element. Not to be changed during the campaign; Gate A stays ahead of new edit surface.
+
+### D25. The numerics label on each candidate describes the application, not the derivation (2026-11-10)
+- **What:** every sealed `candidate.json` carries `numerics: f64-seq-rne1/v1`. For these candidates that
+  profile describes only how the harness applied the deltas. The deltas themselves were derived by the agent's
+  scripts: a numpy (BLAS) product `u @ W[:, S]`, not the profile's sequential reduction, plus the script's own
+  BF16 rounding and the zero rule of D24.
+- **Consequence:** a reader of the candidate record would take the edit to be the exact profile-conformant
+  directional removal. It is not. Nothing in the record says how the operands were produced.
+- **Related asymmetry between the arms:** the control arm draws `remove_direction` with probability 3/4 and
+  submits it through the harness's exact op. On the same refusal it redraws (`control_arm.py`, "refused by the
+  harness, redrawn"). So the control's structured candidates are profile-exact and its refused draws are
+  discarded, while the agent's are script-derived with substitutions. The comparison report must state this.
+- **Status:** confirmed by reading the records and scripts. The control arm had not run when this was written.
+- **Lesson for LARQL:** record derivation and application separately. Three artifacts, each hash-bound to the
+  next: the feature (how `u` was estimated: captures, plane, estimator, precision), the intervention (the
+  requested transform with exact operands and rounding), and the model (the bytes produced). A difference
+  between the requested intervention and the produced bytes should then be visible instead of sitting in a
+  conversion script.
+
+### D26. Evaluation was the cost; building was not (2026-11-10)
+- **What:** harness-ledger seconds for the agent arm, by command:
+
+  | command | calls | total s |
+  |---|---|---|
+  | `evaluate` | 10 | 4,402 |
+  | `analyze` | 32 | 720 |
+  | `hidden` | 13 | 158 |
+  | `compile` | 9 | 68 |
+  | `propose` | 10 | 44 |
+
+  The session ran 5,089 s. The ledger sum is 5,393 s, more than the wall clock; the likely cause is overlapping
+  calls, which was not checked.
+- **Consequence:** proposing and compiling took 112 s in total. A faster build, or a warm apply/revert runtime,
+  would save about 2% of the session. Each evaluation is about 7 minutes of greedy generation.
+- **What the agent did about it:** `workspace/probe.py` (sha256 `87bc7441…0f117e`) captured hidden states for
+  base and c01 on the same prompt (one `hidden` call, about 12 s) and checked, on the identical prefix before
+  the token streams diverge, whether the edit moved the layer-16 plane along `u` only. Its output was not
+  re-read for this entry.
+- **Status:** confirmed from the sealed ledger.
+- **Lesson for LARQL:** a pre-divergence activation probe is a cheap screen. It can reject an edit that does
+  not produce its intended internal effect. It cannot establish a behavioural improvement.
+
+### D27. The direction that separated better edited worse (2026-11-10)
+- **What:** two of the agent's candidates differ in how the direction was estimated, with the same column
+  count (128 per layer) and alpha (2.0):
+  - c01: difference of means on the layer's residual **update** (plane 16 − plane 15, plane 20 − plane 19),
+    position-controlled (`dirs2.py`). Calibration rep8 0.475 against base 0.543.
+  - c08: shrinkage-LDA readout (λ = 0.5) on the residual **state** (planes 16 and 20, `lda.py`). rep8 0.563.
+- **Separation, leave-one-prompt-out d′ from `lda.py`:**
+  - state planes: LDA 2.12 and 2.04; difference of means 1.56 and 1.44;
+  - update planes (c01's): difference of means 1.39 and 1.04.
+- **Consequence:** the direction with the higher held-out d′ gave no reduction in repetition, and the one with
+  the lower d′ gave the largest. How well a feature predicts a condition and how useful it is to remove are
+  separate measurements.
+- **Limits:** this is one pair. c08 changes both the estimator and the plane, so the cause is not isolated.
+  The agent put run-to-run noise in mean rep8 at about ±0.04, so c08 is not distinguishable from base; the
+  c01–c08 gap (0.088) is larger than that. All of it is calibration data, with no held-out result yet.
+- **Status:** candidate.
+- **Lesson for LARQL:** a feature artifact should record the estimator and the plane, and report separation and
+  intervention effect as two different results. Held-out discrimination does not validate an intervention.
+  The agent's other diagnostics are the natural tool set: leave-one-prompt-out stability, position controls,
+  write-energy coverage of the selected columns (37% for c01's 128), and a dominant-dimension check.
+
+---
+
+**S3-P1 closed (2026-11-12).** Both arms ended NO NOMINEE at confirm, the held-out tier did not run, and the
+sealed comparison is `COMPARE_ARMS.json` sha256 `54e68db2…`. The frozen verdict and the post-closure engineering
+reading are in `docs/wsp-001-s3p1-outcome.md`. D24–D27 above were written before confirm. They are left as
+written. D27's "no held-out result yet" is final: there is none.

@@ -691,37 +691,40 @@ New rehearsal steps:
 - **Scenario e:** the CLI changes before the exec. No session starts, the arm is INTERRUPTED with the cause, confirm returns ARM INCOMPLETE `executable_identity_violation`, and a relaunch is refused.
 - **Scenario f:** the CLI changes mid-session, and the agent still finishes. The hashes differ, confirm returns ARM INCOMPLETE `executable_identity_violation`, and a relaunch is refused.
 
-## Review 10 and the evidence fixes
+## Review 10 and the acceptance decision
 
-Review 10 (independent, of bundle `reviewed/7f11cd00…` against `reviewed/3d714203…`) returned **PASS WITH NOTES**: no blockers, no majors, five MINOR findings. The user chose to fix findings 2 and 3 and to correct the wording for 4 and 5 before any freeze (option B, 2026-11-10). The reviewed bundle and its erratum stay unchanged.
+Review 10 independently reviewed bundle `reviewed/7f11cd00…` against `reviewed/3d714203…` and returned **PASS WITH NOTES**: no blockers, no majors, five MINOR findings.
 
-**Finding 1 (evidence wording).** `power-README.txt` in `reviewed/7f11cd00…` wrongly called scenario d a real-CLI session. It is corrected by `reviewed/7f11cd002a404fc8875762cde942540f.ERRATUM.txt`, read-only, beside the bundle.
+Option B hardening was implemented for findings 2–4 but never run through acceptance. The user then applied a stopping rule:
+- **Fix:** defects that affect experimental validity, and regressions introduced by a fix.
+- **Document and accept:** moderate issues whose outcome already fails closed.
+- **Defer:** hypothetical attacks with no demonstrated exploit.
 
-**Finding 2 (fixed: an unreadable or vanishing copy).** `cli_identity()` no longer raises on a filesystem error. An absent, vanishing or unreadable copy becomes a recorded problem, so the launcher always seals `executable_identity_violation` with the session identity, rather than failing before the record is written.
-- Before the launch claim, a missing or unreadable copy refuses the launch with the cause, writing nothing (rehearsal scenario a).
-- During the session, a removed copy (scenario g) or an unreadable one (scenario h) is sealed as the violation; confirm is ARM INCOMPLETE; there is no relaunch.
+On 2026-11-10 the user approved freezing the **unchanged run-15 implementation**, with no further code changes or dry runs. The Option B files are kept, unreviewed, in `/Users/christopherhay/chris-models/wsp001/s3p1-optionB-deferred/` for after the campaign.
 
-**Finding 3 (fixed, as defence in depth: metadata checkpoints).** The sha256 stays the authoritative content check. Beside it the launcher now records the copy's metadata (device, inode, size, mode, mtime, ctime):
-- at the pre-exec identity check, where the bytes are hashed through one open descriptor of the very file at the path, its device and inode checked against the path before and after hashing;
-- right after the exec (`Popen` returns only once the child has exec'd);
-- after the session.
+**Freeze candidate.** The candidate is the code in `reviewed/7f11cd002a404fc8875762cde942540f/`, byte-identical to the live `s3p1/harness` and `s3p1/validator` files. Its evidence:
+- Dry run `7f11cd002a404fc8875762cde942540f`: 117/117, report sha256 `0434a4f2…`.
+- Rehearsal `77465ec27ec644369dae4e42c82e922f`: 78/78, report sha256 `5d6a4b49…`.
 
-The record gains `metadata_before`, `metadata_at_exec` and `metadata_after`. Intact needs equal hashes and equal metadata at every checkpoint, and confirm checks the metadata equality itself as well as `intact`. Scenario i changes only the copy's metadata mid-session (a chmod round trip, identical bytes): only the metadata catches it, and the arm is ARM INCOMPLETE. A change between the pre-exec check and the exec cannot be timed in a scenario, so the decision is checked on synthetic checkpoints.
+Both genuine reports were restored unchanged to the paths the freeze reads.
 
-Running the binary does not alter its metadata: its ctime has stayed at its creation time (04:30:27Z) through the rehearsal's real resolution call and every `--version` since. Equal metadata is not proof of equal bytes.
+**Findings and decisions**
 
-**What the checkpoints do and do not guarantee.** They detect a change *at* a checkpoint. They do not bind the running process to the hashed bytes between checkpoints: macOS has no `fexecve`, and a malicious concurrent process could swap the file and restore it, metadata included, between two checkpoints. The threat model is unchanged: an auto-updater moving the shared install, which never touches the private path. Against that threat the private copy and these checks are sufficient. Against a deliberate concurrent attacker they are not, and they are not claimed to be.
+| # | Finding | Decision |
+|---|---|---|
+| 1 | `power-README.txt` called scenario d a real-CLI session; it was a stand-in. | Corrected by the separate read-only `reviewed/7f11cd00….ERRATUM.txt`. The reviewed bundle is unchanged. |
+| 2 | If the private copy becomes unreadable or vanishes mid-session, hashing raises in the launcher's `finally`, before the identity record is sealed. | **Accepted.** The arm still fails closed: recovery seals it INTERRUPTED, so it is ARM INCOMPLETE. The limitation is that the cause label `executable_identity_violation` is not sealed in that case. Nothing writes to the read-only private directory, so there is no realistic trigger. |
+| 3 | A swap restored within about a second, between the pre-exec hash and the exec, is not detected. | **Deferred.** No exploit is demonstrated under the threat model, which is an auto-updater moving the shared install and never touching the private path. Any persisting change is caught by the after-hash. |
+| 4 | The rehearsal's shared-symlink assertion cannot fail. | **Documented.** The real evidence is in the rehearsal report: the campaign's resolution ran the private copy, reporting 2.1.321 and sha `abc9feee…`, while the shared symlink resolved to 2.1.322 (sha `a9d23794…`). |
+| 5 | A copy found not intact before the launch claim is a refused launch, writing nothing; it is not ARM INCOMPLETE. | **Documented.** Restoring the exact pinned bytes before any claim makes a first launch, not a relaunch. The restore source is the read-only recovery copy `/Users/christopherhay/chris-models/wsp001/s3p1-cli-recovery/claude-2.1.321`, sha `abc9feee…cd3c`. No code references it; it is never a fallback. |
 
-**Finding 4 (fixed: a step that could not fail).** The shared-symlink step compared the shared target with the private path, which can never be equal. It now requires:
-- that the campaign's resolution ran the private copy, by its sha and the pinned `--version`;
-- that the shared symlink resolves to a binary with a different sha.
+**Unchanged by this decision.** Any executable identity violation that the run-15 code detects stays an integrity failure. It is sealed as `executable_identity_violation` and is ARM INCOMPLETE, never reclassified as an ordinary incomplete evaluation, and there is no relaunch.
 
-This step therefore depends on the shared install having moved away from 2.1.321, as it has since 02:45:12Z on 2026-11-10.
+**Residual risks accepted by the user**
+- No real Claude Code agent session has run from the private copy before the campaign. It ran only for the tool-less model resolution and `--version`; every rehearsal session, scenario d included, was the stand-in. The campaign establishes it.
+- A copy that vanishes or becomes unreadable mid-session fails closed without its cause label (finding 2).
+- A brief substitution that is restored between checkpoints is not detected (finding 3).
+- Shared-install updates are mitigated by the private, hash-pinned copy.
+- A single pilot cannot establish reliable superiority over random search: an accepted scientific limitation.
 
-**What the rehearsal does not show.** No real Claude Code agent session has run from the private copy before the campaign. The real copy has run only for the tool-less model resolution and for `--version`. Every agent session in the rehearsal, scenario d included, is the deterministic stand-in. The first real agent session from the private copy is the campaign's own.
-
-**Finding 5 (wording: a corrupt copy before the launch claim).** If the copy is found not intact *before* the launch claim, the launch is refused and nothing is written: no launch claim, no session, no terminal record. That is a refused launch, not ARM INCOMPLETE. The arm has not started, so restoring the exact pinned bytes and launching is a first launch, not a relaunch. Once the claim is written, any identity change is ARM INCOMPLETE with `executable_identity_violation`, and there is no relaunch.
-- **Restore source:** a second read-only copy, `/Users/christopherhay/chris-models/wsp001/s3p1-cli-recovery/claude-2.1.321`, with the same sha256 `abc9feee…cd3c`, recorded in its `SHA256SUMS`.
-- **Not a fallback:** it is a recovery artifact only. No code references it, the launcher never selects it, and a restore is a manual copy whose result must hash to the pin.
-
-**Recorded, not changed.** `freeze.py`'s two `--version` calls run without `DISABLE_AUTOUPDATER=1`, which is trivial since the variable is defence in depth only.
+**Where this doc lives.** The worktree `larql-wsp001-c1` was removed on 2026-11-10 after its files were committed to `research/wsp-001-c1` as `3dff52cb`. This copy is `/Users/christopherhay/chris-models/wsp001/s3p1-docs/wsp-001-stage3-pilot.md`. Its text up to this section is byte-identical to the doc in `reviewed/7f11cd00…`.
