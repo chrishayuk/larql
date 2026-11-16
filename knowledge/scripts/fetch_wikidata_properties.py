@@ -77,10 +77,54 @@ def fetch_properties(max_id: int = 2000, batch_size: int = 50) -> dict:
     return all_props
 
 
+def fetch_properties_from_lbdb(source: str | None = None, max_id: int = 2000) -> dict:
+    """Fetch property labels from a local wikidata.lbdb (no network).
+
+    Applies the same P1..P{max_id} range and :func:`should_skip` filter as
+    :func:`fetch_properties`, read from ``edge_meta`` via the ladybug bindings.
+    """
+    import sys as _sys
+
+    scripts_dir = str(Path(__file__).parent)
+    if scripts_dir not in _sys.path:
+        _sys.path.insert(0, scripts_dir)
+    import wikidata_lbdb
+
+    db_path = wikidata_lbdb.find_source_db(source)
+    print(f"Using local Ladybug source: {db_path}")
+    conn = wikidata_lbdb.connect_readonly(db_path)
+    try:
+        all_props = {
+            f"P{pid}": name
+            for pid, name in wikidata_lbdb.list_properties(conn)
+            if 1 <= pid <= max_id and name and not should_skip(name)
+        }
+    finally:
+        conn.close()
+    return all_props
+
+
 def main() -> None:
     """Fetch Wikidata property labels and save as category list."""
-    print("Fetching Wikidata property labels...")
-    props = fetch_properties(max_id=2000)
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Fetch Wikidata property labels (API, or fast local Ladybug path)."
+    )
+    parser.add_argument(
+        "--from-lbdb",
+        default=None,
+        help="Read property labels from a local wikidata.lbdb via ladybug "
+        "instead of the network API.",
+    )
+    args = parser.parse_args()
+
+    if args.from_lbdb is not None:
+        print("Fetching Wikidata property labels from local Ladybug db...")
+        props = fetch_properties_from_lbdb(args.from_lbdb, max_id=2000)
+    else:
+        print("Fetching Wikidata property labels...")
+        props = fetch_properties(max_id=2000)
     print(f"Got {len(props)} semantic properties")
 
     # Extract unique labels, lowercased and deduplicated
