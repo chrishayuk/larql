@@ -150,6 +150,7 @@ mod hc_public_fixture;
 mod head_observation;
 mod head_observation_gates;
 mod instance_identity;
+mod intervene_values;
 mod kernels;
 mod kimi_per_expert_prepared;
 mod kquant_projection;

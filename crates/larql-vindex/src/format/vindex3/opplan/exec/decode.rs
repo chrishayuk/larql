@@ -180,6 +180,9 @@ pub(super) struct StepRun {
     /// Every head intervention that fired on this step, in execution
     /// order (V3-INTERVENE-2). Empty on the production step.
     pub(super) head_firings: Vec<HeadFiring>,
+    /// Every value-row intervention that fired on this step
+    /// (V3-INTERVENE-3). Empty on the production step.
+    pub(super) value_firings: Vec<super::intervene_values::ValueRowFiring>,
     /// The `[hidden]` vector the exit reduced to, before the final norm.
     #[cfg(test)]
     pub(super) exit: Option<Vec<f32>>,

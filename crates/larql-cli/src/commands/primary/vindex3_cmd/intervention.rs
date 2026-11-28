@@ -15,6 +15,9 @@
 //! computed here; the HEAD-1 CARRIED arm is `add` of `h14^B − h14^A`).
 //! Carrier kinds are `zero`/`add`/`replace`; head kinds are
 //! `zero`/`scale`/`replace` (`scale` takes a `factor`, not a `vector`).
+//! A third address form, `kv_head`, is a V3-INTERVENE-3 value-row entry
+//! ([`super::intervention_values`]): kinds `zero`/`replace` on the V row
+//! a SOURCE position leaves in the cache.
 //! An optional `sha256` on a vector entry is CHECKED against the bytes;
 //! absent, it is computed and still travels on the receipt.
 //!
@@ -33,6 +36,7 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{
 use larql_vindex::format::vindex3::opplan::exec::intervene_heads::{
     HeadAddress, HeadCapture, HeadIntervention, HeadInterventionKind, HeadInterventionPlan,
 };
+use larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowCapture;
 use larql_vindex::format::vindex3::opplan::exec::observe::{
     AttentionHeadRecord, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
@@ -56,6 +60,10 @@ pub struct Declared {
     pub site: Option<String>,
     #[serde(default)]
     pub head: Option<usize>,
+    /// V3-INTERVENE-3: a value-row entry's KV head; `positions` are then
+    /// SOURCE positions.
+    #[serde(default)]
+    pub kv_head: Option<usize>,
     pub positions: Vec<usize>,
     pub kind: String,
     /// `scale`'s factor. Present only on a `head` entry of kind `scale`.
@@ -90,6 +98,9 @@ pub enum VectorSource {
         minuend: HeadCapturedRef,
         subtrahend: HeadCapturedRef,
     },
+    /// V3-INTERVENE-3: a V row slice another run captured, by file and
+    /// `(layer, kv_head, position)`.
+    CapturedValue(super::intervention_values::ValueCapturedRef),
 }
 
 /// A reference into a carrier capture file.
@@ -226,21 +237,28 @@ pub fn load_plan(path: &Path) -> Result<(InterventionPlan, HeadInterventionPlan)
     let mut plan = InterventionPlan::none();
     let mut heads = HeadInterventionPlan::none();
     for entry in &declaration.interventions {
-        match (&entry.site, entry.head) {
-            (Some(_), Some(_)) => {
+        match (&entry.site, entry.head, entry.kv_head) {
+            (Some(_), None, None) => plan = plan.with(resolve(entry, base)?)?,
+            (None, Some(_), None) => heads = heads.with(resolve_head(entry, base)?)?,
+            (None, None, Some(_)) => {
+                heads =
+                    heads.with_value_row(super::intervention_values::resolve_value(entry, base)?)?
+            }
+            (None, None, None) => {
                 return Err(format!(
-                    "layer {} declares both `site` and `head`; an entry is one or the other",
+                    "layer {} declares none of `site`, `head` or `kv_head`",
                     entry.layer
                 )
                 .into())
             }
-            (None, None) => {
-                return Err(
-                    format!("layer {} declares neither `site` nor `head`", entry.layer).into(),
+            _ => {
+                return Err(format!(
+                    "layer {} declares more than one of `site`, `head` and `kv_head`; an entry \
+                     is exactly one",
+                    entry.layer
                 )
+                .into())
             }
-            (Some(_), None) => plan = plan.with(resolve(entry, base)?)?,
-            (None, Some(_)) => heads = heads.with(resolve_head(entry, base)?)?,
         }
     }
     Ok((plan, heads))
@@ -290,10 +308,14 @@ fn resolve(entry: &Declared, base: &Path) -> Result<Intervention, BoxErr> {
             let sha256 = vector_sha256(&values);
             (values, VectorProvenance::Literal { sha256 })
         }
-        Some(VectorSource::CapturedHead(_) | VectorSource::DifferenceHead { .. }) => {
+        Some(
+            VectorSource::CapturedHead(_)
+            | VectorSource::DifferenceHead { .. }
+            | VectorSource::CapturedValue(_),
+        ) => {
             return Err(format!(
-                "layer {} site entry's vector references a head capture; site entries need a \
-                 carrier capture (`site`, not `head`, on the reference)",
+                "layer {} site entry's vector references a head or value capture; site entries \
+                 need a carrier capture (`site`, not `head` or `kv_head`, on the reference)",
                 entry.layer
             )
             .into())
@@ -368,10 +390,14 @@ fn resolve_head(entry: &Declared, base: &Path) -> Result<HeadIntervention, BoxEr
             let sha256 = vector_sha256(&values);
             (values, VectorProvenance::Literal { sha256 })
         }
-        Some(VectorSource::Captured(_) | VectorSource::Difference { .. }) => {
+        Some(
+            VectorSource::Captured(_)
+            | VectorSource::Difference { .. }
+            | VectorSource::CapturedValue(_),
+        ) => {
             return Err(format!(
-                "layer {} head entry's vector references a carrier capture; head entries need a \
-                 head capture (`head`, not `site`, on the reference)",
+                "layer {} head entry's vector references a carrier or value capture; head \
+                 entries need a head capture (`head`, not `site` or `kv_head`, on the reference)",
                 entry.layer
             )
             .into())
@@ -582,6 +608,9 @@ pub struct Tee<'a, 'r> {
     pub recorder: &'a mut RunRecorder<'r>,
     pub capture: Option<&'a mut CarrierCapture>,
     pub head_capture: Option<&'a mut HeadCapture>,
+    /// V3-INTERVENE-3, V6: the value-row capture, fed from the same
+    /// head records (which fire before any value-row change applies).
+    pub value_capture: Option<&'a mut ValueRowCapture>,
 }
 
 impl StepObserver for Tee<'_, '_> {
@@ -605,11 +634,16 @@ impl StepObserver for Tee<'_, '_> {
     // head capture sees the UNINTERVENED value: the tap always fires
     // before a V3-INTERVENE-2 head intervention applies (J3).
     fn wants_attention_heads(&self) -> bool {
-        self.recorder.wants_attention_heads() || self.head_capture.is_some()
+        self.recorder.wants_attention_heads()
+            || self.head_capture.is_some()
+            || self.value_capture.is_some()
     }
 
     fn attention_head(&mut self, layer: usize, record: AttentionHeadRecord<'_>) {
         if let Some(capture) = self.head_capture.as_mut() {
+            capture.observe(layer, &record);
+        }
+        if let Some(capture) = self.value_capture.as_mut() {
             capture.observe(layer, &record);
         }
         self.recorder.attention_head(layer, record);

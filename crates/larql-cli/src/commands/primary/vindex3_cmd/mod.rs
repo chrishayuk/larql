@@ -37,6 +37,7 @@ mod exec;
 mod generate;
 mod input_moments;
 mod intervention;
+mod intervention_values;
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 pub(crate) mod lowered;
 pub(crate) mod measure;

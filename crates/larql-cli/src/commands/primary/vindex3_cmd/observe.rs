@@ -27,10 +27,12 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{CarrierCapture, Int
 use larql_vindex::format::vindex3::opplan::exec::intervene_heads::{
     HeadCapture, HeadInterventionPlan,
 };
+use larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowCapture;
 use larql_vindex::format::vindex3::opplan::exec::observe_stats::{FixedBasis, StatsObserver};
 use larql_vindex::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 
 use super::intervention;
+use super::intervention_values;
 use super::prepare::{prepare, resolve_representation_source, with_plan_backend, BackendVisitor};
 use super::ExecBackend;
 
@@ -170,6 +172,18 @@ pub struct ObserveArgs {
     #[arg(long, requires = "capture_heads")]
     pub capture_heads_out: Option<PathBuf>,
 
+    /// V3-INTERVENE-3: addresses `layer:kv_head:position[,…]` whose
+    /// uninintervened V row slice — what that SOURCE position leaves in the
+    /// cache for that KV head — is captured and written to
+    /// `--capture-values-out`, so a declaration can transplant it.
+    #[arg(long, requires = "capture_values_out")]
+    pub capture_values: Option<String>,
+
+    /// Where the captured value rows go: the run id and, per address, the
+    /// row and its hash.
+    #[arg(long, requires = "capture_values")]
+    pub capture_values_out: Option<PathBuf>,
+
     /// Write the final position's full log-probability vector (every
     /// vocabulary id, f64 log-softmax over the f32 logits — the numbers
     /// the summary's top-k prints) as JSON, for a parity comparison
@@ -229,6 +243,8 @@ pub(super) struct Outcome {
     pub(super) applied: usize,
     /// How many declared head interventions fired (V3-INTERVENE-2).
     pub(super) head_applied: usize,
+    /// How many declared value-row interventions fired (V3-INTERVENE-3).
+    pub(super) value_applied: usize,
 }
 
 struct Observe<'a> {
@@ -310,25 +326,38 @@ impl BackendVisitor for Observe<'_> {
         };
         let mut head_capture =
             (!head_addresses.is_empty()).then(|| HeadCapture::at(head_addresses.iter().copied()));
+        // V3-INTERVENE-3, V6: the same `layer:a:position` grammar, read as
+        // `layer:kv_head:position`.
+        let value_addresses = match &self.args.capture_values {
+            Some(list) => intervention::parse_head_addresses(list)?,
+            None => Vec::new(),
+        };
+        let mut value_capture = (!value_addresses.is_empty())
+            .then(|| ValueRowCapture::at(value_addresses.iter().copied()));
 
         let clock = Instant::now();
         let mut kv = crate::commands::primary::continuation::select_for(plan, None)?.build();
         let mut session = DecodeSession::over_prepared(plan, &ops, backend, &mut *kv)?;
         let mut applied = 0usize;
         let mut head_applied = 0usize;
+        let mut value_applied = 0usize;
         let mut last = None;
         for &token in self.tokens {
-            let (logits, fired, head_fired) = step(
+            let (logits, fired, head_fired, value_fired) = step(
                 &mut session,
                 token,
                 &mut recorder,
-                capture.as_mut(),
-                head_capture.as_mut(),
+                Captures {
+                    carrier: capture.as_mut(),
+                    head: head_capture.as_mut(),
+                    value: value_capture.as_mut(),
+                },
                 &interventions,
                 &head_interventions,
             )?;
             applied += fired;
             head_applied += head_fired;
+            value_applied += value_fired;
             last = logits;
         }
         let mut generated = Vec::with_capacity(self.args.generate);
@@ -338,17 +367,21 @@ impl BackendVisitor for Observe<'_> {
                 .ok_or("the component carries no output head, so nothing can be generated")?;
             let next = argmax(logits);
             generated.push(next);
-            let (logits, fired, head_fired) = step(
+            let (logits, fired, head_fired, value_fired) = step(
                 &mut session,
                 next,
                 &mut recorder,
-                capture.as_mut(),
-                head_capture.as_mut(),
+                Captures {
+                    carrier: capture.as_mut(),
+                    head: head_capture.as_mut(),
+                    value: value_capture.as_mut(),
+                },
                 &interventions,
                 &head_interventions,
             )?;
             applied += fired;
             head_applied += head_fired;
+            value_applied += value_fired;
             last = logits;
         }
         let stepping = clock.elapsed();
@@ -362,6 +395,14 @@ impl BackendVisitor for Observe<'_> {
         if let (Some(out), Some(head_capture)) = (&self.args.capture_heads_out, &head_capture) {
             intervention::write_head_capture(out, self.run_id, head_capture, &head_addresses)?;
         }
+        if let (Some(out), Some(value_capture)) = (&self.args.capture_values_out, &value_capture) {
+            intervention_values::write_value_capture(
+                out,
+                self.run_id,
+                value_capture,
+                &value_addresses,
+            )?;
+        }
         let record_bytes = std::fs::metadata(&self.args.record)?.len();
         Ok(Outcome {
             record,
@@ -371,30 +412,42 @@ impl BackendVisitor for Observe<'_> {
             stepping,
             applied,
             head_applied,
+            value_applied,
         })
     }
 }
 
+/// The captures a step feeds, each armed or not.
+struct Captures<'c> {
+    carrier: Option<&'c mut CarrierCapture>,
+    head: Option<&'c mut HeadCapture>,
+    value: Option<&'c mut ValueRowCapture>,
+}
+
 /// One step through the recorder and, when armed, the captures, with the
 /// declared interventions; returns the logits and how many fired
-/// (carrier interventions, then head interventions).
-#[allow(clippy::too_many_arguments)]
+/// (carrier interventions, head interventions, value-row interventions).
 fn step<B: PlanBackend>(
     session: &mut DecodeSession<'_, B>,
     token: u32,
     recorder: &mut RunRecorder<'_>,
-    capture: Option<&mut CarrierCapture>,
-    head_capture: Option<&mut HeadCapture>,
+    captures: Captures<'_>,
     interventions: &InterventionPlan,
     head_interventions: &HeadInterventionPlan,
-) -> Result<(Option<Vec<f32>>, usize, usize), BoxErr> {
+) -> Result<(Option<Vec<f32>>, usize, usize, usize), BoxErr> {
     let mut tee = intervention::Tee {
         recorder,
-        capture,
-        head_capture,
+        capture: captures.carrier,
+        head_capture: captures.head,
+        value_capture: captures.value,
     };
     let out = session.step_intervened(token, &mut tee, interventions, head_interventions)?;
-    Ok((out.logits, out.firings.len(), out.head_firings.len()))
+    Ok((
+        out.logits,
+        out.firings.len(),
+        out.head_firings.len(),
+        out.value_firings.len(),
+    ))
 }
 
 fn basis_for(args: &ObserveArgs, hidden: usize) -> Result<FixedBasis, BoxErr> {
@@ -614,12 +667,24 @@ pub(super) fn summary_lines(
         if !gaps.is_empty() {
             lines.push(format!("  shortcut gap: {}", gaps.join(", ")));
         }
+        if record.receipt.value_interventions_declared > 0 {
+            lines.push(format!(
+                "  value-row interventions: {} declared, {} fired",
+                record.receipt.value_interventions_declared, outcome.value_applied
+            ));
+        }
+        if let Some(refusal) = &record.receipt.value_intervention_refusal {
+            lines.push(format!("  value-row intervention REFUSED: {refusal}"));
+        }
     }
     if let (Some(list), Some(out)) = (&args.capture, &args.capture_out) {
         lines.push(format!("  captured {list} -> {}", out.display()));
     }
     if let (Some(list), Some(out)) = (&args.capture_heads, &args.capture_heads_out) {
         lines.push(format!("  captured heads {list} -> {}", out.display()));
+    }
+    if let (Some(list), Some(out)) = (&args.capture_values, &args.capture_values_out) {
+        lines.push(format!("  captured value rows {list} -> {}", out.display()));
     }
     lines.extend(lens_lines(record, positions.saturating_sub(1), tokenizer));
     lines.push(format!("  final position, top {}:", args.top_k));

@@ -138,6 +138,18 @@ impl From<InterventionKind> for Kind {
     }
 }
 
+impl From<larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowKind> for Kind {
+    fn from(
+        kind: larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowKind,
+    ) -> Self {
+        use larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowKind;
+        match kind {
+            ValueRowKind::Zero => Self::Zero,
+            ValueRowKind::Replace => Self::Replace,
+        }
+    }
+}
+
 /// The runner's spelling of a head intervention kind (V3-INTERVENE-2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -266,6 +278,15 @@ pub enum EventKind {
         layer: usize,
         head: usize,
         gap: f64,
+    },
+    /// V3-INTERVENE-3: a value-row intervention changed the V row this
+    /// position (the envelope's) leaves in the cache for `kv_head` at
+    /// `layer`, after the position's own read. `intervention` is `zero` or
+    /// `replace`.
+    ValueRowIntervened {
+        layer: usize,
+        kv_head: usize,
+        intervention: Kind,
     },
     /// An executor event this schema has no spelling for yet. Recorded
     /// with the executor's debug form so nothing is lost.
@@ -409,6 +430,15 @@ pub struct Receipt {
     /// V3-INTERVENE-2: a declared head address the run never reached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head_intervention_refusal: Option<String>,
+    /// V3-INTERVENE-3: how many value-row interventions the run declared.
+    #[serde(default)]
+    pub value_interventions_declared: u64,
+    /// V3-INTERVENE-3: how many value-row firings the run recorded.
+    #[serde(default)]
+    pub value_interventions_applied: u64,
+    /// V3-INTERVENE-3: a declared source address the run never reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value_intervention_refusal: Option<String>,
 }
 
 /// A finished record: header, events, receipt.
@@ -453,4 +483,6 @@ pub struct RunRecorder<'a> {
     /// (J5): `(layer, head, position)`, cleared as `carrier_write`
     /// consumes them.
     pending_head_zero: Vec<(usize, usize, usize)>,
+    /// V3-INTERVENE-3: value-row firings recorded so far.
+    value_applied: u64,
 }

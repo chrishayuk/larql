@@ -47,6 +47,7 @@ impl<'a> RunRecorder<'a> {
             head_interventions: None,
             head_applied: 0,
             pending_head_zero: Vec::new(),
+            value_applied: 0,
         }
     }
 
@@ -137,6 +138,35 @@ impl<'a> RunRecorder<'a> {
         self.events.push(recorded);
     }
 
+    /// V3-INTERVENE-3: the value-row family's receipt terms, from the same
+    /// head declaration: how many were declared and, on a complete run,
+    /// which declared source addresses were never reached.
+    fn value_receipt(&self) -> (u64, Option<String>) {
+        let Some(plan) = self.head_interventions.as_ref().map(|p| p.value_rows()) else {
+            return (0, None);
+        };
+        let declared = u64::try_from(plan.declared()).expect("count fits");
+        if !self.complete {
+            return (declared, None);
+        }
+        let unreached = plan.unreached(self.positions_executed);
+        let refusal = (!unreached.is_empty()).then(|| {
+            let named: Vec<String> = unreached
+                .iter()
+                .map(|(layer, kv_head, position)| {
+                    format!("layer {layer} kv head {kv_head} position {position}")
+                })
+                .collect();
+            format!(
+                "declared value-row intervention never fired: the run executed {} position(s) \
+                 and did not reach {}",
+                self.positions_executed,
+                named.join(", ")
+            )
+        });
+        (declared, refusal)
+    }
+
     /// Seal the record: the receipt hashes the event lines exactly as
     /// [`RunRecord::write_jsonl`] writes them.
     pub fn finish(self) -> RunRecord {
@@ -214,6 +244,7 @@ impl<'a> RunRecorder<'a> {
             }
             _ => None,
         };
+        let (value_interventions_declared, value_intervention_refusal) = self.value_receipt();
         RunRecord {
             identity: self.identity,
             provenance: serde_json::to_value(&self.provenance).expect("provenance serialises"),
@@ -236,6 +267,9 @@ impl<'a> RunRecorder<'a> {
                 head_interventions_declared,
                 head_interventions_applied: self.head_applied,
                 head_intervention_refusal,
+                value_interventions_declared,
+                value_interventions_applied: self.value_applied,
+                value_intervention_refusal,
             },
             events: self.events,
         }
@@ -288,6 +322,18 @@ impl StepObserver for RunRecorder<'_> {
                 site: site.into(),
                 carrier: carrier.into(),
             },
+            StepEvent::ValueRowIntervened {
+                layer,
+                kv_head,
+                kind,
+            } => {
+                self.value_applied += 1;
+                EventKind::ValueRowIntervened {
+                    layer,
+                    kv_head,
+                    intervention: kind.into(),
+                }
+            }
             other => EventKind::Unknown {
                 debug: format!("{other:?}"),
             },
