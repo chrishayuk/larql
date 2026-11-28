@@ -258,7 +258,7 @@ impl<'a, B: PlanBackend, T: ShardTransport> DistributedSession<'a, B, T> {
         })
     }
     pub fn extend_inputs(&mut self, inputs: &[InputPosition]) -> Result<Vec<f32>, InferenceError> {
-        validate_inputs(self.plan, self.ops, self.backend, inputs)?;
+        validate_inputs(self.plan, self.ops, self.backend, self.inputs.len(), inputs)?;
         let mut rows = self
             .inputs
             .iter()

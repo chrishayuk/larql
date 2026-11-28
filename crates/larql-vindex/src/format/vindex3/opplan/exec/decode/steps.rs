@@ -180,6 +180,16 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 "external embeddings require a whole-stack image".into(),
             ));
         }
+        // A plan with a learned position table adds `table[position]` to
+        // every token's row. Whether an external row already carries it is
+        // not declared, so neither adding nor skipping it can be assumed.
+        if ops.input_position_rows().is_some() {
+            return Err(VindexError::Parse(
+                "external embeddings are refused on a plan with a learned input position table: \
+                 the row does not declare whether its position encoding is already added"
+                    .into(),
+            ));
+        }
         let run = self.run(
             Entry::Hidden(row.to_vec()),
             &mut NoopObserver,

@@ -347,6 +347,14 @@ impl PreparedOperands {
         Ok(row)
     }
 
+    /// How many rows the learned input position table holds, when the plan
+    /// declares one (GPT-2, GPT-Neo): the first position with no encoding.
+    /// `None` on a plan without a position table.
+    pub fn input_position_rows(&self) -> Option<usize> {
+        let table = self.position_table.as_ref()?;
+        Some(table.len().checked_div(self.hidden()).unwrap_or(0))
+    }
+
     /// Add the learned input position row for `position`, when the plan
     /// declares a position table — after the embedding's scale and norm,
     /// as `h0 = embed(token) + table[position]`. A position past the

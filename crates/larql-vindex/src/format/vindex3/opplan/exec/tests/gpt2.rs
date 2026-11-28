@@ -297,6 +297,23 @@ fn decode_steps_read_each_tokens_own_position_row_and_refuse_past_the_table() {
 }
 
 #[test]
+fn an_external_embedding_is_refused_on_a_learned_position_table() {
+    let (_model, _c, container) = encoded(Gpt2Form::default());
+    let plan = plan_of(container.path());
+    let inspection = inspect_container(container.path(), false).unwrap();
+    let store = OperandStore::open(container.path(), &inspection).unwrap();
+    let backend = ProductionBackend::new();
+    let fresh = Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default());
+    let mut session = DecodeSession::new(&plan, &store, &backend, fresh).unwrap();
+    let err = session
+        .step_embedding(&[0.0; GPT2_HIDDEN])
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(err.contains("learned input position table"), "{err}");
+}
+
+#[test]
 fn the_mask_buffers_are_recorded_as_excluded_never_dropped_silently() {
     let checkpoint = tempfile::tempdir().unwrap();
     miniature_gpt2_with(checkpoint.path(), Gpt2Form::default());
