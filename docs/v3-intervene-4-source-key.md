@@ -88,7 +88,7 @@ Q intervention. Cross-position key transplant with explicit re-rotation.
 
 ## Acceptance results (recorded 2026-11-28, before commit)
 
-Built on `ec01ca93a` plus this change. GPT-2 container and HF stack as in V3-INTERVENE-3's
+Built on V3-INTERVENE-3 (`e3ccf15bc`; recorded before a message-only history rewrite as `ec01ca93a`) plus this change. GPT-2 container and HF stack as in V3-INTERVENE-3's
 record.
 
 | Property | Result |
