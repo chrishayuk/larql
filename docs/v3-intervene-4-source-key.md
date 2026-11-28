@@ -104,4 +104,4 @@ Forecasts: KF1 held. KF2 held (1e-4 to 5e-4). KF3 held (no kernel change).
 and larql-cli 1,535 passed, 0 failed. Clippy is clean with and without default features.
 
 V3-INTERVENE-3's acceptance record (`v3-intervene-3-source-value.md`) was made at
-`ec01ca93a` under the value-row names; its properties are unchanged by the rename.
+`e3ccf15bc` (then `ec01ca93a`) under the value-row names; its properties are unchanged by the rename.
