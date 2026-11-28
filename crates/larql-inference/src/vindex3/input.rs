@@ -18,10 +18,13 @@ pub enum InputPosition {
 }
 
 /// Validate the entire prompt before any continuation state advances.
+/// `start` is the absolute position of `inputs[0]`: the positions the
+/// session has already consumed.
 pub fn validate_inputs<B: PlanBackend>(
     plan: &ComponentOpPlan,
     ops: &PreparedOperands,
     backend: &B,
+    start: usize,
     inputs: &[InputPosition],
 ) -> Result<(), InferenceError> {
     if inputs.is_empty() {
@@ -29,10 +32,33 @@ pub fn validate_inputs<B: PlanBackend>(
             "input must contain at least one position".into(),
         ));
     }
+    if let Some(rows) = ops.input_position_rows() {
+        let end = start.saturating_add(inputs.len());
+        if end > rows {
+            return Err(InferenceError::Parse(format!(
+                "input would reach position {} but the learned position table has {rows} rows — \
+                 the model has no encoding past position {}",
+                end - 1,
+                rows.saturating_sub(1)
+            )));
+        }
+        if inputs
+            .iter()
+            .any(|i| matches!(i, InputPosition::Embedding(_)))
+        {
+            return Err(InferenceError::Parse(
+                "external embeddings are refused on a plan with a learned input position table: \
+                 the row does not declare whether its position encoding is already added"
+                    .into(),
+            ));
+        }
+    }
     for input in inputs {
         match input {
+            // Validates the token id only: the absolute position is the
+            // stepping session's, and is checked when the row is built.
             InputPosition::Token(id) => {
-                ops.embed_token(plan, backend, *id)?;
+                ops.embed_token(plan, backend, *id, 0)?;
             }
             InputPosition::Embedding(row) => {
                 if row.len() != ops.hidden() || row.iter().any(|x| !x.is_finite()) {
@@ -89,7 +115,13 @@ impl<'a, B: PlanBackend> ReplaySession<'a, B> {
         }
     }
     pub fn extend_inputs(&mut self, inputs: &[InputPosition]) -> Result<Vec<f32>, InferenceError> {
-        validate_inputs(self.plan, self.ops, self.backend, inputs)?;
+        validate_inputs(
+            self.plan,
+            self.ops,
+            self.backend,
+            self.history.len(),
+            inputs,
+        )?;
         let mut state = self.continuation.build();
         let mut session =
             DecodeSession::over_prepared(self.plan, self.ops, self.backend, &mut *state)?;
@@ -142,7 +174,8 @@ impl<'a, B: PlanBackend> CachedInputSession<'a, B> {
         })
     }
     pub fn extend_inputs(&mut self, inputs: &[InputPosition]) -> Result<Vec<f32>, InferenceError> {
-        validate_inputs(self.plan, self.ops, self.backend, inputs)?;
+        let start = self.inner.position();
+        validate_inputs(self.plan, self.ops, self.backend, start, inputs)?;
         let mut logits = None;
         for input in inputs {
             logits = Some(step_input(&mut self.inner, input)?);

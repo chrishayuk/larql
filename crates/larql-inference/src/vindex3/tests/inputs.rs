@@ -26,7 +26,7 @@ fn external_rows_and_replay_match_tokens_beyond_the_sliding_window() {
     let mut replay = ReplaySession::new(plan, ops, backend, row(plan));
     for (position, id) in G_TOKENS.iter().cycle().take(14).enumerate() {
         let input = if position % 2 == 0 {
-            InputPosition::Embedding(ops.embed_token(plan, backend, *id).unwrap())
+            InputPosition::Embedding(ops.embed_token(plan, backend, *id, position).unwrap())
         } else {
             InputPosition::Token(*id)
         };
@@ -170,7 +170,7 @@ fn distributed_prefix_matches_local_and_refuses_incomplete_or_changed_bindings()
     .unwrap();
     for (position, id) in G_TOKENS.iter().cycle().take(12).enumerate() {
         let input = if position == 2 {
-            InputPosition::Embedding(full.embed_token(plan, backend, *id).unwrap())
+            InputPosition::Embedding(full.embed_token(plan, backend, *id, position).unwrap())
         } else {
             InputPosition::Token(*id)
         };
@@ -261,4 +261,52 @@ fn a_binding_lowering_comes_from_exactly_one_pinned_provider() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("names one lowering"), "{err}");
+}
+
+/// A learned input position table (GPT-2) bounds the prompt before any
+/// state advances, and refuses external rows, whose position encoding is
+/// undeclared.
+#[test]
+fn a_learned_position_table_bounds_the_prompt_and_refuses_external_rows() {
+    use larql_vindex::format::vindex3::fixtures_gpt2::{
+        miniature_gpt2_with, Gpt2Form, GPT2_POSITIONS,
+    };
+    let dir = container_with(|d| {
+        miniature_gpt2_with(d, Gpt2Form::default());
+    });
+    let runtime = Vindex3Runtime::open(dir.path(), COMPONENT, ProductionBackend::new())
+        .unwrap()
+        .prepare()
+        .unwrap();
+    let (plan, ops, backend) = (runtime.plan(), runtime.operands(), runtime.backend());
+    assert_eq!(ops.input_position_rows(), Some(GPT2_POSITIONS));
+    let mut kv = RowKvState::default();
+    let mut cached = CachedInputSession::new(plan, ops, backend, &mut kv).unwrap();
+
+    let too_long: Vec<_> = (0..=GPT2_POSITIONS)
+        .map(|_| InputPosition::Token(1))
+        .collect();
+    let err = cached.extend_inputs(&too_long).unwrap_err().to_string();
+    assert!(err.contains("learned position table"), "{err}");
+    assert_eq!(cached.position(), 0, "refused before any state advanced");
+
+    let row = InputPosition::Embedding(vec![0.0; ops.hidden()]);
+    let err = cached.extend_inputs(&[row]).unwrap_err().to_string();
+    assert!(err.contains("external embeddings are refused"), "{err}");
+
+    let fits: Vec<_> = (0..GPT2_POSITIONS)
+        .map(|_| InputPosition::Token(1))
+        .collect();
+    assert!(
+        cached.extend_inputs(&fits).is_ok(),
+        "exactly the table's rows fit"
+    );
+    let err = cached
+        .extend_inputs(&[InputPosition::Token(1)])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("learned position table"),
+        "the start position counts: {err}"
+    );
 }
