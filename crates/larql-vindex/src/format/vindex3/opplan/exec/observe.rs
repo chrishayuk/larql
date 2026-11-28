@@ -83,6 +83,16 @@ pub enum StepEvent {
         head: usize,
         kind: HeadInterventionKind,
     },
+    /// V3-INTERVENE-3: a value-row intervention changed the V row this
+    /// position leaves in the cache for `kv_head`, after the position's
+    /// own read (V1). Fires after the layer's head records and before
+    /// the attention site's `CarrierWrite`.
+    CacheRowIntervened {
+        row: super::intervene_rows::CacheRow,
+        layer: usize,
+        kv_head: usize,
+        kind: super::intervene_rows::CacheRowKind,
+    },
 }
 
 /// The form the residual carrier takes at a write (V3-OBS-1, property

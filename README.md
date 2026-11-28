@@ -152,6 +152,33 @@ files, and the [Python binding](crates/larql-python/README.md) has the same
 operations. `larql lql 'HELP CAPTURE;'` and the [LQL guide](docs/lql-guide.md)
 have the details.
 
+### Look inside GPT-2: change what a head reads, and where it looks
+
+```bash
+vindex encode hf://openai-community/gpt2 --output gpt2.vindex3     # once, ≈ 500 MB
+
+# Record every head's attention for a prompt (token ids, so you control BOS).
+larql vindex3 observe gpt2.vindex3 --tokens "$(cat examples/gpt2-interventions/prompt.tokens)" \
+  --heads --record run.jsonl
+
+# Capture a donor run's value row for layer 5, KV head 5, at position 5, then put it into
+# another run: every later query reads the new value, and no attention weight at layer 5 moves.
+larql vindex3 observe gpt2.vindex3 --tokens <donor ids> --record /dev/null \
+  --capture-values 5:5:5 --capture-values-out donor.json
+larql vindex3 observe gpt2.vindex3 --tokens <ids> --record run.jsonl --intervene value.json
+```
+
+`value.json` names the address and the captured row; `row: "key"` (with `--capture-keys`)
+changes how a position is found instead of what it supplies:
+
+```json
+{"interventions": [{"layer": 5, "kv_head": 5, "positions": [5], "kind": "replace",
+  "vector": {"file": "donor.json", "layer": 5, "kv_head": 5, "position": 5}}]}
+```
+
+A complete, reproducible example with pinned output: [`examples/gpt2-interventions`](examples/gpt2-interventions/).
+Contracts: [value rows](docs/v3-intervene-3-source-value.md), [key rows](docs/v3-intervene-4-source-key.md).
+
 ## What you can do
 
 | I want to… | Start here |
@@ -176,7 +203,7 @@ it downloads the weights. If something is missing, `larql run` refuses and
 lists exactly what, after reading only the file headers, rather than
 producing something that runs wrong.
 
-Models run end to end so far include Qwen3, Gemma 3, Gemma 4 and Granite 4.1;
+Models run end to end so far include Qwen3, Gemma 3, Gemma 4, Granite 4.1, GPT-2 and GPT-Neo;
 [Getting started](docs/getting-started.md#which-models-work) has the current
 list. Older VINDEX2 `.vindex` files still open and run; new work uses VINDEX3.
 

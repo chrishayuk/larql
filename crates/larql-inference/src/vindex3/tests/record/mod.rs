@@ -100,4 +100,5 @@ fn forecast_events_per_position() -> usize {
 }
 
 mod record_basics;
+mod v3_intervene_3_on_the_record;
 mod v3_lens_1_on_the_record;

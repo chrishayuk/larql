@@ -428,7 +428,9 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             )));
         }
         self.admit_ffn_down_input(observer)?;
-        if !head_interventions.is_none() && !self.backend.serves_head_intervention() {
+        // V3-INTERVENE-3: value-row interventions act in the session, not
+        // the kernel, so only the `ctx_h` family needs the backend's seam.
+        if head_interventions.needs_kernel() && !self.backend.serves_head_intervention() {
             return Err(VindexError::Parse(format!(
                 "per-head attention intervention is not served by the {} backend",
                 self.backend.name()
@@ -447,6 +449,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             logits: run.logits,
             firings: run.firings,
             head_firings: run.head_firings,
+            cache_row_firings: run.cache_row_firings,
         })
     }
 

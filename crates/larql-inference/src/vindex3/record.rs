@@ -138,6 +138,36 @@ impl From<InterventionKind> for Kind {
     }
 }
 
+impl From<larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowKind> for Kind {
+    fn from(
+        kind: larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowKind,
+    ) -> Self {
+        use larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowKind;
+        match kind {
+            CacheRowKind::Zero => Self::Zero,
+            CacheRowKind::Replace => Self::Replace,
+        }
+    }
+}
+
+/// The runner's spelling of a cached row (V3-INTERVENE-3/4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CacheRowName {
+    Key,
+    Value,
+}
+
+impl From<larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRow> for CacheRowName {
+    fn from(row: larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRow) -> Self {
+        use larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRow;
+        match row {
+            CacheRow::Key => Self::Key,
+            CacheRow::Value => Self::Value,
+        }
+    }
+}
+
 /// The runner's spelling of a head intervention kind (V3-INTERVENE-2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -266,6 +296,16 @@ pub enum EventKind {
         layer: usize,
         head: usize,
         gap: f64,
+    },
+    /// V3-INTERVENE-3/4: a cache-row intervention changed the `row`
+    /// (`key` or `value`) this position (the envelope's) leaves in the
+    /// cache for `kv_head` at `layer`, after the position's own read.
+    /// `intervention` is `zero` or `replace`.
+    CacheRowIntervened {
+        row: CacheRowName,
+        layer: usize,
+        kv_head: usize,
+        intervention: Kind,
     },
     /// An executor event this schema has no spelling for yet. Recorded
     /// with the executor's debug form so nothing is lost.
@@ -409,6 +449,15 @@ pub struct Receipt {
     /// V3-INTERVENE-2: a declared head address the run never reached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head_intervention_refusal: Option<String>,
+    /// V3-INTERVENE-3: how many value-row interventions the run declared.
+    #[serde(default)]
+    pub cache_row_interventions_declared: u64,
+    /// V3-INTERVENE-3: how many value-row firings the run recorded.
+    #[serde(default)]
+    pub cache_row_interventions_applied: u64,
+    /// V3-INTERVENE-3: a declared source address the run never reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_row_intervention_refusal: Option<String>,
 }
 
 /// A finished record: header, events, receipt.
@@ -453,4 +502,6 @@ pub struct RunRecorder<'a> {
     /// (J5): `(layer, head, position)`, cleared as `carrier_write`
     /// consumes them.
     pending_head_zero: Vec<(usize, usize, usize)>,
+    /// V3-INTERVENE-3: value-row firings recorded so far.
+    cache_row_applied: u64,
 }
