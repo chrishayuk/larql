@@ -155,7 +155,7 @@ have the details.
 ### Look inside GPT-2: change what a head reads, and where it looks
 
 ```bash
-vindex encode hf://openai-community/gpt2 --output gpt2.vindex3     # once, ≈ 500 MB
+larql vindex3 encode hf://openai-community/gpt2 --output gpt2.vindex3   # once, ≈ 500 MB
 
 # Record every head's attention for a prompt (token ids, so you control BOS).
 larql vindex3 observe gpt2.vindex3 --tokens "$(cat examples/gpt2-interventions/prompt.tokens)" \
