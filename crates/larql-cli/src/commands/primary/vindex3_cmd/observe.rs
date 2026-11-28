@@ -666,10 +666,15 @@ pub(super) fn summary_lines(
         }
     }
     if let Some(hash) = &record.identity.head_intervention_sha256 {
-        lines.push(format!(
-            "  head interventions: declaration {hash}, {} declared, {} fired",
-            record.receipt.head_interventions_declared, outcome.head_applied
-        ));
+        // One declaration hash covers both families (`ctx_h` and cache rows);
+        // each family's line appears only when that family was declared.
+        lines.push(format!("  head-level declaration {hash}"));
+        if record.receipt.head_interventions_declared > 0 {
+            lines.push(format!(
+                "  head interventions: {} declared, {} fired",
+                record.receipt.head_interventions_declared, outcome.head_applied
+            ));
+        }
         if let Some(refusal) = &record.receipt.head_intervention_refusal {
             lines.push(format!("  head intervention REFUSED: {refusal}"));
         }
