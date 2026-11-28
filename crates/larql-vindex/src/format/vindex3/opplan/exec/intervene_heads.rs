@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 
 use super::super::ComponentOpPlan;
 use super::intervene::{vector_sha256, VectorProvenance};
-use super::intervene_values::{ValueRowIntervention, ValueRowPlan};
+use super::intervene_rows::{CacheRowIntervention, CacheRowPlan};
 use super::prepared::PreparedOperands;
 use crate::error::VindexError;
 
@@ -256,14 +256,14 @@ pub struct HeadUnreached {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct HeadInterventionPlan {
     interventions: Vec<HeadIntervention>,
-    values: ValueRowPlan,
+    values: CacheRowPlan,
 }
 
 impl HeadInterventionPlan {
     pub const fn none() -> Self {
         Self {
             interventions: Vec::new(),
-            values: ValueRowPlan::none(),
+            values: CacheRowPlan::none(),
         }
     }
 
@@ -278,13 +278,13 @@ impl HeadInterventionPlan {
     }
 
     /// Declare one more value-row intervention (V3-INTERVENE-3).
-    pub fn with_value_row(mut self, row: ValueRowIntervention) -> Result<Self, VindexError> {
+    pub fn with_cache_row(mut self, row: CacheRowIntervention) -> Result<Self, VindexError> {
         self.values = self.values.with(row)?;
         Ok(self)
     }
 
     /// The value-row family (V3-INTERVENE-3).
-    pub fn value_rows(&self) -> &ValueRowPlan {
+    pub fn cache_rows(&self) -> &CacheRowPlan {
         &self.values
     }
 

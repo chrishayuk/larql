@@ -9,7 +9,7 @@ mod exec_resume;
 mod execution_evidence;
 mod generate;
 mod instance_evidence;
-mod intervention_values;
+mod intervention_rows;
 mod lowerings;
 mod measure;
 mod model_names;

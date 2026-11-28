@@ -87,10 +87,11 @@ pub enum StepEvent {
     /// position leaves in the cache for `kv_head`, after the position's
     /// own read (V1). Fires after the layer's head records and before
     /// the attention site's `CarrierWrite`.
-    ValueRowIntervened {
+    CacheRowIntervened {
+        row: super::intervene_rows::CacheRow,
         layer: usize,
         kv_head: usize,
-        kind: super::intervene_values::ValueRowKind,
+        kind: super::intervene_rows::CacheRowKind,
     },
 }
 

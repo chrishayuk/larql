@@ -47,7 +47,7 @@ impl<'a> RunRecorder<'a> {
             head_interventions: None,
             head_applied: 0,
             pending_head_zero: Vec::new(),
-            value_applied: 0,
+            cache_row_applied: 0,
         }
     }
 
@@ -141,8 +141,8 @@ impl<'a> RunRecorder<'a> {
     /// V3-INTERVENE-3: the value-row family's receipt terms, from the same
     /// head declaration: how many were declared and, on a complete run,
     /// which declared source addresses were never reached.
-    fn value_receipt(&self) -> (u64, Option<String>) {
-        let Some(plan) = self.head_interventions.as_ref().map(|p| p.value_rows()) else {
+    fn cache_row_receipt(&self) -> (u64, Option<String>) {
+        let Some(plan) = self.head_interventions.as_ref().map(|p| p.cache_rows()) else {
             return (0, None);
         };
         let declared = u64::try_from(plan.declared()).expect("count fits");
@@ -153,12 +153,15 @@ impl<'a> RunRecorder<'a> {
         let refusal = (!unreached.is_empty()).then(|| {
             let named: Vec<String> = unreached
                 .iter()
-                .map(|(layer, kv_head, position)| {
-                    format!("layer {layer} kv head {kv_head} position {position}")
+                .map(|(row, layer, kv_head, position)| {
+                    format!(
+                        "{} row at layer {layer} kv head {kv_head} position {position}",
+                        row.name()
+                    )
                 })
                 .collect();
             format!(
-                "declared value-row intervention never fired: the run executed {} position(s) \
+                "declared cache-row intervention never fired: the run executed {} position(s) \
                  and did not reach {}",
                 self.positions_executed,
                 named.join(", ")
@@ -244,7 +247,8 @@ impl<'a> RunRecorder<'a> {
             }
             _ => None,
         };
-        let (value_interventions_declared, value_intervention_refusal) = self.value_receipt();
+        let (cache_row_interventions_declared, cache_row_intervention_refusal) =
+            self.cache_row_receipt();
         RunRecord {
             identity: self.identity,
             provenance: serde_json::to_value(&self.provenance).expect("provenance serialises"),
@@ -267,9 +271,9 @@ impl<'a> RunRecorder<'a> {
                 head_interventions_declared,
                 head_interventions_applied: self.head_applied,
                 head_intervention_refusal,
-                value_interventions_declared,
-                value_interventions_applied: self.value_applied,
-                value_intervention_refusal,
+                cache_row_interventions_declared,
+                cache_row_interventions_applied: self.cache_row_applied,
+                cache_row_intervention_refusal,
             },
             events: self.events,
         }
@@ -322,13 +326,15 @@ impl StepObserver for RunRecorder<'_> {
                 site: site.into(),
                 carrier: carrier.into(),
             },
-            StepEvent::ValueRowIntervened {
+            StepEvent::CacheRowIntervened {
+                row,
                 layer,
                 kv_head,
                 kind,
             } => {
-                self.value_applied += 1;
-                EventKind::ValueRowIntervened {
+                self.cache_row_applied += 1;
+                EventKind::CacheRowIntervened {
+                    row: row.into(),
                     layer,
                     kv_head,
                     intervention: kind.into(),

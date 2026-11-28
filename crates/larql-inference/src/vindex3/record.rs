@@ -138,14 +138,32 @@ impl From<InterventionKind> for Kind {
     }
 }
 
-impl From<larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowKind> for Kind {
+impl From<larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowKind> for Kind {
     fn from(
-        kind: larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowKind,
+        kind: larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowKind,
     ) -> Self {
-        use larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowKind;
+        use larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowKind;
         match kind {
-            ValueRowKind::Zero => Self::Zero,
-            ValueRowKind::Replace => Self::Replace,
+            CacheRowKind::Zero => Self::Zero,
+            CacheRowKind::Replace => Self::Replace,
+        }
+    }
+}
+
+/// The runner's spelling of a cached row (V3-INTERVENE-3/4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CacheRowName {
+    Key,
+    Value,
+}
+
+impl From<larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRow> for CacheRowName {
+    fn from(row: larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRow) -> Self {
+        use larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRow;
+        match row {
+            CacheRow::Key => Self::Key,
+            CacheRow::Value => Self::Value,
         }
     }
 }
@@ -279,11 +297,12 @@ pub enum EventKind {
         head: usize,
         gap: f64,
     },
-    /// V3-INTERVENE-3: a value-row intervention changed the V row this
-    /// position (the envelope's) leaves in the cache for `kv_head` at
-    /// `layer`, after the position's own read. `intervention` is `zero` or
-    /// `replace`.
-    ValueRowIntervened {
+    /// V3-INTERVENE-3/4: a cache-row intervention changed the `row`
+    /// (`key` or `value`) this position (the envelope's) leaves in the
+    /// cache for `kv_head` at `layer`, after the position's own read.
+    /// `intervention` is `zero` or `replace`.
+    CacheRowIntervened {
+        row: CacheRowName,
         layer: usize,
         kv_head: usize,
         intervention: Kind,
@@ -432,13 +451,13 @@ pub struct Receipt {
     pub head_intervention_refusal: Option<String>,
     /// V3-INTERVENE-3: how many value-row interventions the run declared.
     #[serde(default)]
-    pub value_interventions_declared: u64,
+    pub cache_row_interventions_declared: u64,
     /// V3-INTERVENE-3: how many value-row firings the run recorded.
     #[serde(default)]
-    pub value_interventions_applied: u64,
+    pub cache_row_interventions_applied: u64,
     /// V3-INTERVENE-3: a declared source address the run never reached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value_intervention_refusal: Option<String>,
+    pub cache_row_intervention_refusal: Option<String>,
 }
 
 /// A finished record: header, events, receipt.
@@ -484,5 +503,5 @@ pub struct RunRecorder<'a> {
     /// consumes them.
     pending_head_zero: Vec<(usize, usize, usize)>,
     /// V3-INTERVENE-3: value-row firings recorded so far.
-    value_applied: u64,
+    cache_row_applied: u64,
 }

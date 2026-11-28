@@ -27,12 +27,12 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{CarrierCapture, Int
 use larql_vindex::format::vindex3::opplan::exec::intervene_heads::{
     HeadCapture, HeadInterventionPlan,
 };
-use larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowCapture;
+use larql_vindex::format::vindex3::opplan::exec::intervene_rows::{CacheRow, CacheRowCapture};
 use larql_vindex::format::vindex3::opplan::exec::observe_stats::{FixedBasis, StatsObserver};
 use larql_vindex::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 
 use super::intervention;
-use super::intervention_values;
+use super::intervention_rows;
 use super::prepare::{prepare, resolve_representation_source, with_plan_backend, BackendVisitor};
 use super::ExecBackend;
 
@@ -184,6 +184,18 @@ pub struct ObserveArgs {
     #[arg(long, requires = "capture_values")]
     pub capture_values_out: Option<PathBuf>,
 
+    /// V3-INTERVENE-4: addresses `layer:kv_head:position[,…]` whose
+    /// uninintervened cached key — exactly as later queries score against
+    /// it, after any k-norm and rotary encoding — is captured and written
+    /// to `--capture-keys-out`. A captured key is placed only where it was
+    /// captured.
+    #[arg(long, requires = "capture_keys_out")]
+    pub capture_keys: Option<String>,
+
+    /// Where the captured keys go: the run id and, per address, the row and its hash.
+    #[arg(long, requires = "capture_keys")]
+    pub capture_keys_out: Option<PathBuf>,
+
     /// Write the final position's full log-probability vector (every
     /// vocabulary id, f64 log-softmax over the f32 logits — the numbers
     /// the summary's top-k prints) as JSON, for a parity comparison
@@ -244,7 +256,7 @@ pub(super) struct Outcome {
     /// How many declared head interventions fired (V3-INTERVENE-2).
     pub(super) head_applied: usize,
     /// How many declared value-row interventions fired (V3-INTERVENE-3).
-    pub(super) value_applied: usize,
+    pub(super) cache_row_applied: usize,
 }
 
 struct Observe<'a> {
@@ -326,21 +338,28 @@ impl BackendVisitor for Observe<'_> {
         };
         let mut head_capture =
             (!head_addresses.is_empty()).then(|| HeadCapture::at(head_addresses.iter().copied()));
-        // V3-INTERVENE-3, V6: the same `layer:a:position` grammar, read as
-        // `layer:kv_head:position`.
-        let value_addresses = match &self.args.capture_values {
-            Some(list) => intervention::parse_head_addresses(list)?,
-            None => Vec::new(),
+        // V3-INTERVENE-3/4: the same `layer:a:position` grammar, read as
+        // `layer:kv_head:position`, once per row; one capture serves both.
+        let rows_at = |list: &Option<String>, row: CacheRow| -> Result<Vec<_>, BoxErr> {
+            Ok(match list {
+                Some(list) => intervention::parse_head_addresses(list)?
+                    .into_iter()
+                    .map(|(l, h, p)| (row, l, h, p))
+                    .collect(),
+                None => Vec::new(),
+            })
         };
-        let mut value_capture = (!value_addresses.is_empty())
-            .then(|| ValueRowCapture::at(value_addresses.iter().copied()));
+        let value_addresses = rows_at(&self.args.capture_values, CacheRow::Value)?;
+        let key_addresses = rows_at(&self.args.capture_keys, CacheRow::Key)?;
+        let mut value_capture = (!value_addresses.is_empty() || !key_addresses.is_empty())
+            .then(|| CacheRowCapture::at(value_addresses.iter().chain(&key_addresses).copied()));
 
         let clock = Instant::now();
         let mut kv = crate::commands::primary::continuation::select_for(plan, None)?.build();
         let mut session = DecodeSession::over_prepared(plan, &ops, backend, &mut *kv)?;
         let mut applied = 0usize;
         let mut head_applied = 0usize;
-        let mut value_applied = 0usize;
+        let mut cache_row_applied = 0usize;
         let mut last = None;
         for &token in self.tokens {
             let (logits, fired, head_fired, value_fired) = step(
@@ -357,7 +376,7 @@ impl BackendVisitor for Observe<'_> {
             )?;
             applied += fired;
             head_applied += head_fired;
-            value_applied += value_fired;
+            cache_row_applied += value_fired;
             last = logits;
         }
         let mut generated = Vec::with_capacity(self.args.generate);
@@ -381,7 +400,7 @@ impl BackendVisitor for Observe<'_> {
             )?;
             applied += fired;
             head_applied += head_fired;
-            value_applied += value_fired;
+            cache_row_applied += value_fired;
             last = logits;
         }
         let stepping = clock.elapsed();
@@ -395,13 +414,13 @@ impl BackendVisitor for Observe<'_> {
         if let (Some(out), Some(head_capture)) = (&self.args.capture_heads_out, &head_capture) {
             intervention::write_head_capture(out, self.run_id, head_capture, &head_addresses)?;
         }
-        if let (Some(out), Some(value_capture)) = (&self.args.capture_values_out, &value_capture) {
-            intervention_values::write_value_capture(
-                out,
-                self.run_id,
-                value_capture,
-                &value_addresses,
-            )?;
+        for (out, addresses) in [
+            (&self.args.capture_values_out, &value_addresses),
+            (&self.args.capture_keys_out, &key_addresses),
+        ] {
+            if let (Some(out), Some(capture)) = (out, &value_capture) {
+                intervention_rows::write_cache_row_capture(out, self.run_id, capture, addresses)?;
+            }
         }
         let record_bytes = std::fs::metadata(&self.args.record)?.len();
         Ok(Outcome {
@@ -412,7 +431,7 @@ impl BackendVisitor for Observe<'_> {
             stepping,
             applied,
             head_applied,
-            value_applied,
+            cache_row_applied,
         })
     }
 }
@@ -421,7 +440,7 @@ impl BackendVisitor for Observe<'_> {
 struct Captures<'c> {
     carrier: Option<&'c mut CarrierCapture>,
     head: Option<&'c mut HeadCapture>,
-    value: Option<&'c mut ValueRowCapture>,
+    value: Option<&'c mut CacheRowCapture>,
 }
 
 /// One step through the recorder and, when armed, the captures, with the
@@ -446,7 +465,7 @@ fn step<B: PlanBackend>(
         out.logits,
         out.firings.len(),
         out.head_firings.len(),
-        out.value_firings.len(),
+        out.cache_row_firings.len(),
     ))
 }
 
@@ -667,14 +686,14 @@ pub(super) fn summary_lines(
         if !gaps.is_empty() {
             lines.push(format!("  shortcut gap: {}", gaps.join(", ")));
         }
-        if record.receipt.value_interventions_declared > 0 {
+        if record.receipt.cache_row_interventions_declared > 0 {
             lines.push(format!(
-                "  value-row interventions: {} declared, {} fired",
-                record.receipt.value_interventions_declared, outcome.value_applied
+                "  cache-row interventions: {} declared, {} fired",
+                record.receipt.cache_row_interventions_declared, outcome.cache_row_applied
             ));
         }
-        if let Some(refusal) = &record.receipt.value_intervention_refusal {
-            lines.push(format!("  value-row intervention REFUSED: {refusal}"));
+        if let Some(refusal) = &record.receipt.cache_row_intervention_refusal {
+            lines.push(format!("  cache-row intervention REFUSED: {refusal}"));
         }
     }
     if let (Some(list), Some(out)) = (&args.capture, &args.capture_out) {
@@ -682,6 +701,9 @@ pub(super) fn summary_lines(
     }
     if let (Some(list), Some(out)) = (&args.capture_heads, &args.capture_heads_out) {
         lines.push(format!("  captured heads {list} -> {}", out.display()));
+    }
+    if let (Some(list), Some(out)) = (&args.capture_keys, &args.capture_keys_out) {
+        lines.push(format!("  captured key rows {list} -> {}", out.display()));
     }
     if let (Some(list), Some(out)) = (&args.capture_values, &args.capture_values_out) {
         lines.push(format!("  captured value rows {list} -> {}", out.display()));

@@ -81,7 +81,8 @@ pub enum VectorProvenance {
     },
     /// V3-INTERVENE-3: the vector is one KV head's V row slice captured
     /// from another run at a `(layer, kv_head, position)` source address.
-    CapturedValue {
+    CapturedCacheRow {
+        row: super::intervene_rows::CacheRow,
         run_id: String,
         layer: usize,
         kv_head: usize,
@@ -97,7 +98,7 @@ impl VectorProvenance {
             Self::Literal { sha256 }
             | Self::Captured { sha256, .. }
             | Self::CapturedHead { sha256, .. }
-            | Self::CapturedValue { sha256, .. } => sha256,
+            | Self::CapturedCacheRow { sha256, .. } => sha256,
         }
     }
 }
@@ -298,7 +299,7 @@ pub struct InterventionStepOutput {
     pub head_firings: Vec<super::intervene_heads::HeadFiring>,
     /// V3-INTERVENE-3: which declared value-row interventions applied on
     /// this step, at their source position.
-    pub value_firings: Vec<super::intervene_values::ValueRowFiring>,
+    pub cache_row_firings: Vec<super::intervene_rows::CacheRowFiring>,
 }
 
 /// An address that was declared and never reached by the run.

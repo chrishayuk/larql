@@ -158,3 +158,11 @@ unintervened GPT-2 parity (1.3e-4 to 6.9e-4 on EXPLAINER-ATTENTION-001's E2). VF
 kernel, `AttentionHeadRecord` or `ctx_h`-path change.
 
 `intervene_values.rs` line coverage is 97.4%.
+
+**Renamed 2026-11-28 by V3-INTERVENE-4** (before merge):
+- value-row → cache-row family: `CacheRow*` types, `cache_row_intervened` event,
+  `cache_row_interventions_*` receipt fields;
+- declaration entries gain an optional `row` (`value` default);
+- `VectorProvenance::CapturedValue` → `CapturedCacheRow { row, … }`.
+
+V1–V7 are unchanged for `row: value`.

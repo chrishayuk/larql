@@ -16,7 +16,7 @@
 //! Carrier kinds are `zero`/`add`/`replace`; head kinds are
 //! `zero`/`scale`/`replace` (`scale` takes a `factor`, not a `vector`).
 //! A third address form, `kv_head`, is a V3-INTERVENE-3 value-row entry
-//! ([`super::intervention_values`]): kinds `zero`/`replace` on the V row
+//! ([`super::intervention_rows`]): kinds `zero`/`replace` on the V row
 //! a SOURCE position leaves in the cache.
 //! An optional `sha256` on a vector entry is CHECKED against the bytes;
 //! absent, it is computed and still travels on the receipt.
@@ -36,7 +36,7 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{
 use larql_vindex::format::vindex3::opplan::exec::intervene_heads::{
     HeadAddress, HeadCapture, HeadIntervention, HeadInterventionKind, HeadInterventionPlan,
 };
-use larql_vindex::format::vindex3::opplan::exec::intervene_values::ValueRowCapture;
+use larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowCapture;
 use larql_vindex::format::vindex3::opplan::exec::observe::{
     AttentionHeadRecord, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
@@ -64,6 +64,9 @@ pub struct Declared {
     /// SOURCE positions.
     #[serde(default)]
     pub kv_head: Option<usize>,
+    /// V3-INTERVENE-3/4: a cache-row entry's row, `value` (default) or `key`.
+    #[serde(default)]
+    pub row: Option<String>,
     pub positions: Vec<usize>,
     pub kind: String,
     /// `scale`'s factor. Present only on a `head` entry of kind `scale`.
@@ -100,7 +103,7 @@ pub enum VectorSource {
     },
     /// V3-INTERVENE-3: a V row slice another run captured, by file and
     /// `(layer, kv_head, position)`.
-    CapturedValue(super::intervention_values::ValueCapturedRef),
+    CapturedCacheRow(super::intervention_rows::CacheRowCapturedRef),
 }
 
 /// A reference into a carrier capture file.
@@ -241,8 +244,8 @@ pub fn load_plan(path: &Path) -> Result<(InterventionPlan, HeadInterventionPlan)
             (Some(_), None, None) => plan = plan.with(resolve(entry, base)?)?,
             (None, Some(_), None) => heads = heads.with(resolve_head(entry, base)?)?,
             (None, None, Some(_)) => {
-                heads =
-                    heads.with_value_row(super::intervention_values::resolve_value(entry, base)?)?
+                heads = heads
+                    .with_cache_row(super::intervention_rows::resolve_cache_row(entry, base)?)?
             }
             (None, None, None) => {
                 return Err(format!(
@@ -311,7 +314,7 @@ fn resolve(entry: &Declared, base: &Path) -> Result<Intervention, BoxErr> {
         Some(
             VectorSource::CapturedHead(_)
             | VectorSource::DifferenceHead { .. }
-            | VectorSource::CapturedValue(_),
+            | VectorSource::CapturedCacheRow(_),
         ) => {
             return Err(format!(
                 "layer {} site entry's vector references a head or value capture; site entries \
@@ -393,7 +396,7 @@ fn resolve_head(entry: &Declared, base: &Path) -> Result<HeadIntervention, BoxEr
         Some(
             VectorSource::Captured(_)
             | VectorSource::Difference { .. }
-            | VectorSource::CapturedValue(_),
+            | VectorSource::CapturedCacheRow(_),
         ) => {
             return Err(format!(
                 "layer {} head entry's vector references a carrier or value capture; head \
@@ -610,7 +613,7 @@ pub struct Tee<'a, 'r> {
     pub head_capture: Option<&'a mut HeadCapture>,
     /// V3-INTERVENE-3, V6: the value-row capture, fed from the same
     /// head records (which fire before any value-row change applies).
-    pub value_capture: Option<&'a mut ValueRowCapture>,
+    pub value_capture: Option<&'a mut CacheRowCapture>,
 }
 
 impl StepObserver for Tee<'_, '_> {

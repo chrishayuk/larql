@@ -439,7 +439,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             logits: run.logits,
             firings: run.firings,
             head_firings: run.head_firings,
-            value_firings: run.value_firings,
+            cache_row_firings: run.cache_row_firings,
         })
     }
 

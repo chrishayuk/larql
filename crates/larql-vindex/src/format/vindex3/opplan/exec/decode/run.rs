@@ -35,7 +35,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         let ops = self.ops.get();
         let mut firings: Vec<Firing> = Vec::new();
         let mut head_firings: Vec<HeadFiring> = Vec::new();
-        let mut value_firings: Vec<super::super::intervene_values::ValueRowFiring> = Vec::new();
+        let mut cache_row_firings: Vec<super::super::intervene_rows::CacheRowFiring> = Vec::new();
         let hidden = ops.hidden();
         let topology = ops.hyper_connection();
         // The ONE declared fact the attention-residual schedule needs:
@@ -413,23 +413,25 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     } else {
                         self.backend.attention_step(step)?
                     };
-                    // V3-INTERVENE-3, V1: the value row this position leaves
+                    // V3-INTERVENE-3/4: the K and V rows this position leaves
                     // behind for later readers, changed after its own read
-                    // and before the cache holds it. Q, K and every weight
-                    // at this layer are already fixed (V5).
-                    let mut value = out.value;
+                    // and before the cache holds them. A V change leaves Q,
+                    // K and every weight at this layer as computed (V5); a K
+                    // change leaves every V row as computed (K4).
+                    let (mut key, mut value) = (out.key, out.value);
                     for fired in head_interventions
-                        .value_rows()
-                        .apply_at(index, position, head_dim, &mut value)
+                        .cache_rows()
+                        .apply_at(index, position, head_dim, &mut key, &mut value)
                     {
-                        observer.event(StepEvent::ValueRowIntervened {
+                        observer.event(StepEvent::CacheRowIntervened {
+                            row: fired.row,
                             layer: fired.layer,
                             kv_head: fired.kv_head,
                             kind: fired.kind,
                         });
-                        value_firings.push(fired);
+                        cache_row_firings.push(fired);
                     }
-                    self.kv.state_mut().append(index, out.key, value);
+                    self.kv.state_mut().append(index, key, value);
                     out.output
                 }
             };
@@ -714,7 +716,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             logits,
             firings,
             head_firings,
-            value_firings,
+            cache_row_firings,
             #[cfg(test)]
             exit: witness_exit,
             #[cfg(test)]
