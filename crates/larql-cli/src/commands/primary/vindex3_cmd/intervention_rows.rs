@@ -18,9 +18,7 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{vector_sha256, Vect
 use larql_vindex::format::vindex3::opplan::exec::intervene_rows::{
     CacheRow, CacheRowAddress, CacheRowCapture, CacheRowIntervention,
 };
-pub use larql_vindex::format::vindex3::opplan::exec::intervene_rows_file::{
-    CacheRowCaptureEntry, CacheRowCaptureFile,
-};
+use larql_vindex::format::vindex3::opplan::exec::intervene_rows_file::CacheRowCaptureFile;
 use serde::Deserialize;
 
 use super::intervention::{Declared, VectorSource};

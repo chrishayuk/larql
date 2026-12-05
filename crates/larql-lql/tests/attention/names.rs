@@ -121,7 +121,7 @@ fn export_writes_the_cli_capture_file_and_import_reads_it_back() {
     let out = fixture.path("v.json");
     assert_eq!(
         run(&mut s, &format!("EXPORT CAPTURE v TO \"{}\";", q(&out))),
-        [format!("v -> {} (2 row(s))", q(&out))]
+        [format!("v -> {} (2 row(s))", out.display())]
     );
     let file: CacheRowCaptureFile =
         serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
@@ -148,7 +148,7 @@ fn export_writes_the_cli_capture_file_and_import_reads_it_back() {
             &shown,
             &format!(
                 "w  2 row(s): value L0H1@1, value L1H0@1  from file {}",
-                q(&out)
+                out.display()
             )
         ),
         "{shown:?}"
