@@ -3,6 +3,7 @@
 //! arm, so a topic cannot be declared without an entry.
 
 mod abandon;
+mod attention;
 mod bind;
 mod compile;
 mod inspect;
@@ -41,6 +42,14 @@ pub fn statement(topic: StatementTopic) -> &'static StatementHelp {
         StatementTopic::Explain => &run::EXPLAIN,
         StatementTopic::Trace => &run::TRACE,
         StatementTopic::Capture => &run::CAPTURE,
+        StatementTopic::Let => &attention::LET,
+        StatementTopic::ShowPrompts => &attention::SHOW_PROMPTS,
+        StatementTopic::Attention => &attention::ATTENTION,
+        StatementTopic::Induction => &attention::INDUCTION,
+        StatementTopic::CaptureRows => &attention::CAPTURE_ROWS,
+        StatementTopic::ShowCaptures => &attention::SHOW_CAPTURES,
+        StatementTopic::ExportCapture => &attention::EXPORT_CAPTURE,
+        StatementTopic::ImportCapture => &attention::IMPORT_CAPTURE,
         StatementTopic::UpdateWeights => &weights::UPDATE_WEIGHTS,
         StatementTopic::RemoveDirection => &weights::REMOVE_DIRECTION,
         StatementTopic::AddLowRank => &weights::ADD_LOW_RANK,
@@ -84,6 +93,7 @@ pub fn group(group: HelpGroup) -> &'static GroupHelp {
         HelpGroup::Bind => &bind::GROUP,
         HelpGroup::Inspect => &inspect::GROUP,
         HelpGroup::Run => &run::GROUP,
+        HelpGroup::Attention => &attention::GROUP,
         HelpGroup::Weights => &weights::GROUP,
         HelpGroup::Patches => &patches::GROUP,
         HelpGroup::Compile => &compile::GROUP,

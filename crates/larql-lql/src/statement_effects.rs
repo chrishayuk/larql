@@ -30,7 +30,9 @@ impl Statement {
             // Writes a .npy file and its sidecar.
             | Statement::ExportWeight { .. }
             // Writes a .npy file and its sidecar.
-            | Statement::Capture { .. } => true,
+            | Statement::Capture { .. }
+            // Writes a cache-row capture file.
+            | Statement::ExportCapture { .. } => true,
             Statement::Diff { into_patch, .. } => into_patch.is_some(),
             Statement::Trace { save, .. } => save.is_some(),
             Statement::Pipe { left, right } => left.writes_artifact() || right.writes_artifact(),
@@ -70,7 +72,14 @@ impl Statement {
             | Statement::ApplyPatch { .. }
             | Statement::ShowPatches
             | Statement::RemovePatch { .. }
-            | Statement::Help { .. } => false,
+            | Statement::Help { .. }
+            | Statement::Let { .. }
+            | Statement::ShowPrompts
+            | Statement::ShowCaptures
+            | Statement::Attention { .. }
+            | Statement::Induction { .. }
+            | Statement::CaptureRows { .. }
+            | Statement::ImportCapture { .. } => false,
         }
     }
 }

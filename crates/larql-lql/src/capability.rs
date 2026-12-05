@@ -147,7 +147,17 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
         | ApplyPatch { .. }
         | ShowPatches
         | RemovePatch { .. }
-        | Trace { .. } => Err(LqlError::Refused {
+        | Trace { .. }
+        // Named session state and the attention instrument: research
+        // surface, and LET, IMPORT and EXPORT name filesystem paths.
+        | Let { .. }
+        | ShowPrompts
+        | ShowCaptures
+        | Attention { .. }
+        | Induction { .. }
+        | CaptureRows { .. }
+        | ExportCapture { .. }
+        | ImportCapture { .. } => Err(LqlError::Refused {
             profile: CapabilityProfile::PublicExplorer.name().into(),
             statement: stmt.verb().into(),
             served: PUBLIC_EXPLORER_SERVES.into(),

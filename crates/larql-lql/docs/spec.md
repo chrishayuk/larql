@@ -16,7 +16,7 @@ LQL is a query language for neural network weights treated as a graph database. 
 
 1. **Weights are rows.** Every W_gate row is a record. Every W_down column is a record. Every embedding vector is a record. The model IS the database.
 2. **Two backends, one language.** LQL operates on either a `.vindex` (pre-extracted, fast) or directly on model weights via safetensors (live, no extraction needed). The vindex is preferred for production — sub-millisecond lookups from a pre-built index. Direct weight access is for exploration — point at any model, start querying immediately. Same statements, same results, different performance.
-3. **Statements, not scripts.** Each LQL statement is self-contained. No variables that persist across statements (except `USE` context). Pipe results with `|>`.
+3. **Statements, not scripts.** Each LQL statement is self-contained. No variables that persist across statements, except the `USE` context and two kinds of name: prompts bound with `LET` and cached rows bound with `CAPTURE VALUES / KEYS … AS` (§2.8.1). A name stands for a value, never for a computation, and there is no control flow. Pipe results with `|>`.
 4. **Three verbs for the demo.** The video needs exactly: `EXTRACT`, `DESCRIBE`, `INSERT`, `COMPILE`. Everything else is power-user.
 5. **Rust-native.** The parser lives in `larql-lql`. No Python dependency. No runtime. One binary.
 6. **Labels are external.** Relation labels come from the `larql-knowledge` project (probes, Wikidata triples, WordNet, AST pairs). The engine reads label files. It does not contain ingestion or probing code.
@@ -111,6 +111,22 @@ LQL is a query language for neural network weights treated as a graph database. 
 | `SHOW TENSORS ["<filter>"]` | List every tensor of every representation by its qualified name `<representation>::<tensor>`, with dtype, shape and whether its bare name is ambiguous |
 | `CAPTURE <site> [AT LAYER <n> \| AT LAYERS (…)] FOR "<prompt>" [CONTINUE "<text>" \| CONTINUE TOKENS (…) \| GENERATE <n>] [POSITIONS PROMPT_END \| REPLY \| ALL \| LAST \| (…)] TO "<file>.npy"` | Run the session's program over the prompt (encoded as INFER encodes it) and continuation, and write the f32 values the executor computed at one site (`residual`, `post_attention`, `ffn.input`, `ffn.down_input`, `ffn.down_output`, `final`, `logits`) to `.npy`, `[positions, width]` or `[layers, positions, width]`; a `<file>.npy.json` sidecar (`larql-capture/v1`) records the sequence's token ids, positions, `executes` (stored/patched), the patches in effect with their digests, the execution path and the file's SHA-256. Logits at the last position equal INFER's bit for bit; computes with pending stored-weight ops or is refused, as INFER; never overwrites |
 | `EXPORT WEIGHT "<tensor>" [ROWS (…)] [COLUMNS (…)] TO "<file>.npy" [AS BITS]` | Write one stored tensor (or the rows and columns given, in order) to NumPy `.npy` 1.0: exact f32 values, or the stored bits with `AS BITS`; a `<file>.npy.json` sidecar records the container's `index_sha256`, the representation, dtypes, shapes, selection and the file's SHA-256. Reads the stored bytes, never a staged or applied edit; never overwrites |
+
+### 2.8.1 Attention heads and cached-row interventions (VINDEX3)
+
+Design and semantics: [attention-statements.md](attention-statements.md). A `<prompt>` is `"<text>"` (encoded as
+INFER encodes it), `TOKENS (<id>, ...)`, or a name bound with `LET`. A head is `L<layer>H<head>`: a query head for
+`ATTENTION`, `INDUCTION` and `WATCH`, a KV head for `VALUES` and `KEYS`.
+
+| Statement | Purpose |
+|---|---|
+| `LET <name> = "<text>" \| TOKENS (<id>, ...) \| TOKENS FROM "<file>"` | Name a prompt for the session; kept across `USE` |
+| `SHOW PROMPTS` / `SHOW CAPTURES` | The prompts and captures the session holds by name |
+| `ATTENTION <prompt> HEAD <head> \| HEADS (…) [AT POSITION <n>] [TOP <k>] [WITH <edit>, ...]` | Where each head looks from a position (default the last): its weights over the positions it can read, largest first |
+| `INDUCTION <prompt> [TOP <k>]` | On a prompt ending in a block written twice: p(next token) at chance, the first time through and the second, and every head's induction score (attention from each repeated token to the token after its first occurrence) |
+| `CAPTURE VALUES \| KEYS FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) HEAD <head> \| HEADS (…) AS <name>` | Run the prompt and hold the cached V (or K) rows of those KV heads at those positions under a name, each with its SHA-256 |
+| `EXPORT CAPTURE <name> TO "<file>.json"` / `IMPORT CAPTURE <name> FROM "<file>.json"` | Write or read the cache-row capture file `larql vindex3 observe --capture-values-out / --intervene` uses; import checks every row's hash; export never overwrites |
+| `INFER <prompt> [TOP <k>] [PROBE ("<token>", ...)] [WATCH <head> [TOP <k>]] [GENERATE <n>] [WITH <edit>, ...]` | INFER stepped token by token through the program, as `vindex3 observe` steps it: the predictions, the probability of each probed token, where a head looks from the last position, the greedy continuation; `WITH VALUES \| KEYS <capture> [HEAD … \| HEADS (…)] [AT POSITION … \| AT POSITIONS (…)]` replaces cached rows with captured ones (a value may move to other positions, a key only back where it was captured) and reports how many fired |
 
 ### 2.9 Help
 

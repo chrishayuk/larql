@@ -1,0 +1,10 @@
+//! The attention statements (`docs/attention-statements.md`): named prompts and captures, where heads look,
+//! induction scores, cached-row captures and the interventions built from them, on a small container; and the
+//! GPT-2 investigation they were made for, pinned, on a real one (ignored by default).
+
+mod gpt2;
+mod names;
+mod parsing;
+mod refusals;
+mod runs;
+mod support;

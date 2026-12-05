@@ -30,6 +30,7 @@ topic_enum! {
         Bind,
         Inspect,
         Run,
+        Attention,
         Weights,
         Patches,
         Compile,
@@ -69,6 +70,15 @@ topic_enum! {
         Explain,
         Trace,
         Capture,
+        // Attention
+        Let,
+        ShowPrompts,
+        Attention,
+        Induction,
+        CaptureRows,
+        ShowCaptures,
+        ExportCapture,
+        ImportCapture,
         // Edit weights
         UpdateWeights,
         RemoveDirection,

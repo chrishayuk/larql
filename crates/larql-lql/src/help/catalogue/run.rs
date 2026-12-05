@@ -24,15 +24,26 @@ pub(super) static INFER: StatementHelp = StatementHelp {
     group: HelpGroup::Run,
     syntax: &[
         "INFER \"<prompt>\" [TOP <n>] [GENERATE <n>] [COMPARE] [ROUTE VERIFY [FALLBACK] [TOPK <n>] [EXIT]];",
+        "INFER <prompt> [TOP <n>] [GENERATE <n>] [PROBE (\"<token>\", ...)] [WATCH <h> [TOP <n>]] [WITH <edit>, ...];",
+        "  <prompt> := \"<text>\" | TOKENS (<id>, ...) | <name>      (HELP LET;)",
+        "  <edit>   := {VALUES | KEYS} <capture> [HEAD <h> | HEADS (<h>, ...)] [AT POSITION <n> | AT POSITIONS (<n>, ...)]",
     ],
     does: &[
         "Runs a full forward pass and prints the top next-token predictions. GENERATE <n> continues",
         "greedily for <n> tokens (VINDEX3 containers only). ROUTE VERIFY selects the checked router",
         "for facts stored by INSERT ... MODE KNN.",
+        "PROBE, WATCH and WITH (VINDEX3 containers) step the prompt through the decode session, as",
+        "`larql vindex3 observe` does, and report at the prompt's last position: each PROBE token's",
+        "probability (each must be one token), the sources the WATCH head weights most (default 4), and",
+        "the continuation GENERATE produces. WITH replaces the key or value rows a capture holds",
+        "(HELP CAPTURE VALUES;) at the KV heads and positions they were captured from, or at the",
+        "positions AT gives: a value row may move, a key row only stays where it was captured.",
     ],
     examples: &[
         "INFER \"The capital of France is\" TOP 5;",
         "INFER \"The capital of France is\" GENERATE 16;",
+        "INFER snake PROBE (\" snake\", \" red\") WATCH L5H5 GENERATE 3;",
+        "INFER snake PROBE (\" snake\", \" red\") GENERATE 3 WITH VALUES red_values AT POSITION 5;",
     ],
     needs: &[
         Need::Backend,
@@ -51,8 +62,10 @@ pub(super) static INFER: StatementHelp = StatementHelp {
         "The container carries no tokenizer.json. A prompt of token ids is refused too.",
         "GENERATE on anything but a VINDEX3 container.",
         "GENERATE above 32 under the PUBLIC_EXPLORER profile.",
+        "PROBE, WATCH, WITH or a TOKENS or named token prompt on anything but a VINDEX3 container.",
+        "A PROBE text that is not exactly one token; a WITH capture that holds no rows of that kind or head.",
     ],
-    related: &["EXPLAIN", "TRACE", "COMPILE", "USE"],
+    related: &["EXPLAIN", "TRACE", "COMPILE", "USE", "ATTENTION", "LET"],
 };
 
 pub(super) static WALK: StatementHelp = StatementHelp {

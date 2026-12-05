@@ -53,15 +53,28 @@ impl Parser {
 
     pub(crate) fn parse_infer(&mut self) -> Result<Statement, ParseError> {
         self.expect_keyword(Keyword::Infer)?;
-        let prompt = self.expect_string()?;
+        let prompt = self.parse_prompt("INFER", "INFER")?;
 
         let mut top = None;
         let mut compare = false;
         let mut route = None;
         let mut generate = None;
+        let mut analysis = crate::ast::InferAnalysis::default();
 
         loop {
             match self.peek() {
+                ref t if super::attention::is_word(t, "PROBE") => {
+                    self.advance();
+                    analysis.probes = self.parse_probes()?;
+                }
+                ref t if super::attention::is_word(t, "WATCH") => {
+                    self.advance();
+                    analysis.watch = Some(self.parse_watch()?);
+                }
+                Token::Keyword(Keyword::With) => {
+                    self.advance();
+                    analysis.edits = self.parse_row_edits("INFER")?;
+                }
                 Token::Keyword(Keyword::Top) => {
                     self.advance();
                     top = Some(self.expect_u32()?);
@@ -109,6 +122,7 @@ impl Parser {
             compare,
             route,
             generate,
+            analysis,
         })
     }
 

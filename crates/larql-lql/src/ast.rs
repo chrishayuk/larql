@@ -2,7 +2,9 @@
 ///
 /// Every LQL statement parses into one `Statement` variant.
 /// The executor dispatches each variant to the appropriate backend.
+mod attention;
 mod capture;
+pub use attention::{HeadRef, InferAnalysis, Prompt, PromptSource, RowEdit, RowKind, Watch};
 pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
 
 #[derive(Debug, Clone)]
@@ -55,7 +57,7 @@ pub enum Statement {
     },
     /// Full inference with attention — requires model weights.
     Infer {
-        prompt: String,
+        prompt: Prompt,
         top: Option<u32>,
         compare: bool,
         /// FR1/FR2 KnnStore router selection (`ROUTE VERIFY [FALLBACK] [TOPK n]`).
@@ -65,6 +67,9 @@ pub enum Statement {
         /// bound runtime (VINDEX3 backends; LQL-1). `None` = classic
         /// single-step top-k prediction.
         generate: Option<u32>,
+        /// `PROBE`, `WATCH` and `WITH` (VINDEX3): step the prompt through the decode session and report what
+        /// they ask for. Empty = the classic statement.
+        analysis: InferAnalysis,
     },
     Select {
         source: SelectSource,
@@ -325,6 +330,50 @@ pub enum Statement {
         save: Option<String>,
     },
 
+    // ── Attention ──
+    /// `LET <name> = "<text>" | TOKENS (<id>, …) | TOKENS FROM "<file>"`: name a prompt for later statements.
+    Let {
+        name: String,
+        source: PromptSource,
+    },
+    /// `SHOW PROMPTS`: the prompts `LET` named.
+    ShowPrompts,
+    /// `SHOW CAPTURES`: the cache-row captures the session holds.
+    ShowCaptures,
+    /// `ATTENTION <prompt> {HEAD <h> | HEADS (…)} [AT POSITION <n>] [TOP <n>] [WITH <edit>, …]`: where each
+    /// head looks from one position.
+    Attention {
+        prompt: Prompt,
+        heads: Vec<HeadRef>,
+        position: Option<usize>,
+        top: Option<u32>,
+        edits: Vec<RowEdit>,
+    },
+    /// `INDUCTION <prompt> [TOP <n>]`: next-token probability on each pass of a repeated block, and every
+    /// head's induction score.
+    Induction {
+        prompt: Prompt,
+        top: Option<u32>,
+    },
+    /// `CAPTURE {VALUES | KEYS} FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep cached rows by name.
+    CaptureRows {
+        kind: RowKind,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's cache-row capture file.
+    ExportCapture {
+        name: String,
+        output: String,
+    },
+    /// `IMPORT CAPTURE <name> FROM "<file>.json"`.
+    ImportCapture {
+        name: String,
+        input: String,
+    },
+
     // ── Help ──
     /// `HELP;` prints every statement's syntax; `HELP <topic>;` prints one page of the help catalogue
     /// (`crate::help`). `topic` is the words after `HELP`, as written. Read-only, and it needs no backend.
@@ -389,6 +438,21 @@ impl Statement {
             Statement::ShowPatches => "SHOW PATCHES",
             Statement::RemovePatch { .. } => "REMOVE PATCH",
             Statement::Trace { .. } => "TRACE",
+            Statement::Let { .. } => "LET",
+            Statement::ShowPrompts => "SHOW PROMPTS",
+            Statement::ShowCaptures => "SHOW CAPTURES",
+            Statement::Attention { .. } => "ATTENTION",
+            Statement::Induction { .. } => "INDUCTION",
+            Statement::CaptureRows {
+                kind: RowKind::Values,
+                ..
+            } => "CAPTURE VALUES",
+            Statement::CaptureRows {
+                kind: RowKind::Keys,
+                ..
+            } => "CAPTURE KEYS",
+            Statement::ExportCapture { .. } => "EXPORT CAPTURE",
+            Statement::ImportCapture { .. } => "IMPORT CAPTURE",
             Statement::Help { .. } => "HELP",
             Statement::Pipe { .. } => "|> (pipe)",
         }

@@ -134,6 +134,17 @@ impl Parser {
                 self.eat_semicolon();
                 Ok(Statement::ShowRepresentations { object })
             }
+            // `PROMPTS` and `CAPTURES` are words in this position, not reserved keywords.
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("PROMPTS") => {
+                self.advance();
+                self.eat_semicolon();
+                Ok(Statement::ShowPrompts)
+            }
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("CAPTURES") => {
+                self.advance();
+                self.eat_semicolon();
+                Ok(Statement::ShowCaptures)
+            }
             // `TENSORS` is a word in this position, not a reserved keyword.
             Token::Ident(ref s) if s.eq_ignore_ascii_case("TENSORS") => {
                 self.advance();

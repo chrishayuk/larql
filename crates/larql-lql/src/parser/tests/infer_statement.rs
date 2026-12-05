@@ -12,8 +12,9 @@ fn parse_infer_minimal() {
             compare,
             route,
             generate,
+            ..
         } => {
-            assert_eq!(prompt, "The capital of France is");
+            assert_eq!(prompt.text(), Some("The capital of France is"));
             assert_eq!(top, Some(5));
             assert!(!compare);
             assert!(route.is_none());
@@ -33,9 +34,10 @@ fn parse_infer_with_compare() {
             compare,
             route,
             generate,
+            ..
         } => {
             let _ = generate;
-            assert_eq!(prompt, "test prompt");
+            assert_eq!(prompt.text(), Some("test prompt"));
             assert_eq!(top, Some(3));
             assert!(compare);
             assert!(route.is_none());
