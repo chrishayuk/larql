@@ -6,7 +6,7 @@
 #   ./run.sh            # all steps
 #   ./run.sh base|value-one|value-five|value-zero|key-one
 #
-# Needs `larql` and `vindex` on PATH, and python3 for the small summaries.
+# Needs `larql` on PATH, and python3 for the small summaries.
 # The first run encodes GPT-2 from Hugging Face (about 500 MB, once).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,7 +15,7 @@ MODEL="${GPT2_VINDEX:-gpt2.vindex3}"
 BACKEND="${LARQL_BACKEND:-reference}"
 OUT="out"
 mkdir -p "$OUT"
-[ -d "$MODEL" ] || vindex encode hf://openai-community/gpt2 --output "$MODEL"
+[ -d "$MODEL" ] || larql vindex3 encode hf://openai-community/gpt2 --output "$MODEL"
 
 PROMPT="$(cat prompt.tokens)"
 N=$(tr ',' '\n' < prompt.tokens | wc -l | tr -d ' ')
