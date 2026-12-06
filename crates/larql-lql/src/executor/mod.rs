@@ -3,6 +3,7 @@
 //! The base vindex is always readonly. All mutations go through a patch overlay.
 //! INSERT/DELETE/UPDATE auto-start an anonymous patch session if none is active.
 
+mod attention;
 mod backend;
 pub(crate) mod compact;
 mod extract_hint;
@@ -129,6 +130,10 @@ pub struct Session {
     /// Whether a VINDEX3 container this session binds may have a representation manufactured for it at load.
     /// See [`Self::set_representation_source`].
     pub(crate) representation_source: RepresentationSource,
+    /// Prompts `LET` named. Kept across `USE`: a prompt is text or ids, checked when it runs.
+    pub(crate) prompts: std::collections::BTreeMap<String, attention::NamedPrompt>,
+    /// Cached-row captures by name. Dropped by `USE`: rows belong to the model they came from.
+    pub(crate) captures: std::collections::BTreeMap<String, attention::NamedCapture>,
 }
 
 /// Where a VINDEX3 execution representation may come from, as the session's binding policy.
@@ -166,6 +171,8 @@ impl Session {
             install_fault: crate::executor::install_fault::FaultSlot::default(),
             model_resolver: None,
             representation_source: DEFAULT_REPRESENTATION_SOURCE,
+            prompts: std::collections::BTreeMap::new(),
+            captures: std::collections::BTreeMap::new(),
         }
     }
 
@@ -229,7 +236,9 @@ impl Session {
             install_fault: _,
             model_resolver: _,
             representation_source: _,
+            prompts: _,
             // Reset: everything the previous binding's statements built.
+            captures,
             patch_recording,
             auto_patch,
             decoy_residual_cache,
@@ -249,6 +258,7 @@ impl Session {
         self.epoch = epoch;
         self.mutations_since_minor = mutations_since_minor;
         self.mutations_since_major = mutations_since_major;
+        self.captures = captures;
     }
 
     /// Choose where a VINDEX3 container bound by a LATER `USE` may take its execution representation from.
@@ -556,7 +566,19 @@ impl Session {
                 compare,
                 route,
                 generate,
-            } => self.exec_infer(prompt, *top, *compare, route.as_ref(), *generate),
+                analysis,
+            } => match self.prompt_text(prompt)? {
+                Some(text) if analysis.is_empty() => {
+                    self.exec_infer(&text, *top, *compare, route.as_ref(), *generate)
+                }
+                // A token prompt alone prints INFER's default top 5.
+                _ => self.exec_infer_stepped(
+                    prompt,
+                    top.or_else(|| analysis.is_empty().then_some(5)),
+                    *generate,
+                    analysis,
+                ),
+            },
             // DELETE and UPDATE open the auto-patch themselves, once the
             // WHERE clause is validated and has matched something: a
             // refused or no-op statement leaves the session as it was.
@@ -619,6 +641,27 @@ impl Session {
             Statement::ShowPatches => self.exec_show_patches(),
             Statement::RemovePatch { path } => self.exec_remove_patch(path),
             Statement::Help { topic } => crate::help::help_lines(topic.as_deref()),
+            // ── Attention ──
+            Statement::Let { name, source } => self.exec_let(name, source),
+            Statement::ShowPrompts => self.exec_show_prompts(),
+            Statement::ShowCaptures => self.exec_show_captures(),
+            Statement::Attention {
+                prompt,
+                heads,
+                position,
+                top,
+                edits,
+            } => self.exec_attention(prompt, heads, *position, *top, edits),
+            Statement::Induction { prompt, top } => self.exec_induction(prompt, *top),
+            Statement::CaptureRows {
+                kind,
+                prompt,
+                positions,
+                heads,
+                name,
+            } => self.exec_capture_rows(*kind, prompt, positions, heads, name),
+            Statement::ExportCapture { name, output } => self.exec_export_capture(name, output),
+            Statement::ImportCapture { name, input } => self.exec_import_capture(name, input),
             // ── Trace commands ──
             Statement::Trace {
                 prompt,
@@ -648,13 +691,19 @@ impl Session {
             Statement::Walk { prompt, top, layers, .. } => {
                 self.remote_walk(prompt, *top, layers.as_ref())
             }
-            Statement::Infer { prompt, top, compare, route: _, generate } => {
+            Statement::Infer { prompt, top, compare, route: _, generate, analysis } => {
                 if generate.is_some() {
                     return Err(LqlError::Execution(
                         "INFER GENERATE is not supported on a remote backend yet".into(),
                     ));
                 }
-                self.remote_infer(prompt, *top, *compare)
+                match self.prompt_text(prompt)? {
+                    Some(text) if analysis.is_empty() => self.remote_infer(&text, *top, *compare),
+                    _ => Err(LqlError::Execution(
+                        "INFER with PROBE, WATCH, WITH or a token prompt is not supported on a remote backend"
+                            .into(),
+                    )),
+                }
             }
             Statement::Stats { .. } => self.remote_stats(),
             Statement::ShowRelations { mode, with_examples, .. } => self.remote_show_relations(*mode, *with_examples),
@@ -679,6 +728,9 @@ impl Session {
             Statement::ShowPatches => self.remote_show_patches(),
             Statement::RemovePatch { path } => self.remote_remove_patch(path),
             Statement::Help { topic } => crate::help::help_lines(topic.as_deref()),
+            // Session names are local: a named text prompt reaches the server as its text.
+            Statement::Let { name, source } => self.exec_let(name, source),
+            Statement::ShowPrompts => self.exec_show_prompts(),
             Statement::Pipe { left, right } => {
                 let mut out = self.execute(left)?;
                 out.extend(self.execute(right)?);

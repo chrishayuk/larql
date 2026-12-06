@@ -47,6 +47,7 @@ pub mod identity;
 pub mod intervene;
 pub mod intervene_heads;
 pub mod intervene_rows;
+pub mod intervene_rows_file;
 pub mod kda;
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 pub mod kda_metal;

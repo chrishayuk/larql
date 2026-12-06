@@ -147,9 +147,12 @@ fn the_continuations_of_each_keyword_are_the_ones_asked_for() {
         grammar::continuations("COMPACT"),
         ["INTO VINDEX", "MINOR", "MAJOR"]
     );
-    assert_eq!(grammar::continuations("SHOW").len(), 12);
+    assert_eq!(grammar::continuations("SHOW").len(), 14);
+    assert!(grammar::continuations("SHOW").contains(&"PROMPTS"));
+    assert_eq!(grammar::continuations("CAPTURE"), ["VALUES"]);
+    assert_eq!(grammar::continuations("IMPORT"), ["CAPTURE"]);
     assert!(grammar::continuations("SHOW").contains(&"TENSORS"));
-    assert_eq!(grammar::continuations("EXPORT"), ["WEIGHT"]);
+    assert_eq!(grammar::continuations("EXPORT"), ["WEIGHT", "CAPTURE"]);
     assert!(grammar::continuations("INFER").is_empty());
 }
 

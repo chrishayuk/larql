@@ -116,6 +116,7 @@ fn the_overview_lists_groups_in_the_order_of_an_editing_loop() {
             HelpGroup::Bind,
             HelpGroup::Inspect,
             HelpGroup::Run,
+            HelpGroup::Attention,
             HelpGroup::Weights,
             HelpGroup::Patches,
             HelpGroup::Compile,

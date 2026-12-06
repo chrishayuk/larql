@@ -18,7 +18,8 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{vector_sha256, Vect
 use larql_vindex::format::vindex3::opplan::exec::intervene_rows::{
     CacheRow, CacheRowAddress, CacheRowCapture, CacheRowIntervention,
 };
-use serde::{Deserialize, Serialize};
+use larql_vindex::format::vindex3::opplan::exec::intervene_rows_file::CacheRowCaptureFile;
+use serde::Deserialize;
 
 use super::intervention::{Declared, VectorSource};
 
@@ -33,10 +34,6 @@ pub fn row(name: Option<&str>) -> Result<CacheRow, BoxErr> {
     }
 }
 
-fn value_row() -> String {
-    CacheRow::Value.name().to_string()
-}
-
 /// A reference into a cache-row capture file.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CacheRowCapturedRef {
@@ -46,24 +43,6 @@ pub struct CacheRowCapturedRef {
     pub position: usize,
     #[serde(default)]
     pub row: Option<String>,
-}
-
-/// What `--capture-values-out` and `--capture-keys-out` write.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CacheRowCaptureFile {
-    pub run_id: String,
-    pub captures: Vec<CacheRowCaptureEntry>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CacheRowCaptureEntry {
-    #[serde(default = "value_row")]
-    pub row: String,
-    pub layer: usize,
-    pub kv_head: usize,
-    pub position: usize,
-    pub sha256: String,
-    pub values: Vec<f32>,
 }
 
 /// Resolve one cache-row entry. The caller matched on `kv_head`.
@@ -212,33 +191,13 @@ pub fn write_cache_row_capture(
     capture: &CacheRowCapture,
     addresses: &[CacheRowAddress],
 ) -> Result<(), BoxErr> {
-    let mut captures = Vec::with_capacity(addresses.len());
-    let mut missing = Vec::new();
-    for &address in addresses {
-        let (which, layer, kv_head, position) = address;
-        match capture.get(address) {
-            Some(values) => captures.push(CacheRowCaptureEntry {
-                row: which.name().to_string(),
-                layer,
-                kv_head,
-                position,
-                sha256: vector_sha256(values),
-                values: values.to_vec(),
-            }),
-            None => missing.push(format!("{} {layer}:{kv_head}:{position}", which.name())),
-        }
-    }
-    if !missing.is_empty() {
-        return Err(format!(
-            "cache-row capture declared at {} but the run never reached it",
-            missing.join(", ")
-        )
-        .into());
-    }
-    let file = CacheRowCaptureFile {
-        run_id: run_id.to_string(),
-        captures,
-    };
+    let file =
+        CacheRowCaptureFile::from_capture(run_id, capture, addresses).map_err(|missing| {
+            format!(
+                "cache-row capture declared at {} but the run never reached it",
+                missing.join(", ")
+            )
+        })?;
     std::fs::write(path, serde_json::to_string(&file)?)?;
     Ok(())
 }
