@@ -18,6 +18,17 @@ enforced, because one pull request could otherwise change both the engine and th
 - `main branch`, with no bypass: changes arrive by pull request, `boundary` must pass, and the branch can't be deleted or force-pushed.
 - `verifier code owners`: disabled. It asks for code owner review, but it does nothing at 0 approvals, and at 1 it applies to every pull request, because a branch ruleset can't be limited to paths.
 
+`main branch` also requires `ci-gate`, which passes only when every workflow run on the pull request's head commit finished well.
+
+**The Actions policy that lets `boundary` run.** Since 2 December 2026 GitHub blocks `pull_request_target` in public repositories by default, so without a policy `verifier-boundary.yml` fails at startup, `boundary` never reports, and `ci-gate` fails with it. One repository Actions policy allows it, for that file only:
+
+- name `verifier-boundary may use pull_request_target`, id 24399, enforcement `active`;
+- condition: workflow path `.github/workflows/verifier-boundary.yml`;
+- rule: `restrict_action_events`, allowed events `pull_request_target`.
+
+No other workflow may use the trigger. It is safe here only because the workflow checks out the base branch and reads the changed paths from GitHub's API: it never runs code from the pull request (see the comment at the top of the file). Check the policy with
+`gh api repos/chrishayuk/larql/actions/policies -H "X-GitHub-Api-Version: 2026-03-10"`, or under Settings → Actions → Policies.
+
 **Review evidence for verifier paths.** A pull request that changes `verifier/`, `docs/verification/`, `conformance/vlp-numerics/`, the gate, or `CODEOWNERS` fails `boundary` until its exact head commit has one of these on the record:
 
 - an approval from a maintainer or admin who isn't the author; or
