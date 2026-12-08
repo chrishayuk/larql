@@ -121,6 +121,44 @@ impl PreparedDenseFfns {
         validate_row(&out, self.hidden)?;
         Ok(out)
     }
+    /// [`Self::apply`] with the down-projection input borrowed on the same
+    /// backend call that consumes it (EXT-FFN-1 qualification seam E2). The
+    /// checks are those of `apply`; a backend that cannot serve the tap
+    /// refuses and nothing is reconstructed.
+    pub fn apply_observed<B: PlanBackend + ?Sized>(
+        &self,
+        plan: &ComponentOpPlan,
+        backend: &B,
+        layer: usize,
+        x: &[f32],
+        tap: &mut dyn FnMut(&[f32]),
+    ) -> Result<Vec<f32>, VindexError> {
+        if backend.identity() != self.lowering {
+            return Err(VindexError::Parse(
+                "dense FFN worker numerical provider changed".into(),
+            ));
+        }
+        if !backend.serves_ffn_down_input() {
+            return Err(VindexError::Parse(
+                "FFN down-input capture is not served by this backend".into(),
+            ));
+        }
+        validate_row(x, self.hidden)?;
+        let ffn = layer
+            .checked_sub(self.first)
+            .and_then(|i| self.ffns.get(i))
+            .ok_or_else(|| {
+                VindexError::Parse(format!("layer {layer} is outside this dense FFN worker"))
+            })?;
+        let op = plan
+            .layers
+            .get(layer)
+            .and_then(|l| l.ffn.as_ref())
+            .ok_or_else(|| VindexError::Parse("worker layer missing from plan".into()))?;
+        let out = ffn.apply_observed(op, backend, x, self.hidden, tap)?;
+        validate_row(&out, self.hidden)?;
+        Ok(out)
+    }
     pub(super) fn bound(&self, plan: &ComponentOpPlan) -> Result<Vec<Observed>, VindexError> {
         let mut out = Vec::new();
         for (i, ffn) in self.ffns.iter().enumerate() {

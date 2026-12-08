@@ -116,6 +116,14 @@ path = "examples/core/serialization_demo.rs"
 
 # --- inference -------------------------------------------------
 [[example]]
+name = "graphaddr_capture"
+path = "examples/inference/graphaddr_capture.rs"
+
+[[example]]
+name = "extffn_qual"
+path = "examples/inference/extffn_qual.rs"
+
+[[example]]
 name = "attention_demo"
 path = "examples/inference/attention_demo.rs"
 
