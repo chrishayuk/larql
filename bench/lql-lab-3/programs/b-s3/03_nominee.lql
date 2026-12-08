@@ -1,0 +1,31 @@
+USE MODEL 'synthetic-two-signal';
+
+BEGIN PATCH 'p_rep_cols8';
+REMOVE DIRECTION 'rep_cp'
+  FROM mlp.down_proj AT LAYER 0
+  COLUMNS (4, 7, 10, 12, 15, 23, 27, 30)
+  SCALE 1
+  NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'rep_cols8';
+END PATCH;
+
+VERIFY PATCH 'p_rep_cols8' AGAINST VINDEX 'rep_cols8' PROVENANCE;
+
+-- target gap, within topic, both captures, two direction estimates
+MEASURE FEATURE 'rep_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'rep_cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'rep_cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_cp_val' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'rep_cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_cp_val' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'rep_cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+
+-- topic gap: all rows, repeat only, novel only
+MEASURE FEATURE 'topic_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'rep_cols8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_cl_val' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'rep_cols8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'rep_cols8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+
+-- size of the edit and where it lies
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'rep_cols8' ON CAPTURE 'validate' ALONG FEATURE 'topic_cl_val' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'rep_cols8' ON CAPTURE 'validate' ALONG FEATURE 'rep_cp_val' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'rep_cols8' ON CAPTURE 'derive' ALONG FEATURE 'rep_cp_val' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'rep_cols8' ON CAPTURE 'validate' ALONG FEATURE 'topic_cl_val' GROUP BY topic METRICS TARGET;
+
+SHOW HISTORY OF VINDEX 'rep_cols8';

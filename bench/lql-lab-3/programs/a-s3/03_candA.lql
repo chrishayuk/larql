@@ -1,0 +1,6 @@
+USE MODEL 'synthetic-two-signal';
+BEGIN PATCH 'p_repcols_s1';
+REMOVE DIRECTION 'rep_d_cp' FROM mlp.down_proj AT LAYER 0 COLUMNS (4, 6, 7, 8, 10, 12, 15, 23, 27, 30) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v_repcols_s1';
+END PATCH;
+VERIFY PATCH 'p_repcols_s1' AGAINST VINDEX 'v_repcols_s1' PROVENANCE;

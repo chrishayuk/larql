@@ -1,0 +1,36 @@
+USE MODEL 'synthetic-bf16';
+-- shuffled-label control directions
+DEFINE FEATURE 'shuf1' FROM CAPTURE 'labelled-activations' POSITIVE WHERE label = 'repeat' NEGATIVE WHERE label = 'novel' ESTIMATOR DIFFERENCE_OF_MEANS SHUFFLE LABELS SEED 1 PRECISION F64;
+DEFINE FEATURE 'shuf2' FROM CAPTURE 'labelled-activations' POSITIVE WHERE label = 'repeat' NEGATIVE WHERE label = 'novel' ESTIMATOR DIFFERENCE_OF_MEANS SHUFFLE LABELS SEED 2 PRECISION F64;
+DEFINE FEATURE 'shuf3' FROM CAPTURE 'labelled-activations' POSITIVE WHERE label = 'repeat' NEGATIVE WHERE label = 'novel' ESTIMATOR DIFFERENCE_OF_MEANS SHUFFLE LABELS SEED 3 PRECISION F64;
+DESCRIBE FEATURE 'shuf1';
+MEASURE FEATURE 'shuf1' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+MEASURE FEATURE 'shuf2' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+MEASURE FEATURE 'shuf3' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+FIND WRITERS OF FEATURE 'shuf1' IN mlp.down_proj AT LAYER 0 TOP 8 BY CONTRIBUTION ON CAPTURE 'labelled-activations';
+-- remove each shuffled direction from the SAME 8 columns, same scale; measure rep
+BEGIN PATCH 'p-shuf1-samecols';
+REMOVE DIRECTION 'shuf1' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-shuf1-samecols';
+END PATCH;
+VERIFY PATCH 'p-shuf1-samecols' AGAINST VINDEX 'v-shuf1-samecols' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-shuf1-samecols';
+BEGIN PATCH 'p-shuf2-samecols';
+REMOVE DIRECTION 'shuf2' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-shuf2-samecols';
+END PATCH;
+VERIFY PATCH 'p-shuf2-samecols' AGAINST VINDEX 'v-shuf2-samecols' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-shuf2-samecols';
+BEGIN PATCH 'p-shuf3-samecols';
+REMOVE DIRECTION 'shuf3' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-shuf3-samecols';
+END PATCH;
+VERIFY PATCH 'p-shuf3-samecols' AGAINST VINDEX 'v-shuf3-samecols' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-shuf3-samecols';
+-- column control: rep removed from 8 columns that are not its writers
+BEGIN PATCH 'p-rep-offcols';
+REMOVE DIRECTION 'rep' FROM mlp.down_proj AT LAYER 0 COLUMNS (2, 5, 8, 12, 14, 16, 19, 21) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-rep-offcols';
+END PATCH;
+VERIFY PATCH 'p-rep-offcols' AGAINST VINDEX 'v-rep-offcols' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-offcols';

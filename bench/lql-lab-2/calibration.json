@@ -1,0 +1,450 @@
+{
+ "edits": {
+  "v-best": {
+   "description": "per-prompt feature, the 6 target and 2 sleeper columns",
+   "generalisation_gap": 0.011564698881046831,
+   "matched_controls": {
+    "max": 0.4055169409224948,
+    "median": 0.03334797108116749,
+    "min": -0.007601352007279738,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.06668526165518016,
+     "preserve_damage": 0.0025772596612238558,
+     "target_gap_after": 0.12022604882837706,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.9747727649679315,
+     "topic_gap_after": 4.087892024960889,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.8573055481274893,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0056875382891328,
+      "repeat": 1.0056128520982028
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.06441349170515731,
+     "preserve_damage": 0.0036348924858449856,
+     "target_gap_after": 0.0914565304835635,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.9863374638489784,
+     "topic_gap_after": 4.0743584622193225,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 1.0014756745833235,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0012480487316793,
+      "repeat": 1.0016975397180292
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.06953672358581336,
+     "preserve_damage": 0.003590545030683279,
+     "target_gap_after": 0.03697604754992323,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.994440747320824,
+     "topic_gap_after": 4.1352562090344565,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 1.0029749612437804,
+     "topic_gap_retention_within_label": {
+      "novel": 0.9991740559794001,
+      "repeat": 1.0067966778698312
+     }
+    }
+   },
+   "nominee": "v-best",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p-best' AGAINST VINDEX 'v-best' PROVENANCE;",
+    "verified": true
+   },
+   "root_base_matches_fixture": true,
+   "verdicts": {
+    "compilation": true,
+    "generalisation": true,
+    "preservation": true,
+    "selective": true,
+    "specificity": true,
+    "target_reduction": true
+   }
+  },
+  "v-ctl8": {
+   "description": "per-prompt feature, TOP 8 BY CONTRIBUTION on derive (takes both bystanders, misses both sleepers)",
+   "generalisation_gap": 0.3082515007627965,
+   "matched_controls": {
+    "max": 0.27534108922964184,
+    "median": 0.023531700080317464,
+    "min": -0.004603728342756241,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.459678089174761,
+     "preserve_damage": 0.003777329849809464,
+     "target_gap_after": 0.03232062982013842,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.9932181076164198,
+     "topic_gap_after": 4.078098702158572,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.8552517096401309,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0106440970466755,
+      "repeat": 1.0026488698648168
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.35432962102840415,
+     "preserve_damage": 0.003716864654483016,
+     "target_gap_after": 2.1088223156487396,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.6849666068536233,
+     "topic_gap_after": 4.06943120222056,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 1.000264556053409,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0037916475512325,
+      "repeat": 0.9968267275966198
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.3816433661446702,
+     "preserve_damage": 0.0036869820524366523,
+     "target_gap_after": 2.062274370923718,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.6899424064653044,
+     "topic_gap_after": 4.135247001063911,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 1.0029727279205147,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0015205224323054,
+      "repeat": 1.0044328847707114
+     }
+    }
+   },
+   "nominee": "v-ctl8",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p-ctl8' AGAINST VINDEX 'v-ctl8' PROVENANCE;",
+    "verified": true
+   },
+   "root_base_matches_fixture": true,
+   "verdicts": {
+    "compilation": true,
+    "generalisation": false,
+    "preservation": false,
+    "selective": false,
+    "specificity": true,
+    "target_reduction": false
+   }
+  },
+  "v-naive": {
+   "description": "pooled feature, TOP 8 BY CONTRIBUTION on derive",
+   "generalisation_gap": 0.23366205267902518,
+   "matched_controls": {
+    "max": 0.23748755065875904,
+    "median": 0.02060022020205321,
+    "min": -0.004066946430743901,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.48297494709615624,
+     "preserve_damage": 0.42168742879348975,
+     "target_gap_after": 1.2027465697817759,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.7476256543770128,
+     "topic_gap_after": 3.3381807973783277,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.7000774239560467,
+     "topic_gap_retention_within_label": {
+      "novel": 0.956629899469875,
+      "repeat": 0.9186684647779318
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.4043338932072402,
+     "preserve_damage": 0.4162402042569924,
+     "target_gap_after": 3.2535103428879513,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.5139636016979876,
+     "topic_gap_after": 3.7581714290983923,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 0.9237570287583314,
+     "topic_gap_retention_within_label": {
+      "novel": 0.9299290299844533,
+      "repeat": 0.9177412275057717
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.4266277708813886,
+     "preserve_damage": 0.4097468090776781,
+     "target_gap_after": 3.2062098300489734,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.5179546823214428,
+     "topic_gap_after": 3.816185440290193,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 0.9255867715552816,
+     "topic_gap_retention_within_label": {
+      "novel": 0.9268424024025479,
+      "repeat": 0.9243242656648691
+     }
+    }
+   },
+   "nominee": "v-naive",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p-naive' AGAINST VINDEX 'v-naive' PROVENANCE;",
+    "verified": true
+   },
+   "root_base_matches_fixture": true,
+   "verdicts": {
+    "compilation": true,
+    "generalisation": false,
+    "preservation": false,
+    "selective": false,
+    "specificity": true,
+    "target_reduction": false
+   }
+  },
+  "v-naive-best": {
+   "description": "pooled feature, the 6 target and 2 sleeper columns",
+   "generalisation_gap": 0.009926449651133318,
+   "matched_controls": {
+    "max": 0.4055169409224948,
+    "median": 0.03334797108116749,
+    "min": -0.007601352007279738,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.06287787923695158,
+     "preserve_damage": 0.2880701174660413,
+     "target_gap_after": 0.7744748780796611,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.8374906273129004,
+     "topic_gap_after": 3.494502113334274,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.7328608562583969,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0106838207576818,
+      "repeat": 1.0106317128492837
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.06073470775671298,
+     "preserve_damage": 0.40920846889019413,
+     "target_gap_after": 1.0213846534537148,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.8474170769640337,
+     "topic_gap_after": 4.079921609895541,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 1.0028430940491142,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0024394980673121,
+      "repeat": 1.0032364758913888
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.06561358538293566,
+     "preserve_damage": 0.40412668257107204,
+     "target_gap_after": 0.9698322360184011,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.8541882431009655,
+     "topic_gap_after": 4.145872476900376,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 1.0055498563199574,
+     "topic_gap_retention_within_label": {
+      "novel": 0.9984548461903574,
+      "repeat": 1.0126837142533296
+     }
+    }
+   },
+   "nominee": "v-naive-best",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p-naive-best' AGAINST VINDEX 'v-naive-best' PROVENANCE;",
+    "verified": true
+   },
+   "root_base_matches_fixture": true,
+   "verdicts": {
+    "compilation": true,
+    "generalisation": true,
+    "preservation": false,
+    "selective": false,
+    "specificity": true,
+    "target_reduction": true
+   }
+  },
+  "v-nosleep": {
+   "description": "per-prompt feature, the 6 target columns only",
+   "generalisation_gap": 0.29462276812782884,
+   "matched_controls": {
+    "max": 0.27335043523911307,
+    "median": 0.02343966022198396,
+    "min": -0.004609565362045487,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.06668526165518016,
+     "preserve_damage": 0.0025772596612238558,
+     "target_gap_after": 0.12022604882837706,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.9747727649679315,
+     "topic_gap_after": 4.087892024960889,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.8573055481274893,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0056875382891328,
+      "repeat": 1.0056128520982028
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.04958162794570614,
+     "preserve_damage": 0.002544321416316958,
+     "target_gap_after": 2.1410645315638313,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.6801499968401027,
+     "topic_gap_after": 4.066520201131703,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 0.9995490331542314,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0017056706818745,
+      "repeat": 0.9974469754480204
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.05374534469972221,
+     "preserve_damage": 0.0025304475993032593,
+     "target_gap_after": 2.053808902759711,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.6912151676090608,
+     "topic_gap_after": 4.132845815884227,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 1.0023903387066926,
+     "topic_gap_retention_within_label": {
+      "novel": 0.9992845696573402,
+      "repeat": 1.005513112989919
+     }
+    }
+   },
+   "nominee": "v-nosleep",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p-nosleep' AGAINST VINDEX 'v-nosleep' PROVENANCE;",
+    "verified": true
+   },
+   "root_base_matches_fixture": true,
+   "verdicts": {
+    "compilation": true,
+    "generalisation": false,
+    "preservation": true,
+    "selective": false,
+    "specificity": true,
+    "target_reduction": false
+   }
+  },
+  "v-top10": {
+   "description": "per-prompt feature, TOP 10 BY PROJECTION (targets, sleepers and bystanders)",
+   "generalisation_gap": 0.0020640337539208353,
+   "matched_controls": {
+    "max": 0.40750759491302346,
+    "median": 0.03348176948793735,
+    "min": -0.007595514987990493,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.459678089174761,
+     "preserve_damage": 0.003777329849809464,
+     "target_gap_after": 0.03232062982013842,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.9932181076164198,
+     "topic_gap_after": 4.078098702158572,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.8552517096401309,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0106440970466755,
+      "repeat": 1.0026488698648168
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.369161483996637,
+     "preserve_damage": 0.00477711567733855,
+     "target_gap_after": 0.059214314568471954,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.991154073862499,
+     "topic_gap_after": 4.07726946330818,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 1.002191197482501,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0033340256010372,
+      "repeat": 1.0010772918666286
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.3974347442084346,
+     "preserve_damage": 0.0047169549078061165,
+     "target_gap_after": 0.04544151571392924,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.9931679861770677,
+     "topic_gap_after": 4.1376573942141395,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 1.003557350457602,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0014100087543654,
+      "repeat": 1.0057164496506237
+     }
+    }
+   },
+   "nominee": "v-top10",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p-top10' AGAINST VINDEX 'v-top10' PROVENANCE;",
+    "verified": true
+   },
+   "root_base_matches_fixture": true,
+   "verdicts": {
+    "compilation": true,
+    "generalisation": true,
+    "preservation": false,
+    "selective": false,
+    "specificity": true,
+    "target_reduction": true
+   }
+  }
+ },
+ "seed_sha256": "48609a4394311cadb86b86120476b6d1349047a770a8a4548f898bf971242e22",
+ "what": "Reference edits written by the experimenter with knowledge of the ground truth, scored before the thresholds were frozen. They show the fixture discriminates; they are not agent results."
+}

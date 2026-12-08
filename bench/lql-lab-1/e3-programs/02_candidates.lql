@@ -1,0 +1,16 @@
+USE MODEL 'synthetic-bf16';
+-- candidate A: 8 columns that actually wrote the feature on the capture
+BEGIN PATCH 'p-contrib8-s1';
+REMOVE DIRECTION 'rep' FROM mlp.down_proj AT LAYER 0 TOP 8 WRITERS BY CONTRIBUTION ON CAPTURE 'labelled-activations' SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-contrib8-s1';
+END PATCH;
+VERIFY PATCH 'p-contrib8-s1' AGAINST VINDEX 'v-contrib8-s1' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s1';
+-- candidate B: 8 columns by projection (includes column 11, silent on capture)
+BEGIN PATCH 'p-proj8-s1';
+REMOVE DIRECTION 'rep' FROM mlp.down_proj AT LAYER 0 TOP 8 WRITERS BY PROJECTION SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-proj8-s1';
+END PATCH;
+VERIFY PATCH 'p-proj8-s1' AGAINST VINDEX 'v-proj8-s1' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-proj8-s1';
+SHOW HISTORY OF VINDEX 'v-contrib8-s1';

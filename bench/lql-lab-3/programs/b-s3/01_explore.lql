@@ -1,0 +1,36 @@
+SHOW STORE;
+DESCRIBE CAPTURE 'derive';
+DESCRIBE CAPTURE 'validate';
+USE MODEL 'synthetic-two-signal';
+
+-- repeat feature, pooled and topic-controlled is not available (CONTROL FOR takes prompt/label/position)
+DEFINE FEATURE 'rep_pooled'
+  FROM CAPTURE 'derive'
+  POSITIVE WHERE label = 'repeat'
+  NEGATIVE WHERE label = 'novel'
+  ESTIMATOR DIFFERENCE_OF_MEANS
+  PRECISION F64;
+
+DEFINE FEATURE 'topic_pooled'
+  FROM CAPTURE 'derive'
+  POSITIVE WHERE topic = 'a'
+  NEGATIVE WHERE topic = 'b'
+  ESTIMATOR DIFFERENCE_OF_MEANS
+  PRECISION F64;
+
+DEFINE FEATURE 'topic_cl'
+  FROM CAPTURE 'derive'
+  POSITIVE WHERE topic = 'a'
+  NEGATIVE WHERE topic = 'b'
+  ESTIMATOR DIFFERENCE_OF_MEANS
+  CONTROL FOR label
+  PRECISION F64;
+
+DESCRIBE FEATURE 'rep_pooled';
+DESCRIBE FEATURE 'topic_pooled';
+DESCRIBE FEATURE 'topic_cl';
+COMPARE FEATURE 'rep_pooled' WITH FEATURE 'topic_pooled' IN mlp.down_proj AT LAYER 0 METRICS COSINE, PROJECTION;
+COMPARE FEATURE 'rep_pooled' WITH FEATURE 'topic_cl' IN mlp.down_proj AT LAYER 0 METRICS COSINE, PROJECTION;
+COMPARE FEATURE 'topic_pooled' WITH FEATURE 'topic_cl' METRICS COSINE;
+MEASURE FEATURE 'rep_pooled' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' GROUP BY topic;
+MEASURE FEATURE 'topic_pooled' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' GROUP BY label;

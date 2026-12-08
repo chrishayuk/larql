@@ -1,0 +1,31 @@
+-- The first experiment, as proposed. Experimental syntax.
+USE MODEL 'synthetic-bf16';
+
+DEFINE FEATURE 'copying'
+  FROM CAPTURE 'labelled-activations'
+  POSITIVE WHERE label = 'repeat'
+  NEGATIVE WHERE label = 'novel'
+  ESTIMATOR DIFFERENCE_OF_MEANS
+  PRECISION F64;
+
+FIND WRITERS OF FEATURE 'copying'
+  IN mlp.down_proj
+  AT LAYER 0
+  TOP 8;
+
+BEGIN PATCH 'remove-copying';
+
+REMOVE DIRECTION 'copying'
+  FROM mlp.down_proj
+  AT LAYER 0
+  TOP 8 WRITERS
+  SCALE 2.0
+  NUMERICS 'f64-seq-rne1/v1';
+
+COMPILE CURRENT INTO VINDEX 'synthetic-no-copying';
+
+END PATCH;
+
+VERIFY PATCH 'remove-copying'
+  AGAINST VINDEX 'synthetic-no-copying'
+  EXACT;

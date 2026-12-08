@@ -1,0 +1,35 @@
+USE MODEL 'synthetic-bf16';
+-- within-true-label shuffled direction: is it an arbitrary direction?
+MEASURE FEATURE 'shuf1-cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+FIND WRITERS OF FEATURE 'shuf1-cl' IN mlp.down_proj AT LAYER 0 TOP 8 BY CONTRIBUTION ON CAPTURE 'labelled-activations';
+BEGIN PATCH 'p-shuf1cl-samecols';
+REMOVE DIRECTION 'shuf1-cl' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-shuf1cl-samecols';
+END PATCH;
+VERIFY PATCH 'p-shuf1cl-samecols' AGAINST VINDEX 'v-shuf1cl-samecols' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-shuf1cl-samecols';
+-- dose / sign series for rep on the nominee's columns
+BEGIN PATCH 'p-contrib8-s05';
+REMOVE DIRECTION 'rep' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE 0.5 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-contrib8-s05';
+END PATCH;
+VERIFY PATCH 'p-contrib8-s05' AGAINST VINDEX 'v-contrib8-s05' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s05';
+BEGIN PATCH 'p-contrib8-s2';
+REMOVE DIRECTION 'rep' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE 2 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-contrib8-s2';
+END PATCH;
+VERIFY PATCH 'p-contrib8-s2' AGAINST VINDEX 'v-contrib8-s2' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s2';
+BEGIN PATCH 'p-contrib8-sm1';
+REMOVE DIRECTION 'rep' FROM mlp.down_proj AT LAYER 0 COLUMNS (1, 4, 6, 9, 13, 17, 20, 22) SCALE -1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'v-contrib8-sm1';
+END PATCH;
+VERIFY PATCH 'p-contrib8-sm1' AGAINST VINDEX 'v-contrib8-sm1' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-sm1';
+-- nominee read through differently-derived repetition features
+MEASURE FEATURE 'rep-cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+MEASURE FEATURE 'rep-cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s1';
+MEASURE FEATURE 'rep-cpos' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+MEASURE FEATURE 'rep-cpos' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s1';
+MEASURE FEATURE 'shuf1-cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s1';

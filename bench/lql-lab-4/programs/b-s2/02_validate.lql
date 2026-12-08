@@ -1,0 +1,7 @@
+USE MODEL 'synthetic-overlap';
+FIND WRITERS OF FEATURE 'rep' IN mlp.down_proj AT LAYER 0 TOP 12 BY CONTRIBUTION ON CAPTURE 'validate' GROUP BY label;
+FIND WRITERS OF FEATURE 'rep' IN mlp.down_proj AT LAYER 0 TOP 12 BY CONTRIBUTION ON CAPTURE 'validate' GROUP BY topic;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' GROUP BY topic;
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' GROUP BY label;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' GROUP BY prompt;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' GROUP BY prompt;

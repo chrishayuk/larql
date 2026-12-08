@@ -1,0 +1,67 @@
+{
+ "e1": {
+  "across_processes_identical": true,
+  "capture_row_permutations": 20,
+  "hash_seeds_tried": [
+   "0",
+   "1",
+   "12345"
+  ],
+  "identity": {
+   "feature_artifact": "075bc78f3466a9562b4a464b9d556750253b98d67cba029bc8cc5a3f7cf3a270",
+   "model_tensor_sha256": "1254feb233ac5a778d261290bca26c19f930d4c85a8cebe206d65e2e3fcb995c",
+   "patch_artifact": "d16744f486c115c066fa4a19fef82e615554009197ed62cd9be1f1d71d96951f"
+  },
+  "pinned_order_same_direction_bytes": 20,
+  "question": "is a feature derivation reproducible, and what must it pin?",
+  "same_process_two_roots_identical": true,
+  "sequential_vs_exact_rational": {
+   "compiled_output_differs": false,
+   "components_differing": 12,
+   "of": 16
+  },
+  "unpinned_order": {
+   "directions_differing": 20,
+   "max_components_differing": 16,
+   "outputs_differing": 0
+  }
+ },
+ "e2": {
+  "compiled_equals_native_route": true,
+  "elements_changed": 128,
+  "f32_delta_encoding": {
+   "message": "COMPILE refused: 1 element(s) cannot be expressed as one f32 delta: layers.0.mlp.down_proj (12, 11). Nothing was written. Use ENCODING RESULT_BITS.",
+   "output_written": false,
+   "refused": true
+  },
+  "faults_rejected_by_verify": {
+   "one_bit_flipped": "VERIFY FAILED: 1 of 384 elements differ from the requested transform: layers.0.mlp.down_proj (0, 1) expected bf24 found bf25",
+   "one_column_left_unedited": "VERIFY FAILED: 16 of 384 elements differ from the requested transform: layers.0.mlp.down_proj (0, 1) expected bf24 found 3ecd; layers.0.mlp.down_proj (1, 1) expected 3ef3 found 3d70; layers.0.mlp.down_proj (2, 1) expected 3e56 found bed0; layers.0.mlp.down_proj (3, 1) expected be01 found bd6a; layers.0.mlp.down_proj (4, 1) expected 3d9b found 3e75",
+   "planted_element_zeroed": "VERIFY FAILED: 1 of 384 elements differ from the requested transform: layers.0.mlp.down_proj (12, 11) expected 3696 found 0000"
+  },
+  "nearest_f32_delta_misses_for": [
+   [
+    12,
+    11
+   ]
+  ],
+  "no_f32_delta_exists_for": [
+   [
+    12,
+    11
+   ]
+  ],
+  "planted_base_bits": "3fc0",
+  "planted_base_value": 1.5,
+  "planted_element": [
+   12,
+   11
+  ],
+  "planted_result_bits": "3696",
+  "planted_result_value": 4.470348358154297e-06,
+  "question": "does a structured edit compile to exactly the requested BF16 bits?",
+  "result_bits_encoding_holds_planted_bits": true,
+  "routes_agree": true
+ },
+ "fixture_seed": "0x5eed20261110"
+}

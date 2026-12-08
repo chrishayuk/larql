@@ -1,0 +1,5 @@
+USE MODEL 'synthetic-bf16';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations';
+VERIFY PATCH 'p-contrib8-s1' AGAINST VINDEX 'v-contrib8-s1' EXACT;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-contrib8-s1';
+SHOW HISTORY OF VINDEX 'v-contrib8-s1';

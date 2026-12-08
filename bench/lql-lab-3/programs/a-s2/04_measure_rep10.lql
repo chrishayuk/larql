@@ -1,0 +1,13 @@
+USE MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_rep10';
+MEASURE FEATURE 'rep_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep10';
+MEASURE FEATURE 'rep_cp_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep10';
+MEASURE FEATURE 'top_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_rep10';
+MEASURE FEATURE 'top_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep10';
+MEASURE FEATURE 'top_cl_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep10';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep10' ON CAPTURE 'validate' ALONG FEATURE 'rep_cp' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep10' ON CAPTURE 'validate' ALONG FEATURE 'rep_cp' GROUP BY topic METRICS TARGET, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep10' ON CAPTURE 'validate' ALONG FEATURE 'rep_cp' GROUP BY prompt METRICS TARGET;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep10' ON CAPTURE 'validate' ALONG FEATURE 'top_cl' GROUP BY label METRICS TARGET;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep10' ON CAPTURE 'validate' ALONG FEATURE 'top_cl' GROUP BY topic METRICS TARGET;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep10' ON CAPTURE 'derive' ALONG FEATURE 'rep_cp' GROUP BY label METRICS TARGET, TOTAL_NORM;

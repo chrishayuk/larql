@@ -1,0 +1,14 @@
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-c8-sm050';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-c8-sm050' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-c8-s000';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-c8-s000' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-c8-s025';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-c8-s025' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-c8-s050';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-c8-s050' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-c8-s100';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-c8-s100' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-c8-s200';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-c8-s200' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'labelled-activations' IN VINDEX 'v-rep-topproj8-s100';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-bf16' AND VINDEX 'v-rep-topproj8-s100' ON CAPTURE 'labelled-activations' ALONG FEATURE 'rep' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;

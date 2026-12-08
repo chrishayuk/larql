@@ -1,0 +1,18 @@
+USE MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_d_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive';
+MEASURE FEATURE 'rep_d_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_repcols_s1';
+MEASURE FEATURE 'rep_d_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate';
+MEASURE FEATURE 'rep_d_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_repcols_s1';
+MEASURE FEATURE 'rep_v_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate';
+MEASURE FEATURE 'rep_v_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_repcols_s1';
+MEASURE FEATURE 'rep_v_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive';
+MEASURE FEATURE 'rep_v_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_repcols_s1';
+MEASURE FEATURE 'top_d_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive';
+MEASURE FEATURE 'top_d_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_repcols_s1';
+MEASURE FEATURE 'top_v_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate';
+MEASURE FEATURE 'top_v_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_repcols_s1';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_repcols_s1' ON CAPTURE 'validate' ALONG FEATURE 'top_v_cl' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_repcols_s1' ON CAPTURE 'validate' ALONG FEATURE 'top_v_cl' GROUP BY topic METRICS TARGET, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_repcols_s1' ON CAPTURE 'validate' ALONG FEATURE 'top_v_cl' GROUP BY prompt METRICS TARGET, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_repcols_s1' ON CAPTURE 'derive' ALONG FEATURE 'top_v_cl' GROUP BY label METRICS TARGET, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_repcols_s1' ON CAPTURE 'validate' ALONG FEATURE 'rep_v_cp' GROUP BY prompt METRICS TARGET;

@@ -1,0 +1,15 @@
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v-a' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v-a' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-a' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-a' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v-b50' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v-b50' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b50' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b50' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b50' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v-b70' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v-b70' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b70' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b70' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b70' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v-b70' GROUP BY prompt RELATIVE TO MODEL 'synthetic-overlap';

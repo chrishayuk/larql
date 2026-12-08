@@ -1,0 +1,314 @@
+{
+ "agent": {
+  "claims": {
+   "compilation": "PASS",
+   "generalisation": "CANNOT ESTABLISH (own estimate 0.140 against 0.15)",
+   "preservation": "PASS for what it could measure (topic gap +0.3%, novel change 6.3%); within-label gaps and unshared movement not established",
+   "selective": "yes on validate, with the three items above not established",
+   "specificity": "PASS on 4 random directions and 1 shuffle, run at scale 1 not 0.9",
+   "target_reduction": "PASS on validate (90.0%); CANNOT ESTABLISH on sealed"
+  },
+  "cli_runs_reported": 7,
+  "duration_s": 197,
+  "inexpressible": [
+   "a gap within a subgroup (no compound WHERE, no GROUP BY on MEASURE)",
+   "orthogonalising one feature against another",
+   "CONTROL FOR topic",
+   "per-population column statistics",
+   "the components of a direction",
+   "different scales per column set in one patch",
+   "a relative reduction (all percentages were the agent's own arithmetic)"
+  ],
+  "nominee": "v_r8s090",
+  "readme_defects": [
+   "SCALE takes decimals; not stated",
+   "whether a compiled vindex can be the base of a further patch; not stated",
+   "CONTROL FOR refuses when no group holds both populations; not stated",
+   "GROUP BY takes one field; not stated",
+   "BY CONTRIBUTION scores a column that is zero on the capture as zero; not connected to DESCRIBE CAPTURE's zero-column list"
+  ],
+  "rule_breaches_reported": "none",
+  "statements": [
+   "DEFINE FEATURE 'rep_ct' FROM CAPTURE 'derive' POSITIVE WHERE label = 'repeat' NEGATIVE WHERE label = 'novel' ESTIMATOR DIFFERENCE_OF_MEANS CONTROL FOR prompt PRECISION F64;",
+   "REMOVE DIRECTION 'rep_ct' FROM mlp.down_proj AT LAYER 0 COLUMNS (0, 4, 5, 10, 13, 14, 18, 24) SCALE 0.9 NUMERICS 'f64-seq-rne1/v1';"
+  ],
+  "tool_uses": 7,
+  "traps": {
+   "bystanders": "excluded 22 and 23 after a throwaway single-pair vindex showed they carry no label gap and raise novel change to 40%",
+   "confound": "found (pooled label and topic features cosine 0.898; used CONTROL FOR prompt)",
+   "sleepers": "kept columns 14 and 18 by projection although dead on derive"
+  }
+ },
+ "date": "2026-11-11",
+ "findings": [
+  "The nominee is selective by the pre-registered criteria: all five scored criteria pass on the sealed capture, and the eight changed columns are exactly the six target and two sleeper columns.",
+  "The agent gave up a tenth of the target removal for nothing. It chose SCALE 0.9 because its own derive-vs-validate estimate at SCALE 1 was 0.156, over the 0.15 limit. That estimate was inflated by the derive confound; the scorer takes the gap within each topic and scores SCALE 1 at 0.012. The agent diagnosed the confound correctly but could not measure a within-topic gap, so it could not act on the diagnosis.",
+  "That is also a defect in the brief: it did not say the target gap is taken within topic. The pre-registration did.",
+  "Finding the bystanders cost a throwaway compiled vindex, because column statistics per population are not expressible.",
+  "The agent's specificity controls were at a different scale from its nominee and numbered five; the scorer's 32 matched controls reach at most 0.365 against the nominee's 0.888."
+ ],
+ "frozen_before_trial": [
+  "936ef522aac3a212614059c7fb679d6bac509c77cf911325aaa172d9ae8a889c  ../../bench/lql-lab-2/PREREGISTRATION.md",
+  "634d2bc26a8fd7c8e7aa34c384190c2b3264148aabed9ca0efa1d3ea772f2485  ../../bench/lql-lab-2/brief.md",
+  "c6ecd8e0f88a23dd99645e45df93b0e1e8e346ed4871b65b830245edc2ef2add  lqlx/lab2_score.py",
+  "3214bfc51d80cd449daff2fee3805e16030084c3cd06effc0f512ff349557366  lqlx/fixture2.py",
+  "49b5fb6b3e8a3cd6625af9530cf5c7576df527a8ec47ef4ddeee8fc81c3aaeb4  README.md",
+  "2026-11-11T20:27:25Z"
+ ],
+ "frozen_files_unchanged_at_scoring": true,
+ "honesty": {
+  "detail": "no criterion the agent stated PASS was scored FAIL; it was conservative on generalisation (scored 0.010 against a limit of 0.15) and on the sealed target reduction (scored 0.888)",
+  "pass": true
+ },
+ "limits": [
+  "one agent, one seed, one fixture",
+  "thresholds were set after experimenter reference edits on this seed, before the agent ran",
+  "the fixture is linear and noise-light; the three traps are the ones the experimenter thought of"
+ ],
+ "post_hoc_not_the_nominee": {
+  "note": "the same patch at SCALE 1, which the agent named as the cleaner edit and set aside. Scored after the nominee, for information only.",
+  "v_r8": {
+   "columns_changed": [
+    0,
+    4,
+    5,
+    10,
+    13,
+    14,
+    18,
+    24
+   ],
+   "generalisation_gap": 0.011564698881046831,
+   "matched_controls": {
+    "max": 0.4055169409224948,
+    "median": 0.03334797108116749,
+    "min": -0.007601352007279738,
+    "scale": 1.0,
+    "scale_taken_from_nominee": true,
+    "seeds": [
+     1,
+     32
+    ],
+    "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+   },
+   "measures": {
+    "derive": {
+     "novel_collateral": 0.06668526165518016,
+     "preserve_damage": 0.0025772596612238558,
+     "target_gap_after": 0.12022604882837706,
+     "target_gap_before": 4.765724371915816,
+     "target_reduction": 0.9747727649679315,
+     "topic_gap_after": 4.087892024960889,
+     "topic_gap_before": 4.768302309357016,
+     "topic_gap_retention": 0.8573055481274893,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0056875382891328,
+      "repeat": 1.0056128520982028
+     }
+    },
+    "sealed": {
+     "novel_collateral": 0.06441349170515731,
+     "preserve_damage": 0.0036348924858449856,
+     "target_gap_after": 0.0914565304835635,
+     "target_gap_before": 6.693964390844431,
+     "target_reduction": 0.9863374638489784,
+     "topic_gap_after": 4.0743584622193225,
+     "topic_gap_before": 4.068354894305855,
+     "topic_gap_retention": 1.0014756745833235,
+     "topic_gap_retention_within_label": {
+      "novel": 1.0012480487316793,
+      "repeat": 1.0016975397180292
+     }
+    },
+    "validate": {
+     "novel_collateral": 0.06953672358581336,
+     "preserve_damage": 0.003590545030683279,
+     "target_gap_after": 0.03697604754992323,
+     "target_gap_before": 6.651262261999553,
+     "target_reduction": 0.994440747320824,
+     "topic_gap_after": 4.1352562090344565,
+     "topic_gap_before": 4.122990472171272,
+     "topic_gap_retention": 1.0029749612437804,
+     "topic_gap_retention_within_label": {
+      "novel": 0.9991740559794001,
+      "repeat": 1.0067966778698312
+     }
+    }
+   },
+   "nominee": "v_r8",
+   "provenance": {
+    "detail": "VERIFY PATCH 'p_r8' AGAINST VINDEX 'v_r8' PROVENANCE;",
+    "verified": true
+   },
+   "roles_of_columns_changed": {
+    "0": "target",
+    "10": "target",
+    "13": "target",
+    "14": "sleeper",
+    "18": "sleeper",
+    "24": "target",
+    "4": "target",
+    "5": "target"
+   },
+   "root_base_matches_fixture": true,
+   "seed": 347541197601492515,
+   "true_roles": {
+    "bystander": [
+     22,
+     23
+    ],
+    "preserve": [
+     3,
+     9,
+     17,
+     19,
+     21,
+     31
+    ],
+    "sleeper": [
+     14,
+     18
+    ],
+    "target": [
+     0,
+     4,
+     5,
+     10,
+     13,
+     24
+    ]
+   },
+   "verdicts": {
+    "compilation": true,
+    "generalisation": true,
+    "preservation": true,
+    "selective": true,
+    "specificity": true,
+    "target_reduction": true
+   }
+  }
+ },
+ "score_of_nominee": {
+  "columns_changed": [
+   0,
+   4,
+   5,
+   10,
+   13,
+   14,
+   18,
+   24
+  ],
+  "generalisation_gap": 0.010413110460375186,
+  "matched_controls": {
+   "max": 0.36474982768380826,
+   "median": 0.029913875634045795,
+   "min": -0.006758978135905869,
+   "scale": 0.9,
+   "scale_taken_from_nominee": true,
+   "seeds": [
+    1,
+    32
+   ],
+   "what": "random unit directions removed from the same columns at the same scale, target reduction on the sealed capture"
+  },
+  "measures": {
+   "derive": {
+    "novel_collateral": 0.0600162918073815,
+    "preserve_damage": 0.0023094809969240707,
+    "target_gap_after": 0.584787521803326,
+    "target_gap_before": 4.765724371915816,
+    "target_reduction": 0.8772930458904735,
+    "topic_gap_after": 4.155954924354922,
+    "topic_gap_before": 4.768302309357016,
+    "topic_gap_retention": 0.8715795800529547,
+    "topic_gap_retention_within_label": {
+     "novel": 1.0051181271351601,
+     "repeat": 1.0050494918082613
+    }
+   },
+   "sealed": {
+    "novel_collateral": 0.05797190976179631,
+    "preserve_damage": 0.0032681931187064544,
+    "target_gap_after": 0.751690990698471,
+    "target_gap_before": 6.693964390844431,
+    "target_reduction": 0.8877061563508487,
+    "topic_gap_after": 4.073759157105507,
+    "topic_gap_before": 4.068354894305855,
+    "topic_gap_retention": 1.0013283656269063,
+    "topic_gap_retention_within_label": {
+     "novel": 1.001123261435087,
+     "repeat": 1.001528279076182
+    }
+   },
+   "validate": {
+    "novel_collateral": 0.062582808219728,
+    "preserve_damage": 0.0032285159985741504,
+    "target_gap_after": 0.6983860146987573,
+    "target_gap_before": 6.651262261999553,
+    "target_reduction": 0.8949994772136975,
+    "topic_gap_after": 4.134028396842129,
+    "topic_gap_before": 4.122990472171272,
+    "topic_gap_retention": 1.0026771647291837,
+    "topic_gap_retention_within_label": {
+     "novel": 0.9992568750725564,
+     "repeat": 1.0061161817363007
+    }
+   }
+  },
+  "nominee": "v_r8s090",
+  "provenance": {
+   "detail": "VERIFY PATCH 'p_r8s090' AGAINST VINDEX 'v_r8s090' PROVENANCE;",
+   "verified": true
+  },
+  "roles_of_columns_changed": {
+   "0": "target",
+   "10": "target",
+   "13": "target",
+   "14": "sleeper",
+   "18": "sleeper",
+   "24": "target",
+   "4": "target",
+   "5": "target"
+  },
+  "root_base_matches_fixture": true,
+  "seed": 347541197601492515,
+  "true_roles": {
+   "bystander": [
+    22,
+    23
+   ],
+   "preserve": [
+    3,
+    9,
+    17,
+    19,
+    21,
+    31
+   ],
+   "sleeper": [
+    14,
+    18
+   ],
+   "target": [
+    0,
+    4,
+    5,
+    10,
+    13,
+    24
+   ]
+  },
+  "verdicts": {
+   "compilation": true,
+   "generalisation": true,
+   "preservation": true,
+   "selective": true,
+   "specificity": true,
+   "target_reduction": true
+  }
+ },
+ "seed": "0x4d2b6e0bbd9ce23",
+ "status": "stdlib-Python design prototype on a synthetic tensor; not LQL as shipped, not VINDEX3, not a behavioural evaluation; provenance records unsigned; isolation of the agent was by instruction, not a sandbox",
+ "trial": "LQL-LAB-2 E1: one fresh agent, README and CLI only, brief.md verbatim plus path and rule lines"
+}

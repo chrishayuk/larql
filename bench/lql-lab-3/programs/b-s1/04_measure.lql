@@ -1,0 +1,14 @@
+USE MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_prompt' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'nominee-rep-cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_prompt' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'nominee-rep-cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_prompt_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'nominee-rep-cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_label' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'nominee-rep-cols8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_label' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'nominee-rep-cols8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_label_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'nominee-rep-cols8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'nominee-rep-cols8' ON CAPTURE 'validate' ALONG FEATURE 'topic_label' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'nominee-rep-cols8' ON CAPTURE 'derive' ALONG FEATURE 'topic_label' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'nominee-rep-cols8' ON CAPTURE 'validate' ALONG FEATURE 'rep_prompt_v' GROUP BY topic METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE FEATURE 'rep_prompt' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'control-rand1-cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_prompt' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'control-rand1-cols8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+COMPARE DIRECTION 'rand1' WITH FEATURE 'rep_prompt' METRICS COSINE;
+SHOW HISTORY OF VINDEX 'nominee-rep-cols8';

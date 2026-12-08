@@ -1,0 +1,11 @@
+USE MODEL 'synthetic-two-signal';
+BEGIN PATCH 'remove-repeat-p';
+REMOVE DIRECTION 'rep_prompt' FROM mlp.down_proj AT LAYER 0 COLUMNS (3, 4, 6, 7, 9, 10, 23, 30) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'nominee-rep-cols8';
+END PATCH;
+VERIFY PATCH 'remove-repeat-p' AGAINST VINDEX 'nominee-rep-cols8' PROVENANCE;
+DEFINE DIRECTION 'rand1' RANDOM SEED 1 DIM 16;
+BEGIN PATCH 'control-rand1-p';
+REMOVE DIRECTION 'rand1' FROM mlp.down_proj AT LAYER 0 COLUMNS (3, 4, 6, 7, 9, 10, 23, 30) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'control-rand1-cols8';
+END PATCH;

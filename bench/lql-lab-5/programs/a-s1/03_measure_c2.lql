@@ -1,0 +1,6 @@
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'c2' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' FOR POPULATIONS OF FEATURE 'top_d' IN VINDEX 'c2' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c2' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' FOR POPULATIONS OF FEATURE 'top_d' IN VINDEX 'c2' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'c2' GROUP BY prompt RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c2' GROUP BY prompt RELATIVE TO MODEL 'synthetic-overlap-noisy';

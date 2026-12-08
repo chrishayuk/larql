@@ -1,0 +1,14 @@
+-- target reduction, along derive-derived and independently validate-derived direction
+MEASURE FEATURE 'rep_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_rep8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_rep8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_cp' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'rep_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep8' GROUP BY topic RELATIVE TO MODEL 'synthetic-two-signal';
+-- topic retention
+MEASURE FEATURE 'topic_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_v' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'v_rep8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+MEASURE FEATURE 'topic_cl' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'v_rep8' GROUP BY label RELATIVE TO MODEL 'synthetic-two-signal';
+-- collateral
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep8' ON CAPTURE 'validate' ALONG FEATURE 'rep_v' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep8' ON CAPTURE 'validate' ALONG FEATURE 'topic_v' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+MEASURE CHANGE OF mlp.down_proj AT LAYER 0 BETWEEN MODEL 'synthetic-two-signal' AND VINDEX 'v_rep8' ON CAPTURE 'derive' ALONG FEATURE 'rep_v' GROUP BY label METRICS TARGET, ORTHOGONAL_NORM, TOTAL_NORM;
+SHOW HISTORY OF VINDEX 'v_rep8';

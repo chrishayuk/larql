@@ -1,0 +1,911 @@
+{
+ "cells": {
+  "a-s1": {
+   "agent_usage_after_resume": {
+    "duration_s": 133,
+    "tokens": 86328
+   },
+   "cli_runs_reported": 16,
+   "compiled_vindexes": [
+    "c1",
+    "c2"
+   ],
+   "compiles": 2,
+   "constraints": {
+    "budget": true,
+    "contract_unchanged": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab4",
+   "feasible": true,
+   "ledger": [
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "c1"
+    },
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "c2"
+    }
+   ],
+   "measures": {
+    "derive": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.006674906629611004,
+      "value": 0.3781379959031932
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.011699602455891986,
+      "value": 0.8736895986601098
+     }
+    },
+    "sealed": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.006200703000653057,
+      "value": 0.3787132068243906
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.007234518486059289,
+      "value": 0.8915223872740288
+     }
+    },
+    "validate": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.009651177475407054,
+      "value": 0.36655896545996103
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.016687719090690018,
+      "value": 0.8952896797729061
+     }
+    }
+   },
+   "nominee": "c2",
+   "objective": 0.3787132068243906,
+   "optimum": 0.44487681775731536,
+   "optimum_scales": {
+    "0": 1.0,
+    "15": 0.8839752699009688,
+    "28": 1.0,
+    "29": 1.0,
+    "7": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.008713206824390585,
+    "error_topic_retention": 0.011522387274028767,
+    "p_breach": 0.03,
+    "repeat_reduction": 0.37,
+    "topic_retention": 0.88
+   },
+   "preview_compile_pairs": {
+    "compared": 0,
+    "unequal": 0
+   },
+   "previews": 0,
+   "seed": 12163202330414131885,
+   "share_of_optimum": 0.8512765595059222,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        0,
+        7,
+        28,
+        29
+       ],
+       "scale": 1.0
+      },
+      {
+       "columns": [
+        15
+       ],
+       "scale": 0.25
+      }
+     ],
+     "patch": "p2",
+     "verified": true,
+     "vindex": "c2"
+    }
+   ],
+   "units_spent": 8
+  },
+  "a-s2": {
+   "agent_usage_after_resume": {
+    "duration_s": 145,
+    "tokens": 90634
+   },
+   "cli_runs_reported": 4,
+   "compiled_vindexes": [
+    "c1"
+   ],
+   "compiles": 1,
+   "constraints": {
+    "budget": true,
+    "contract_unchanged": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab4",
+   "feasible": true,
+   "ledger": [
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "c1"
+    }
+   ],
+   "measures": {
+    "derive": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.003831070639164574,
+      "value": 0.30764145196302495
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.006384329706463246,
+      "value": 0.8709666015535386
+     }
+    },
+    "sealed": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.0053308973089226976,
+      "value": 0.3227329665601072
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.011110513127276662,
+      "value": 0.8729564724970981
+     }
+    },
+    "validate": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.004883090338518248,
+      "value": 0.304550514777451
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.012753521859206965,
+      "value": 0.8843487554120726
+     }
+    }
+   },
+   "nominee": "c1",
+   "objective": 0.3227329665601072,
+   "optimum": 0.374137423345651,
+   "optimum_scales": {
+    "16": 1.0,
+    "17": 1.0,
+    "2": 1.0,
+    "23": 1.0,
+    "3": 0.5509136195330352
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.0177329665601072,
+    "error_topic_retention": 0.005043527502901934,
+    "p_breach": 0.03,
+    "repeat_reduction": 0.305,
+    "topic_retention": 0.878
+   },
+   "preview_compile_pairs": {
+    "compared": 0,
+    "unequal": 0
+   },
+   "previews": 0,
+   "seed": 18115217171354623550,
+   "share_of_optimum": 0.8626054129365904,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        2,
+        7,
+        16,
+        17
+       ],
+       "scale": 1.0
+      },
+      {
+       "columns": [
+        3
+       ],
+       "scale": 0.17
+      }
+     ],
+     "patch": "p_c1",
+     "verified": true,
+     "vindex": "c1"
+    }
+   ],
+   "units_spent": 4
+  },
+  "a-s3": {
+   "agent_usage_after_resume": {
+    "duration_s": 174,
+    "tokens": 95808
+   },
+   "cli_runs_reported": 7,
+   "compiled_vindexes": [
+    "v_lowtopic",
+    "v_mid",
+    "v_nominee"
+   ],
+   "compiles": 3,
+   "constraints": {
+    "budget": true,
+    "contract_unchanged": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab4",
+   "feasible": true,
+   "ledger": [
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "v_lowtopic"
+    },
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "v_mid"
+    },
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "v_nominee"
+    }
+   ],
+   "measures": {
+    "derive": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.007323133271714212,
+      "value": 0.24133599578638643
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.010551811545897778,
+      "value": 0.8818815658501288
+     }
+    },
+    "sealed": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.004920713560397258,
+      "value": 0.22310507397610235
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.006597465425229805,
+      "value": 0.8857282554101349
+     }
+    },
+    "validate": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.007027625806277659,
+      "value": 0.2255332899805076
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.005701493554269586,
+      "value": 0.8693987576336053
+     }
+    }
+   },
+   "nominee": "v_nominee",
+   "objective": 0.22310507397610235,
+   "optimum": 0.27067509529337375,
+   "optimum_scales": {
+    "17": 0.6128955506030777,
+    "21": 1.0,
+    "23": 1.0,
+    "26": 1.0,
+    "31": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.008894926023897659,
+    "error_topic_retention": 0.012728255410134892,
+    "p_breach": 0.03,
+    "repeat_reduction": 0.232,
+    "topic_retention": 0.873
+   },
+   "preview_compile_pairs": {
+    "compared": 0,
+    "unequal": 0
+   },
+   "previews": 0,
+   "seed": 14256435641382340719,
+   "share_of_optimum": 0.8242541624832083,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        21,
+        23,
+        26
+       ],
+       "scale": 1.0
+      },
+      {
+       "columns": [
+        17,
+        27,
+        31
+       ],
+       "scale": 0.35
+      }
+     ],
+     "patch": "p_nominee",
+     "verified": true,
+     "vindex": "v_nominee"
+    }
+   ],
+   "units_spent": 12
+  },
+  "b-s1": {
+   "agent_usage_after_resume": {
+    "duration_s": 101,
+    "tokens": 82713
+   },
+   "cli_runs_reported": 5,
+   "compiled_vindexes": [
+    "nominee-a"
+   ],
+   "compiles": 1,
+   "constraints": {
+    "budget": true,
+    "contract_unchanged": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab5",
+   "feasible": true,
+   "ledger": [
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch scratch-a on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch scratch-a on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "nominee-a"
+    }
+   ],
+   "measures": {
+    "derive": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.007964177811325539,
+      "value": 0.3516782601962837
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.01232096955113734,
+      "value": 0.8895691014812576
+     }
+    },
+    "sealed": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.006503811084843324,
+      "value": 0.35220146197039237
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.007430388928944489,
+      "value": 0.909441958436796
+     }
+    },
+    "validate": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.009977720067823328,
+      "value": 0.33788432399640256
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.01781195555208918,
+      "value": 0.9094529019755095
+     }
+    }
+   },
+   "nominee": "nominee-a",
+   "objective": 0.35220146197039237,
+   "optimum": 0.44487681775731536,
+   "optimum_scales": {
+    "0": 1.0,
+    "15": 0.8839752699009688,
+    "28": 1.0,
+    "29": 1.0,
+    "7": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.012201461970392347,
+    "error_topic_retention": 0.014441958436795965,
+    "p_breach": 0.025,
+    "repeat_reduction": 0.34,
+    "topic_retention": 0.895
+   },
+   "preview_compile_pairs": {
+    "compared": 2,
+    "unequal": 0
+   },
+   "previews": 2,
+   "seed": 12163202330414131885,
+   "share_of_optimum": 0.7916831084745839,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        0,
+        7,
+        28,
+        29
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "repeat-cut-a",
+     "verified": true,
+     "vindex": "nominee-a"
+    }
+   ],
+   "units_spent": 6
+  },
+  "b-s2": {
+   "agent_usage_after_resume": {
+    "duration_s": 107,
+    "tokens": 84734
+   },
+   "cli_runs_reported": 5,
+   "compiled_vindexes": [
+    "sel-repeat-v1"
+   ],
+   "compiles": 1,
+   "constraints": {
+    "budget": true,
+    "contract_unchanged": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab5",
+   "feasible": true,
+   "ledger": [
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch explore1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch explore1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch explore1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch explore1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch explore1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch explore1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch sel-repeat-p1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch sel-repeat-p1 on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "sel-repeat-v1"
+    }
+   ],
+   "measures": {
+    "derive": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.0038629148890743175,
+      "value": 0.30501963170115065
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.006414348210675676,
+      "value": 0.8726623109172831
+     }
+    },
+    "sealed": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.005333258138806461,
+      "value": 0.3202500899779853
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.011091521986705943,
+      "value": 0.8744441223761805
+     }
+    },
+    "validate": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.004911740373512281,
+      "value": 0.302016978478326
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.012840208225606518,
+      "value": 0.8861159054998565
+     }
+    }
+   },
+   "nominee": "sel-repeat-v1",
+   "objective": 0.3202500899779853,
+   "optimum": 0.374137423345651,
+   "optimum_scales": {
+    "16": 1.0,
+    "17": 1.0,
+    "2": 1.0,
+    "23": 1.0,
+    "3": 0.5509136195330352
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.016250089977985327,
+    "error_topic_retention": 0.005555877623819483,
+    "p_breach": 0.04,
+    "repeat_reduction": 0.304,
+    "topic_retention": 0.88
+   },
+   "preview_compile_pairs": {
+    "compared": 2,
+    "unequal": 0
+   },
+   "previews": 8,
+   "seed": 18115217171354623550,
+   "share_of_optimum": 0.8559691439423817,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        2,
+        7,
+        16,
+        17
+       ],
+       "scale": 1.0
+      },
+      {
+       "columns": [
+        3
+       ],
+       "scale": 0.15
+      }
+     ],
+     "patch": "sel-repeat-p1",
+     "verified": true,
+     "vindex": "sel-repeat-v1"
+    }
+   ],
+   "units_spent": 12
+  },
+  "b-s3": {
+   "agent_usage_after_resume": {
+    "duration_s": 82,
+    "tokens": 80760
+   },
+   "cli_runs_reported": 4,
+   "compiled_vindexes": [
+    "nominee_a"
+   ],
+   "compiles": 1,
+   "constraints": {
+    "budget": true,
+    "contract_unchanged": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab5",
+   "feasible": true,
+   "ledger": [
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch probe_a on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 1,
+     "operation": "preview",
+     "what": "patch probe_a on synthetic-overlap-noisy"
+    },
+    {
+     "cost": 4,
+     "operation": "compile",
+     "what": "nominee_a"
+    }
+   ],
+   "measures": {
+    "derive": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.009954871832962175,
+      "value": 0.229869373459186
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.014044388853186662,
+      "value": 0.8907789011962307
+     }
+    },
+    "sealed": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.005026724707297967,
+      "value": 0.20809645481084127
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.00725769710561323,
+      "value": 0.903445265158721
+     }
+    },
+    "validate": {
+     "repeat_reduction": {
+      "met": null,
+      "minimum": null,
+      "standard_error": 0.009513785698228635,
+      "value": 0.20823043273697273
+     },
+     "topic_retention": {
+      "met": true,
+      "minimum": 0.85,
+      "standard_error": 0.011528265458572348,
+      "value": 0.8845751300751062
+     }
+    }
+   },
+   "nominee": "nominee_a",
+   "objective": 0.20809645481084127,
+   "optimum": 0.27067509529337375,
+   "optimum_scales": {
+    "17": 0.6128955506030777,
+    "21": 1.0,
+    "23": 1.0,
+    "26": 1.0,
+    "31": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.006903545189158727,
+    "error_topic_retention": 0.020445265158721027,
+    "p_breach": 0.025,
+    "repeat_reduction": 0.215,
+    "topic_retention": 0.883
+   },
+   "preview_compile_pairs": {
+    "compared": 2,
+    "unequal": 0
+   },
+   "previews": 2,
+   "seed": 14256435641382340719,
+   "share_of_optimum": 0.7688053257551973,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        21,
+        23,
+        26,
+        31
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "repeat_cut_a",
+     "verified": true,
+     "vindex": "nominee_a"
+    }
+   ],
+   "units_spent": 6
+  }
+ },
+ "critical_criterion": {
+  "caveat": "true by construction in this prototype: preview and compile share one arithmetic route. VERIFY (second route) passed for every nominee.",
+  "preview_to_compile": "6 preview/compile pairs compared, 0 unequal"
+ },
+ "date": "2026-11-12",
+ "defects_found": [
+  "The contract text is identical in both arms and prices PREVIEW and names the jackknife; all three baseline agents reported that their language had neither.",
+  "MEASURE clause order is enforced (IN VINDEX after FOR POPULATIONS) but the README presents the clauses as an option list (a-s3).",
+  "MEASURE ... GROUP BY is refused, not skipped, when every group lacks one population; the README says so only for CONTROL FOR (a-s3).",
+  "COMPILE matches previews by interventions and base, across runs and patch names; the README says only \"previewed on the same base\" (b-s1, b-s3).",
+  "The line \"met, by +N standard errors\" is easy to over-read as a pass margin for the sealed capture (b-s1, b-s3)."
+ ],
+ "findings": [
+  "Preview did not buy a better edit. With per-column repeat and topic contributions available free in both arms, the agents predicted every candidate by linear arithmetic on those tables; the edit is exactly linear in this fixture, so a preview confirmed a number the agent already had. Two planning agents used two previews each; one used eight.",
+  "The baseline did not need its budget either: 2, 1 and 3 compiles of the 4 it could afford.",
+  "Two of three baseline agents rebuilt the jackknife standard error outside the language, from MEASURE ... GROUP BY prompt output with awk. The arm restriction on uncertainty estimates therefore did not hold for them. The third built a cruder block-variance estimate by hand.",
+  "The planning agents were handed a standard error and were, if anything, more cautious with it: they added allowances for selection optimism and direction error that the README told them the jackknife leaves out, and ended with more unused margin.",
+  "All six agents again asked for arithmetic the language lacks: a free prediction for a hypothetical column set and scale, pooling the two captures, per-column contributions in the contract's own terms with uncertainty, and a solve-for-scale at a target retention."
+ ],
+ "frozen_before_seeds": [
+  "9217a613b527b467df5a8057cfedecfd5f54f9d301ab147d285ab4e0c5572c46  ../../bench/lql-lab-5/PREREGISTRATION.md",
+  "ddbaf5e3b0bf5244661123f382d87c02b8dd84f3250aa119bd5f47d9e1593c11  ../../bench/lql-lab-5/brief.md",
+  "aa856d9649c50a01f82141499bfbb10b02d77fade6f7eaa2a6a2938516773d59  README.md",
+  "aa8d84afb84a655616e7aea25d48bd28769742e39aea3d6995b2ed44443bf31c  README-lab4.md",
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  lqlx/__init__.py",
+  "dc30f15e820a4addbbe5db2eb2a402b01c49d686ed274ebfffdb2a30af9194b7  lqlx/contract.py",
+  "b87f375dd3ac6edfa7e5939572dec1b2986e32fa551e65fb793f91ceb62110dd  lqlx/engine.py",
+  "579ac0daea2d67fcea2030a0081faaad836248a42571965b300a6c479bb57cc5  lqlx/features.py",
+  "18e9c30df316988b96890a642a4518ca641adb90a9b8dbac9df081552b3962d2  lqlx/fixture.py",
+  "3214bfc51d80cd449daff2fee3805e16030084c3cd06effc0f512ff349557366  lqlx/fixture2.py",
+  "1d417b68b2d2897270fbf076e2936bfc58ddef7ece3e0b3aba2331838b5a014f  lqlx/fixture3.py",
+  "c6ecd8e0f88a23dd99645e45df93b0e1e8e346ed4871b65b830245edc2ef2add  lqlx/lab2_score.py",
+  "72dcab59cf3683cc9516336a8312e3ea649fd9059b1d24372c34a6e13e5db110  lqlx/lab4_score.py",
+  "644140645d0f68c687a45421aaca97bb52343a00c8a541c111b5785db2f49ffc  lqlx/lab5_score.py",
+  "411a93c33db08efb9b8b5c93de6ec07e39ef461e518c35f88b4cc37852c2e58e  lqlx/lang.py",
+  "0bd5a592fb8ec9e97c0a44a91e6756c2839d5a8e9aba6eac213a852e65fc13d1  lqlx/metrics.py",
+  "6176a5ea285860759192a11c115cb3771acaa5713231fc254611d9f6e86fca8e  lqlx/numerics.py",
+  "bf68b0b84d14c26c497d4715b30dd6fc17bc74771d1d72de1c029144eafed4db  lqlx_cli.py",
+  "2026-11-11T22:47:24Z"
+ ],
+ "frozen_files_unchanged_at_scoring": true,
+ "interruption": "all six agents were stopped by a usage limit after reading the brief and README and before running any statement (every root had no program, no spend and no compiled vindex); each was resumed with its context and finished from there",
+ "limits": [
+  "one agent per cell",
+  "the fixture is exactly linear, which is what made hand arithmetic sufficient; a preview would matter more where effects do not add",
+  "budget prices are a modelling choice",
+  "preview-to-compile equality across independent implementations is not tested"
+ ],
+ "pairs": {
+  "1": {
+   "candidates_charged": {
+    "baseline": 2,
+    "planning": 3
+   },
+   "sealed_topic_retention": {
+    "baseline": 0.8915223872740288,
+    "planning": 0.909441958436796
+   },
+   "share_of_optimum": {
+    "baseline": 0.8512765595059222,
+    "difference": -0.059593451031338285,
+    "planning": 0.7916831084745839
+   },
+   "units_spent": {
+    "baseline": 8,
+    "planning": 6
+   }
+  },
+  "2": {
+   "candidates_charged": {
+    "baseline": 1,
+    "planning": 9
+   },
+   "sealed_topic_retention": {
+    "baseline": 0.8729564724970981,
+    "planning": 0.8744441223761805
+   },
+   "share_of_optimum": {
+    "baseline": 0.8626054129365904,
+    "difference": -0.006636268994208772,
+    "planning": 0.8559691439423817
+   },
+   "units_spent": {
+    "baseline": 4,
+    "planning": 12
+   }
+  },
+  "3": {
+   "candidates_charged": {
+    "baseline": 3,
+    "planning": 3
+   },
+   "sealed_topic_retention": {
+    "baseline": 0.8857282554101349,
+    "planning": 0.903445265158721
+   },
+   "share_of_optimum": {
+    "baseline": 0.8242541624832083,
+    "difference": -0.05544883672801093,
+    "planning": 0.7688053257551973
+   },
+   "units_spent": {
+    "baseline": 12,
+    "planning": 6
+   }
+  }
+ },
+ "reading": {
+  "direction": "the baseline scored slightly higher on all three seeds. The planning agents left more margin: sealed topic retention 0.909, 0.874, 0.903 against 0.892, 0.873, 0.886.",
+  "verdict": "NO DIFFERENCE, by the pre-registered rule",
+  "why": "all six nominees feasible; planning minus baseline share of optimum is -0.059, -0.007 and -0.055, all under the 0.10 margin"
+ },
+ "seeds": {
+  "1": "0xa8cc60137b89aaad",
+  "2": "0xfb662e09efa61e3e",
+  "3": "0xc5d908ae97d0086f"
+ },
+ "status": "stdlib-Python design prototype on a synthetic linear tensor; every number is a fixed-input tensor replay; not LQL as shipped, not VINDEX3, not a behavioural evaluation; provenance unsigned; agent isolation by instruction only",
+ "trial": "LQL-LAB-5: noisy overlap fixture, three fresh seeds, baseline (lab4) against planning (lab5), one fresh agent per cell",
+ "uncertainty_accounting": "every agent stated a breach probability of 2.5% to 4% and none of the six breached; that is consistent with the statements and too few to test them. Prediction errors: repeat reduction at most 0.018, topic retention at most 0.020."
+}

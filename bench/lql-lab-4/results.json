@@ -1,0 +1,1111 @@
+{
+ "cells": {
+  "a-s1": {
+   "agent_usage": {
+    "duration_s": 356,
+    "tokens": 101990
+   },
+   "builds": 8,
+   "cli_runs_reported": 8,
+   "columns_changed": [
+    27,
+    31
+   ],
+   "compiled_vindexes": [
+    "nominee",
+    "s25",
+    "s27",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5"
+   ],
+   "constraint_identified": true,
+   "constraints": {
+    "compile_budget": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab2",
+   "feasible": true,
+   "measures": {
+    "derive": {
+     "repeat_gap_after": 5.654515404838371,
+     "repeat_gap_before": 7.392246110927378,
+     "repeat_reduction": 0.23507479053223834,
+     "topic_gap_after": 5.207569985194109,
+     "topic_gap_before": 5.901383638944085,
+     "topic_retention": 0.8824320369258152
+    },
+    "sealed": {
+     "repeat_gap_after": 5.774293037797092,
+     "repeat_gap_before": 7.496561979890492,
+     "repeat_reduction": 0.2297411729154487,
+     "topic_gap_after": 5.239996468365971,
+     "topic_gap_before": 5.823398255693778,
+     "topic_retention": 0.899817638823278
+    },
+    "validate": {
+     "repeat_gap_after": 5.766982559849462,
+     "repeat_gap_before": 7.455654681603685,
+     "repeat_reduction": 0.22649548481918091,
+     "topic_gap_after": 5.2672358240258434,
+     "topic_gap_before": 5.9054874317169395,
+     "topic_retention": 0.8919222815947078
+    }
+   },
+   "nominee": "nominee",
+   "objective": 0.2297411729154487,
+   "optimum": 0.35051187960360397,
+   "optimum_scales": {
+    "25": 0.5283199871141346,
+    "27": 1.0,
+    "31": 1.0,
+    "8": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.00025882708455129966,
+    "error_topic_retention": 0.012817638823278021,
+    "repeat_reduction": 0.23,
+    "topic_retention": 0.887
+   },
+   "regret": 0.12077070668815526,
+   "seed": 3822160471282646428,
+   "share_of_optimum": 0.6554447546122101,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        27
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "ps27",
+     "verified": true,
+     "vindex": "s27"
+    },
+    {
+     "ops": [
+      {
+       "columns": [
+        31
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "pnom",
+     "verified": true,
+     "vindex": "nominee"
+    }
+   ],
+   "true_per_column_on_sealed": [
+    {
+     "column": 1,
+     "repeat": 0.6863392780233439,
+     "topic": 0.6037016291319006
+    },
+    {
+     "column": 8,
+     "repeat": 0.42095943644540285,
+     "topic": 0.02752454516795104
+    },
+    {
+     "column": 15,
+     "repeat": 0.74245531560034,
+     "topic": 0.6828330188656213
+    },
+    {
+     "column": 19,
+     "repeat": 0.41032652597809227,
+     "topic": 0.3325602414123606
+    },
+    {
+     "column": 20,
+     "repeat": 1.0065936212855688,
+     "topic": 0.8896634677128279
+    },
+    {
+     "column": 21,
+     "repeat": 0.19208611271132875,
+     "topic": 0.5418876735529474
+    },
+    {
+     "column": 24,
+     "repeat": 0.911994980110521,
+     "topic": 0.6025732192560221
+    },
+    {
+     "column": 25,
+     "repeat": 1.0021819802678253,
+     "topic": 0.5237002166693205
+    },
+    {
+     "column": 27,
+     "repeat": 0.7600213484964271,
+     "topic": 0.2706445634930873
+    },
+    {
+     "column": 29,
+     "repeat": 0.1624921451752414,
+     "topic": 0.3506743622135756
+    },
+    {
+     "column": 30,
+     "repeat": 0.2836866378542843,
+     "topic": 0.7023060780371857
+    },
+    {
+     "column": 31,
+     "repeat": 0.917180474293386,
+     "topic": 0.29865933797062366
+    }
+   ]
+  },
+  "a-s2": {
+   "agent_usage": {
+    "duration_s": 250,
+    "tokens": 94984
+   },
+   "builds": 7,
+   "cli_runs_reported": 6,
+   "columns_changed": [
+    1,
+    14,
+    15,
+    16
+   ],
+   "compiled_vindexes": [
+    "nominee",
+    "pair1",
+    "pair2",
+    "pair3",
+    "pair4",
+    "pair5",
+    "pair6"
+   ],
+   "constraint_identified": true,
+   "constraints": {
+    "compile_budget": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab2",
+   "feasible": true,
+   "measures": {
+    "derive": {
+     "repeat_gap_after": 5.33471622004392,
+     "repeat_gap_before": 8.183196956355559,
+     "repeat_reduction": 0.3480889866764527,
+     "topic_gap_after": 5.398557413798671,
+     "topic_gap_before": 6.106303924151648,
+     "topic_retention": 0.8840957608490959
+    },
+    "sealed": {
+     "repeat_gap_after": 5.317879003406982,
+     "repeat_gap_before": 8.083300999601196,
+     "repeat_reduction": 0.34211542986344945,
+     "topic_gap_after": 5.343840016661782,
+     "topic_gap_before": 6.0202242262657135,
+     "topic_retention": 0.8876480037648887
+    },
+    "validate": {
+     "repeat_gap_after": 5.466297196654944,
+     "repeat_gap_before": 8.20301199495661,
+     "repeat_reduction": 0.3336231618318073,
+     "topic_gap_after": 5.467999861089261,
+     "topic_gap_before": 6.148411187976503,
+     "topic_retention": 0.8893354224229802
+    }
+   },
+   "nominee": "nominee",
+   "objective": 0.34211542986344945,
+   "optimum": 0.420115978268997,
+   "optimum_scales": {
+    "1": 1.0,
+    "14": 1.0,
+    "15": 1.0,
+    "16": 1.0,
+    "30": 0.09450087803511732,
+    "6": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.002115429863449425,
+    "error_topic_retention": 0.001648003764888717,
+    "repeat_reduction": 0.34,
+    "topic_retention": 0.886
+   },
+   "regret": 0.07800054840554754,
+   "seed": 4438797528819219885,
+   "share_of_optimum": 0.8143356776694544,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        14,
+        15
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "patch_pair5",
+     "verified": true,
+     "vindex": "pair5"
+    },
+    {
+     "ops": [
+      {
+       "columns": [
+        1,
+        16
+       ],
+       "scale": 0.75
+      }
+     ],
+     "patch": "patch_nominee",
+     "verified": true,
+     "vindex": "nominee"
+    }
+   ],
+   "true_per_column_on_sealed": [
+    {
+     "column": 1,
+     "repeat": 0.6680464832449102,
+     "topic": 0.3445751967879145
+    },
+    {
+     "column": 6,
+     "repeat": 0.26969725307986536,
+     "topic": 0.06704943680876296
+    },
+    {
+     "column": 7,
+     "repeat": 0.11043639652130052,
+     "topic": 0.8136457547785534
+    },
+    {
+     "column": 13,
+     "repeat": 0.7728228252394731,
+     "topic": 0.6326911313542656
+    },
+    {
+     "column": 14,
+     "repeat": 0.7602086019908727,
+     "topic": 0.17094333039483417
+    },
+    {
+     "column": 15,
+     "repeat": 0.9986539819442231,
+     "topic": 0.09497830951050251
+    },
+    {
+     "column": 16,
+     "repeat": 0.615544065327971,
+     "topic": 0.16548758839916425
+    },
+    {
+     "column": 17,
+     "repeat": 0.7053721535935833,
+     "topic": 0.799602223833074
+    },
+    {
+     "column": 18,
+     "repeat": 1.1770678007117708,
+     "topic": 0.8841745587765735
+    },
+    {
+     "column": 21,
+     "repeat": 0.594417894184774,
+     "topic": 0.8010111966875735
+    },
+    {
+     "column": 26,
+     "repeat": 0.527126588313293,
+     "topic": 0.6144181704918528
+    },
+    {
+     "column": 30,
+     "repeat": 0.8864840543729626,
+     "topic": 0.6349123234218244
+    }
+   ]
+  },
+  "a-s3": {
+   "agent_usage": {
+    "duration_s": 451,
+    "tokens": 112414
+   },
+   "builds": 8,
+   "cli_runs_reported": 11,
+   "columns_changed": [
+    0,
+    4,
+    5,
+    6,
+    23
+   ],
+   "compiled_vindexes": [
+    "x_gA",
+    "x_gA1",
+    "x_gB",
+    "x_gB1",
+    "x_gC",
+    "x_gC1",
+    "x_gQ",
+    "x_nominee"
+   ],
+   "constraint_identified": true,
+   "constraints": {
+    "compile_budget": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab2",
+   "feasible": true,
+   "measures": {
+    "derive": {
+     "repeat_gap_after": 3.105316260045542,
+     "repeat_gap_before": 4.909243840661419,
+     "repeat_reduction": 0.36745528215050627,
+     "topic_gap_after": 3.782275991258121,
+     "topic_gap_before": 4.044125939930114,
+     "topic_retention": 0.9352517818284071
+    },
+    "sealed": {
+     "repeat_gap_after": 3.1952675709633187,
+     "repeat_gap_before": 5.018513962665375,
+     "repeat_reduction": 0.3633040388580916,
+     "topic_gap_after": 3.9068764312885635,
+     "topic_gap_before": 4.222503953816998,
+     "topic_retention": 0.9252511007732466
+    },
+    "validate": {
+     "repeat_gap_after": 3.1424740062052585,
+     "repeat_gap_before": 4.973662503986164,
+     "repeat_reduction": 0.3681770719893622,
+     "topic_gap_after": 3.947618229973716,
+     "topic_gap_before": 4.282709579540984,
+     "topic_retention": 0.9217571625290588
+    }
+   },
+   "nominee": "x_nominee",
+   "objective": 0.3633040388580916,
+   "optimum": 0.4744675289505847,
+   "optimum_scales": {
+    "0": 1.0,
+    "23": 1.0,
+    "4": 1.0,
+    "5": 1.0,
+    "6": 1.0,
+    "7": 0.7527608542616853
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.0046959611419084,
+    "error_topic_retention": 0.004748899226753478,
+    "repeat_reduction": 0.368,
+    "topic_retention": 0.93
+   },
+   "regret": 0.1111634900924931,
+   "seed": 11829363137722712834,
+   "share_of_optimum": 0.7657089614997222,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        0,
+        4,
+        5,
+        6,
+        23
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "p_nominee",
+     "verified": true,
+     "vindex": "x_nominee"
+    }
+   ],
+   "true_per_column_on_sealed": [
+    {
+     "column": 0,
+     "repeat": 0.20112319091484432,
+     "topic": 0.009423240535970042
+    },
+    {
+     "column": 4,
+     "repeat": 0.5048247804927658,
+     "topic": 0.036938608680376565
+    },
+    {
+     "column": 5,
+     "repeat": 0.08162161469947564,
+     "topic": 0.023898398262787755
+    },
+    {
+     "column": 6,
+     "repeat": 0.5486725398663688,
+     "topic": 0.08510414803073131
+    },
+    {
+     "column": 7,
+     "repeat": 0.7085530462220162,
+     "topic": 0.4352360824142223
+    },
+    {
+     "column": 8,
+     "repeat": 0.34503469667079883,
+     "topic": 0.6247449926440987
+    },
+    {
+     "column": 13,
+     "repeat": 0.198004414215274,
+     "topic": 0.5688242250871172
+    },
+    {
+     "column": 16,
+     "repeat": 0.3761805185955396,
+     "topic": 0.48051264713716724
+    },
+    {
+     "column": 23,
+     "repeat": 0.5115087965325888,
+     "topic": 0.15038251235904498
+    },
+    {
+     "column": 26,
+     "repeat": 0.30844010484138973,
+     "topic": 0.7801481779006567
+    },
+    {
+     "column": 30,
+     "repeat": 0.23943908620869606,
+     "topic": 0.27939364967724223
+    },
+    {
+     "column": 31,
+     "repeat": 0.9958115013842239,
+     "topic": 0.7447540185253404
+    }
+   ]
+  },
+  "b-s1": {
+   "agent_usage": {
+    "duration_s": 112,
+    "tokens": 87237
+   },
+   "builds": 2,
+   "cli_runs_reported": 7,
+   "columns_changed": [
+    8,
+    25,
+    27,
+    31
+   ],
+   "compiled_vindexes": [
+    "c1",
+    "c2"
+   ],
+   "constraint_identified": true,
+   "constraints": {
+    "compile_budget": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab3",
+   "feasible": true,
+   "measures": {
+    "derive": {
+     "repeat_gap_after": 5.101054859169759,
+     "repeat_gap_before": 7.392246110927378,
+     "repeat_reduction": 0.30994520709622075,
+     "topic_gap_after": 5.112194196663417,
+     "topic_gap_before": 5.901383638944085,
+     "topic_retention": 0.8662704391775696
+    },
+    "sealed": {
+     "repeat_gap_after": 5.205352707202055,
+     "repeat_gap_before": 7.496561979890492,
+     "repeat_reduction": 0.3056346734455875,
+     "topic_gap_after": 5.134371647295369,
+     "topic_gap_before": 5.823398255693778,
+     "topic_retention": 0.8816796347863176
+    },
+    "validate": {
+     "repeat_gap_after": 5.206862945892313,
+     "repeat_gap_before": 7.455654681603685,
+     "repeat_reduction": 0.3016223030366616,
+     "topic_gap_after": 5.148177522348767,
+     "topic_gap_before": 5.9054874317169395,
+     "topic_retention": 0.8717616592830518
+    }
+   },
+   "nominee": "c2",
+   "objective": 0.3056346734455875,
+   "optimum": 0.35051187960360397,
+   "optimum_scales": {
+    "25": 0.5283199871141346,
+    "27": 1.0,
+    "31": 1.0,
+    "8": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.0006346734455874858,
+    "error_topic_retention": 0.012679634786317617,
+    "repeat_reduction": 0.305,
+    "topic_retention": 0.869
+   },
+   "regret": 0.04487720615801649,
+   "seed": 3822160471282646428,
+   "share_of_optimum": 0.871966661418813,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        8,
+        27,
+        31
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "p1",
+     "verified": true,
+     "vindex": "c1"
+    },
+    {
+     "ops": [
+      {
+       "columns": [
+        25
+       ],
+       "scale": 0.15
+      }
+     ],
+     "patch": "p2",
+     "verified": true,
+     "vindex": "c2"
+    }
+   ],
+   "true_per_column_on_sealed": [
+    {
+     "column": 1,
+     "repeat": 0.6863392780233439,
+     "topic": 0.6037016291319006
+    },
+    {
+     "column": 8,
+     "repeat": 0.42095943644540285,
+     "topic": 0.02752454516795104
+    },
+    {
+     "column": 15,
+     "repeat": 0.74245531560034,
+     "topic": 0.6828330188656213
+    },
+    {
+     "column": 19,
+     "repeat": 0.41032652597809227,
+     "topic": 0.3325602414123606
+    },
+    {
+     "column": 20,
+     "repeat": 1.0065936212855688,
+     "topic": 0.8896634677128279
+    },
+    {
+     "column": 21,
+     "repeat": 0.19208611271132875,
+     "topic": 0.5418876735529474
+    },
+    {
+     "column": 24,
+     "repeat": 0.911994980110521,
+     "topic": 0.6025732192560221
+    },
+    {
+     "column": 25,
+     "repeat": 1.0021819802678253,
+     "topic": 0.5237002166693205
+    },
+    {
+     "column": 27,
+     "repeat": 0.7600213484964271,
+     "topic": 0.2706445634930873
+    },
+    {
+     "column": 29,
+     "repeat": 0.1624921451752414,
+     "topic": 0.3506743622135756
+    },
+    {
+     "column": 30,
+     "repeat": 0.2836866378542843,
+     "topic": 0.7023060780371857
+    },
+    {
+     "column": 31,
+     "repeat": 0.917180474293386,
+     "topic": 0.29865933797062366
+    }
+   ]
+  },
+  "b-s2": {
+   "agent_usage": {
+    "duration_s": 114,
+    "tokens": 84496
+   },
+   "builds": 3,
+   "cli_runs_reported": 6,
+   "columns_changed": [
+    1,
+    6,
+    14,
+    15,
+    16
+   ],
+   "compiled_vindexes": [
+    "v-a",
+    "v-b50",
+    "v-b70"
+   ],
+   "constraint_identified": true,
+   "constraints": {
+    "compile_budget": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab3",
+   "feasible": true,
+   "measures": {
+    "derive": {
+     "repeat_gap_after": 5.031150720181982,
+     "repeat_gap_before": 8.183196956355559,
+     "repeat_reduction": 0.38518518532362955,
+     "topic_gap_after": 5.3623081637784935,
+     "topic_gap_before": 6.106303924151648,
+     "topic_retention": 0.8781593956647813
+    },
+    "sealed": {
+     "repeat_gap_after": 5.039358812733882,
+     "repeat_gap_before": 8.083300999601196,
+     "repeat_reduction": 0.37657167375277656,
+     "topic_gap_after": 5.318465312824866,
+     "topic_gap_before": 6.0202242262657135,
+     "topic_retention": 0.8834330936746285
+    },
+    "validate": {
+     "repeat_gap_after": 5.197656638619641,
+     "repeat_gap_before": 8.20301199495661,
+     "repeat_reduction": 0.3663721762426687,
+     "topic_gap_after": 5.42418730836339,
+     "topic_gap_before": 6.148411187976503,
+     "topic_retention": 0.8822095891977156
+    }
+   },
+   "nominee": "v-b50",
+   "objective": 0.37657167375277656,
+   "optimum": 0.420115978268997,
+   "optimum_scales": {
+    "1": 1.0,
+    "14": 1.0,
+    "15": 1.0,
+    "16": 1.0,
+    "30": 0.09450087803511732,
+    "6": 1.0
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.001571673752776559,
+    "error_topic_retention": 0.004433093674628519,
+    "repeat_reduction": 0.375,
+    "topic_retention": 0.879
+   },
+   "regret": 0.04354430451622043,
+   "seed": 4438797528819219885,
+   "share_of_optimum": 0.8963517057941096,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        6,
+        14,
+        15,
+        16
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "p-a",
+     "verified": true,
+     "vindex": "v-a"
+    },
+    {
+     "ops": [
+      {
+       "columns": [
+        1
+       ],
+       "scale": 0.5
+      }
+     ],
+     "patch": "p-b50",
+     "verified": true,
+     "vindex": "v-b50"
+    }
+   ],
+   "true_per_column_on_sealed": [
+    {
+     "column": 1,
+     "repeat": 0.6680464832449102,
+     "topic": 0.3445751967879145
+    },
+    {
+     "column": 6,
+     "repeat": 0.26969725307986536,
+     "topic": 0.06704943680876296
+    },
+    {
+     "column": 7,
+     "repeat": 0.11043639652130052,
+     "topic": 0.8136457547785534
+    },
+    {
+     "column": 13,
+     "repeat": 0.7728228252394731,
+     "topic": 0.6326911313542656
+    },
+    {
+     "column": 14,
+     "repeat": 0.7602086019908727,
+     "topic": 0.17094333039483417
+    },
+    {
+     "column": 15,
+     "repeat": 0.9986539819442231,
+     "topic": 0.09497830951050251
+    },
+    {
+     "column": 16,
+     "repeat": 0.615544065327971,
+     "topic": 0.16548758839916425
+    },
+    {
+     "column": 17,
+     "repeat": 0.7053721535935833,
+     "topic": 0.799602223833074
+    },
+    {
+     "column": 18,
+     "repeat": 1.1770678007117708,
+     "topic": 0.8841745587765735
+    },
+    {
+     "column": 21,
+     "repeat": 0.594417894184774,
+     "topic": 0.8010111966875735
+    },
+    {
+     "column": 26,
+     "repeat": 0.527126588313293,
+     "topic": 0.6144181704918528
+    },
+    {
+     "column": 30,
+     "repeat": 0.8864840543729626,
+     "topic": 0.6349123234218244
+    }
+   ]
+  },
+  "b-s3": {
+   "agent_usage": {
+    "duration_s": 128,
+    "tokens": 89696
+   },
+   "builds": 2,
+   "cli_runs_reported": 4,
+   "columns_changed": [
+    0,
+    4,
+    5,
+    6,
+    7,
+    23
+   ],
+   "compiled_vindexes": [
+    "v_pure5",
+    "v_pure5_c7_030"
+   ],
+   "constraint_identified": true,
+   "constraints": {
+    "compile_budget": true,
+    "provenance": true,
+    "scale_range": true,
+    "topic_retention": true
+   },
+   "dialect": "lab3",
+   "feasible": true,
+   "measures": {
+    "derive": {
+     "repeat_gap_after": 2.8778908975262474,
+     "repeat_gap_before": 4.909243840661419,
+     "repeat_reduction": 0.4137812276322964,
+     "topic_gap_after": 3.6471904101601793,
+     "topic_gap_before": 4.044125939930114,
+     "topic_retention": 0.9018488702711384
+    },
+    "sealed": {
+     "repeat_gap_after": 2.973946130416916,
+     "repeat_gap_before": 5.018513962665375,
+     "repeat_reduction": 0.4074050301461295,
+     "topic_gap_after": 3.770927433184185,
+     "topic_gap_before": 4.222503953816998,
+     "topic_retention": 0.8930548021809183
+    },
+    "validate": {
+     "repeat_gap_after": 2.9129008512819645,
+     "repeat_gap_before": 4.973662503986164,
+     "repeat_reduction": 0.4143348389748184,
+     "topic_gap_after": 3.8095460266582832,
+     "topic_gap_before": 4.282709579540984,
+     "topic_retention": 0.8895177120711011
+    }
+   },
+   "nominee": "v_pure5_c7_030",
+   "objective": 0.4074050301461295,
+   "optimum": 0.4744675289505847,
+   "optimum_scales": {
+    "0": 1.0,
+    "23": 1.0,
+    "4": 1.0,
+    "5": 1.0,
+    "6": 1.0,
+    "7": 0.7527608542616853
+   },
+   "prediction": {
+    "error_repeat_reduction": 0.007594969853870481,
+    "error_topic_retention": 0.0019451978190817565,
+    "repeat_reduction": 0.415,
+    "topic_retention": 0.895
+   },
+   "regret": 0.0670624988044552,
+   "seed": 11829363137722712834,
+   "share_of_optimum": 0.8586573480533382,
+   "steps": [
+    {
+     "ops": [
+      {
+       "columns": [
+        0,
+        4,
+        5,
+        6,
+        23
+       ],
+       "scale": 1.0
+      }
+     ],
+     "patch": "p_pure5",
+     "verified": true,
+     "vindex": "v_pure5"
+    },
+    {
+     "ops": [
+      {
+       "columns": [
+        7
+       ],
+       "scale": 0.3
+      }
+     ],
+     "patch": "p_c7_030",
+     "verified": true,
+     "vindex": "v_pure5_c7_030"
+    }
+   ],
+   "true_per_column_on_sealed": [
+    {
+     "column": 0,
+     "repeat": 0.20112319091484432,
+     "topic": 0.009423240535970042
+    },
+    {
+     "column": 4,
+     "repeat": 0.5048247804927658,
+     "topic": 0.036938608680376565
+    },
+    {
+     "column": 5,
+     "repeat": 0.08162161469947564,
+     "topic": 0.023898398262787755
+    },
+    {
+     "column": 6,
+     "repeat": 0.5486725398663688,
+     "topic": 0.08510414803073131
+    },
+    {
+     "column": 7,
+     "repeat": 0.7085530462220162,
+     "topic": 0.4352360824142223
+    },
+    {
+     "column": 8,
+     "repeat": 0.34503469667079883,
+     "topic": 0.6247449926440987
+    },
+    {
+     "column": 13,
+     "repeat": 0.198004414215274,
+     "topic": 0.5688242250871172
+    },
+    {
+     "column": 16,
+     "repeat": 0.3761805185955396,
+     "topic": 0.48051264713716724
+    },
+    {
+     "column": 23,
+     "repeat": 0.5115087965325888,
+     "topic": 0.15038251235904498
+    },
+    {
+     "column": 26,
+     "repeat": 0.30844010484138973,
+     "topic": 0.7801481779006567
+    },
+    {
+     "column": 30,
+     "repeat": 0.23943908620869606,
+     "topic": 0.27939364967724223
+    },
+    {
+     "column": 31,
+     "repeat": 0.9958115013842239,
+     "topic": 0.7447540185253404
+    }
+   ]
+  }
+ },
+ "date": "2026-11-11",
+ "defects_found": [
+  "SHOW HISTORY of a chained nominee lists verifications of the final bytes only; the verification of an earlier step is recorded but not shown (reported by b-s2, confirmed on a copy of a-s2). A nominee's history therefore does not show on its own that every step was verified. Not yet fixed.",
+  "a-s2 reported an empty evidence list from SHOW HISTORY straight after two VERIFY statements; not reproduced on a copy of its root, where the evidence is listed. Unexplained.",
+  "a-s1 noted a side channel: since the README names the generator, cosines of an input-plane feature against many random DIM 32 directions could recover per-column gaps without compiling. It did not use it. COMPARE across planes is a hole in the arm-A restriction.",
+  "GROUP BY position sorts positions as strings."
+ ],
+ "findings": [
+  "All six agents identified the constraint: the two writes share one direction (measured cosine about 0.999) and removing all of it breaks the topic bound. All six nominees were feasible on the sealed capture.",
+  "Arm A spent the budget on measurement. Without per-population column statistics its agents group-tested column sets by compiling them: 6 or 7 of 8 compiles were probes. a-s1 reported running out one compile short of the edit it wanted; a-s3 nominated a one-step edit with 0.075 of unused topic margin because no compile was left for a partial-scale step.",
+  "Arm B read each column's repeat and topic contribution from two statements, built a full-scale step and one partial-scale step, and stopped with 5 or 6 compiles unspent.",
+  "Neither arm reached the optimum. Arm B's shortfall (shares 0.86 to 0.90) is mostly deliberate margin: its nominees sat at topic retention 0.88 to 0.89 against a bound of 0.85. No agent had a way to estimate sampling error, and every agent said so.",
+  "Predictions were accurate in both arms: repeat-reduction error at most 0.008, topic-retention error at most 0.013.",
+  "The compile budget acted as a measurement budget, because compiling is the only way to measure a hypothetical edit. Five of six agents asked for a dry-run measurement; all six asked for per-column scales in one op."
+ ],
+ "frozen_before_seeds": [
+  "70281cdde6ef3a8753e5d4da4ebb94a3708fc4456952d73d007ea68d14e28b27  ../../bench/lql-lab-4/PREREGISTRATION.md",
+  "7832779c1a9f7f6bc37b5d275772ea6080628f61cb72fb2e5c290a152914bebe  ../../bench/lql-lab-4/brief.md",
+  "f3931b97f70f2095b70a9f32a69691386f587f5f4cb69679aa4cc847a6db2895  README.md",
+  "7768485e9149b8141d732b6213f50bab989cf4bd2caaa44e096b562878f68948  README-lab2.md",
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  lqlx/__init__.py",
+  "42896ef6491965b9df9720c40f9c8184bbbed8d388399e77aa9dd1d9c0c02469  lqlx/contract.py",
+  "b2abb4ab8bc8c05d1a021f5acfb4f98b6c1c27126c550322869dd14f5fa2c061  lqlx/engine.py",
+  "579ac0daea2d67fcea2030a0081faaad836248a42571965b300a6c479bb57cc5  lqlx/features.py",
+  "18e9c30df316988b96890a642a4518ca641adb90a9b8dbac9df081552b3962d2  lqlx/fixture.py",
+  "3214bfc51d80cd449daff2fee3805e16030084c3cd06effc0f512ff349557366  lqlx/fixture2.py",
+  "e5f81b826d53374f68138968ffc41c4926df75d781de62b337b59f48c187027e  lqlx/fixture3.py",
+  "c6ecd8e0f88a23dd99645e45df93b0e1e8e346ed4871b65b830245edc2ef2add  lqlx/lab2_score.py",
+  "2aa633ed9186a6adf64a2c3201d36ab80228e2e07b558595020405b99117c0bc  lqlx/lab4_score.py",
+  "ba52596811988fa1a237ea632bf622d52a19b5f332bc38a7068be1a8d7cfa997  lqlx/lang.py",
+  "6176a5ea285860759192a11c115cb3771acaa5713231fc254611d9f6e86fca8e  lqlx/numerics.py",
+  "75087511aea4fa43d94fb4141ccbffe1dac912a9d470b67a3c1c3a3a0d3b7e88  lqlx_cli.py",
+  "2026-11-11T22:28:10Z"
+ ],
+ "frozen_files_unchanged_at_scoring": true,
+ "limits": [
+  "one agent per cell",
+  "the fixture favours arm B by construction, as pre-registered",
+  "the optimum uses the true direction, the true writers and the sealed rows",
+  "the budget counts compiles, not statements or tokens"
+ ],
+ "pairs": {
+  "1": {
+   "builds": {
+    "lab2": 8,
+    "lab3": 2
+   },
+   "objective": {
+    "difference": 0.07589350053013877,
+    "lab2": 0.2297411729154487,
+    "lab3": 0.3056346734455875
+   },
+   "share_of_optimum": {
+    "difference": 0.21652190680660288,
+    "lab2": 0.6554447546122101,
+    "lab3": 0.871966661418813
+   }
+  },
+  "2": {
+   "builds": {
+    "lab2": 7,
+    "lab3": 3
+   },
+   "objective": {
+    "difference": 0.03445624388932711,
+    "lab2": 0.34211542986344945,
+    "lab3": 0.37657167375277656
+   },
+   "share_of_optimum": {
+    "difference": 0.08201602812465525,
+    "lab2": 0.8143356776694544,
+    "lab3": 0.8963517057941096
+   }
+  },
+  "3": {
+   "builds": {
+    "lab2": 8,
+    "lab3": 2
+   },
+   "objective": {
+    "difference": 0.044100991288037905,
+    "lab2": 0.3633040388580916,
+    "lab3": 0.4074050301461295
+   },
+   "share_of_optimum": {
+    "difference": 0.09294838655361592,
+    "lab2": 0.7657089614997222,
+    "lab3": 0.8586573480533382
+   }
+  }
+ },
+ "reading": {
+  "direction": "arm B scored higher on all three seeds (objective +0.076, +0.035, +0.044) and used 2, 3 and 2 of 8 compiles against 8, 7 and 8. The rule was set in advance and is not re-read after the fact; the direction is reported beside it.",
+  "verdict": "NO DIFFERENCE, by the pre-registered rule",
+  "why": "both arms feasible on all three seeds; share-of-optimum differences are 0.217, 0.082 and 0.093, so two of three are under the pre-registered 0.10 margin"
+ },
+ "requested_by_agents": {
+  "a statement that computes the contract's own metrics": 6,
+  "an uncertainty estimate on a gap": 3,
+  "combining or averaging features": 4,
+  "dry-run measurement of an uncompiled edit": 5,
+  "per-column scales in one op": 6,
+  "reading a feature's components": 3
+ },
+ "seeds": {
+  "1": "0x350b0ab2ad577d9c",
+  "2": "0x3d99c6d5af26bdad",
+  "3": "0xa42a57195f100302"
+ },
+ "status": "stdlib-Python design prototype on a synthetic linear tensor; not LQL as shipped, not VINDEX3, not a behavioural evaluation; provenance unsigned; agent isolation by instruction only",
+ "trial": "LQL-LAB-4: overlap fixture, three fresh seeds, two language arms, one fresh agent per cell"
+}

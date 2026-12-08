@@ -1,0 +1,10 @@
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'c1' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c1' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' FOR POPULATIONS OF FEATURE 'top' IN VINDEX 'c1' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' FOR POPULATIONS OF FEATURE 'top' IN VINDEX 'c1' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c1' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'top' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' FOR POPULATIONS OF FEATURE 'rep' IN VINDEX 'c1' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' FOR POPULATIONS OF FEATURE 'top' IN VINDEX 'c1' GROUP BY position RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' FOR POPULATIONS OF FEATURE 'top' IN VINDEX 'c1' GROUP BY position RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'c1' GROUP BY position RELATIVE TO MODEL 'synthetic-overlap';
+MEASURE FEATURE 'rep' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c1' GROUP BY position RELATIVE TO MODEL 'synthetic-overlap';

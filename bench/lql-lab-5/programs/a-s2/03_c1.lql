@@ -1,0 +1,13 @@
+USE MODEL 'synthetic-overlap-noisy';
+BEGIN PATCH 'p_c1';
+REMOVE DIRECTION 'rep_d' FROM mlp.down_proj AT LAYER 0 COLUMNS (2, 7, 16, 17) SCALE 1 NUMERICS 'f64-seq-rne1/v1';
+REMOVE DIRECTION 'rep_d' FROM mlp.down_proj AT LAYER 0 COLUMNS (3) SCALE 0.17 NUMERICS 'f64-seq-rne1/v1';
+COMPILE CURRENT INTO VINDEX 'c1';
+END PATCH;
+VERIFY PATCH 'p_c1' AGAINST VINDEX 'c1' PROVENANCE;
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'c1' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'rep_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c1' GROUP BY topic RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'top_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'derive' IN VINDEX 'c1' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap-noisy';
+MEASURE FEATURE 'top_d' WRITTEN BY mlp.down_proj AT LAYER 0 ON CAPTURE 'validate' IN VINDEX 'c1' GROUP BY label RELATIVE TO MODEL 'synthetic-overlap-noisy';
+SHOW HISTORY OF VINDEX 'c1';
+SHOW EXPERIMENT;

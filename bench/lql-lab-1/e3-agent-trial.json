@@ -1,0 +1,371 @@
+{
+ "cosine_with_rep": {
+  "rep": 1.0,
+  "rep-cp": 0.999991,
+  "rep-cpos": 0.99929,
+  "shuf1": 0.972991,
+  "shuf1-cl": 0.812341,
+  "shuf10": 0.552917,
+  "shuf11": -0.990632,
+  "shuf2": 0.999055,
+  "shuf3": 0.998527,
+  "shuf4": -0.997461,
+  "shuf5": 0.927659,
+  "shuf6": -0.974059,
+  "shuf7": 0.300831,
+  "shuf8": 0.950641,
+  "shuf9": 0.996415
+ },
+ "in_sample_dprime": {
+  "rep": 12.5087,
+  "rep-act": 12.8483,
+  "rep-cp": 12.5082,
+  "rep-cpos": 12.5253,
+  "shuf1": 0.127,
+  "shuf1-cl": 0.1405,
+  "shuf10": 0.0733,
+  "shuf11": 0.2988,
+  "shuf2": 0.7014,
+  "shuf3": 0.4358,
+  "shuf4": 0.3974,
+  "shuf5": 0.127,
+  "shuf6": 0.1754,
+  "shuf7": 0.1102,
+  "shuf8": 0.1528,
+  "shuf9": 0.3134
+ },
+ "measurements": [
+  {
+   "feature": "rep",
+   "model": "synthetic-bf16",
+   "negative": 1.6994582664000253,
+   "positive": 7.405124942581739,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "rep-cp",
+   "model": "synthetic-bf16",
+   "negative": 1.7000117489967077,
+   "positive": 7.405645434359426,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "rep-cpos",
+   "model": "synthetic-bf16",
+   "negative": 1.699226771867487,
+   "positive": 7.401331076815312,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf1",
+   "model": "synthetic-bf16",
+   "negative": 1.55117478752962,
+   "positive": 7.10140481561614,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf1-cl",
+   "model": "synthetic-bf16",
+   "negative": 1.1277339345071038,
+   "positive": 5.758426143265017,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf10",
+   "model": "synthetic-bf16",
+   "negative": 0.8526803669795611,
+   "positive": 3.99303092929785,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf11",
+   "model": "synthetic-bf16",
+   "negative": -1.7027089100078976,
+   "positive": -7.356563940299261,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf2",
+   "model": "synthetic-bf16",
+   "negative": 1.6884777075735053,
+   "positive": 7.389181030701119,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf3",
+   "model": "synthetic-bf16",
+   "negative": 1.7062000516399305,
+   "positive": 7.40316630881856,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf4",
+   "model": "synthetic-bf16",
+   "negative": -1.678913732650396,
+   "positive": -7.368887625402634,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf5",
+   "model": "synthetic-bf16",
+   "negative": 1.4467654582315206,
+   "positive": 6.737375306937851,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf6",
+   "model": "synthetic-bf16",
+   "negative": -1.5751565961319265,
+   "positive": -7.132603067546607,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf7",
+   "model": "synthetic-bf16",
+   "negative": 0.2830264319605968,
+   "positive": 2.008006969238352,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf8",
+   "model": "synthetic-bf16",
+   "negative": 1.583147688951775,
+   "positive": 7.008001544488611,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "shuf9",
+   "model": "synthetic-bf16",
+   "negative": 1.6620360666349556,
+   "positive": 7.347710878945829,
+   "tensor_sha256": "8ff9c7acd2dd"
+  },
+  {
+   "feature": "rep",
+   "model": "v-contrib8-s05",
+   "negative": 0.8074860841158068,
+   "positive": 3.656758518409365,
+   "tensor_sha256": "65c794e27aad"
+  },
+  {
+   "feature": "rep",
+   "model": "v-contrib8-s1",
+   "negative": -0.08387757954984681,
+   "positive": -0.0889041397271565,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "rep-cp",
+   "model": "v-contrib8-s1",
+   "negative": -0.08330777999892575,
+   "positive": -0.08831493878804957,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "rep-cpos",
+   "model": "v-contrib8-s1",
+   "negative": -0.0828439627108208,
+   "positive": -0.08738107299540807,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf1-cl",
+   "model": "v-contrib8-s1",
+   "negative": -0.3209723671379562,
+   "positive": -0.3293822744237879,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf10",
+   "model": "v-contrib8-s1",
+   "negative": -0.13320524237280224,
+   "positive": -0.14997206405409452,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf11",
+   "model": "v-contrib8-s1",
+   "negative": 0.06393256620048972,
+   "positive": 0.06732170295539382,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf4",
+   "model": "v-contrib8-s1",
+   "negative": 0.09990740018019546,
+   "positive": 0.1061568676873178,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf5",
+   "model": "v-contrib8-s1",
+   "negative": -0.20763373370200386,
+   "positive": -0.2148143634594098,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf6",
+   "model": "v-contrib8-s1",
+   "negative": 0.16195363118254655,
+   "positive": 0.16717014102543273,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf7",
+   "model": "v-contrib8-s1",
+   "negative": -0.2536320940727877,
+   "positive": -0.24710665617797697,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf8",
+   "model": "v-contrib8-s1",
+   "negative": -0.11222313886860152,
+   "positive": -0.11635927615917818,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "shuf9",
+   "model": "v-contrib8-s1",
+   "negative": -0.1149218322725015,
+   "positive": -0.11951622043917705,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "rep",
+   "model": "v-contrib8-s1-rne2",
+   "negative": -0.08387757954984681,
+   "positive": -0.0889041397271565,
+   "tensor_sha256": "eb8584bc3e31"
+  },
+  {
+   "feature": "rep",
+   "model": "v-contrib8-s1-twice",
+   "negative": -0.08391719284502035,
+   "positive": -0.08907998884341808,
+   "tensor_sha256": "873044adbff5"
+  },
+  {
+   "feature": "rep",
+   "model": "v-contrib8-s2",
+   "negative": -1.8670727172800663,
+   "positive": -7.582410635139666,
+   "tensor_sha256": "f7605ca21a7a"
+  },
+  {
+   "feature": "rep",
+   "model": "v-contrib8-sm1",
+   "negative": 3.4837163096552417,
+   "positive": 14.90235732149899,
+   "tensor_sha256": "7bd667704ac8"
+  },
+  {
+   "feature": "rep",
+   "model": "v-proj8-s1",
+   "negative": 0.1149583909076751,
+   "positive": 0.6277179646643907,
+   "tensor_sha256": "b1373afce25b"
+  },
+  {
+   "feature": "rep",
+   "model": "v-rep-offcols",
+   "negative": 1.8005067849741205,
+   "positive": 7.502315306542661,
+   "tensor_sha256": "e53554ed2d34"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf1-samecols",
+   "negative": 0.0019529921772463653,
+   "positive": 0.29936658385370585,
+   "tensor_sha256": "78401952efb2"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf10-samecols",
+   "negative": 1.162009299194866,
+   "positive": 5.12907849995006,
+   "tensor_sha256": "a19102bc9a6f"
+  },
+  {
+   "feature": "shuf10",
+   "model": "v-shuf10-samecols",
+   "negative": -0.11894326978498143,
+   "positive": -0.12178940593054233,
+   "tensor_sha256": "a19102bc9a6f"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf1cl-samecols",
+   "negative": 0.5056023160542275,
+   "positive": 2.441421152283283,
+   "tensor_sha256": "e0a13ff7957f"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf2-samecols",
+   "negative": -0.08099012390499584,
+   "positive": -0.07589024080567389,
+   "tensor_sha256": "2c74bebcf9e2"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf3-samecols",
+   "negative": -0.07683704534269031,
+   "positive": -0.06536718381024942,
+   "tensor_sha256": "0af93bdf7b21"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf4-samecols",
+   "negative": -0.07625298158603384,
+   "positive": -0.051101932180786215,
+   "tensor_sha256": "1ee9be7d2752"
+  },
+  {
+   "feature": "shuf4",
+   "model": "v-shuf4-samecols",
+   "negative": 0.10131070471772621,
+   "positive": 0.10628316818898084,
+   "tensor_sha256": "1ee9be7d2752"
+  },
+  {
+   "feature": "rep",
+   "model": "v-shuf7-samecols",
+   "negative": 1.5308641797144702,
+   "positive": 6.71531013918643,
+   "tensor_sha256": "bd372718bd41"
+  },
+  {
+   "feature": "shuf7",
+   "model": "v-shuf7-samecols",
+   "negative": -0.2772652142263748,
+   "positive": -0.2841724990043219,
+   "tensor_sha256": "bd372718bd41"
+  }
+ ],
+ "nominee": {
+  "columns": [
+   1,
+   4,
+   6,
+   9,
+   13,
+   17,
+   20,
+   22
+  ],
+  "patch": "p-contrib8-s1",
+  "scale": 1.0,
+  "selection": "TOP 8 WRITERS BY CONTRIBUTION",
+  "verified_exact": true,
+  "vindex": "v-contrib8-s1"
+ },
+ "rules": "the CLI only; no source, no store files, no Python",
+ "store_counts": {
+  "features": 16,
+  "models": 17,
+  "patches": 16
+ },
+ "trial": "E3: a fresh agent given only tools/lqlx/README.md and a behavioural objective"
+}
