@@ -1,0 +1,1 @@
+{"interventions": [{"layer": 5, "kv_head": 5, "positions": [5], "kind": "zero"}, {"layer": 5, "kv_head": 1, "positions": [5], "kind": "zero"}, {"layer": 6, "kv_head": 9, "positions": [5], "kind": "zero"}, {"layer": 7, "kv_head": 10, "positions": [5], "kind": "zero"}, {"layer": 7, "kv_head": 2, "positions": [5], "kind": "zero"}]}

@@ -1,0 +1,20 @@
+observe 607a30d783dfa663caf39e06633721c8d4cfcd7e (gpt2) component target backend Reference
+  prompt ids: 50256,12498,26241,7545,8465,17522,5405,11464,49364,12498,26241,7545,8465
+  record: out/value-one.jsonl (1034588 bytes), 3160 events over 13 positions, 312 carrier writes (24 per position), complete true
+  stepping: 1.778434s over 13 positions (136.802615ms per position)
+  provenance fingerprint: 01deaef8f1648c2d006b4eb118fb67678c282d6e3972b832547f865c81743fa8
+  log sha256: 57bd3994de7c9dbbef4305d851bca33eb67da01d852be75e9be0772df513743e
+  heads: 1872 records, 0 uncovered layer(s), worst head-sum residual 1.552e-6
+  head interventions: declaration 92a69fbb9a8be96aa87d87d07412fd97a01d160ec34c7348b19d9846bc938569, 0 declared, 0 fired
+  cache-row interventions: 1 declared, 1 fired
+  final position, top 10:
+       17522  logp -0.0362 " snake"
+       26241  logp -5.4501 " tiger"
+       26042  logp -5.4747 " snakes"
+       33727  logp -5.8591 " serpent"
+       21015  logp -6.0865 " python"
+       28699  logp -6.1384 " turtle"
+       27263  logp -7.6581 " ratt"
+        5916  logp -7.8633 " fish"
+       21027  logp -7.9337 " shark"
+       16705  logp -8.0308 " Snake"

@@ -1,0 +1,20 @@
+observe 607a30d783dfa663caf39e06633721c8d4cfcd7e (gpt2) component target backend Reference
+  prompt ids: 50256,12498,26241,7545,8465,17522,5405,11464,49364,12498,26241,7545,8465
+  record: out/value-five.jsonl (1035081 bytes), 3164 events over 13 positions, 312 carrier writes (24 per position), complete true
+  stepping: 1.810010334s over 13 positions (139.231564ms per position)
+  provenance fingerprint: 01deaef8f1648c2d006b4eb118fb67678c282d6e3972b832547f865c81743fa8
+  log sha256: 13d2e6e88225310d48dc0a270740b718d4959d6b6eb3a810f80a019dd2be50b0
+  heads: 1872 records, 0 uncovered layer(s), worst head-sum residual 1.552e-6
+  head interventions: declaration 32bc22610938f0b455a4751db6e3b66a0729fbb1578e3bf75dce997453557061, 0 declared, 0 fired
+  cache-row interventions: 5 declared, 5 fired
+  final position, top 10:
+        2266  logp -1.5441 " red"
+        8465  logp -2.5332 " silver"
+        2330  logp -3.1934 " white"
+       26241  logp -3.4890 " tiger"
+       17522  logp -3.9981 " snake"
+        8237  logp -4.1483 " wine"
+        7872  logp -4.4256 " yellow"
+       10912  logp -4.6044 " orange"
+        4171  logp -4.6203 " blue"
+         299  logp -4.6445 " n"
