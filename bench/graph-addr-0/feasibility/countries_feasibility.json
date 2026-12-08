@@ -1,0 +1,327 @@
+{
+ "applicability": {
+  "6": [
+   197,
+   [
+    "currency",
+    "driving_side",
+    "flag",
+    "inception_century",
+    "member_of",
+    "time_zone"
+   ]
+  ],
+  "8": [
+   197,
+   [
+    "coat_of_arms",
+    "continent",
+    "currency",
+    "driving_side",
+    "flag",
+    "inception_century",
+    "member_of",
+    "time_zone"
+   ]
+  ],
+  "10": [
+   197,
+   [
+    "calling_code",
+    "capital",
+    "coat_of_arms",
+    "continent",
+    "currency",
+    "driving_side",
+    "flag",
+    "inception_century",
+    "member_of",
+    "time_zone"
+   ]
+  ],
+  "12": [
+   195,
+   [
+    "calling_code",
+    "capital",
+    "coat_of_arms",
+    "continent",
+    "currency",
+    "driving_side",
+    "flag",
+    "inception_century",
+    "internet_domain",
+    "member_of",
+    "official_language",
+    "time_zone"
+   ]
+  ]
+ },
+ "countries": 197,
+ "dependent_pairs": [
+  [
+   "continent",
+   "lowest_point",
+   0.16
+  ],
+  [
+   "currency",
+   "continent",
+   0.21
+  ],
+  [
+   "government_form",
+   "continent",
+   0.44
+  ],
+  [
+   "lowest_point",
+   "continent",
+   0.28
+  ],
+  [
+   "official_language",
+   "continent",
+   0.39
+  ]
+ ],
+ "name_token_counts": {
+  "1": 147,
+  "2": 31,
+  "3": 8,
+  "4": 6,
+  "5": 2,
+  "6": 2,
+  "7": 1
+ },
+ "object_collisions": [
+  [
+   "central_bank",
+   "member_of",
+   0.034
+  ],
+  [
+   "language_used",
+   "official_language",
+   0.902
+  ]
+ ],
+ "relations": {
+  "anthem": {
+   "any": 196,
+   "objects": 200,
+   "shared_objects": 2,
+   "single": 189,
+   "singleton_objects": 198,
+   "subject_name_in_object": 0.327,
+   "top_share": 0.015
+  },
+  "body_of_water": {
+   "any": 98,
+   "objects": 122,
+   "shared_objects": 50,
+   "single": 48,
+   "singleton_objects": 72,
+   "subject_name_in_object": 0.082,
+   "top_share": 0.347
+  },
+  "borders": {
+   "any": 193,
+   "objects": 220,
+   "shared_objects": 171,
+   "single": 19,
+   "singleton_objects": 49,
+   "subject_name_in_object": 0.036,
+   "top_share": 0.093
+  },
+  "calling_code": {
+   "any": 197,
+   "objects": 199,
+   "shared_objects": 3,
+   "single": 194,
+   "singleton_objects": 196,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.01
+  },
+  "capital": {
+   "any": 197,
+   "objects": 204,
+   "shared_objects": 0,
+   "single": 191,
+   "singleton_objects": 204,
+   "subject_name_in_object": 0.056,
+   "top_share": 0.005
+  },
+  "central_bank": {
+   "any": 179,
+   "objects": 161,
+   "shared_objects": 4,
+   "single": 179,
+   "singleton_objects": 157,
+   "subject_name_in_object": 0.76,
+   "top_share": 0.045
+  },
+  "coat_of_arms": {
+   "any": 197,
+   "objects": 197,
+   "shared_objects": 0,
+   "single": 197,
+   "singleton_objects": 197,
+   "subject_name_in_object": 0.959,
+   "top_share": 0.005
+  },
+  "continent": {
+   "any": 197,
+   "objects": 8,
+   "shared_objects": 7,
+   "single": 190,
+   "singleton_objects": 1,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.274
+  },
+  "currency": {
+   "any": 197,
+   "objects": 155,
+   "shared_objects": 13,
+   "single": 183,
+   "singleton_objects": 142,
+   "subject_name_in_object": 0.421,
+   "top_share": 0.142
+  },
+  "driving_side": {
+   "any": 197,
+   "objects": 2,
+   "shared_objects": 2,
+   "single": 196,
+   "singleton_objects": 0,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.726
+  },
+  "flag": {
+   "any": 197,
+   "objects": 198,
+   "shared_objects": 0,
+   "single": 196,
+   "singleton_objects": 198,
+   "subject_name_in_object": 0.97,
+   "top_share": 0.005
+  },
+  "government_form": {
+   "any": 160,
+   "objects": 44,
+   "shared_objects": 21,
+   "single": 95,
+   "singleton_objects": 23,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.244
+  },
+  "highest_court": {
+   "any": 94,
+   "objects": 122,
+   "shared_objects": 1,
+   "single": 77,
+   "singleton_objects": 121,
+   "subject_name_in_object": 0.819,
+   "top_share": 0.021
+  },
+  "highest_point": {
+   "any": 196,
+   "objects": 192,
+   "shared_objects": 6,
+   "single": 194,
+   "singleton_objects": 186,
+   "subject_name_in_object": 0.01,
+   "top_share": 0.01
+  },
+  "inception_century": {
+   "any": 197,
+   "objects": 13,
+   "shared_objects": 8,
+   "single": 191,
+   "singleton_objects": 5,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.756
+  },
+  "internet_domain": {
+   "any": 196,
+   "objects": 229,
+   "shared_objects": 0,
+   "single": 177,
+   "singleton_objects": 229,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.005
+  },
+  "language_used": {
+   "any": 195,
+   "objects": 6329,
+   "shared_objects": 803,
+   "single": 11,
+   "singleton_objects": 5526,
+   "subject_name_in_object": 0.456,
+   "top_share": 0.415
+  },
+  "legislature": {
+   "any": 195,
+   "objects": 174,
+   "shared_objects": 3,
+   "single": 193,
+   "singleton_objects": 171,
+   "subject_name_in_object": 0.641,
+   "top_share": 0.113
+  },
+  "lowest_point": {
+   "any": 194,
+   "objects": 106,
+   "shared_objects": 18,
+   "single": 193,
+   "singleton_objects": 88,
+   "subject_name_in_object": 0.026,
+   "top_share": 0.113
+  },
+  "member_of": {
+   "any": 197,
+   "objects": 274,
+   "shared_objects": 179,
+   "single": 8,
+   "singleton_objects": 95,
+   "subject_name_in_object": 0.036,
+   "top_share": 0.985
+  },
+  "official_language": {
+   "any": 196,
+   "objects": 200,
+   "shared_objects": 33,
+   "single": 112,
+   "singleton_objects": 167,
+   "subject_name_in_object": 0.204,
+   "top_share": 0.296
+  },
+  "plug_type": {
+   "any": 193,
+   "objects": 14,
+   "shared_objects": 14,
+   "single": 35,
+   "singleton_objects": 0,
+   "subject_name_in_object": 0.0,
+   "top_share": 0.653
+  },
+  "public_holiday": {
+   "any": 70,
+   "objects": 219,
+   "shared_objects": 52,
+   "single": 19,
+   "singleton_objects": 167,
+   "subject_name_in_object": 0.243,
+   "top_share": 0.5
+  },
+  "time_zone": {
+   "any": 197,
+   "objects": 216,
+   "shared_objects": 29,
+   "single": 44,
+   "singleton_objects": 187,
+   "subject_name_in_object": 0.152,
+   "top_share": 0.208
+  }
+ }
+}

@@ -1,0 +1,233 @@
+{
+ "reviewer": "A",
+ "items": {
+  "v4-001": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "Stilted inverted order ('has as its capital the city of'). Capital vs seat of government can differ for a few countries; sentence asks for the capital."
+  },
+  "v4-002": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose ...' framing is a little stiff; 'international' is implied only."
+  },
+  "v4-003": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "Slightly stiff framing."
+  },
+  "v4-004": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'In X, the capital is' is a bit odd compared with 'The capital of X is'."
+  },
+  "v4-005": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "Wordy first-person frame with singular 'they'; 'used' is slightly looser than spoke/wrote/signed."
+  },
+  "v4-006": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'communicated in languages including' is stiff."
+  },
+  "v4-007": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-008": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-009": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-010": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "Stiff framing; usual term is 'country code top-level domain'."
+  },
+  "v4-011": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "A domain is not 'in' a country; 'In X, the top-level internet domain is' reads unnaturally."
+  },
+  "v4-012": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'A country can be phoned' is slightly odd, though clear."
+  },
+  "v4-013": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-014": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'recognises official languages including' is slightly stiff."
+  },
+  "v4-015": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-016": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-017": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-018": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'When it comes to X' is a filler lead-in; mildly clumsy."
+  },
+  "v4-019": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-020": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-021": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-022": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'In X, the calling code is' is a little odd and could be read as an internal dialling code."
+  },
+  "v4-023": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-024": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-025": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-026": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-027": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-028": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-029": {
+   "meaning": "broader",
+   "naturalness": "acceptable",
+   "any_value_ok": "no",
+   "note": "Open continuation need not be a language (e.g. 'in writing', 'in letters'); the unqualified statement reads as the person's main/characteristic language, so a minor language is a misleading completion."
+  },
+  "v4-030": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-031": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'has official languages including' is stiff."
+  },
+  "v4-032": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "Acceptable but less idiomatic than 'X's form of government is'."
+  },
+  "v4-033": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-034": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'known as' may invite a named system or label rather than the basic form; slightly stiff."
+  },
+  "v4-035": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'used languages including' is unidiomatic."
+  },
+  "v4-036": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-037": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'has its capital in' can also be continued with a region or location rather than the city name, but normally yields the capital."
+  },
+  "v4-038": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  }
+ }
+}

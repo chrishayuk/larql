@@ -1,0 +1,48 @@
+{
+ "note": "EXT-FFN-1 D22 throwaway subjects; exclude from every later bank",
+ "name_seed": 20261123,
+ "screen_subjects": [
+  "Wendium",
+  "Glimack",
+  "Duskux",
+  "Rilline",
+  "Sornorn",
+  "Lumyl"
+ ],
+ "validation_subjects": [
+  "Corvex",
+  "Neskond",
+  "Jostol",
+  "Praxesh",
+  "Braloth",
+  "Fyrane"
+ ],
+ "screen_facts": [
+  {
+   "index": 101,
+   "subject": "Wendium",
+   "relation": "colour",
+   "target": "violet"
+  },
+  {
+   "index": 102,
+   "subject": "Glimack",
+   "relation": "use",
+   "target": "soap"
+  },
+  {
+   "index": 103,
+   "subject": "Duskux",
+   "relation": "colour",
+   "target": "turquoise"
+  },
+  {
+   "index": 104,
+   "subject": "Rilline",
+   "relation": "use",
+   "target": "rope"
+  }
+ ],
+ "screen_dropped": [],
+ "screen_fact_count": 4
+}

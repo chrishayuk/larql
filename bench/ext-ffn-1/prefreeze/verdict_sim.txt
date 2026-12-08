@@ -1,0 +1,112 @@
+NULL: two arms with the same rates, differing only by chance per fact (unpaired draws)
+facts   K    M  leak |  T_DOMINATES   L_FAVOURED  TRADEOFF_ON      NEITHER | overall T (>=2 of 3 budgets, none L-favoured)
+   32   4   20  0.05 |        0.069        0.060        0.004        0.867 | 0.0140
+   32   4   20  0.15 |        0.051        0.049        0.003        0.897 | 0.0070
+   32   4   50  0.05 |        0.085        0.059        0.003        0.853 | 0.0160
+   32   4   50  0.15 |        0.062        0.060        0.005        0.873 | 0.0130
+   32   8   20  0.05 |        0.055        0.075        0.002        0.868 | 0.0090
+   32   8   20  0.15 |        0.046        0.058        0.002        0.894 | 0.0160
+   32   8   50  0.05 |        0.060        0.059        0.003        0.878 | 0.0070
+   32   8   50  0.15 |        0.062        0.060        0.000        0.878 | 0.0120
+
+POWER, arms paired on the same prompts: share of each label
+scenario                       facts   K    M  leak |  T_DOMINATES   L_FAVOURED  TRADEOFF_ON      NEITHER | recall CI excl 0, leak CI excl 0
+H1 leak halved, recall kept       16   4   20  0.05 |        0.592        0.000        0.000        0.408 | 0.00 0.59
+H1 leak halved, recall kept       16   4   20  0.15 |        0.998        0.000        0.000        0.002 | 0.00 1.00
+H1 leak halved, recall kept       16   8   50  0.05 |        0.828        0.000        0.000        0.172 | 0.00 0.83
+H1 leak halved, recall kept       16   8   50  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak halved, recall kept       32   4   20  0.05 |        0.965        0.000        0.000        0.035 | 0.00 0.96
+H1 leak halved, recall kept       32   4   20  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak halved, recall kept       32   8   50  0.05 |        0.999        0.000        0.000        0.001 | 0.00 1.00
+H1 leak halved, recall kept       32   8   50  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak halved, recall kept       64   4   20  0.05 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak halved, recall kept       64   4   20  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak halved, recall kept       64   8   50  0.05 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak halved, recall kept       64   8   50  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      16   4   20  0.05 |        0.773        0.000        0.000        0.227 | 0.00 0.77
+H1 leak cut 90%, recall kept      16   4   20  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      16   8   50  0.05 |        0.953        0.000        0.000        0.047 | 0.00 0.95
+H1 leak cut 90%, recall kept      16   8   50  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      32   4   20  0.05 |        0.996        0.000        0.000        0.004 | 0.00 1.00
+H1 leak cut 90%, recall kept      32   4   20  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      32   8   50  0.05 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      32   8   50  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      64   4   20  0.05 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      64   4   20  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      64   8   50  0.05 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H1 leak cut 90%, recall kept      64   8   50  0.15 |        1.000        0.000        0.000        0.000 | 0.00 1.00
+H2 leak halved, recall -0.15      16   4   20  0.05 |        0.006        0.418        0.569        0.007 | 0.99 0.57
+H2 leak halved, recall -0.15      16   4   20  0.15 |        0.008        0.002        0.990        0.000 | 0.99 1.00
+H2 leak halved, recall -0.15      16   8   50  0.05 |        0.000        0.143        0.857        0.000 | 1.00 0.86
+H2 leak halved, recall -0.15      16   8   50  0.15 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      32   4   20  0.05 |        0.000        0.032        0.968        0.000 | 1.00 0.97
+H2 leak halved, recall -0.15      32   4   20  0.15 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      32   8   50  0.05 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      32   8   50  0.15 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      64   4   20  0.05 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      64   4   20  0.15 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      64   8   50  0.05 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+H2 leak halved, recall -0.15      64   8   50  0.15 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+recall +0.10, leak same           16   4   20  0.05 |        0.841        0.000        0.000        0.159 | 0.84 0.00
+recall +0.10, leak same           16   4   20  0.15 |        0.834        0.000        0.000        0.166 | 0.83 0.00
+recall +0.10, leak same           16   8   50  0.05 |        0.999        0.000        0.000        0.001 | 1.00 0.00
+recall +0.10, leak same           16   8   50  0.15 |        0.998        0.000        0.000        0.002 | 1.00 0.00
+recall +0.10, leak same           32   4   20  0.05 |        0.999        0.000        0.000        0.001 | 1.00 0.00
+recall +0.10, leak same           32   4   20  0.15 |        0.999        0.000        0.000        0.001 | 1.00 0.00
+recall +0.10, leak same           32   8   50  0.05 |        1.000        0.000        0.000        0.000 | 1.00 0.00
+recall +0.10, leak same           32   8   50  0.15 |        1.000        0.000        0.000        0.000 | 1.00 0.00
+recall +0.10, leak same           64   4   20  0.05 |        1.000        0.000        0.000        0.000 | 1.00 0.00
+recall +0.10, leak same           64   4   20  0.15 |        1.000        0.000        0.000        0.000 | 1.00 0.00
+recall +0.10, leak same           64   8   50  0.05 |        1.000        0.000        0.000        0.000 | 1.00 0.00
+recall +0.10, leak same           64   8   50  0.15 |        1.000        0.000        0.000        0.000 | 1.00 0.00
+
+POWER, arms unpaired: share of each label
+scenario                       facts   K    M  leak |  T_DOMINATES   L_FAVOURED  TRADEOFF_ON      NEITHER | recall CI excl 0, leak CI excl 0
+H1 leak halved, recall kept       16   4   20  0.05 |        0.373        0.026        0.011        0.590 | 0.08 0.35
+H1 leak halved, recall kept       16   4   20  0.15 |        0.811        0.011        0.026        0.152 | 0.07 0.83
+H1 leak halved, recall kept       16   8   50  0.05 |        0.599        0.020        0.027        0.354 | 0.08 0.61
+H1 leak halved, recall kept       16   8   50  0.15 |        0.951        0.000        0.032        0.017 | 0.07 0.98
+H1 leak halved, recall kept       32   4   20  0.05 |        0.656        0.007        0.020        0.317 | 0.06 0.67
+H1 leak halved, recall kept       32   4   20  0.15 |        0.951        0.000        0.032        0.017 | 0.07 0.98
+H1 leak halved, recall kept       32   8   50  0.05 |        0.899        0.003        0.026        0.072 | 0.05 0.92
+H1 leak halved, recall kept       32   8   50  0.15 |        0.958        0.000        0.042        0.000 | 0.07 1.00
+H1 leak halved, recall kept       64   4   20  0.05 |        0.893        0.003        0.027        0.077 | 0.04 0.92
+H1 leak halved, recall kept       64   4   20  0.15 |        0.978        0.000        0.022        0.000 | 0.06 1.00
+H1 leak halved, recall kept       64   8   50  0.05 |        0.958        0.001        0.039        0.002 | 0.06 1.00
+H1 leak halved, recall kept       64   8   50  0.15 |        0.982        0.000        0.018        0.000 | 0.05 1.00
+H1 leak cut 90%, recall kept      16   4   20  0.05 |        0.735        0.010        0.021        0.234 | 0.07 0.74
+H1 leak cut 90%, recall kept      16   4   20  0.15 |        0.963        0.000        0.037        0.000 | 0.07 1.00
+H1 leak cut 90%, recall kept      16   8   50  0.05 |        0.917        0.003        0.028        0.052 | 0.06 0.94
+H1 leak cut 90%, recall kept      16   8   50  0.15 |        0.972        0.000        0.028        0.000 | 0.06 1.00
+H1 leak cut 90%, recall kept      32   4   20  0.05 |        0.959        0.000        0.022        0.019 | 0.05 0.98
+H1 leak cut 90%, recall kept      32   4   20  0.15 |        0.970        0.000        0.030        0.000 | 0.06 1.00
+H1 leak cut 90%, recall kept      32   8   50  0.05 |        0.982        0.000        0.018        0.000 | 0.04 1.00
+H1 leak cut 90%, recall kept      32   8   50  0.15 |        0.973        0.000        0.027        0.000 | 0.06 1.00
+H1 leak cut 90%, recall kept      64   4   20  0.05 |        0.973        0.000        0.027        0.000 | 0.06 1.00
+H1 leak cut 90%, recall kept      64   4   20  0.15 |        0.968        0.000        0.032        0.000 | 0.06 1.00
+H1 leak cut 90%, recall kept      64   8   50  0.05 |        0.966        0.000        0.034        0.000 | 0.06 1.00
+H1 leak cut 90%, recall kept      64   8   50  0.15 |        0.969        0.000        0.031        0.000 | 0.06 1.00
+H2 leak halved, recall -0.15      16   4   20  0.05 |        0.174        0.309        0.167        0.350 | 0.47 0.34
+H2 leak halved, recall -0.15      16   4   20  0.15 |        0.423        0.082        0.406        0.089 | 0.49 0.83
+H2 leak halved, recall -0.15      16   8   50  0.05 |        0.145        0.303        0.479        0.073 | 0.78 0.62
+H2 leak halved, recall -0.15      16   8   50  0.15 |        0.247        0.009        0.740        0.004 | 0.75 0.99
+H2 leak halved, recall -0.15      32   4   20  0.05 |        0.154        0.248        0.520        0.078 | 0.77 0.67
+H2 leak halved, recall -0.15      32   4   20  0.15 |        0.222        0.007        0.767        0.004 | 0.77 0.99
+H2 leak halved, recall -0.15      32   8   50  0.05 |        0.033        0.095        0.871        0.001 | 0.97 0.90
+H2 leak halved, recall -0.15      32   8   50  0.15 |        0.033        0.000        0.967        0.000 | 0.97 1.00
+H2 leak halved, recall -0.15      64   4   20  0.05 |        0.037        0.097        0.861        0.005 | 0.96 0.90
+H2 leak halved, recall -0.15      64   4   20  0.15 |        0.032        0.000        0.968        0.000 | 0.97 1.00
+H2 leak halved, recall -0.15      64   8   50  0.05 |        0.000        0.008        0.992        0.000 | 1.00 0.99
+H2 leak halved, recall -0.15      64   8   50  0.15 |        0.000        0.000        1.000        0.000 | 1.00 1.00
+recall +0.10, leak same           16   4   20  0.05 |        0.288        0.023        0.011        0.678 | 0.27 0.07
+recall +0.10, leak same           16   4   20  0.15 |        0.311        0.033        0.007        0.649 | 0.29 0.08
+recall +0.10, leak same           16   8   50  0.05 |        0.485        0.021        0.015        0.479 | 0.47 0.09
+recall +0.10, leak same           16   8   50  0.15 |        0.465        0.026        0.021        0.488 | 0.47 0.09
+recall +0.10, leak same           32   4   20  0.05 |        0.478        0.028        0.027        0.467 | 0.49 0.10
+recall +0.10, leak same           32   4   20  0.15 |        0.446        0.021        0.016        0.517 | 0.45 0.07
+recall +0.10, leak same           32   8   50  0.05 |        0.710        0.011        0.023        0.256 | 0.72 0.08
+recall +0.10, leak same           32   8   50  0.15 |        0.716        0.007        0.027        0.250 | 0.73 0.07
+recall +0.10, leak same           64   4   20  0.05 |        0.715        0.007        0.021        0.257 | 0.72 0.07
+recall +0.10, leak same           64   4   20  0.15 |        0.717        0.008        0.026        0.249 | 0.74 0.06
+recall +0.10, leak same           64   8   50  0.05 |        0.918        0.002        0.025        0.055 | 0.94 0.06
+recall +0.10, leak same           64   8   50  0.15 |        0.914        0.000        0.022        0.064 | 0.94 0.06

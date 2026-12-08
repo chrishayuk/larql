@@ -1,0 +1,15 @@
+== ffn_in (primary)
+relation, final position, layer 3: held-out entities x held-out sentences 0.102 (9 candidates); text bar 0.125; DT 0.07421875; shuffled band [0.0703125, 0.14853515625000002]
+entity, subject position (non-initial), layer 0: held-out entities all 0.035 carriers 0.045; DT 0.035; chance 0.042
+joint (descriptive): 0.01171875 product 0.00396728515625
+interaction: statistic -0.0053; entity-permutation p 0.6897; relation-permutation p 0.7276; no pair-specific component detected at this size
+object sharing: {'difference': 0.004673283422985303, 'sharing_entity_pairs': 54, 'null_mean': 1.4106543845882489e-05, 'null_p97.5': 0.019079580252206265, 'p': 0.2993503248375812, 'draws': 2000, 'positive': False}
+pair decoders: {'layer': 3, 'position': 'final', 'n': 512, 'candidates': 144, 'DP_pair_reference': 0.001953125, 'DC_composite_same_144_candidates': 0.005859375, 'DC_composite_entity_24_candidates': 0.00390625, 'DA_additive_composite_supplementary': 0.00390625, 'DP_minus_DC': -0.00390625, 'DP_minus_DA_supplementary': -0.001953125}
+
+== resid (secondary)
+relation, final position, layer 2: held-out entities x held-out sentences 0.125 (9 candidates); text bar 0.125; DT 0.078125; shuffled band [0.07421875, 0.14462890625000002]
+entity, subject position (non-initial), layer 0: held-out entities all 0.035 carriers 0.06; DT 0.035; chance 0.042
+joint (descriptive): 0.0 product 0.00537109375
+interaction: statistic 0.0106; entity-permutation p 0.1404; relation-permutation p 0.1139; no pair-specific component detected at this size
+object sharing: {'difference': 0.005493631160810641, 'sharing_entity_pairs': 54, 'null_mean': 8.344292798677705e-05, 'null_p97.5': 0.018620827791077946, 'p': 0.2933533233383308, 'draws': 2000, 'positive': False}
+pair decoders: {'layer': 2, 'position': 'final', 'n': 512, 'candidates': 144, 'DP_pair_reference': 0.005859375, 'DC_composite_same_144_candidates': 0.0, 'DC_composite_entity_24_candidates': 0.0, 'DA_additive_composite_supplementary': 0.005859375, 'DP_minus_DC': 0.005859375, 'DP_minus_DA_supplementary': 0.0}

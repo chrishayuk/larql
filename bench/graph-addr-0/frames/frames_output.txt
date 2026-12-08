@@ -1,0 +1,36 @@
+frames: F01 NP-COP 18, F02 NP-INCLUDE 5, F03 NP-CALLED 1, F04 POSS-COP 11, F05 POSS-INCLUDE 4, F06 IN-S 6, F07 AMONG 4, F08 S-PRED 15, F09 S-WHOSE 1, F10 LOOKUP-COP 15, F11 LOOKUP-INCLUDE 1, F12 LOOKUP-PRED 4, F13 Q-WHAT-COP 19, F14 Q-WHICH-COP 3, F15 Q-WH-VERB 7, F16 Q-WH-NAMEONE 9, F17 Q-NAME 12
+== countries: build frames ['F01', 'F02', 'F06', 'F07', 'F08', 'F09', 'F13', 'F15', 'F16']
+   held-out sentences 41, frame-novel 28
+   currency             held-out 3  frame-novel 2
+   official_language    held-out 4  frame-novel 3
+   government_form      held-out 3  frame-novel 2
+   time_zone            held-out 4  frame-novel 4
+   lowest_point         held-out 4  frame-novel 3
+   plug_type            held-out 5  frame-novel 3
+   capital              held-out 3  frame-novel 3
+   calling_code         held-out 3  frame-novel 2
+   internet_domain      held-out 4  frame-novel 2
+   highest_point        held-out 4  frame-novel 3
+   continent            held-out 4  frame-novel 1
+   unavailable for the frame-novel analysis: none
+== people: build frames ['F01', 'F02', 'F05', 'F07', 'F08', 'F13', 'F16', 'F17']
+   held-out sentences 25, frame-novel 9
+   occupation           held-out 3  frame-novel 2
+   field                held-out 6  frame-novel 2
+   educated_at          held-out 3  frame-novel 1
+   award                held-out 3  frame-novel 1
+   notable_work         held-out 3  frame-novel 2
+   language             held-out 7  frame-novel 1
+   unavailable for the frame-novel analysis: none
+== gq3_pilot: build frames ['F01', 'F02', 'F06', 'F07', 'F08', 'F09', 'F13', 'F15', 'F16']
+   held-out sentences 32, frame-novel 24
+   currency             held-out 3  frame-novel 2
+   official_language    held-out 4  frame-novel 3
+   government_form      held-out 3  frame-novel 2
+   time_zone            held-out 4  frame-novel 4
+   lowest_point         held-out 4  frame-novel 3
+   capital              held-out 3  frame-novel 3
+   calling_code         held-out 3  frame-novel 2
+   internet_domain      held-out 4  frame-novel 2
+   highest_point        held-out 4  frame-novel 3
+   unavailable for the frame-novel analysis: none

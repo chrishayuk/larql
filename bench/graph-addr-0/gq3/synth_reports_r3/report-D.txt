@@ -1,0 +1,15 @@
+== ffn_in (primary)
+relation, final position, layer 2: held-out entities x held-out sentences 1.000 (9 candidates); text bar 0.125; DT 0.05859375; shuffled band [0.0, 0.27744140625]
+entity, subject position (non-initial), layer 0: held-out entities all 1.0 carriers 1.0; DT 1.0; chance 0.042
+joint (descriptive): 0.98828125 product 0.98828125
+interaction: statistic 0.4915; entity-permutation p 0.0004998; relation-permutation p 0.0004998; stable pair-specific information detected (the answer itself is the leading explanation; not an address)
+object sharing: {'difference': 0.27434592222007304, 'sharing_entity_pairs': 54, 'null_mean': 0.0032100199463379405, 'null_p97.5': 0.04020056552958431, 'p': 0.0004997501249375312, 'draws': 2000, 'positive': True}
+pair decoders: {'layer': 2, 'position': 'final', 'n': 512, 'candidates': 144, 'DP_pair_reference': 1.0, 'DC_composite_same_144_candidates': 0.990234375, 'DC_composite_entity_24_candidates': 0.990234375, 'DA_additive_composite_supplementary': 0.998046875, 'DP_minus_DC': 0.009765625, 'DP_minus_DA_supplementary': 0.001953125}
+
+== resid (secondary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; DT 0.1015625; shuffled band [0.00390625, 0.32041015625]
+entity, subject position (non-initial), layer 0: held-out entities all 1.0 carriers 1.0; DT 1.0; chance 0.042
+joint (descriptive): 0.98828125 product 0.988311767578125
+interaction: statistic 0.4907; entity-permutation p 0.0004998; relation-permutation p 0.0004998; stable pair-specific information detected (the answer itself is the leading explanation; not an address)
+object sharing: {'difference': 0.27359902239272493, 'sharing_entity_pairs': 54, 'null_mean': 0.0036016961479619003, 'null_p97.5': 0.03963273542365028, 'p': 0.0004997501249375312, 'draws': 2000, 'positive': True}
+pair decoders: {'layer': 1, 'position': 'final', 'n': 512, 'candidates': 144, 'DP_pair_reference': 0.99609375, 'DC_composite_same_144_candidates': 0.990234375, 'DC_composite_entity_24_candidates': 0.982421875, 'DA_additive_composite_supplementary': 1.0, 'DP_minus_DC': 0.005859375, 'DP_minus_DA_supplementary': -0.00390625}

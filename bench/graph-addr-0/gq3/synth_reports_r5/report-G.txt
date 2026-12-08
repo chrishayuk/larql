@@ -1,0 +1,21 @@
+== ffn_in (primary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.992 (9 candidates); text bar 0.125; layer 0 0.07421875; shuffled band [0.011621093750000002, 0.30878906250000004]
+entity, subject_non_initial, layer 3 (24 candidates, chance 0.042): absolute 0.995 (carriers only 0.995); minus layer 0 0.0; minus admission-reference baseline -0.0050000000000000044 (baseline 1.0)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.98828125 (carriers only 0.96484375); minus layer 0 0.94921875; minus admission-reference baseline -0.01171875 (baseline 1.0)
+joint (descriptive): 0.98828125 product 0.988311767578125
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.4807; entity-permutation p 0.0004998; relation-permutation p 0.008333 (enumerated); stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'object-like', 'highest_point': 'object-like', 'lowest_point': 'object-like', 'official_language': 'object-like', 'time_zone': 'object-like'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.4883; entity-permutation p 0.0004998; relation-permutation p 0.0004998 (sampled); secondary, not a finding: stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: []; object reading: {'calling_code': 'object-like', 'capital': 'object-like', 'currency': 'object-like', 'government_form': 'object-like', 'highest_point': 'object-like', 'internet_domain': 'object-like', 'lowest_point': 'object-like', 'official_language': 'object-like', 'time_zone': 'object-like'}
+pair decoders (uninformative: the composite is at ceiling): DP 1.0 composite 0.978515625
+
+== resid (secondary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.992 (9 candidates); text bar 0.125; layer 0 0.0703125; shuffled band [0.007714843750000002, 0.30478515625]
+entity, subject_non_initial, layer 2 (24 candidates, chance 0.042): absolute 1.0 (carriers only 0.99); minus layer 0 0.0; minus admission-reference baseline 0.0 (baseline 1.0)
+entity, final, layer 1 (24 candidates, chance 0.042): absolute 0.9921875 (carriers only 0.96484375); minus layer 0 0.96484375; minus admission-reference baseline -0.0078125 (baseline 1.0)
+joint (descriptive): 0.984375 product 0.98443603515625
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.4908; entity-permutation p 0.0004998; relation-permutation p 0.008333 (enumerated); secondary, not a finding: stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'object-like', 'highest_point': 'object-like', 'lowest_point': 'object-like', 'official_language': 'object-like', 'time_zone': 'object-like'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.4897; entity-permutation p 0.0004998; relation-permutation p 0.0004998 (sampled); secondary, not a finding: stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: []; object reading: {'calling_code': 'object-like', 'capital': 'object-like', 'currency': 'object-like', 'government_form': 'object-like', 'highest_point': 'object-like', 'internet_domain': 'object-like', 'lowest_point': 'object-like', 'official_language': 'object-like', 'time_zone': 'object-like'}
+pair decoders (uninformative: the composite is at ceiling): DP 0.998046875 composite 0.994140625

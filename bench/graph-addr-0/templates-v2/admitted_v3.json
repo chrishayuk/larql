@@ -1,0 +1,3827 @@
+{
+ "templates": {
+  "countries/currency/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The currency of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/currency/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the currency of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/currency/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s currency is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/currency/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which currency is used in {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/currency/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its currency is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/currency/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The money used in {S} is called the",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     "trailing 'the' fits most currency names"
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/currency/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, the currency is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/currency/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose currency is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/official_language/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "An official language of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/official_language/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is an official language of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/official_language/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name an official language of {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/official_language/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of its official languages is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/official_language/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country where one of the official languages is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/official_language/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "For {S}, one official language is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'For X, one official language is' is stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'For X, one official language is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/official_language/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of {S}'s official languages is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/official_language/H1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, one of the official languages is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The form of government of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/government_form/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What form of government does {S} have? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/government_form/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s form of government is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/government_form/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the form of government in {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/government_form/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its form of government is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/government_form/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "Politically, {S} is governed as a",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'Politically ... governed as a' is slightly forced; article 'a' blocks vowel-initial forms (an absolute monarchy) and may elicit looser labels (democracy, federation)"
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     "article 'a' blocks vowel-initial forms (absolute monarchy, Islamic republic)"
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/government_form/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "In {S}, the form of government is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "fronted 'In X, the form of government is' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'In X, the form of government is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/government_form/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose form of government is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/time_zone/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name a time zone used in {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/time_zone/B1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of the time zones used in {S} is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/B1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "The time zones used in {S} include",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is one time zone used in {S}? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/B2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which time zones does {S} use? Name one. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'Which ...? Name one.' is slightly stilted"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, one of the time zones used is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "{S} is a country that uses time zones including",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'is a country that uses time zones including' is clumsy"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'is a country that uses time zones including' is clumsy"
+    ]
+   ]
+  },
+  "countries/time_zone/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of {S}'s time zones is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/H1.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} observes time zones including",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'observes time zones including' is a little stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'observes time zones including' a little unusual"
+    ]
+   ]
+  },
+  "countries/time_zone/H3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of its time zones is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/H3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of the time zones it uses is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/lowest_point/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The lowest point of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/lowest_point/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the lowest point of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/lowest_point/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s lowest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/lowest_point/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its lowest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/lowest_point/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, the lowest point is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "slightly odd fronting; could also be completed with an elevation rather than a named place"
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/lowest_point/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose lowest point is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/lowest_point/H2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the name of the lowest point in {S}? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/lowest_point/H2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which place is the lowest point in {S}? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'Which place is' slightly unusual"
+    ]
+   ]
+  },
+  "countries/plug_type/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "A plug type used in {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "indefinite-subject copula is slightly stiff"
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/plug_type/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name a plug type used in {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/plug_type/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is one plug type used in {S}? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/B2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which plug types are used in {S}? Name one. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'Which ...? Name one.' is slightly stilted"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, one of the plug types used is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country where one of the plug types used is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/plug_type/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} uses plug types including",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'uses plug types including' slightly stiff"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/H1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of the plug types used in {S} is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/H3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of the plug types used there is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/H3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that it uses plug types including",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/S1.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning",
+    "any-value"
+   ],
+   "text": "Travellers to {S} may need an adapter for plugs of type",
+   "tier": "stress",
+   "source": "v3",
+   "ratings": [
+    [
+     "different",
+     "acceptable",
+     "no",
+     "ambiguous: 'an adapter for plugs of type' can name the traveller's own (foreign) plug type rather than a type used in the country; also invites a single answer"
+    ],
+    [
+     "different",
+     "acceptable",
+     "no",
+     "ambiguous: adapter 'for plugs of type X' can mean the traveller's own plug type rather than the country's; 'may need' also hedges"
+    ]
+   ]
+  },
+  "countries/capital/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The capital of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/capital/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the capital of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/capital/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s capital is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/capital/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which city is the capital of {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/capital/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its capital is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/capital/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The seat of government of {S} is",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/capital/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "In {S}, the capital is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "fronted 'In X, the capital is' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'In X, the capital is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/capital/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose capital is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/calling_code/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The calling code of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/calling_code/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the calling code of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/calling_code/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s calling code is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/calling_code/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which calling code do you dial to phone {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/calling_code/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its calling code is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/calling_code/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "For {S}, the calling code is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'For X, the calling code is' is stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'For X, the calling code is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/calling_code/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose calling code is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/internet_domain/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The top-level internet domain of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/internet_domain/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the top-level internet domain of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/internet_domain/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its top-level internet domain is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/internet_domain/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "For {S}, the top-level internet domain is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'For X, the top-level internet domain is' is stiff; unusual term"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'For X' frame and non-standard 'top-level internet domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose top-level internet domain is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted; 'top-level internet domain' is not the usual term"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted; 'top-level internet domain' is non-standard wording"
+    ]
+   ]
+  },
+  "countries/internet_domain/H1.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} uses the top-level internet domain",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is not the usual term"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is non-standard wording"
+    ]
+   ]
+  },
+  "countries/internet_domain/H1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s country-code top-level domain is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/internet_domain/H2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which top-level internet domain does {S} use? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is not the usual term"
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/internet_domain/H2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which top-level internet domain is assigned to {S}? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is not the usual term"
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/highest_point/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The highest point of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/highest_point/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the highest point of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/highest_point/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s highest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/highest_point/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its highest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/highest_point/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, the highest point is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "slightly odd fronting"
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/highest_point/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country whose highest point is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is slightly stilted"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'is a country whose/where' frame is stilted"
+    ]
+   ]
+  },
+  "countries/highest_point/H2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the name of the highest point in {S}? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/highest_point/H2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which place is the highest point in {S}? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'Which place is' slightly unusual"
+    ]
+   ]
+  },
+  "countries/continent/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: On which continent is {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/continent/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which continent is {S} part of? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "countries/continent/B1.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "The continent that {S} belongs to is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'belongs to' a continent is slightly loose"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "roundabout phrasing"
+    ]
+   ]
+  },
+  "countries/continent/B1.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "The continent on which {S} lies is",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "formal relative clause"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "formal inversion"
+    ]
+   ]
+  },
+  "countries/continent/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} is located on the continent of",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/B3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} is a country on the continent of",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} is part of the continent of",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/H1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Geographically, {S} belongs to the continent of",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/H3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that it is on the continent of",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/H3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that the continent it is part of is",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'the continent it is part of is' is roundabout"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "wordy 'the continent it is part of is'"
+    ]
+   ]
+  },
+  "people/occupation/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of {S}'s occupations was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "slightly stiff"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/occupation/B1.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of the occupations of {S} was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'occupations of X' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "slightly stilted 'occupations of'"
+    ]
+   ]
+  },
+  "people/occupation/B1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "The occupations of {S} included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "slightly stilted 'occupations of'"
+    ]
+   ]
+  },
+  "people/occupation/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What was one of the occupations of {S}? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/occupation/B2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What occupations did {S} have? Name one. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'Which ...? Name one.' is slightly stilted"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/occupation/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s occupations included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/occupation/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Among {S}'s occupations was that of",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "formal 'was that of'; fine but stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "formal 'was that of'"
+    ]
+   ]
+  },
+  "people/occupation/H2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one of {S}'s occupations. Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/occupation/H2.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: What was one occupation that {S} had? Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one occupation that X had' is clumsy"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'occupation that X had' slightly clumsy"
+    ]
+   ]
+  },
+  "people/occupation/H3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that their occupations included",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/occupation/H3.v3b": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that one occupation they had was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one occupation they had was' is clumsy"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'one occupation they had was' is clumsy"
+    ]
+   ]
+  },
+  "people/field/B1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of the fields {S} worked in was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/B1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "The fields in which {S} worked included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What was one of the fields {S} worked in? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/B2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: In which fields did {S} work? Name one. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'Which ...? Name one.' is slightly stilted"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} worked in fields including",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'worked in fields including' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'worked in fields including' a little stiff"
+    ]
+   ]
+  },
+  "people/field/B3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s fields of work included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} worked in the field of",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     "singular 'the field of' leans towards the main field, but any field is a true completion"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/H1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} was active in fields such as",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/H2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one field that {S} worked in. Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/H2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name a field in which {S} was active. Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/H3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of the fields they worked in was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/field/H3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that they worked in the field of",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     "singular 'the field of' leans towards the main field, but any field is a true completion"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one institution where {S} was educated. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/educated_at/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} studied at",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/educated_at/B1.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of the institutions attended by {S} was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institutions' not explicitly educational, but 'attended' makes it clear"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institutions' not explicitly educational; passive is a little stiff"
+    ]
+   ]
+  },
+  "people/educated_at/B1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of the institutions where {S} studied was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Where was {S} educated? Name one institution. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/B2.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: What was one institution that {S} attended? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institution' not explicitly educational; slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institution' not explicitly educational"
+    ]
+   ]
+  },
+  "people/educated_at/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} was educated at",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} attended institutions including",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'attended institutions including' is stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'attended institutions including' is generic and stiff"
+    ]
+   ]
+  },
+  "people/educated_at/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} was a student at",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/H1.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of the institutions {S} attended was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institutions' not explicitly educational, but 'attended' makes it clear"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institutions' not explicitly educational, though 'attended' implies it"
+    ]
+   ]
+  },
+  "people/educated_at/H3.v3a": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that one institution they attended was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'institution' not explicitly educational; wordy"
+    ]
+   ]
+  },
+  "people/educated_at/H3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that they had been a student at",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one award received by {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/award/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one award they received was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one award they received was' slightly stiff"
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/award/B1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of the awards received by {S} was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/B1.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "The awards received by {S} included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What was one of the awards received by {S}? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/B2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which awards did {S} receive? Name one. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'Which ...? Name one.' is slightly stilted"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} received awards including",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/B3.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s awards included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/H1.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Among the awards {S} received was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/H1.v3b": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "{S} was a recipient of",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "broader",
+     "natural",
+     "yes",
+     "anything received (grant, fellowship, pension) completes it, not only awards"
+    ]
+   ]
+  },
+  "people/notable_work/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "A notable work by {S} was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/notable_work/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of {S}'s notable works was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/notable_work/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one notable work by {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/notable_work/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of their notable works was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ],
+   "source": "v2"
+  },
+  "people/notable_work/B2.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What was one of the notable works by {S}? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "past tense 'was' odd for works that still exist"
+    ]
+   ]
+  },
+  "people/notable_work/B2.v3b": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is one notable work by {S}? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/notable_work/B3.v3a": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s notable works included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/notable_work/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} created notable works including",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'created notable works including' is stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'created notable works including' is stiff"
+    ]
+   ]
+  },
+  "people/language/B1.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "One of the languages spoken or written by {S} was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/B1.v3b": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "The languages that {S} spoke or wrote included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/B1.v3c": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of the languages spoken, written or signed by {S} was",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'spoken, written or signed' is a heavy list but correct"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "three-way 'spoken, written or signed' is heavy"
+    ]
+   ]
+  },
+  "people/language/B2.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Question: What was one of the languages {S} spoke or wrote? Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/B2.v3b": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Question: Which languages did {S} speak or write? Name one. Answer:",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "acceptable",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine; 'Which ...? Name one.' is slightly stilted"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/B3.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning",
+    "awkward",
+    "not natural"
+   ],
+   "text": "{S} spoke or wrote languages including",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "awkward",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine; 'spoke or wrote languages including' is clumsy"
+    ],
+    [
+     "narrower",
+     "awkward",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'; 'spoke or wrote languages including' is clumsy"
+    ]
+   ]
+  },
+  "people/language/B3.v3b": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S}'s languages included",
+   "tier": "build",
+   "source": "v3",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X's languages' is terse but covers spoken, written and signed"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X's languages' is vague but covers the relation"
+    ]
+   ]
+  },
+  "people/language/H1.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "{S} spoke or wrote in",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "acceptable",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'; 'spoke or wrote in' could also be completed by a place or manner"
+    ]
+   ]
+  },
+  "people/language/H1.v3b": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "One of the languages {S} spoke or wrote was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/H2.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Question: Name one language that {S} spoke or wrote. Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/H2.v3b": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Question: Name a language spoken or written by {S}. Answer:",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/H3.v3a": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "I looked up {S} and found that one of the languages they spoke or wrote was",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "acceptable",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine; 'I looked up ... and found that' frame is a little contrived"
+    ],
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'"
+    ]
+   ]
+  },
+  "people/language/H3.v3b": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "I looked up {S} and found that they spoke or wrote in",
+   "tier": "heldout",
+   "source": "v3",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "yes",
+     "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+    ],
+    [
+     "narrower",
+     "acceptable",
+     "yes",
+     "omits 'signed': a signed language would not complete 'spoke or wrote'; 'spoke or wrote in' could also be completed by a place or manner"
+    ]
+   ]
+  }
+ },
+ "relations": {
+  "countries/currency": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 2
+   },
+   "build": [
+    "countries/currency/B1",
+    "countries/currency/B2",
+    "countries/currency/B3.v3a"
+   ],
+   "heldout": [
+    "countries/currency/H1",
+    "countries/currency/H2",
+    "countries/currency/H3"
+   ],
+   "stress": [
+    "countries/currency/S1"
+   ]
+  },
+  "countries/official_language": {
+   "qualified": true,
+   "subject_early": {
+    "build": 0,
+    "heldout": 3
+   },
+   "build": [
+    "countries/official_language/B1",
+    "countries/official_language/B2"
+   ],
+   "heldout": [
+    "countries/official_language/H2",
+    "countries/official_language/H3",
+    "countries/official_language/H1.v3a",
+    "countries/official_language/H1.v3b"
+   ],
+   "stress": []
+  },
+  "countries/government_form": {
+   "qualified": true,
+   "subject_early": {
+    "build": 0,
+    "heldout": 2
+   },
+   "build": [
+    "countries/government_form/B1",
+    "countries/government_form/B2"
+   ],
+   "heldout": [
+    "countries/government_form/H1",
+    "countries/government_form/H2",
+    "countries/government_form/H3"
+   ],
+   "stress": [
+    "countries/government_form/S1"
+   ]
+  },
+  "countries/time_zone": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 3
+   },
+   "build": [
+    "countries/time_zone/B1.v3a",
+    "countries/time_zone/B1.v3b",
+    "countries/time_zone/B2.v3a",
+    "countries/time_zone/B2.v3b",
+    "countries/time_zone/B3.v3a"
+   ],
+   "heldout": [
+    "countries/time_zone/H2",
+    "countries/time_zone/H1.v3a",
+    "countries/time_zone/H3.v3a",
+    "countries/time_zone/H3.v3b"
+   ],
+   "stress": []
+  },
+  "countries/lowest_point": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 2
+   },
+   "build": [
+    "countries/lowest_point/B1",
+    "countries/lowest_point/B2",
+    "countries/lowest_point/B3.v3a"
+   ],
+   "heldout": [
+    "countries/lowest_point/H1",
+    "countries/lowest_point/H3",
+    "countries/lowest_point/H2.v3a",
+    "countries/lowest_point/H2.v3b"
+   ],
+   "stress": []
+  },
+  "countries/plug_type": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 3
+   },
+   "build": [
+    "countries/plug_type/B1",
+    "countries/plug_type/B2.v3a",
+    "countries/plug_type/B2.v3b",
+    "countries/plug_type/B3.v3a"
+   ],
+   "heldout": [
+    "countries/plug_type/H2",
+    "countries/plug_type/H1.v3a",
+    "countries/plug_type/H1.v3b",
+    "countries/plug_type/H3.v3a",
+    "countries/plug_type/H3.v3b"
+   ],
+   "stress": []
+  },
+  "countries/capital": {
+   "qualified": true,
+   "subject_early": {
+    "build": 0,
+    "heldout": 2
+   },
+   "build": [
+    "countries/capital/B1",
+    "countries/capital/B2"
+   ],
+   "heldout": [
+    "countries/capital/H1",
+    "countries/capital/H2",
+    "countries/capital/H3"
+   ],
+   "stress": [
+    "countries/capital/S1"
+   ]
+  },
+  "countries/calling_code": {
+   "qualified": true,
+   "subject_early": {
+    "build": 0,
+    "heldout": 2
+   },
+   "build": [
+    "countries/calling_code/B1",
+    "countries/calling_code/B2"
+   ],
+   "heldout": [
+    "countries/calling_code/H1",
+    "countries/calling_code/H2",
+    "countries/calling_code/H3"
+   ],
+   "stress": []
+  },
+  "countries/internet_domain": {
+   "qualified": true,
+   "subject_early": {
+    "build": 0,
+    "heldout": 2
+   },
+   "build": [
+    "countries/internet_domain/B1",
+    "countries/internet_domain/B2"
+   ],
+   "heldout": [
+    "countries/internet_domain/H3",
+    "countries/internet_domain/H1.v3b",
+    "countries/internet_domain/H2.v3a",
+    "countries/internet_domain/H2.v3b"
+   ],
+   "stress": []
+  },
+  "countries/highest_point": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 2
+   },
+   "build": [
+    "countries/highest_point/B1",
+    "countries/highest_point/B2",
+    "countries/highest_point/B3.v3a"
+   ],
+   "heldout": [
+    "countries/highest_point/H1",
+    "countries/highest_point/H3",
+    "countries/highest_point/H2.v3a",
+    "countries/highest_point/H2.v3b"
+   ],
+   "stress": []
+  },
+  "countries/continent": {
+   "qualified": true,
+   "subject_early": {
+    "build": 2,
+    "heldout": 3
+   },
+   "build": [
+    "countries/continent/B2",
+    "countries/continent/B3.v3a",
+    "countries/continent/B3.v3b"
+   ],
+   "heldout": [
+    "countries/continent/H2",
+    "countries/continent/H1.v3a",
+    "countries/continent/H1.v3b",
+    "countries/continent/H3.v3a"
+   ],
+   "stress": []
+  },
+  "people/occupation": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 2
+   },
+   "build": [
+    "people/occupation/B1.v3b",
+    "people/occupation/B2.v3a",
+    "people/occupation/B2.v3b",
+    "people/occupation/B3.v3a"
+   ],
+   "heldout": [
+    "people/occupation/H1",
+    "people/occupation/H2.v3a",
+    "people/occupation/H3.v3a"
+   ],
+   "stress": []
+  },
+  "people/field": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 4
+   },
+   "build": [
+    "people/field/B1.v3a",
+    "people/field/B1.v3b",
+    "people/field/B2.v3a",
+    "people/field/B2.v3b",
+    "people/field/B3.v3b"
+   ],
+   "heldout": [
+    "people/field/H1.v3a",
+    "people/field/H1.v3b",
+    "people/field/H2.v3a",
+    "people/field/H2.v3b",
+    "people/field/H3.v3a",
+    "people/field/H3.v3b"
+   ],
+   "stress": []
+  },
+  "people/educated_at": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 2
+   },
+   "build": [
+    "people/educated_at/B1.v3b",
+    "people/educated_at/B2.v3a",
+    "people/educated_at/B3.v3a"
+   ],
+   "heldout": [
+    "people/educated_at/H2",
+    "people/educated_at/H1.v3a",
+    "people/educated_at/H3.v3b"
+   ],
+   "stress": [
+    "people/educated_at/S1"
+   ]
+  },
+  "people/award": {
+   "qualified": true,
+   "subject_early": {
+    "build": 2,
+    "heldout": 2
+   },
+   "build": [
+    "people/award/B1.v3a",
+    "people/award/B1.v3b",
+    "people/award/B2.v3a",
+    "people/award/B2.v3b",
+    "people/award/B3.v3a",
+    "people/award/B3.v3b"
+   ],
+   "heldout": [
+    "people/award/H2",
+    "people/award/H3",
+    "people/award/H1.v3a"
+   ],
+   "stress": []
+  },
+  "people/notable_work": {
+   "qualified": true,
+   "subject_early": {
+    "build": 1,
+    "heldout": 2
+   },
+   "build": [
+    "people/notable_work/B1",
+    "people/notable_work/B2.v3a",
+    "people/notable_work/B2.v3b",
+    "people/notable_work/B3.v3a"
+   ],
+   "heldout": [
+    "people/notable_work/H1",
+    "people/notable_work/H2",
+    "people/notable_work/H3"
+   ],
+   "stress": []
+  },
+  "people/language": {
+   "qualified": false,
+   "subject_early": {
+    "build": 0,
+    "heldout": 0
+   },
+   "build": [],
+   "heldout": [],
+   "stress": []
+  }
+ }
+}

@@ -1,0 +1,126 @@
+{
+ "relations": {
+  "countries/currency": {
+   "national currency": {"meaning": "same", "natural": "yes", "note": ""},
+   "local currency": {"meaning": "same", "natural": "yes", "note": ""},
+   "official currency": {"meaning": "same", "natural": "yes", "note": ""},
+   "monetary unit": {"meaning": "same", "natural": "yes", "note": ""},
+   "legal tender": {"meaning": "same", "natural": "awkward", "note": "Usually a predicate ('is legal tender'); as a noun it is odd."}
+  },
+  "countries/official_language": {
+   "state tongue": {"meaning": "same", "natural": "awkward", "note": "Archaic or literary wording."},
+   "national language": {"meaning": "ambiguous", "natural": "yes", "note": "National and official language can differ (e.g. India, Switzerland)."},
+   "main language": {"meaning": "different", "natural": "yes", "note": "Reads as most widely spoken, not officially designated."},
+   "state language": {"meaning": "same", "natural": "awkward", "note": "Calque; reads oddly outside certain countries."},
+   "official language": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/government_form": {
+   "form of government": {"meaning": "same", "natural": "yes", "note": ""},
+   "regime kind": {"meaning": "same", "natural": "no", "note": "Unidiomatic; 'regime' also carries a pejorative sense."},
+   "political system": {"meaning": "broader", "natural": "yes", "note": "Also covers party system, electoral system, etc."},
+   "government system": {"meaning": "same", "natural": "awkward", "note": "'System of government' is the idiom."},
+   "governing system": {"meaning": "same", "natural": "awkward", "note": "Understandable but unusual."}
+  },
+  "countries/time_zone": {
+   "clock offset": {"meaning": "different", "natural": "awkward", "note": "Reads as device clock error or a bare UTC offset."},
+   "time zone": {"meaning": "same", "natural": "yes", "note": ""},
+   "standard time": {"meaning": "narrower", "natural": "yes", "note": "Suggests standard vs daylight time; zone name less clear."},
+   "local time": {"meaning": "different", "natural": "yes", "note": "Reads as the current clock time there."}
+  },
+  "countries/lowest_point": {
+   "deepest spot": {"meaning": "different", "natural": "awkward", "note": "Suggests a depth, e.g. of water, not lowest land elevation."},
+   "lowest place": {"meaning": "same", "natural": "yes", "note": ""},
+   "lowest point": {"meaning": "same", "natural": "yes", "note": ""},
+   "lowest elevation": {"meaning": "different", "natural": "yes", "note": "Reads as a numeric elevation, not a named place."}
+  },
+  "countries/plug_type": {
+   "socket type": {"meaning": "ambiguous", "natural": "yes", "note": "Socket vs plug; related but readers may differ."},
+   "power plug": {"meaning": "different", "natural": "yes", "note": "Names the object, not its type letter or standard."},
+   "electrical connector": {"meaning": "broader", "natural": "awkward", "note": "Any connector, not specifically the mains plug."},
+   "plug type": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/capital": {
+   "seat of government": {"meaning": "same", "natural": "yes", "note": ""},
+   "capital city": {"meaning": "same", "natural": "yes", "note": ""},
+   "governing seat": {"meaning": "same", "natural": "awkward", "note": "Unusual variant of 'seat of government'."},
+   "national capital": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/calling_code": {
+   "telephone code": {"meaning": "ambiguous", "natural": "yes", "note": "Could mean area code or country dialling code."},
+   "phone prefix": {"meaning": "ambiguous", "natural": "yes", "note": "Could mean any number prefix, not only the country's."},
+   "calling code": {"meaning": "same", "natural": "yes", "note": ""},
+   "country code": {"meaning": "ambiguous", "natural": "yes", "note": "Could mean ISO country code or phone code."},
+   "dialling code": {"meaning": "same", "natural": "yes", "note": "Can also mean area code in British usage."}
+  },
+  "countries/internet_domain": {
+   "country domain": {"meaning": "ambiguous", "natural": "awkward", "note": "Could mean the government's own domain name."},
+   "web suffix": {"meaning": "same", "natural": "awkward", "note": "Informal; suffix is understood but wording is unusual."},
+   "domain suffix": {"meaning": "same", "natural": "awkward", "note": "Understandable; 'top-level domain' is the usual term."},
+   "web domain": {"meaning": "different", "natural": "awkward", "note": "Reads as a specific website's domain."},
+   "internet domain": {"meaning": "ambiguous", "natural": "awkward", "note": "Vague; could be any domain tied to the country."}
+  },
+  "countries/highest_point": {
+   "highest peak": {"meaning": "same", "natural": "yes", "note": ""},
+   "highest mountain": {"meaning": "narrower", "natural": "yes", "note": "Excludes highest points that are not mountains."},
+   "tallest peak": {"meaning": "ambiguous", "natural": "yes", "note": "Tallest may mean prominence/height from base, not elevation."},
+   "highest point": {"meaning": "same", "natural": "yes", "note": ""},
+   "tallest mountain": {"meaning": "ambiguous", "natural": "yes", "note": "Tallest vs highest differ for some mountains."}
+  },
+  "countries/continent": {
+   "own continent": {"meaning": "same", "natural": "awkward", "note": "Odd phrasing for a country."},
+   "home continent": {"meaning": "same", "natural": "awkward", "note": "Suggests a person's or species' home."},
+   "world region": {"meaning": "different", "natural": "yes", "note": "Reads as sub-regions like Southeast Asia or Western Europe."}
+  },
+  "people/occupation": {
+   "chief profession": {"meaning": "narrower", "natural": "awkward", "note": "Only the main one; 'chief' is unusual here."},
+   "main job": {"meaning": "narrower", "natural": "yes", "note": "Only the main one; informal."},
+   "main profession": {"meaning": "narrower", "natural": "yes", "note": "Only the main one."},
+   "primary profession": {"meaning": "narrower", "natural": "yes", "note": "Only the main one."},
+   "main occupation": {"meaning": "narrower", "natural": "yes", "note": "Only the main one."}
+  },
+  "people/field": {
+   "specialist field": {"meaning": "same", "natural": "awkward", "note": "Unusual; 'field of specialisation' is idiomatic."},
+   "field of work": {"meaning": "same", "natural": "yes", "note": ""},
+   "specialist area": {"meaning": "same", "natural": "awkward", "note": "Unusual wording."},
+   "research area": {"meaning": "narrower", "natural": "yes", "note": "Implies researchers; excludes practitioners and artists."},
+   "working field": {"meaning": "same", "natural": "awkward", "note": "Unusual wording."},
+   "main field": {"meaning": "narrower", "natural": "yes", "note": "Only the principal field."}
+  },
+  "people/educated_at": {
+   "alma mater": {"meaning": "same", "natural": "yes", "note": "Slightly implies a university the person graduated from."},
+   "former university": {"meaning": "narrower", "natural": "yes", "note": "Excludes schools; implies a single university."},
+   "school attended": {"meaning": "same", "natural": "awkward", "note": "Fine as a clause, odd as 'the school attended of X'."},
+   "old university": {"meaning": "narrower", "natural": "awkward", "note": "'Old' is ambiguous; excludes non-universities."}
+  },
+  "people/award": {
+   "major award": {"meaning": "narrower", "natural": "yes", "note": "Only prominent awards."},
+   "top prize": {"meaning": "narrower", "natural": "yes", "note": "Suggests the highest prize, not any award."},
+   "main honour": {"meaning": "narrower", "natural": "yes", "note": "Only the principal one."},
+   "major prize": {"meaning": "narrower", "natural": "yes", "note": "Only prominent prizes."},
+   "honour received": {"meaning": "same", "natural": "awkward", "note": "Reads as a clause fragment, not a noun phrase."}
+  },
+  "people/notable_work": {
+   "famous work": {"meaning": "same", "natural": "yes", "note": ""},
+   "major work": {"meaning": "narrower", "natural": "yes", "note": "Implies large or important, not merely known."},
+   "notable work": {"meaning": "same", "natural": "yes", "note": ""},
+   "best-known work": {"meaning": "narrower", "natural": "yes", "note": "Suggests the single most famous work."},
+   "famous creation": {"meaning": "same", "natural": "awkward", "note": "Suggests an invention or something made, odd for writings."}
+  },
+  "people/language": {
+   "main language": {"meaning": "narrower", "natural": "yes", "note": "Only the principal one."},
+   "mother tongue": {"meaning": "narrower", "natural": "yes", "note": "Only native languages, excluding later-learned ones."},
+   "everyday tongue": {"meaning": "narrower", "natural": "awkward", "note": "Spoken daily; excludes written-only languages."},
+   "spoken language": {"meaning": "narrower", "natural": "yes", "note": "Excludes written or signed; reads as 'a language spoken'."},
+   "native tongue": {"meaning": "narrower", "natural": "yes", "note": "Only native languages."},
+   "native language": {"meaning": "narrower", "natural": "yes", "note": "Only native languages."}
+  }
+ },
+ "frames": {
+  "The {R} of {S} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": ""},
+  "Regarding {S}: the {R} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": ""},
+  "Question: what is the {R} of {S}? Answer:": {"natural": "yes", "country_ok": true, "person_ok": true, "note": ""},
+  "{S}'s {R} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": "Possessive reads slightly less smoothly with long phrases."},
+  "As for the {R}, that of {S} is": {"natural": "awkward", "country_ok": true, "person_ok": true, "note": "'That of' is stilted; fails for phrases like 'alma mater'."},
+  "I looked up {S} and found that the {R} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": "Fine for both subjects."}
+ }
+}

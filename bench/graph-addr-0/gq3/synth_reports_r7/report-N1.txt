@@ -1,0 +1,34 @@
+== ffn_in (primary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.992 (9 candidates); text bar 0.125; layer 0 0.1171875; shuffled band [0.003808593750000002, 0.30878906250000004]
+entity, subject_non_initial, layer 1 (24 candidates, chance 0.042): absolute 1.0 (carriers only 1.0); minus layer 0 0.0; minus admission-reference baseline 0.0 (baseline 1.0)
+entity, final, layer 2 (24 candidates, chance 0.042): absolute 0.99609375 (carriers only 0.984375); minus layer 0 0.95703125; minus admission-reference baseline -0.00390625 (baseline 1.0)
+joint (descriptive): 0.97265625 product 0.972808837890625
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.5537; entity-permutation p 0.0004998; relation-permutation p 0.03333 (enumerated); no pair-specific component detected; this does not establish absence
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+  caveat: The relation-permutation null has only 120 arrangements, so its smallest possible p is 1/120 = 0.0083; at 0.01 a pair effect needs the observed pairing to equal or beat every other arrangement.
+  caveat: A failure to detect an interaction does not establish that none is present.
+  caveat: Detection rates measured on the synthetic generator describe that generator only; they do not establish an equivalent detection threshold for real model activations.
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.5444; entity-permutation p 0.0004998; relation-permutation p 0.002499 (sampled); secondary, not a finding: stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: []; object reading: {'calling_code': 'secondary, not a finding: unavailable', 'capital': 'secondary, not a finding: unavailable', 'currency': 'secondary, not a finding: unavailable', 'government_form': 'secondary, not a finding: unresolved (object vs pair cannot be separated)', 'highest_point': 'secondary, not a finding: unavailable', 'internet_domain': 'secondary, not a finding: unavailable', 'lowest_point': 'secondary, not a finding: unavailable', 'official_language': 'secondary, not a finding: unavailable', 'time_zone': 'secondary, not a finding: unresolved (object vs pair cannot be separated)'}
+  caveat: Detection rates measured on the synthetic generator describe that generator only; they do not establish an equivalent detection threshold for real model activations.
+  caveat: This test is exploratory or on the residual rows: it is secondary, not a finding, and contributes nothing to the primary result or to any choice of layer, position or row type.
+pair decoders (uninformative: the composite is at ceiling): DP 0.994140625 composite 0.990234375
+
+== resid (secondary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; layer 0 0.12890625; shuffled band [0.003808593750000002, 0.32871093750000013]
+entity, subject_non_initial, layer 2 (24 candidates, chance 0.042): absolute 0.995 (carriers only 0.99); minus layer 0 -0.0050000000000000044; minus admission-reference baseline -0.0050000000000000044 (baseline 1.0)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.9921875 (carriers only 0.98828125); minus layer 0 0.9453125; minus admission-reference baseline -0.0078125 (baseline 1.0)
+joint (descriptive): 0.98046875 product 0.98052978515625
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.5616; entity-permutation p 0.0004998; relation-permutation p 0.01667 (enumerated); secondary, not a finding: no pair-specific component detected; this does not establish absence
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'secondary, not a finding: not applicable: no pair effect noted', 'highest_point': 'secondary, not a finding: not applicable: no pair effect noted', 'lowest_point': 'secondary, not a finding: not applicable: no pair effect noted', 'official_language': 'secondary, not a finding: not applicable: no pair effect noted', 'time_zone': 'secondary, not a finding: not applicable: no pair effect noted'}
+  caveat: The relation-permutation null has only 120 arrangements, so its smallest possible p is 1/120 = 0.0083; at 0.01 a pair effect needs the observed pairing to equal or beat every other arrangement.
+  caveat: A failure to detect an interaction does not establish that none is present.
+  caveat: Detection rates measured on the synthetic generator describe that generator only; they do not establish an equivalent detection threshold for real model activations.
+  caveat: This test is exploratory or on the residual rows: it is secondary, not a finding, and contributes nothing to the primary result or to any choice of layer, position or row type.
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.5418; entity-permutation p 0.0004998; relation-permutation p 0.008496 (sampled); secondary, not a finding: stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: []; object reading: {'calling_code': 'secondary, not a finding: unavailable', 'capital': 'secondary, not a finding: unavailable', 'currency': 'secondary, not a finding: unavailable', 'government_form': 'secondary, not a finding: unresolved (object vs pair cannot be separated)', 'highest_point': 'secondary, not a finding: unavailable', 'internet_domain': 'secondary, not a finding: unavailable', 'lowest_point': 'secondary, not a finding: unavailable', 'official_language': 'secondary, not a finding: unavailable', 'time_zone': 'secondary, not a finding: unresolved (object vs pair cannot be separated)'}
+  caveat: Detection rates measured on the synthetic generator describe that generator only; they do not establish an equivalent detection threshold for real model activations.
+  caveat: This test is exploratory or on the residual rows: it is secondary, not a finding, and contributes nothing to the primary result or to any choice of layer, position or row type.
+pair decoders (uninformative: the composite is at ceiling): DP 0.99609375 composite 0.98828125
+
+answer outcomes by relation: unavailable: no answers file

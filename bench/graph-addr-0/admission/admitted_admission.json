@@ -1,0 +1,280 @@
+{
+ "status": "Admission sentences after review under ADMISSION-review-rules.md. Reviewers were language models; the owner's reading is final. Not frozen.",
+ "summary": {
+  "borders": {
+   "admitted": 1,
+   "of": 5
+  },
+  "carrier": {
+   "admitted": 11,
+   "of": 12
+  },
+  "driving_side": {
+   "admitted": 4,
+   "of": 5
+  },
+  "anthem": {
+   "admitted": 4,
+   "of": 5
+  }
+ },
+ "sentences": {
+  "borders/B1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of the countries that borders {S} is",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "subject_position": "late",
+   "question": false
+  },
+  "borders/B4": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: Which countries border {S}? Name one. Answer:",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "subject_position": "late",
+   "question": true
+  },
+  "carrier/C08": {
+   "pass": true,
+   "why_not": [],
+   "text": "A friend of mine wrote her thesis on {S}",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "late",
+   "question": false
+  },
+  "carrier/C04": {
+   "pass": true,
+   "why_not": [],
+   "text": "We talked about {S} for most of the evening",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "middle",
+   "question": false
+  },
+  "carrier/C02": {
+   "pass": true,
+   "why_not": [],
+   "text": "My neighbour once gave a talk about {S}",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "late",
+   "question": false
+  },
+  "driving_side/D2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: On which side of the road do people drive in {S}? Answer:",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "subject_position": "late",
+   "question": true
+  },
+  "carrier/C05": {
+   "pass": true,
+   "why_not": [],
+   "text": "The next chapter of the book is about {S}",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "late",
+   "question": false
+  },
+  "anthem/A3": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s national anthem is",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "subject_position": "early",
+   "question": false
+  },
+  "driving_side/D4": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country where traffic drives on the",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "subject_position": "early",
+   "question": false
+  },
+  "carrier/C07": {
+   "pass": true,
+   "why_not": [],
+   "text": "She has always wanted to learn more about {S}",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "late",
+   "question": false
+  },
+  "borders/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} shares a border with countries including",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "subject_position": "early",
+   "question": false
+  },
+  "carrier/C10": {
+   "pass": true,
+   "why_not": [],
+   "text": "There was a short radio programme about {S} on while I was cooking",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "middle",
+   "question": false
+  },
+  "borders/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one country that borders {S}. Answer:",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "subject_position": "late",
+   "question": true
+  },
+  "anthem/A1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The national anthem of {S} is",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "subject_position": "late",
+   "question": false
+  },
+  "anthem/A5": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that its national anthem is",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "subject_position": "early",
+   "question": false
+  },
+  "anthem/A2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the national anthem of {S}? Answer:",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "subject_position": "late",
+   "question": true
+  },
+  "driving_side/D1": {
+   "pass": true,
+   "why_not": [],
+   "text": "In {S}, people drive on the",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "subject_position": "early",
+   "question": false
+  },
+  "anthem/A4": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the title of the national anthem of {S}? Answer:",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "subject_position": "late",
+   "question": true
+  },
+  "carrier/C01": {
+   "pass": true,
+   "why_not": [],
+   "text": "Yesterday I read a long article about {S}",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "late",
+   "question": false
+  },
+  "driving_side/D5": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Do people in {S} drive on the left or on the right? Answer:",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "subject_position": "middle",
+   "question": true
+  },
+  "carrier/C11": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} came up again in conversation today",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "early",
+   "question": false
+  },
+  "carrier/C03": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} was mentioned several times during the meeting",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "early",
+   "question": false
+  },
+  "driving_side/D3": {
+   "pass": true,
+   "why_not": [],
+   "text": "Drivers in {S} keep to the",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "subject_position": "middle",
+   "question": false
+  },
+  "carrier/C12": {
+   "pass": false,
+   "why_not": [
+    "cues topic"
+   ],
+   "text": "The quiz had three questions about {S} and I got them all wrong",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "middle",
+   "question": false
+  },
+  "carrier/C09": {
+   "pass": true,
+   "why_not": [],
+   "text": "When people mention {S}, I always think of my grandmother",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "middle",
+   "question": false
+  },
+  "carrier/C06": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} is the subject of the documentary we watched last night",
+   "kind": "carrier",
+   "relation": null,
+   "subject_position": "early",
+   "question": false
+  },
+  "borders/B5": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Among the countries bordering {S} is",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "subject_position": "late",
+   "question": false
+  }
+ }
+}

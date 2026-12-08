@@ -1,0 +1,32 @@
+{
+ "warning": "do not give this file to a reviewer",
+ "key": {
+  "adm-001": "borders/B1",
+  "adm-002": "borders/B4",
+  "adm-003": "carrier/C08",
+  "adm-004": "carrier/C04",
+  "adm-005": "carrier/C02",
+  "adm-006": "driving_side/D2",
+  "adm-007": "carrier/C05",
+  "adm-008": "anthem/A3",
+  "adm-009": "driving_side/D4",
+  "adm-010": "carrier/C07",
+  "adm-011": "borders/B3",
+  "adm-012": "carrier/C10",
+  "adm-013": "borders/B2",
+  "adm-014": "anthem/A1",
+  "adm-015": "anthem/A5",
+  "adm-016": "anthem/A2",
+  "adm-017": "driving_side/D1",
+  "adm-018": "anthem/A4",
+  "adm-019": "carrier/C01",
+  "adm-020": "driving_side/D5",
+  "adm-021": "carrier/C11",
+  "adm-022": "carrier/C03",
+  "adm-023": "driving_side/D3",
+  "adm-024": "carrier/C12",
+  "adm-025": "carrier/C09",
+  "adm-026": "carrier/C06",
+  "adm-027": "borders/B5"
+ }
+}

@@ -1,0 +1,65 @@
+
+== countries: 11 relations ==
+relation           stratum              build                natural (primary)    stress                 tok  natural/stress words shared with build
+capital            single_object        capital city         national capital     governing seat         [2, 2, 2]  ['capital'] / -
+currency           shared_object        local currency       monetary unit        legal tender           [2, 2, 2]  - / -
+official_language  shared_object        official language    main language        state tongue           [2, 2, 2]  ['language'] / -
+continent          dependent_diagnostic home continent       own continent        world region           [2, 2, 2]  ['continent'] / -
+government_form    shared_object        political system     government system    regime kind            [2, 2, 2]  ['system'] / -
+time_zone          shared_object        time zone            standard time        clock offset           [2, 2, 2]  ['time'] / -
+highest_point      single_object        highest point        tallest mountain     tallest peak           [2, 2, 2]  - / -
+calling_code       single_object        calling code         telephone code       phone prefix           [2, 2, 2]  ['code'] / -
+internet_domain    single_object        internet domain      web domain           web suffix             [2, 2, 2]  ['domain'] / -
+lowest_point       shared_object        lowest point         lowest elevation     deepest spot           [2, 2, 2]  ['lowest'] / -
+plug_type          shared_object        plug type            socket type          electrical connector   [2, 2, 2]  ['type'] / -
+words shared across relations: [('highest_point', 'lowest_point', ['point'])]
+
+frame split    phrase   len-only acc  chance  after-subject  final token
+B1   build    build            0.09    0.09            [1]  [' is']   PRIMARY
+B1   build    natural          0.09    0.09            [1]  [' is']
+B1   build    stress           0.09    0.09            [1]  [' is']
+B2   build    build            0.09    0.09            [5]  [' is']   PRIMARY
+B2   build    natural          0.09    0.09            [5]  [' is']
+B2   build    stress           0.09    0.09            [5]  [' is']
+B3   build    build            0.09    0.09            [3]  [':']   PRIMARY
+B3   build    natural          0.09    0.09            [3]  [':']
+B3   build    stress           0.09    0.09            [3]  [':']
+H1   heldout  build            0.09    0.09            [5]  [' is']
+H1   heldout  natural          0.09    0.09            [5]  [' is']   PRIMARY
+H1   heldout  stress           0.09    0.09            [5]  [' is']
+H2   heldout  build            0.09    0.09            [1]  [' is']
+H2   heldout  natural          0.09    0.09            [1]  [' is']   PRIMARY
+H2   heldout  stress           0.09    0.09            [1]  [' is']
+H3   heldout  build            0.09    0.09            [7]  [' is']
+H3   heldout  natural          0.09    0.09            [7]  [' is']   PRIMARY
+H3   heldout  stress           0.09    0.09            [7]  [' is']
+
+== people: 6 relations ==
+relation           stratum              build                natural (primary)    stress                 tok  natural/stress words shared with build
+occupation         shared_object        main occupation      primary profession   chief profession       [2, 2, 2]  - / -
+field              shared_object        working field        specialist field     specialist area        [2, 2, 2]  ['field'] / -
+educated_at        shared_object        alma mater           former university    school attended        [2, 2, 2]  - / -
+award              shared_object        major award          top prize            honour received        [2, 2, 2]  - / -
+notable_work       shared_object        notable work         famous work          famous creation        [2, 2, 2]  ['work'] / -
+language           shared_object        spoken language      native tongue        everyday tongue        [2, 2, 2]  - / -
+words shared across relations: none
+
+frame split    phrase   len-only acc  chance  after-subject  final token
+B1   build    build            0.17    0.17            [1]  [' is']   PRIMARY
+B1   build    natural          0.17    0.17            [1]  [' is']
+B1   build    stress           0.17    0.17            [1]  [' is']
+B2   build    build            0.17    0.17            [5]  [' is']   PRIMARY
+B2   build    natural          0.17    0.17            [5]  [' is']
+B2   build    stress           0.17    0.17            [5]  [' is']
+B3   build    build            0.17    0.17            [3]  [':']   PRIMARY
+B3   build    natural          0.17    0.17            [3]  [':']
+B3   build    stress           0.17    0.17            [3]  [':']
+H1   heldout  build            0.17    0.17            [5]  [' is']
+H1   heldout  natural          0.17    0.17            [5]  [' is']   PRIMARY
+H1   heldout  stress           0.17    0.17            [5]  [' is']
+H2   heldout  build            0.17    0.17            [1]  [' is']
+H2   heldout  natural          0.17    0.17            [1]  [' is']   PRIMARY
+H2   heldout  stress           0.17    0.17            [1]  [' is']
+H3   heldout  build            0.17    0.17            [7]  [' is']
+H3   heldout  natural          0.17    0.17            [7]  [' is']   PRIMARY
+H3   heldout  stress           0.17    0.17            [7]  [' is']

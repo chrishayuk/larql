@@ -1,0 +1,229 @@
+{
+ "seed": 20261122,
+ "pool_size": 26,
+ "build": [
+  "Q962",
+  "Q398",
+  "Q965",
+  "Q399",
+  "Q805",
+  "Q1041",
+  "Q238",
+  "Q763",
+  "Q214",
+  "Q774",
+  "Q191",
+  "Q739",
+  "Q717",
+  "Q953",
+  "Q222",
+  "Q221"
+ ],
+ "heldout": [
+  "Q1008",
+  "Q836",
+  "Q851",
+  "Q1025",
+  "Q817",
+  "Q730",
+  "Q819",
+  "Q236"
+ ],
+ "labels": {
+  "Q962": "Benin",
+  "Q398": "Bahrain",
+  "Q965": "Burkina Faso",
+  "Q399": "Armenia",
+  "Q805": "Yemen",
+  "Q1041": "Senegal",
+  "Q238": "San Marino",
+  "Q763": "Saint Kitts and Nevis",
+  "Q214": "Slovakia",
+  "Q774": "Guatemala",
+  "Q191": "Estonia",
+  "Q739": "Colombia",
+  "Q717": "Venezuela",
+  "Q953": "Zambia",
+  "Q222": "Albania",
+  "Q221": "North Macedonia",
+  "Q1008": "Ivory Coast",
+  "Q836": "Myanmar",
+  "Q851": "Saudi Arabia",
+  "Q1025": "Mauritania",
+  "Q817": "Kuwait",
+  "Q730": "Suriname",
+  "Q819": "Laos",
+  "Q236": "Montenegro"
+ },
+ "name_tokens": {
+  "Q962": 1,
+  "Q398": 1,
+  "Q965": 2,
+  "Q399": 1,
+  "Q805": 1,
+  "Q1041": 1,
+  "Q238": 2,
+  "Q763": 4,
+  "Q214": 1,
+  "Q774": 1,
+  "Q191": 1,
+  "Q739": 1,
+  "Q717": 1,
+  "Q953": 1,
+  "Q222": 1,
+  "Q221": 2,
+  "Q1008": 2,
+  "Q836": 1,
+  "Q851": 2,
+  "Q1025": 2,
+  "Q817": 1,
+  "Q730": 1,
+  "Q819": 1,
+  "Q236": 1
+ },
+ "name_tokens_sentence_initial": {
+  "Q962": 2,
+  "Q398": 2,
+  "Q965": 3,
+  "Q399": 2,
+  "Q805": 2,
+  "Q1041": 2,
+  "Q238": 2,
+  "Q763": 4,
+  "Q214": 2,
+  "Q774": 2,
+  "Q191": 3,
+  "Q739": 1,
+  "Q717": 1,
+  "Q953": 2,
+  "Q222": 2,
+  "Q221": 2,
+  "Q1008": 3,
+  "Q836": 1,
+  "Q851": 2,
+  "Q1025": 2,
+  "Q817": 2,
+  "Q730": 2,
+  "Q819": 2,
+  "Q236": 2
+ },
+ "excluded_surface_form": [
+  "Georgia",
+  "United Arab Emirates",
+  "United Kingdom"
+ ],
+ "relations": {
+  "primary": [
+   "currency",
+   "official_language",
+   "government_form",
+   "time_zone",
+   "lowest_point"
+  ],
+  "single_object": [
+   "capital",
+   "calling_code",
+   "internet_domain",
+   "highest_point"
+  ],
+  "admission": [
+   "anthem",
+   "driving_side"
+  ]
+ },
+ "sentences_per_relation": {
+  "currency": {
+   "build": 3,
+   "heldout": 3,
+   "stress_not_used": 1
+  },
+  "official_language": {
+   "build": 3,
+   "heldout": 4,
+   "stress_not_used": 0
+  },
+  "government_form": {
+   "build": 2,
+   "heldout": 3,
+   "stress_not_used": 1
+  },
+  "time_zone": {
+   "build": 5,
+   "heldout": 4,
+   "stress_not_used": 0
+  },
+  "lowest_point": {
+   "build": 3,
+   "heldout": 4,
+   "stress_not_used": 0
+  },
+  "capital": {
+   "build": 3,
+   "heldout": 3,
+   "stress_not_used": 1
+  },
+  "calling_code": {
+   "build": 3,
+   "heldout": 3,
+   "stress_not_used": 0
+  },
+  "internet_domain": {
+   "build": 4,
+   "heldout": 4,
+   "stress_not_used": 0
+  },
+  "highest_point": {
+   "build": 3,
+   "heldout": 4,
+   "stress_not_used": 0
+  }
+ },
+ "prompts": {
+  "evaluated_per_entity": 61,
+  "admission_per_entity": 19,
+  "total": 1920
+ },
+ "object_sharing_in_pilot": {
+  "currency": {
+   "entities_sharing_an_object": 8,
+   "distinct_objects": 18
+  },
+  "official_language": {
+   "entities_sharing_an_object": 15,
+   "distinct_objects": 21
+  },
+  "government_form": {
+   "entities_sharing_an_object": 22,
+   "distinct_objects": 16
+  },
+  "time_zone": {
+   "entities_sharing_an_object": 17,
+   "distinct_objects": 30
+  },
+  "lowest_point": {
+   "entities_sharing_an_object": 8,
+   "distinct_objects": 20
+  },
+  "capital": {
+   "entities_sharing_an_object": 0,
+   "distinct_objects": 25
+  },
+  "calling_code": {
+   "entities_sharing_an_object": 0,
+   "distinct_objects": 24
+  },
+  "internet_domain": {
+   "entities_sharing_an_object": 0,
+   "distinct_objects": 26
+  },
+  "highest_point": {
+   "entities_sharing_an_object": 2,
+   "distinct_objects": 24
+  }
+ },
+ "interaction_test_units": {
+  "build_pairs": 144,
+  "entity_permutations": 20922789888000,
+  "relation_permutations": 362880
+ }
+}

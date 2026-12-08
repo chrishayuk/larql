@@ -1,0 +1,233 @@
+{
+ "reviewer": "B",
+ "items": {
+  "v4-001": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "'has as its capital the city of' is stilted inverted phrasing; also presupposes the capital is a city"
+  },
+  "v4-002": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose' frame is wordy; 'calling code' without 'international/telephone' is slightly underspecified but clear"
+  },
+  "v4-003": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose' frame is wordy but grammatical"
+  },
+  "v4-004": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'In X, the capital is' is slightly unidiomatic versus 'The capital of X is'"
+  },
+  "v4-005": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "first-person lookup framing with singular 'they' is a little contrived"
+  },
+  "v4-006": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'communicated in languages including' is not something a fluent writer would normally produce"
+  },
+  "v4-007": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-008": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "long first-person framing; otherwise fine"
+  },
+  "v4-009": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose capital is' is wordy but fine"
+  },
+  "v4-010": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "wordy frame; usual term is 'country code top-level domain'"
+  },
+  "v4-011": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "a domain is not 'in' a country; 'In X, the top-level internet domain is' reads oddly"
+  },
+  "v4-012": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "one phones a number or person rather than a country; understandable"
+  },
+  "v4-013": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-014": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'recognises official languages including' is clumsy; 'recognises' could also hint at merely recognised (non-official) languages"
+  },
+  "v4-015": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-016": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-017": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-018": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'When it comes to X' is filler; grammatical"
+  },
+  "v4-019": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-020": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-021": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-022": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'In X, the calling code is' could be read as a domestic/area code; slightly loose"
+  },
+  "v4-023": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "plural question followed by 'Name one' is slightly clunky"
+  },
+  "v4-024": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-025": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-026": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "plural question followed by 'Name one' is slightly clunky"
+  },
+  "v4-027": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-028": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "plural question followed by 'Name one' is slightly clunky"
+  },
+  "v4-029": {
+   "meaning": "broader",
+   "naturalness": "acceptable",
+   "any_value_ok": "no",
+   "note": "completion need not be a language ('writing', 'letters', 'riddles', 'sign'); bare statement implies the person's main or only language, so a minor language is a misleading completion"
+  },
+  "v4-030": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'What was one language that X communicated in?' is a bit stiff"
+  },
+  "v4-031": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'has official languages including' is slightly clumsy"
+  },
+  "v4-032": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "slightly unidiomatic versus 'The form of government of X is'"
+  },
+  "v4-033": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v4-034": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'known as' invites a specific named system or label rather than the basic form; slight drift but still a form of government"
+  },
+  "v4-035": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'used languages including' is unnatural"
+  },
+  "v4-036": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-037": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v4-038": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "inverted 'Among ... communicated in was' with stranded preposition is a little heavy"
+  }
+ }
+}

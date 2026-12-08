@@ -1,0 +1,962 @@
+{
+ "status": "Fixed 2026-11-21 before any activation was decoded. Not to be used to select a decoder.",
+ "frames": {
+  "F01": "NP-COP",
+  "F02": "NP-INCLUDE",
+  "F03": "NP-CALLED",
+  "F04": "POSS-COP",
+  "F05": "POSS-INCLUDE",
+  "F06": "IN-S",
+  "F07": "AMONG",
+  "F08": "S-PRED",
+  "F09": "S-WHOSE",
+  "F10": "LOOKUP-COP",
+  "F11": "LOOKUP-INCLUDE",
+  "F12": "LOOKUP-PRED",
+  "F13": "Q-WHAT-COP",
+  "F14": "Q-WHICH-COP",
+  "F15": "Q-WH-VERB",
+  "F16": "Q-WH-NAMEONE",
+  "F17": "Q-NAME"
+ },
+ "sentences": {
+  "countries/currency/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The currency of {S} is"
+  },
+  "countries/currency/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is the currency of {S}? Answer:"
+  },
+  "countries/currency/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s currency is"
+  },
+  "countries/currency/H2": {
+   "frame": "F15",
+   "tier": "heldout",
+   "text": "Question: Which currency is used in {S}? Answer:"
+  },
+  "countries/currency/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its currency is"
+  },
+  "countries/currency/S1": {
+   "frame": "F03",
+   "tier": "stress",
+   "text": "The money used in {S} is called the"
+  },
+  "countries/currency/B3.v3a": {
+   "frame": "F06",
+   "tier": "build",
+   "text": "In {S}, the currency is"
+  },
+  "countries/official_language/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "An official language of {S} is"
+  },
+  "countries/official_language/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is an official language of {S}? Answer:"
+  },
+  "countries/official_language/H2": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name an official language of {S}. Answer:"
+  },
+  "countries/official_language/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of its official languages is"
+  },
+  "countries/official_language/H1.v3a": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "One of {S}'s official languages is"
+  },
+  "countries/official_language/H1.v3b": {
+   "frame": "F06",
+   "tier": "heldout",
+   "text": "In {S}, one of the official languages is"
+  },
+  "countries/official_language/Be.v4d": {
+   "frame": "F07",
+   "tier": "build",
+   "text": "Among {S}'s official languages is"
+  },
+  "countries/government_form/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The form of government of {S} is"
+  },
+  "countries/government_form/B2": {
+   "frame": "F15",
+   "tier": "build",
+   "text": "Question: What form of government does {S} have? Answer:"
+  },
+  "countries/government_form/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s form of government is"
+  },
+  "countries/government_form/H2": {
+   "frame": "F13",
+   "tier": "heldout",
+   "text": "Question: What is the form of government in {S}? Answer:"
+  },
+  "countries/government_form/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its form of government is"
+  },
+  "countries/government_form/S1": {
+   "frame": "F08",
+   "tier": "stress",
+   "text": "Politically, {S} is governed as a"
+  },
+  "countries/time_zone/H2": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name a time zone used in {S}. Answer:"
+  },
+  "countries/time_zone/B1.v3a": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "One of the time zones used in {S} is"
+  },
+  "countries/time_zone/B1.v3b": {
+   "frame": "F02",
+   "tier": "build",
+   "text": "The time zones used in {S} include"
+  },
+  "countries/time_zone/B2.v3a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is one time zone used in {S}? Answer:"
+  },
+  "countries/time_zone/B2.v3b": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: Which time zones does {S} use? Name one. Answer:"
+  },
+  "countries/time_zone/B3.v3a": {
+   "frame": "F06",
+   "tier": "build",
+   "text": "In {S}, one of the time zones used is"
+  },
+  "countries/time_zone/H1.v3a": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "One of {S}'s time zones is"
+  },
+  "countries/time_zone/H3.v3a": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of its time zones is"
+  },
+  "countries/time_zone/H3.v3b": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of the time zones it uses is"
+  },
+  "countries/lowest_point/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The lowest point of {S} is"
+  },
+  "countries/lowest_point/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is the lowest point of {S}? Answer:"
+  },
+  "countries/lowest_point/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s lowest point is"
+  },
+  "countries/lowest_point/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its lowest point is"
+  },
+  "countries/lowest_point/B3.v3a": {
+   "frame": "F06",
+   "tier": "build",
+   "text": "In {S}, the lowest point is"
+  },
+  "countries/lowest_point/H2.v3a": {
+   "frame": "F13",
+   "tier": "heldout",
+   "text": "Question: What is the name of the lowest point in {S}? Answer:"
+  },
+  "countries/lowest_point/H2.v3b": {
+   "frame": "F14",
+   "tier": "heldout",
+   "text": "Question: Which place is the lowest point in {S}? Answer:"
+  },
+  "countries/plug_type/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "A plug type used in {S} is"
+  },
+  "countries/plug_type/H2": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name a plug type used in {S}. Answer:"
+  },
+  "countries/plug_type/B2.v3a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is one plug type used in {S}? Answer:"
+  },
+  "countries/plug_type/B2.v3b": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: Which plug types are used in {S}? Name one. Answer:"
+  },
+  "countries/plug_type/B3.v3a": {
+   "frame": "F06",
+   "tier": "build",
+   "text": "In {S}, one of the plug types used is"
+  },
+  "countries/plug_type/H1.v3a": {
+   "frame": "F08",
+   "tier": "heldout",
+   "text": "{S} uses plug types including"
+  },
+  "countries/plug_type/H1.v3b": {
+   "frame": "F01",
+   "tier": "heldout",
+   "text": "One of the plug types used in {S} is"
+  },
+  "countries/plug_type/H3.v3a": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of the plug types used there is"
+  },
+  "countries/plug_type/H3.v3b": {
+   "frame": "F12",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that it uses plug types including"
+  },
+  "countries/capital/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The capital of {S} is"
+  },
+  "countries/capital/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is the capital of {S}? Answer:"
+  },
+  "countries/capital/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s capital is"
+  },
+  "countries/capital/H2": {
+   "frame": "F14",
+   "tier": "heldout",
+   "text": "Question: Which city is the capital of {S}? Answer:"
+  },
+  "countries/capital/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its capital is"
+  },
+  "countries/capital/S1": {
+   "frame": "F01",
+   "tier": "stress",
+   "text": "The seat of government of {S} is"
+  },
+  "countries/capital/Be.v4b": {
+   "frame": "F09",
+   "tier": "build",
+   "text": "{S} is a country whose capital is"
+  },
+  "countries/calling_code/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The calling code of {S} is"
+  },
+  "countries/calling_code/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is the calling code of {S}? Answer:"
+  },
+  "countries/calling_code/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s calling code is"
+  },
+  "countries/calling_code/H2": {
+   "frame": "F15",
+   "tier": "heldout",
+   "text": "Question: Which calling code do you dial to phone {S}? Answer:"
+  },
+  "countries/calling_code/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its calling code is"
+  },
+  "countries/calling_code/Be.v4b": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} has the calling code"
+  },
+  "countries/internet_domain/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The top-level internet domain of {S} is"
+  },
+  "countries/internet_domain/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is the top-level internet domain of {S}? Answer:"
+  },
+  "countries/internet_domain/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its top-level internet domain is"
+  },
+  "countries/internet_domain/H1.v3b": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s country-code top-level domain is"
+  },
+  "countries/internet_domain/H2.v3a": {
+   "frame": "F15",
+   "tier": "heldout",
+   "text": "Question: Which top-level internet domain does {S} use? Answer:"
+  },
+  "countries/internet_domain/H2.v3b": {
+   "frame": "F15",
+   "tier": "heldout",
+   "text": "Question: Which top-level internet domain is assigned to {S}? Answer:"
+  },
+  "countries/internet_domain/Be.v4b": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} uses the top-level internet domain"
+  },
+  "countries/internet_domain/Be.v4d": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} has been assigned the top-level internet domain"
+  },
+  "countries/highest_point/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "The highest point of {S} is"
+  },
+  "countries/highest_point/B2": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is the highest point of {S}? Answer:"
+  },
+  "countries/highest_point/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "{S}'s highest point is"
+  },
+  "countries/highest_point/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that its highest point is"
+  },
+  "countries/highest_point/B3.v3a": {
+   "frame": "F06",
+   "tier": "build",
+   "text": "In {S}, the highest point is"
+  },
+  "countries/highest_point/H2.v3a": {
+   "frame": "F13",
+   "tier": "heldout",
+   "text": "Question: What is the name of the highest point in {S}? Answer:"
+  },
+  "countries/highest_point/H2.v3b": {
+   "frame": "F14",
+   "tier": "heldout",
+   "text": "Question: Which place is the highest point in {S}? Answer:"
+  },
+  "countries/continent/B2": {
+   "frame": "F15",
+   "tier": "build",
+   "text": "Question: On which continent is {S}? Answer:"
+  },
+  "countries/continent/H2": {
+   "frame": "F15",
+   "tier": "heldout",
+   "text": "Question: Which continent is {S} part of? Answer:"
+  },
+  "countries/continent/B3.v3a": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} is located on the continent of"
+  },
+  "countries/continent/B3.v3b": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} is a country on the continent of"
+  },
+  "countries/continent/H1.v3a": {
+   "frame": "F08",
+   "tier": "heldout",
+   "text": "{S} is part of the continent of"
+  },
+  "countries/continent/H1.v3b": {
+   "frame": "F08",
+   "tier": "heldout",
+   "text": "Geographically, {S} belongs to the continent of"
+  },
+  "countries/continent/H3.v3a": {
+   "frame": "F12",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that it is on the continent of"
+  },
+  "people/occupation/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "One of {S}'s occupations was"
+  },
+  "people/occupation/B1.v3b": {
+   "frame": "F02",
+   "tier": "build",
+   "text": "The occupations of {S} included"
+  },
+  "people/occupation/B2.v3a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What was one of the occupations of {S}? Answer:"
+  },
+  "people/occupation/B2.v3b": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: What occupations did {S} have? Name one. Answer:"
+  },
+  "people/occupation/B3.v3a": {
+   "frame": "F05",
+   "tier": "build",
+   "text": "{S}'s occupations included"
+  },
+  "people/occupation/H2.v3a": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name one of {S}'s occupations. Answer:"
+  },
+  "people/occupation/H3.v3a": {
+   "frame": "F11",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that their occupations included"
+  },
+  "people/field/B1.v3a": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "One of the fields {S} worked in was"
+  },
+  "people/field/B1.v3b": {
+   "frame": "F02",
+   "tier": "build",
+   "text": "The fields in which {S} worked included"
+  },
+  "people/field/B2.v3a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What was one of the fields {S} worked in? Answer:"
+  },
+  "people/field/B2.v3b": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: In which fields did {S} work? Name one. Answer:"
+  },
+  "people/field/B3.v3b": {
+   "frame": "F05",
+   "tier": "build",
+   "text": "{S}'s fields of work included"
+  },
+  "people/field/H1.v3a": {
+   "frame": "F08",
+   "tier": "heldout",
+   "text": "{S} worked in the field of"
+  },
+  "people/field/H1.v3b": {
+   "frame": "F08",
+   "tier": "heldout",
+   "text": "{S} was active in fields such as"
+  },
+  "people/field/H2.v3a": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name one field that {S} worked in. Answer:"
+  },
+  "people/field/H2.v3b": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name a field in which {S} was active. Answer:"
+  },
+  "people/field/H3.v3a": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of the fields they worked in was"
+  },
+  "people/field/H3.v3b": {
+   "frame": "F12",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that they worked in the field of"
+  },
+  "people/educated_at/H2": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name one institution where {S} was educated. Answer:"
+  },
+  "people/educated_at/S1": {
+   "frame": "F08",
+   "tier": "stress",
+   "text": "{S} studied at"
+  },
+  "people/educated_at/B1.v3b": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "One of the institutions where {S} studied was"
+  },
+  "people/educated_at/B2.v3a": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: Where was {S} educated? Name one institution. Answer:"
+  },
+  "people/educated_at/B3.v3a": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} was educated at"
+  },
+  "people/educated_at/H1.v3a": {
+   "frame": "F08",
+   "tier": "heldout",
+   "text": "{S} was a student at"
+  },
+  "people/educated_at/H3.v3b": {
+   "frame": "F12",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that they had been a student at"
+  },
+  "people/award/H2": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name one award received by {S}. Answer:"
+  },
+  "people/award/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one award they received was"
+  },
+  "people/award/B1.v3a": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "One of the awards received by {S} was"
+  },
+  "people/award/B1.v3b": {
+   "frame": "F02",
+   "tier": "build",
+   "text": "The awards received by {S} included"
+  },
+  "people/award/B2.v3a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What was one of the awards received by {S}? Answer:"
+  },
+  "people/award/B2.v3b": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: Which awards did {S} receive? Name one. Answer:"
+  },
+  "people/award/B3.v3a": {
+   "frame": "F08",
+   "tier": "build",
+   "text": "{S} received awards including"
+  },
+  "people/award/B3.v3b": {
+   "frame": "F05",
+   "tier": "build",
+   "text": "{S}'s awards included"
+  },
+  "people/award/H1.v3a": {
+   "frame": "F07",
+   "tier": "heldout",
+   "text": "Among the awards {S} received was"
+  },
+  "people/notable_work/B1": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "A notable work by {S} was"
+  },
+  "people/notable_work/H1": {
+   "frame": "F04",
+   "tier": "heldout",
+   "text": "One of {S}'s notable works was"
+  },
+  "people/notable_work/H2": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name one notable work by {S}. Answer:"
+  },
+  "people/notable_work/H3": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of their notable works was"
+  },
+  "people/notable_work/B2.v3a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What was one of the notable works by {S}? Answer:"
+  },
+  "people/notable_work/B2.v3b": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What is one notable work by {S}? Answer:"
+  },
+  "people/notable_work/B3.v3a": {
+   "frame": "F05",
+   "tier": "build",
+   "text": "{S}'s notable works included"
+  },
+  "people/language/Bs.v4a": {
+   "frame": "F01",
+   "tier": "build",
+   "text": "One of the languages used by {S} was"
+  },
+  "people/language/Bs.v4b": {
+   "frame": "F02",
+   "tier": "build",
+   "text": "The languages used by {S} included"
+  },
+  "people/language/Bs.v4e": {
+   "frame": "F07",
+   "tier": "build",
+   "text": "Among the languages that {S} used was"
+  },
+  "people/language/Bq.v4a": {
+   "frame": "F13",
+   "tier": "build",
+   "text": "Question: What was one of the languages used by {S}? Answer:"
+  },
+  "people/language/Bq.v4b": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: Which languages did {S} use? Name one. Answer:"
+  },
+  "people/language/Bq.v4c": {
+   "frame": "F17",
+   "tier": "build",
+   "text": "Question: Name one language that {S} used. Answer:"
+  },
+  "people/language/Bq.v4d": {
+   "frame": "F16",
+   "tier": "build",
+   "text": "Question: In which languages did {S} communicate? Name one. Answer:"
+  },
+  "people/language/Hs.v4b": {
+   "frame": "F01",
+   "tier": "heldout",
+   "text": "One of the languages in which {S} communicated was"
+  },
+  "people/language/Hs.v4d": {
+   "frame": "F10",
+   "tier": "heldout",
+   "text": "I looked up {S} and found that one of the languages they communicated in was"
+  },
+  "people/language/Hs.v4e": {
+   "frame": "F07",
+   "tier": "heldout",
+   "text": "Among the languages {S} communicated in was"
+  },
+  "people/language/Hq.v4a": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name one of the languages {S} used. Answer:"
+  },
+  "people/language/Hq.v4b": {
+   "frame": "F17",
+   "tier": "heldout",
+   "text": "Question: Name a language in which {S} communicated. Answer:"
+  },
+  "people/language/Hq.v4c": {
+   "frame": "F16",
+   "tier": "heldout",
+   "text": "Question: What languages did {S} communicate in? Name one. Answer:"
+  },
+  "people/language/Hq.v4d": {
+   "frame": "F13",
+   "tier": "heldout",
+   "text": "Question: What was one language that {S} communicated in? Answer:"
+  }
+ },
+ "scopes": {
+  "countries": {
+   "build_frames": [
+    "F01",
+    "F02",
+    "F06",
+    "F07",
+    "F08",
+    "F09",
+    "F13",
+    "F15",
+    "F16"
+   ],
+   "frame_novel": {
+    "countries/currency/H1": true,
+    "countries/currency/H2": false,
+    "countries/currency/H3": true,
+    "countries/official_language/H2": true,
+    "countries/official_language/H3": true,
+    "countries/official_language/H1.v3a": true,
+    "countries/official_language/H1.v3b": false,
+    "countries/government_form/H1": true,
+    "countries/government_form/H2": false,
+    "countries/government_form/H3": true,
+    "countries/time_zone/H2": true,
+    "countries/time_zone/H1.v3a": true,
+    "countries/time_zone/H3.v3a": true,
+    "countries/time_zone/H3.v3b": true,
+    "countries/lowest_point/H1": true,
+    "countries/lowest_point/H3": true,
+    "countries/lowest_point/H2.v3a": false,
+    "countries/lowest_point/H2.v3b": true,
+    "countries/plug_type/H2": true,
+    "countries/plug_type/H1.v3a": false,
+    "countries/plug_type/H1.v3b": false,
+    "countries/plug_type/H3.v3a": true,
+    "countries/plug_type/H3.v3b": true,
+    "countries/capital/H1": true,
+    "countries/capital/H2": true,
+    "countries/capital/H3": true,
+    "countries/calling_code/H1": true,
+    "countries/calling_code/H2": false,
+    "countries/calling_code/H3": true,
+    "countries/internet_domain/H3": true,
+    "countries/internet_domain/H1.v3b": true,
+    "countries/internet_domain/H2.v3a": false,
+    "countries/internet_domain/H2.v3b": false,
+    "countries/highest_point/H1": true,
+    "countries/highest_point/H3": true,
+    "countries/highest_point/H2.v3a": false,
+    "countries/highest_point/H2.v3b": true,
+    "countries/continent/H2": false,
+    "countries/continent/H1.v3a": false,
+    "countries/continent/H1.v3b": false,
+    "countries/continent/H3.v3a": true
+   },
+   "per_relation": {
+    "currency": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "official_language": {
+     "heldout": 4,
+     "frame_novel": 3
+    },
+    "government_form": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "time_zone": {
+     "heldout": 4,
+     "frame_novel": 4
+    },
+    "lowest_point": {
+     "heldout": 4,
+     "frame_novel": 3
+    },
+    "plug_type": {
+     "heldout": 5,
+     "frame_novel": 3
+    },
+    "capital": {
+     "heldout": 3,
+     "frame_novel": 3
+    },
+    "calling_code": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "internet_domain": {
+     "heldout": 4,
+     "frame_novel": 2
+    },
+    "highest_point": {
+     "heldout": 4,
+     "frame_novel": 3
+    },
+    "continent": {
+     "heldout": 4,
+     "frame_novel": 1
+    }
+   },
+   "unavailable": [],
+   "heldout": 41,
+   "frame_novel_total": 28
+  },
+  "people": {
+   "build_frames": [
+    "F01",
+    "F02",
+    "F05",
+    "F07",
+    "F08",
+    "F13",
+    "F16",
+    "F17"
+   ],
+   "frame_novel": {
+    "people/occupation/H1": true,
+    "people/occupation/H2.v3a": false,
+    "people/occupation/H3.v3a": true,
+    "people/field/H1.v3a": false,
+    "people/field/H1.v3b": false,
+    "people/field/H2.v3a": false,
+    "people/field/H2.v3b": false,
+    "people/field/H3.v3a": true,
+    "people/field/H3.v3b": true,
+    "people/educated_at/H2": false,
+    "people/educated_at/H1.v3a": false,
+    "people/educated_at/H3.v3b": true,
+    "people/award/H2": false,
+    "people/award/H3": true,
+    "people/award/H1.v3a": false,
+    "people/notable_work/H1": true,
+    "people/notable_work/H2": false,
+    "people/notable_work/H3": true,
+    "people/language/Hs.v4b": false,
+    "people/language/Hs.v4d": true,
+    "people/language/Hs.v4e": false,
+    "people/language/Hq.v4a": false,
+    "people/language/Hq.v4b": false,
+    "people/language/Hq.v4c": false,
+    "people/language/Hq.v4d": false
+   },
+   "per_relation": {
+    "occupation": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "field": {
+     "heldout": 6,
+     "frame_novel": 2
+    },
+    "educated_at": {
+     "heldout": 3,
+     "frame_novel": 1
+    },
+    "award": {
+     "heldout": 3,
+     "frame_novel": 1
+    },
+    "notable_work": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "language": {
+     "heldout": 7,
+     "frame_novel": 1
+    }
+   },
+   "unavailable": [],
+   "heldout": 25,
+   "frame_novel_total": 9
+  },
+  "gq3_pilot": {
+   "build_frames": [
+    "F01",
+    "F02",
+    "F06",
+    "F07",
+    "F08",
+    "F09",
+    "F13",
+    "F15",
+    "F16"
+   ],
+   "frame_novel": {
+    "countries/currency/H1": true,
+    "countries/currency/H2": false,
+    "countries/currency/H3": true,
+    "countries/official_language/H2": true,
+    "countries/official_language/H3": true,
+    "countries/official_language/H1.v3a": true,
+    "countries/official_language/H1.v3b": false,
+    "countries/government_form/H1": true,
+    "countries/government_form/H2": false,
+    "countries/government_form/H3": true,
+    "countries/time_zone/H2": true,
+    "countries/time_zone/H1.v3a": true,
+    "countries/time_zone/H3.v3a": true,
+    "countries/time_zone/H3.v3b": true,
+    "countries/lowest_point/H1": true,
+    "countries/lowest_point/H3": true,
+    "countries/lowest_point/H2.v3a": false,
+    "countries/lowest_point/H2.v3b": true,
+    "countries/capital/H1": true,
+    "countries/capital/H2": true,
+    "countries/capital/H3": true,
+    "countries/calling_code/H1": true,
+    "countries/calling_code/H2": false,
+    "countries/calling_code/H3": true,
+    "countries/internet_domain/H3": true,
+    "countries/internet_domain/H1.v3b": true,
+    "countries/internet_domain/H2.v3a": false,
+    "countries/internet_domain/H2.v3b": false,
+    "countries/highest_point/H1": true,
+    "countries/highest_point/H3": true,
+    "countries/highest_point/H2.v3a": false,
+    "countries/highest_point/H2.v3b": true
+   },
+   "per_relation": {
+    "currency": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "official_language": {
+     "heldout": 4,
+     "frame_novel": 3
+    },
+    "government_form": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "time_zone": {
+     "heldout": 4,
+     "frame_novel": 4
+    },
+    "lowest_point": {
+     "heldout": 4,
+     "frame_novel": 3
+    },
+    "capital": {
+     "heldout": 3,
+     "frame_novel": 3
+    },
+    "calling_code": {
+     "heldout": 3,
+     "frame_novel": 2
+    },
+    "internet_domain": {
+     "heldout": 4,
+     "frame_novel": 2
+    },
+    "highest_point": {
+     "heldout": 4,
+     "frame_novel": 3
+    }
+   },
+   "unavailable": [],
+   "heldout": 32,
+   "frame_novel_total": 24
+  }
+ }
+}

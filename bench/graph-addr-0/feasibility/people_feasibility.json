@@ -1,0 +1,387 @@
+{
+ "applicability": {
+  "all_relations": {
+   "6": [
+    611,
+    [
+     "birth_century",
+     "birthplace",
+     "death_century",
+     "deathplace",
+     "language",
+     "occupation"
+    ]
+   ],
+   "8": [
+    484,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "language",
+     "occupation"
+    ]
+   ],
+   "9": [
+    396,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "educated_at",
+     "language",
+     "occupation"
+    ]
+   ],
+   "10": [
+    323,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "educated_at",
+     "field",
+     "language",
+     "occupation"
+    ]
+   ],
+   "12": [
+    180,
+    [
+     "award",
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "educated_at",
+     "field",
+     "language",
+     "notable_work",
+     "occupation"
+    ]
+   ]
+  },
+  "non_place_time": {
+   "4": [
+    381,
+    [
+     "occupation",
+     "field",
+     "educated_at",
+     "language"
+    ]
+   ],
+   "5": [
+    300,
+    [
+     "occupation",
+     "field",
+     "educated_at",
+     "award",
+     "language"
+    ]
+   ],
+   "6": [
+    209,
+    [
+     "occupation",
+     "field",
+     "educated_at",
+     "award",
+     "notable_work",
+     "language"
+    ]
+   ],
+   "7": [
+    132,
+    [
+     "occupation",
+     "field",
+     "educated_at",
+     "employer",
+     "award",
+     "notable_work",
+     "language"
+    ]
+   ]
+  },
+  "single_occupation_class": 402
+ },
+ "best_sets": {
+  "6": [
+   [
+    291,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace"
+    ]
+   ],
+   [
+    253,
+    [
+     "birth_century",
+     "birthplace",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "language"
+    ]
+   ],
+   [
+    251,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "death_century",
+     "deathplace",
+     "language"
+    ]
+   ]
+  ],
+  "7": [
+   [
+    187,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "language"
+    ]
+   ],
+   [
+    141,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "native_language"
+    ]
+   ],
+   [
+    105,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "death_century",
+     "deathplace",
+     "language",
+     "native_language"
+    ]
+   ]
+  ],
+  "8": [
+   [
+    83,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "language",
+     "native_language"
+    ]
+   ],
+   [
+    49,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "language",
+     "movement"
+    ]
+   ],
+   [
+    45,
+    [
+     "birth_century",
+     "birthplace",
+     "burial_place",
+     "citizenship",
+     "death_century",
+     "deathplace",
+     "field",
+     "language"
+    ]
+   ]
+  ]
+ },
+ "chosen": {
+  "dependent_pairs": [
+   [
+    "birth_century",
+    "death_century",
+    0.17
+   ],
+   [
+    "death_century",
+    "birth_century",
+    0.26
+   ]
+  ],
+  "entities": 291,
+  "meets_target": true,
+  "relations": [
+   "birth_century",
+   "birthplace",
+   "burial_place",
+   "citizenship",
+   "death_century",
+   "deathplace"
+  ]
+ },
+ "name_token_counts": {
+  "1": 4,
+  "2": 105,
+  "3": 85,
+  "4": 50,
+  "5": 23,
+  "6": 9,
+  "7": 11,
+  "8": 2,
+  "9": 2
+ },
+ "people": 621,
+ "relations": {
+  "award": {
+   "any": 414,
+   "objects": 47,
+   "shared_objects": 10,
+   "single": 79,
+   "top_share": 0.177
+  },
+  "birth_century": {
+   "any": 619,
+   "objects": 28,
+   "shared_objects": 22,
+   "single": 619,
+   "top_share": 0.414
+  },
+  "birthplace": {
+   "any": 621,
+   "objects": 502,
+   "shared_objects": 48,
+   "single": 602,
+   "top_share": 0.025
+  },
+  "burial_place": {
+   "any": 493,
+   "objects": 363,
+   "shared_objects": 44,
+   "single": 445,
+   "top_share": 0.02
+  },
+  "citizenship": {
+   "any": 596,
+   "objects": 89,
+   "shared_objects": 42,
+   "single": 406,
+   "top_share": 0.155
+  },
+  "death_century": {
+   "any": 620,
+   "objects": 28,
+   "shared_objects": 23,
+   "single": 620,
+   "top_share": 0.413
+  },
+  "deathplace": {
+   "any": 616,
+   "objects": 398,
+   "shared_objects": 65,
+   "single": 608,
+   "top_share": 0.059
+  },
+  "educated_at": {
+   "any": 465,
+   "objects": 111,
+   "shared_objects": 15,
+   "single": 132,
+   "top_share": 0.038
+  },
+  "employer": {
+   "any": 287,
+   "objects": 97,
+   "shared_objects": 13,
+   "single": 119,
+   "top_share": 0.05
+  },
+  "field": {
+   "any": 491,
+   "objects": 67,
+   "shared_objects": 26,
+   "single": 155,
+   "top_share": 0.161
+  },
+  "influenced_by": {
+   "any": 238,
+   "objects": 76,
+   "shared_objects": 7,
+   "single": 83,
+   "top_share": 0.024
+  },
+  "language": {
+   "any": 618,
+   "objects": 31,
+   "shared_objects": 18,
+   "single": 370,
+   "top_share": 0.354
+  },
+  "movement": {
+   "any": 232,
+   "objects": 88,
+   "shared_objects": 22,
+   "single": 141,
+   "top_share": 0.092
+  },
+  "native_language": {
+   "any": 270,
+   "objects": 51,
+   "shared_objects": 24,
+   "single": 258,
+   "top_share": 0.233
+  },
+  "notable_work": {
+   "any": 449,
+   "objects": 78,
+   "shared_objects": 2,
+   "single": 80,
+   "top_share": 0.025
+  },
+  "occupation": {
+   "any": 621,
+   "objects": 9,
+   "shared_objects": 4,
+   "single": 13,
+   "top_share": 0.154
+  }
+ }
+}

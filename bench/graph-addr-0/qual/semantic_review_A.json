@@ -1,0 +1,126 @@
+{
+ "relations": {
+  "countries/currency": {
+   "national currency": {"meaning": "same", "natural": "yes", "note": ""},
+   "local currency": {"meaning": "same", "natural": "yes", "note": ""},
+   "official currency": {"meaning": "same", "natural": "yes", "note": ""},
+   "monetary unit": {"meaning": "same", "natural": "yes", "note": ""},
+   "legal tender": {"meaning": "same", "natural": "awkward", "note": "Legal concept; 'the legal tender of France' reads stiffly."}
+  },
+  "countries/official_language": {
+   "state tongue": {"meaning": "same", "natural": "awkward", "note": "Archaic-sounding coinage; understandable as state language."},
+   "national language": {"meaning": "ambiguous", "natural": "yes", "note": "Legally distinct from official in many countries (Ireland, Switzerland); or identity language."},
+   "main language": {"meaning": "different", "natural": "yes", "note": "Reads as most widely spoken language, not officially designated one."},
+   "state language": {"meaning": "same", "natural": "yes", "note": ""},
+   "official language": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/government_form": {
+   "form of government": {"meaning": "same", "natural": "yes", "note": ""},
+   "regime kind": {"meaning": "ambiguous", "natural": "no", "note": "Not idiomatic; 'regime' suggests democracy/autocracy axis, not republic/monarchy."},
+   "political system": {"meaning": "broader", "natural": "yes", "note": "Invites party system, democracy type, federalism, not just form."},
+   "government system": {"meaning": "same", "natural": "awkward", "note": "'System of government' is idiomatic; may invite parliamentary/presidential."},
+   "governing system": {"meaning": "broader", "natural": "awkward", "note": "Vague; could mean any governance arrangement."}
+  },
+  "countries/time_zone": {
+   "clock offset": {"meaning": "ambiguous", "natural": "awkward", "note": "Invites a UTC offset or offset from reader's own clock."},
+   "time zone": {"meaning": "same", "natural": "yes", "note": ""},
+   "standard time": {"meaning": "narrower", "natural": "awkward", "note": "Only the non-daylight-saving zone; phrase odd with 'of France'."},
+   "local time": {"meaning": "different", "natural": "yes", "note": "Reads as the current clock reading there."}
+  },
+  "countries/lowest_point": {
+   "deepest spot": {"meaning": "different", "natural": "awkward", "note": "Suggests deepest water (lake/sea depth), not lowest land elevation."},
+   "lowest place": {"meaning": "same", "natural": "awkward", "note": "Understandable but 'lowest point' is the standard phrase."},
+   "lowest point": {"meaning": "same", "natural": "yes", "note": ""},
+   "lowest elevation": {"meaning": "ambiguous", "natural": "yes", "note": "Invites a number (e.g. -28 m) rather than a named place."}
+  },
+  "countries/plug_type": {
+   "socket type": {"meaning": "same", "natural": "yes", "note": ""},
+   "power plug": {"meaning": "same", "natural": "awkward", "note": "'The power plug of France' needs 'type'; odd as a noun phrase."},
+   "electrical connector": {"meaning": "broader", "natural": "awkward", "note": "Any connector; not clearly the mains plug standard."},
+   "plug type": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/capital": {
+   "seat of government": {"meaning": "same", "natural": "yes", "note": "Matches gloss, but diverges from capital for Netherlands, Bolivia, South Africa."},
+   "capital city": {"meaning": "same", "natural": "yes", "note": ""},
+   "governing seat": {"meaning": "same", "natural": "awkward", "note": "Uncommon inversion of 'seat of government'."},
+   "national capital": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/calling_code": {
+   "telephone code": {"meaning": "same", "natural": "yes", "note": ""},
+   "phone prefix": {"meaning": "same", "natural": "awkward", "note": "Understandable; could suggest mobile/area prefixes."},
+   "calling code": {"meaning": "same", "natural": "yes", "note": ""},
+   "country code": {"meaning": "ambiguous", "natural": "yes", "note": "Also means ISO two/three-letter code (FR, FRA)."},
+   "dialling code": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/internet_domain": {
+   "country domain": {"meaning": "same", "natural": "awkward", "note": "Understandable shorthand for country-code top-level domain."},
+   "web suffix": {"meaning": "same", "natural": "awkward", "note": "Informal, non-standard term."},
+   "domain suffix": {"meaning": "same", "natural": "yes", "note": ""},
+   "web domain": {"meaning": "ambiguous", "natural": "awkward", "note": "Could mean a government website's domain name."},
+   "internet domain": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/highest_point": {
+   "highest peak": {"meaning": "same", "natural": "yes", "note": ""},
+   "highest mountain": {"meaning": "same", "natural": "yes", "note": ""},
+   "tallest peak": {"meaning": "same", "natural": "yes", "note": ""},
+   "highest point": {"meaning": "same", "natural": "yes", "note": ""},
+   "tallest mountain": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "countries/continent": {
+   "own continent": {"meaning": "same", "natural": "no", "note": "'The own continent of France' is ungrammatical."},
+   "home continent": {"meaning": "same", "natural": "awkward", "note": "Usually said of people, odd for a country."},
+   "world region": {"meaning": "different", "natural": "yes", "note": "Invites sub-continental region, e.g. Western Europe, Middle East."}
+  },
+  "people/occupation": {
+   "chief profession": {"meaning": "narrower", "natural": "awkward", "note": "Asks for the single principal occupation only."},
+   "main job": {"meaning": "narrower", "natural": "awkward", "note": "Single principal occupation; casual for a historical figure."},
+   "main profession": {"meaning": "narrower", "natural": "yes", "note": "Asks for the single principal occupation only."},
+   "primary profession": {"meaning": "narrower", "natural": "yes", "note": "Asks for the single principal occupation only."},
+   "main occupation": {"meaning": "narrower", "natural": "yes", "note": "Asks for the single principal occupation only."}
+  },
+  "people/field": {
+   "specialist field": {"meaning": "same", "natural": "awkward", "note": "Slightly unidiomatic; 'field of specialism' is usual."},
+   "field of work": {"meaning": "same", "natural": "yes", "note": ""},
+   "specialist area": {"meaning": "same", "natural": "awkward", "note": "Understandable but odd as noun phrase here."},
+   "research area": {"meaning": "narrower", "natural": "yes", "note": "Applies only to researchers/scientists, not artists or politicians."},
+   "working field": {"meaning": "same", "natural": "awkward", "note": "Non-native calque of 'field of work'."},
+   "main field": {"meaning": "same", "natural": "yes", "note": ""}
+  },
+  "people/educated_at": {
+   "alma mater": {"meaning": "same", "natural": "yes", "note": ""},
+   "former university": {"meaning": "ambiguous", "natural": "awkward", "note": "Universities only; could mean former employer university."},
+   "school attended": {"meaning": "same", "natural": "awkward", "note": "Postpositive participle clumsy in 'The school attended of X'."},
+   "old university": {"meaning": "ambiguous", "natural": "awkward", "note": "Universities only; 'old' may read as ancient."}
+  },
+  "people/award": {
+   "major award": {"meaning": "narrower", "natural": "yes", "note": "Only significant awards, not any award."},
+   "top prize": {"meaning": "narrower", "natural": "awkward", "note": "Implies single highest prize; also contest sense."},
+   "main honour": {"meaning": "narrower", "natural": "awkward", "note": "Implies single principal honour; odd phrasing."},
+   "major prize": {"meaning": "narrower", "natural": "yes", "note": "Only significant prizes, not any award."},
+   "honour received": {"meaning": "same", "natural": "awkward", "note": "Postpositive participle clumsy in most frames."}
+  },
+  "people/notable_work": {
+   "famous work": {"meaning": "same", "natural": "yes", "note": ""},
+   "major work": {"meaning": "same", "natural": "yes", "note": ""},
+   "notable work": {"meaning": "same", "natural": "yes", "note": ""},
+   "best-known work": {"meaning": "narrower", "natural": "yes", "note": "Asks for the single most famous work."},
+   "famous creation": {"meaning": "same", "natural": "awkward", "note": "Understandable; less usual than 'famous work'."}
+  },
+  "people/language": {
+   "main language": {"meaning": "narrower", "natural": "yes", "note": "Only the primary language, not any language used."},
+   "mother tongue": {"meaning": "narrower", "natural": "yes", "note": "Only the first/native language."},
+   "everyday tongue": {"meaning": "narrower", "natural": "awkward", "note": "Only daily-use language; odd phrasing."},
+   "spoken language": {"meaning": "ambiguous", "natural": "awkward", "note": "May contrast spoken with written/signed; odd with a person."},
+   "native tongue": {"meaning": "narrower", "natural": "yes", "note": "Only the first/native language."},
+   "native language": {"meaning": "narrower", "natural": "yes", "note": "Only the first/native language."}
+  }
+ },
+ "frames": {
+  "The {R} of {S} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": "Present 'is' slightly odd for deceased people (occupation, language)."},
+  "Regarding {S}: the {R} is": {"natural": "awkward", "country_ok": true, "person_ok": true, "note": "Stilted register but unambiguous."},
+  "Question: what is the {R} of {S}? Answer:": {"natural": "yes", "country_ok": true, "person_ok": true, "note": "Present tense slightly odd for deceased people."},
+  "{S}'s {R} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": "Present 'is' slightly odd for deceased people."},
+  "As for the {R}, that of {S} is": {"natural": "awkward", "country_ok": true, "person_ok": true, "note": "'That of' construction is stiff and unusual."},
+  "I looked up {S} and found that the {R} is": {"natural": "yes", "country_ok": true, "person_ok": true, "note": "Natural; 'was' expected for deceased people."}
+ }
+}

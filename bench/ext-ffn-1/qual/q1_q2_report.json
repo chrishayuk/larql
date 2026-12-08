@@ -1,0 +1,127 @@
+{
+ "cells": 560,
+ "classes": {
+  "known": {
+   "n": 120,
+   "quantiles": [
+    0.005,
+    0.242,
+    1.027,
+    2.35,
+    3.714,
+    9.773
+   ],
+   "share_below": {
+    "0.25": 0.108,
+    "0.5": 0.15,
+    "1.0": 0.242,
+    "2.0": 0.433
+   },
+   "prompts_for_50_below_0.5": 334
+  },
+  "fict": {
+   "n": 120,
+   "quantiles": [
+    0.009,
+    0.227,
+    0.612,
+    1.19,
+    1.436,
+    2.914
+   ],
+   "share_below": {
+    "0.25": 0.125,
+    "0.5": 0.192,
+    "1.0": 0.392,
+    "2.0": 0.958
+   },
+   "prompts_for_50_below_0.5": 261
+  },
+  "open": {
+   "n": 36,
+   "quantiles": [
+    0.011,
+    0.191,
+    0.377,
+    0.969,
+    1.838,
+    4.531
+   ],
+   "share_below": {
+    "0.25": 0.222,
+    "0.5": 0.306,
+    "1.0": 0.5,
+    "2.0": 0.861
+   },
+   "prompts_for_50_below_0.5": 164
+  },
+  "text": {
+   "n": 284,
+   "quantiles": [
+    0.004,
+    0.199,
+    0.524,
+    1.303,
+    2.513,
+    9.113
+   ],
+   "share_below": {
+    "0.25": 0.134,
+    "0.5": 0.232,
+    "1.0": 0.433,
+    "2.0": 0.665
+   },
+   "prompts_for_50_below_0.5": 216
+  },
+  "all": {
+   "n": 560,
+   "quantiles": [
+    0.004,
+    0.205,
+    0.569,
+    1.315,
+    2.419,
+    9.773
+   ],
+   "share_below": {
+    "0.25": 0.132,
+    "0.5": 0.211,
+    "1.0": 0.388,
+    "2.0": 0.691
+   },
+   "prompts_for_50_below_0.5": 238
+  }
+ },
+ "by_relation": {
+  "fict/director": 1.106,
+  "fict/creator": 1.293,
+  "known/painter": 2.464,
+  "known/god": 4.766,
+  "known/plural": 3.514,
+  "fict/inventor": 1.037,
+  "known/director": 0.62,
+  "fict/painter": 1.301,
+  "fict/composer": 0.305,
+  "known/creator": 1.565,
+  "known/author": 3.021,
+  "known/inventor": 1.791,
+  "known/composer": 3.379,
+  "fict/author": 1.406,
+  "known/opposite": 3.189,
+  "known/colour": 0.596
+ },
+ "q2": {
+  "q2-rerun-a.jsonl": {
+   "cells": 112,
+   "cells_identical": 112,
+   "steps": 1101,
+   "steps_identical": 1101
+  },
+  "q2-rerun-b.jsonl": {
+   "cells": 112,
+   "cells_identical": 112,
+   "steps": 1101,
+   "steps_identical": 1101
+  }
+ }
+}

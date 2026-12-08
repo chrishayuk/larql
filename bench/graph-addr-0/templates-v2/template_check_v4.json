@@ -1,0 +1,759 @@
+{
+ "subjects": {
+  "1": "Entity",
+  "2": "Zzq",
+  "4": "Vexlorinth"
+ },
+ "skipped_not_qualified": [],
+ "groups": {
+  "countries, all qualified relations": {
+   "relations": [
+    "calling_code",
+    "capital",
+    "continent",
+    "currency",
+    "government_form",
+    "highest_point",
+    "internet_domain",
+    "lowest_point",
+    "official_language",
+    "plug_type",
+    "time_zone"
+   ],
+   "chance": 0.09090909090909091,
+   "build": 38,
+   "heldout": 41,
+   "baselines": {
+    "length | subject 1 tok": {
+     "build_loo": 0.030462519936204146,
+     "heldout_loo": 0.036585365853658534,
+     "build_to_heldout": 0.08414634146341464
+    },
+    "length | subject 2 tok": {
+     "build_loo": 0.030462519936204146,
+     "heldout_loo": 0.036585365853658534,
+     "build_to_heldout": 0.08414634146341464
+    },
+    "length | subject 4 tok": {
+     "build_loo": 0.030462519936204146,
+     "heldout_loo": 0.036585365853658534,
+     "build_to_heldout": 0.08414634146341464
+    },
+    "length | mixed subject lengths": {
+     "build_to_heldout": 0.10049683830171635
+    },
+    "final token | subject 1 tok": {
+     "build_loo": 0.11483253588516745,
+     "heldout_loo": 0.12195121951219512,
+     "build_to_heldout": 0.15774469433006016
+    },
+    "final token | subject 2 tok": {
+     "build_loo": 0.11483253588516745,
+     "heldout_loo": 0.12195121951219512,
+     "build_to_heldout": 0.15774469433006016
+    },
+    "final token | subject 4 tok": {
+     "build_loo": 0.11483253588516745,
+     "heldout_loo": 0.12195121951219512,
+     "build_to_heldout": 0.15774469433006016
+    },
+    "final token | mixed subject lengths": {
+     "build_to_heldout": 0.15774469433006016
+    },
+    "subject-to-end distance | subject 1 tok": {
+     "build_loo": 0.025199362041467305,
+     "heldout_loo": 0.059127864005912786,
+     "build_to_heldout": 0.1007390983000739
+    },
+    "subject-to-end distance | subject 2 tok": {
+     "build_loo": 0.025199362041467305,
+     "heldout_loo": 0.059127864005912786,
+     "build_to_heldout": 0.1007390983000739
+    },
+    "subject-to-end distance | subject 4 tok": {
+     "build_loo": 0.025199362041467305,
+     "heldout_loo": 0.059127864005912786,
+     "build_to_heldout": 0.1007390983000739
+    },
+    "subject-to-end distance | mixed subject lengths": {
+     "build_to_heldout": 0.10073909830007391
+    },
+    "all three | subject 1 tok": {
+     "build_loo": 0.03588516746411483,
+     "heldout_loo": 0.03104212860310421,
+     "build_to_heldout": 0.12084257206208426
+    },
+    "all three | subject 2 tok": {
+     "build_loo": 0.03588516746411483,
+     "heldout_loo": 0.03104212860310421,
+     "build_to_heldout": 0.12084257206208426
+    },
+    "all three | subject 4 tok": {
+     "build_loo": 0.03588516746411483,
+     "heldout_loo": 0.03104212860310421,
+     "build_to_heldout": 0.12084257206208426
+    },
+    "all three | mixed subject lengths": {
+     "build_to_heldout": 0.13186921479604408
+    }
+   },
+   "worst_build_to_heldout": 0.15774469433006016
+  },
+  "countries, primary shared-object stratum": {
+   "relations": [
+    "currency",
+    "government_form",
+    "lowest_point",
+    "official_language",
+    "time_zone"
+   ],
+   "chance": 0.2,
+   "build": 17,
+   "heldout": 18,
+   "baselines": {
+    "length | subject 1 tok": {
+     "build_loo": 0.10980392156862745,
+     "heldout_loo": 0.05555555555555555,
+     "build_to_heldout": 0.24351851851851855
+    },
+    "length | subject 2 tok": {
+     "build_loo": 0.10980392156862745,
+     "heldout_loo": 0.05555555555555555,
+     "build_to_heldout": 0.24351851851851855
+    },
+    "length | subject 4 tok": {
+     "build_loo": 0.10980392156862745,
+     "heldout_loo": 0.05555555555555555,
+     "build_to_heldout": 0.24351851851851855
+    },
+    "length | mixed subject lengths": {
+     "build_to_heldout": 0.24814814814814815
+    },
+    "final token | subject 1 tok": {
+     "build_loo": 0.047058823529411764,
+     "heldout_loo": 0.022222222222222223,
+     "build_to_heldout": 0.19444444444444445
+    },
+    "final token | subject 2 tok": {
+     "build_loo": 0.047058823529411764,
+     "heldout_loo": 0.022222222222222223,
+     "build_to_heldout": 0.19444444444444445
+    },
+    "final token | subject 4 tok": {
+     "build_loo": 0.047058823529411764,
+     "heldout_loo": 0.022222222222222223,
+     "build_to_heldout": 0.19444444444444445
+    },
+    "final token | mixed subject lengths": {
+     "build_to_heldout": 0.19444444444444445
+    },
+    "subject-to-end distance | subject 1 tok": {
+     "build_loo": 0.10588235294117647,
+     "heldout_loo": 0.05555555555555555,
+     "build_to_heldout": 0.20833333333333334
+    },
+    "subject-to-end distance | subject 2 tok": {
+     "build_loo": 0.10588235294117647,
+     "heldout_loo": 0.05555555555555555,
+     "build_to_heldout": 0.20833333333333334
+    },
+    "subject-to-end distance | subject 4 tok": {
+     "build_loo": 0.10588235294117647,
+     "heldout_loo": 0.05555555555555555,
+     "build_to_heldout": 0.20833333333333334
+    },
+    "subject-to-end distance | mixed subject lengths": {
+     "build_to_heldout": 0.20833333333333334
+    },
+    "all three | subject 1 tok": {
+     "build_loo": 0.12941176470588237,
+     "heldout_loo": 0.1111111111111111,
+     "build_to_heldout": 0.2
+    },
+    "all three | subject 2 tok": {
+     "build_loo": 0.12941176470588237,
+     "heldout_loo": 0.1111111111111111,
+     "build_to_heldout": 0.2
+    },
+    "all three | subject 4 tok": {
+     "build_loo": 0.12941176470588237,
+     "heldout_loo": 0.1111111111111111,
+     "build_to_heldout": 0.2
+    },
+    "all three | mixed subject lengths": {
+     "build_to_heldout": 0.21728395061728398
+    }
+   },
+   "worst_build_to_heldout": 0.24814814814814815
+  },
+  "countries, single-object stratum": {
+   "relations": [
+    "calling_code",
+    "capital",
+    "highest_point",
+    "internet_domain"
+   ],
+   "chance": 0.25,
+   "build": 14,
+   "heldout": 14,
+   "baselines": {
+    "length | subject 1 tok": {
+     "build_loo": 0.16071428571428573,
+     "heldout_loo": 0.14285714285714285,
+     "build_to_heldout": 0.2857142857142857
+    },
+    "length | subject 2 tok": {
+     "build_loo": 0.16071428571428573,
+     "heldout_loo": 0.14285714285714285,
+     "build_to_heldout": 0.2857142857142857
+    },
+    "length | subject 4 tok": {
+     "build_loo": 0.16071428571428573,
+     "heldout_loo": 0.14285714285714285,
+     "build_to_heldout": 0.2857142857142857
+    },
+    "length | mixed subject lengths": {
+     "build_to_heldout": 0.25595238095238093
+    },
+    "final token | subject 1 tok": {
+     "build_loo": 0.17857142857142858,
+     "heldout_loo": 0.0,
+     "build_to_heldout": 0.25
+    },
+    "final token | subject 2 tok": {
+     "build_loo": 0.17857142857142858,
+     "heldout_loo": 0.0,
+     "build_to_heldout": 0.25
+    },
+    "final token | subject 4 tok": {
+     "build_loo": 0.17857142857142858,
+     "heldout_loo": 0.0,
+     "build_to_heldout": 0.25
+    },
+    "final token | mixed subject lengths": {
+     "build_to_heldout": 0.25
+    },
+    "subject-to-end distance | subject 1 tok": {
+     "build_loo": 0.07142857142857142,
+     "heldout_loo": 0.19642857142857142,
+     "build_to_heldout": 0.30357142857142855
+    },
+    "subject-to-end distance | subject 2 tok": {
+     "build_loo": 0.07142857142857142,
+     "heldout_loo": 0.19642857142857142,
+     "build_to_heldout": 0.30357142857142855
+    },
+    "subject-to-end distance | subject 4 tok": {
+     "build_loo": 0.07142857142857142,
+     "heldout_loo": 0.19642857142857142,
+     "build_to_heldout": 0.30357142857142855
+    },
+    "subject-to-end distance | mixed subject lengths": {
+     "build_to_heldout": 0.30357142857142855
+    },
+    "all three | subject 1 tok": {
+     "build_loo": 0.17857142857142858,
+     "heldout_loo": 0.14285714285714285,
+     "build_to_heldout": 0.26785714285714285
+    },
+    "all three | subject 2 tok": {
+     "build_loo": 0.17857142857142858,
+     "heldout_loo": 0.14285714285714285,
+     "build_to_heldout": 0.26785714285714285
+    },
+    "all three | subject 4 tok": {
+     "build_loo": 0.17857142857142858,
+     "heldout_loo": 0.14285714285714285,
+     "build_to_heldout": 0.26785714285714285
+    },
+    "all three | mixed subject lengths": {
+     "build_to_heldout": 0.28769841269841273
+    }
+   },
+   "worst_build_to_heldout": 0.30357142857142855
+  },
+  "people, all qualified relations": {
+   "relations": [
+    "award",
+    "educated_at",
+    "field",
+    "language",
+    "notable_work",
+    "occupation"
+   ],
+   "chance": 0.16666666666666666,
+   "build": 29,
+   "heldout": 25,
+   "baselines": {
+    "length | subject 1 tok": {
+     "build_loo": 0.1206896551724138,
+     "heldout_loo": 0.06933333333333333,
+     "build_to_heldout": 0.08666666666666666
+    },
+    "length | subject 2 tok": {
+     "build_loo": 0.1206896551724138,
+     "heldout_loo": 0.06933333333333333,
+     "build_to_heldout": 0.08666666666666666
+    },
+    "length | subject 4 tok": {
+     "build_loo": 0.1206896551724138,
+     "heldout_loo": 0.06933333333333333,
+     "build_to_heldout": 0.08666666666666666
+    },
+    "length | mixed subject lengths": {
+     "build_to_heldout": 0.17555555555555555
+    },
+    "final token | subject 1 tok": {
+     "build_loo": 0.1632183908045977,
+     "heldout_loo": 0.37333333333333335,
+     "build_to_heldout": 0.39333333333333337
+    },
+    "final token | subject 2 tok": {
+     "build_loo": 0.1632183908045977,
+     "heldout_loo": 0.37333333333333335,
+     "build_to_heldout": 0.39333333333333337
+    },
+    "final token | subject 4 tok": {
+     "build_loo": 0.1632183908045977,
+     "heldout_loo": 0.37333333333333335,
+     "build_to_heldout": 0.39333333333333337
+    },
+    "final token | mixed subject lengths": {
+     "build_to_heldout": 0.3933333333333333
+    },
+    "subject-to-end distance | subject 1 tok": {
+     "build_loo": 0.028735632183908042,
+     "heldout_loo": 0.18666666666666668,
+     "build_to_heldout": 0.24666666666666667
+    },
+    "subject-to-end distance | subject 2 tok": {
+     "build_loo": 0.028735632183908042,
+     "heldout_loo": 0.18666666666666668,
+     "build_to_heldout": 0.24666666666666667
+    },
+    "subject-to-end distance | subject 4 tok": {
+     "build_loo": 0.028735632183908042,
+     "heldout_loo": 0.18666666666666668,
+     "build_to_heldout": 0.24666666666666667
+    },
+    "subject-to-end distance | mixed subject lengths": {
+     "build_to_heldout": 0.24666666666666667
+    },
+    "all three | subject 1 tok": {
+     "build_loo": 0.08620689655172414,
+     "heldout_loo": 0.18,
+     "build_to_heldout": 0.16666666666666663
+    },
+    "all three | subject 2 tok": {
+     "build_loo": 0.08620689655172414,
+     "heldout_loo": 0.18,
+     "build_to_heldout": 0.16666666666666663
+    },
+    "all three | subject 4 tok": {
+     "build_loo": 0.08620689655172414,
+     "heldout_loo": 0.18,
+     "build_to_heldout": 0.16666666666666663
+    },
+    "all three | mixed subject lengths": {
+     "build_to_heldout": 0.21555555555555558
+    }
+   },
+   "worst_build_to_heldout": 0.39333333333333337
+  }
+ },
+ "unique": {
+  "countries, all qualified relations": [
+   {
+    "id": "countries/official_language/Be.v4c",
+    "split": "build",
+    "feature": "final",
+    "value": "▁languages",
+    "text": "{S} counts among its official languages"
+   },
+   {
+    "id": "countries/time_zone/B1.v3b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁include",
+    "text": "The time zones used in {S} include"
+   },
+   {
+    "id": "countries/capital/Be.v4d",
+    "split": "build",
+    "feature": "final",
+    "value": "▁in",
+    "text": "{S} has its capital in"
+   },
+   {
+    "id": "countries/calling_code/Be.v4b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁code",
+    "text": "{S} has the calling code"
+   },
+   {
+    "id": "countries/internet_domain/Be.v4b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁domain",
+    "text": "{S} uses the top-level internet domain"
+   },
+   {
+    "id": "countries/internet_domain/Be.v4d",
+    "split": "build",
+    "feature": "final",
+    "value": "▁domain",
+    "text": "{S} has been assigned the top-level internet domain"
+   },
+   {
+    "id": "countries/continent/B3.v3a",
+    "split": "build",
+    "feature": "final",
+    "value": "▁of",
+    "text": "{S} is located on the continent of"
+   },
+   {
+    "id": "countries/continent/B3.v3b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁of",
+    "text": "{S} is a country on the continent of"
+   },
+   {
+    "id": "countries/time_zone/B2.v3b",
+    "split": "build",
+    "feature": "length",
+    "value": 16,
+    "text": "Question: Which time zones does {S} use? Name one. Answer:"
+   },
+   {
+    "id": "countries/plug_type/H1.v3a",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁including",
+    "text": "{S} uses plug types including"
+   },
+   {
+    "id": "countries/plug_type/H3.v3b",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁including",
+    "text": "I looked up {S} and found that it uses plug types including"
+   },
+   {
+    "id": "countries/continent/H1.v3a",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁of",
+    "text": "{S} is part of the continent of"
+   },
+   {
+    "id": "countries/continent/H1.v3b",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁of",
+    "text": "Geographically, {S} belongs to the continent of"
+   },
+   {
+    "id": "countries/continent/H3.v3a",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁of",
+    "text": "I looked up {S} and found that it is on the continent of"
+   }
+  ],
+  "countries, primary shared-object stratum": [
+   {
+    "id": "countries/official_language/Be.v4c",
+    "split": "build",
+    "feature": "final",
+    "value": "▁languages",
+    "text": "{S} counts among its official languages"
+   },
+   {
+    "id": "countries/time_zone/B1.v3b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁include",
+    "text": "The time zones used in {S} include"
+   },
+   {
+    "id": "countries/currency/B1",
+    "split": "build",
+    "feature": "length",
+    "value": 7,
+    "text": "The currency of {S} is"
+   },
+   {
+    "id": "countries/currency/B2",
+    "split": "build",
+    "feature": "length",
+    "value": 13,
+    "text": "Question: What is the currency of {S}? Answer:"
+   },
+   {
+    "id": "countries/time_zone/B1.v3a",
+    "split": "build",
+    "feature": "length",
+    "value": 11,
+    "text": "One of the time zones used in {S} is"
+   },
+   {
+    "id": "countries/time_zone/B2.v3a",
+    "split": "build",
+    "feature": "length",
+    "value": 15,
+    "text": "Question: What is one time zone used in {S}? Answer:"
+   },
+   {
+    "id": "countries/time_zone/B2.v3b",
+    "split": "build",
+    "feature": "length",
+    "value": 16,
+    "text": "Question: Which time zones does {S} use? Name one. Answer:"
+   },
+   {
+    "id": "countries/time_zone/B3.v3a",
+    "split": "build",
+    "feature": "length",
+    "value": 12,
+    "text": "In {S}, one of the time zones used is"
+   },
+   {
+    "id": "countries/currency/H1",
+    "split": "heldout",
+    "feature": "length",
+    "value": 7,
+    "text": "{S}'s currency is"
+   },
+   {
+    "id": "countries/currency/H3",
+    "split": "heldout",
+    "feature": "length",
+    "value": 12,
+    "text": "I looked up {S} and found that its currency is"
+   },
+   {
+    "id": "countries/official_language/H1.v3b",
+    "split": "heldout",
+    "feature": "length",
+    "value": 11,
+    "text": "In {S}, one of the official languages is"
+   },
+   {
+    "id": "countries/government_form/H1",
+    "split": "heldout",
+    "feature": "length",
+    "value": 9,
+    "text": "{S}'s form of government is"
+   },
+   {
+    "id": "countries/lowest_point/H1",
+    "split": "heldout",
+    "feature": "length",
+    "value": 8,
+    "text": "{S}'s lowest point is"
+   }
+  ],
+  "countries, single-object stratum": [
+   {
+    "id": "countries/capital/Be.v4d",
+    "split": "build",
+    "feature": "final",
+    "value": "▁in",
+    "text": "{S} has its capital in"
+   },
+   {
+    "id": "countries/calling_code/Be.v4b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁code",
+    "text": "{S} has the calling code"
+   },
+   {
+    "id": "countries/internet_domain/Be.v4b",
+    "split": "build",
+    "feature": "final",
+    "value": "▁domain",
+    "text": "{S} uses the top-level internet domain"
+   },
+   {
+    "id": "countries/internet_domain/Be.v4d",
+    "split": "build",
+    "feature": "final",
+    "value": "▁domain",
+    "text": "{S} has been assigned the top-level internet domain"
+   },
+   {
+    "id": "countries/capital/B2",
+    "split": "build",
+    "feature": "length",
+    "value": 13,
+    "text": "Question: What is the capital of {S}? Answer:"
+   },
+   {
+    "id": "countries/internet_domain/B1",
+    "split": "build",
+    "feature": "length",
+    "value": 11,
+    "text": "The top-level internet domain of {S} is"
+   },
+   {
+    "id": "countries/internet_domain/B2",
+    "split": "build",
+    "feature": "length",
+    "value": 17,
+    "text": "Question: What is the top-level internet domain of {S}? Answer:"
+   },
+   {
+    "id": "countries/internet_domain/Be.v4b",
+    "split": "build",
+    "feature": "length",
+    "value": 10,
+    "text": "{S} uses the top-level internet domain"
+   },
+   {
+    "id": "countries/internet_domain/Be.v4d",
+    "split": "build",
+    "feature": "length",
+    "value": 12,
+    "text": "{S} has been assigned the top-level internet domain"
+   },
+   {
+    "id": "countries/capital/H1",
+    "split": "heldout",
+    "feature": "length",
+    "value": 7,
+    "text": "{S}'s capital is"
+   },
+   {
+    "id": "countries/capital/H2",
+    "split": "heldout",
+    "feature": "length",
+    "value": 14,
+    "text": "Question: Which city is the capital of {S}? Answer:"
+   },
+   {
+    "id": "countries/capital/H3",
+    "split": "heldout",
+    "feature": "length",
+    "value": 12,
+    "text": "I looked up {S} and found that its capital is"
+   },
+   {
+    "id": "countries/highest_point/H2.v3b",
+    "split": "heldout",
+    "feature": "length",
+    "value": 15,
+    "text": "Question: Which place is the highest point in {S}? Answer:"
+   }
+  ],
+  "people, all qualified relations": [
+   {
+    "id": "people/educated_at/B3.v3a",
+    "split": "build",
+    "feature": "final",
+    "value": "▁at",
+    "text": "{S} was educated at"
+   },
+   {
+    "id": "people/award/B3.v3a",
+    "split": "build",
+    "feature": "final",
+    "value": "▁including",
+    "text": "{S} received awards including"
+   },
+   {
+    "id": "people/notable_work/B2.v3b",
+    "split": "build",
+    "feature": "length",
+    "value": 14,
+    "text": "Question: What is one notable work by {S}? Answer:"
+   },
+   {
+    "id": "people/language/Bq.v4c",
+    "split": "build",
+    "feature": "length",
+    "value": 13,
+    "text": "Question: Name one language that {S} used. Answer:"
+   },
+   {
+    "id": "people/occupation/H3.v3a",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁included",
+    "text": "I looked up {S} and found that their occupations included"
+   },
+   {
+    "id": "people/field/H1.v3a",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁of",
+    "text": "{S} worked in the field of"
+   },
+   {
+    "id": "people/field/H1.v3b",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁as",
+    "text": "{S} was active in fields such as"
+   },
+   {
+    "id": "people/field/H3.v3b",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁of",
+    "text": "I looked up {S} and found that they worked in the field of"
+   },
+   {
+    "id": "people/educated_at/H1.v3a",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁at",
+    "text": "{S} was a student at"
+   },
+   {
+    "id": "people/educated_at/H3.v3b",
+    "split": "heldout",
+    "feature": "final",
+    "value": "▁at",
+    "text": "I looked up {S} and found that they had been a student at"
+   },
+   {
+    "id": "people/occupation/H3.v3a",
+    "split": "heldout",
+    "feature": "length",
+    "value": 12,
+    "text": "I looked up {S} and found that their occupations included"
+   },
+   {
+    "id": "people/educated_at/H1.v3a",
+    "split": "heldout",
+    "feature": "length",
+    "value": 7,
+    "text": "{S} was a student at"
+   },
+   {
+    "id": "people/notable_work/H1",
+    "split": "heldout",
+    "feature": "length",
+    "value": 10,
+    "text": "One of {S}'s notable works was"
+   },
+   {
+    "id": "people/language/Hs.v4b",
+    "split": "heldout",
+    "feature": "length",
+    "value": 11,
+    "text": "One of the languages in which {S} communicated was"
+   },
+   {
+    "id": "people/language/Hq.v4c",
+    "split": "heldout",
+    "feature": "length",
+    "value": 16,
+    "text": "Question: What languages did {S} communicate in? Name one. Answer:"
+   }
+  ]
+ }
+}

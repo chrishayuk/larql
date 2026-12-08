@@ -1,0 +1,144 @@
+null                       F= 32 K= 8 arm=0.0 bud=0.5 halfW=0.073 perB=[0.023, 0.02, 0.012] anyT=[0.061, 0.051, 0.059] overall=0.003 all3=0.000
+null                       F= 32 K= 8 arm=0.0 bud=0.9 halfW=0.073 perB=[0.036, 0.021, 0.027] anyT=[0.079, 0.073, 0.083] overall=0.012 all3=0.003
+null                       F= 32 K= 8 arm=0.3 bud=0.5 halfW=0.066 perB=[0.024, 0.022, 0.021] anyT=[0.066, 0.069, 0.065] overall=0.001 all3=0.000
+null                       F= 32 K= 8 arm=0.3 bud=0.9 halfW=0.065 perB=[0.03, 0.028, 0.029] anyT=[0.068, 0.075, 0.073] overall=0.012 all3=0.001
+null                       F= 32 K= 8 arm=0.6 bud=0.5 halfW=0.057 perB=[0.03, 0.04, 0.028] anyT=[0.06, 0.073, 0.069] overall=0.004 all3=0.000
+null                       F= 32 K= 8 arm=0.6 bud=0.9 halfW=0.057 perB=[0.034, 0.03, 0.028] anyT=[0.068, 0.067, 0.069] overall=0.006 all3=0.000
+null                       F= 32 K= 8 arm=0.9 bud=0.5 halfW=0.040 perB=[0.046, 0.044, 0.055] anyT=[0.062, 0.062, 0.076] overall=0.012 all3=0.001
+null                       F= 32 K= 8 arm=0.9 bud=0.9 halfW=0.040 perB=[0.041, 0.047, 0.04] anyT=[0.053, 0.065, 0.065] overall=0.014 all3=0.001
+null                       F= 32 K=16 arm=0.0 bud=0.5 halfW=0.051 perB=[0.038, 0.034, 0.032] anyT=[0.062, 0.066, 0.075] overall=0.010 all3=0.000
+null                       F= 32 K=16 arm=0.0 bud=0.9 halfW=0.052 perB=[0.032, 0.035, 0.03] anyT=[0.065, 0.074, 0.067] overall=0.015 all3=0.002
+null                       F= 32 K=16 arm=0.3 bud=0.5 halfW=0.046 perB=[0.04, 0.035, 0.04] anyT=[0.065, 0.075, 0.074] overall=0.009 all3=0.000
+null                       F= 32 K=16 arm=0.3 bud=0.9 halfW=0.046 perB=[0.041, 0.044, 0.034] anyT=[0.069, 0.077, 0.067] overall=0.017 all3=0.003
+null                       F= 32 K=16 arm=0.6 bud=0.5 halfW=0.040 perB=[0.051, 0.04, 0.048] anyT=[0.076, 0.064, 0.072] overall=0.009 all3=0.000
+null                       F= 32 K=16 arm=0.6 bud=0.9 halfW=0.040 perB=[0.052, 0.052, 0.036] anyT=[0.072, 0.082, 0.065] overall=0.018 all3=0.001
+null                       F= 32 K=16 arm=0.9 bud=0.5 halfW=0.028 perB=[0.061, 0.062, 0.076] anyT=[0.073, 0.079, 0.094] overall=0.008 all3=0.000
+null                       F= 32 K=16 arm=0.9 bud=0.9 halfW=0.028 perB=[0.043, 0.05, 0.05] anyT=[0.052, 0.058, 0.058] overall=0.013 all3=0.001
+leak halved, recall same   F= 32 K= 8 arm=0.0 bud=0.5 halfW=0.072 perB=[0.21, 0.267, 0.34] anyT=[0.718, 0.89, 0.957] overall=0.214 all3=0.045
+leak halved, recall same   F= 32 K= 8 arm=0.0 bud=0.9 halfW=0.072 perB=[0.203, 0.277, 0.321] anyT=[0.703, 0.893, 0.957] overall=0.236 all3=0.082
+leak halved, recall same   F= 32 K= 8 arm=0.3 bud=0.5 halfW=0.067 perB=[0.236, 0.32, 0.353] anyT=[0.711, 0.921, 0.962] overall=0.249 all3=0.054
+leak halved, recall same   F= 32 K= 8 arm=0.3 bud=0.9 halfW=0.065 perB=[0.252, 0.346, 0.393] anyT=[0.717, 0.908, 0.969] overall=0.301 all3=0.101
+leak halved, recall same   F= 32 K= 8 arm=0.6 bud=0.5 halfW=0.057 perB=[0.338, 0.409, 0.446] anyT=[0.778, 0.93, 0.963] overall=0.354 all3=0.106
+leak halved, recall same   F= 32 K= 8 arm=0.6 bud=0.9 halfW=0.057 perB=[0.329, 0.426, 0.463] anyT=[0.754, 0.935, 0.966] overall=0.402 all3=0.140
+leak halved, recall same   F= 32 K= 8 arm=0.9 bud=0.5 halfW=0.040 perB=[0.633, 0.657, 0.722] anyT=[0.91, 0.966, 0.959] overall=0.703 all3=0.323
+leak halved, recall same   F= 32 K= 8 arm=0.9 bud=0.9 halfW=0.040 perB=[0.605, 0.643, 0.736] anyT=[0.896, 0.954, 0.97] overall=0.679 all3=0.360
+leak halved, recall same   F= 32 K=16 arm=0.0 bud=0.5 halfW=0.051 perB=[0.348, 0.449, 0.535] anyT=[0.712, 0.868, 0.951] overall=0.420 all3=0.137
+leak halved, recall same   F= 32 K=16 arm=0.0 bud=0.9 halfW=0.052 perB=[0.325, 0.424, 0.508] anyT=[0.686, 0.885, 0.95] overall=0.410 all3=0.174
+leak halved, recall same   F= 32 K=16 arm=0.3 bud=0.5 halfW=0.046 perB=[0.419, 0.524, 0.616] anyT=[0.7, 0.889, 0.959] overall=0.516 all3=0.185
+leak halved, recall same   F= 32 K=16 arm=0.3 bud=0.9 halfW=0.047 perB=[0.426, 0.53, 0.651] anyT=[0.732, 0.91, 0.963] overall=0.552 all3=0.255
+leak halved, recall same   F= 32 K=16 arm=0.6 bud=0.5 halfW=0.040 perB=[0.537, 0.649, 0.752] anyT=[0.795, 0.932, 0.965] overall=0.689 all3=0.303
+leak halved, recall same   F= 32 K=16 arm=0.6 bud=0.9 halfW=0.040 perB=[0.536, 0.665, 0.743] anyT=[0.768, 0.925, 0.963] overall=0.665 all3=0.377
+leak halved, recall same   F= 32 K=16 arm=0.9 bud=0.5 halfW=0.028 perB=[0.827, 0.911, 0.936] anyT=[0.883, 0.959, 0.964] overall=0.886 all3=0.714
+leak halved, recall same   F= 32 K=16 arm=0.9 bud=0.9 halfW=0.028 perB=[0.84, 0.909, 0.932] anyT=[0.896, 0.96, 0.966] overall=0.901 all3=0.726
+leak halved, recall -0.05  F= 32 K= 8 arm=0.0 bud=0.5 halfW=0.073 perB=[0.028, 0.023, 0.042] anyT=[0.517, 0.667, 0.713] overall=0.011 all3=0.001
+leak halved, recall -0.05  F= 32 K= 8 arm=0.0 bud=0.9 halfW=0.074 perB=[0.031, 0.034, 0.038] anyT=[0.525, 0.669, 0.729] overall=0.019 all3=0.005
+leak halved, recall -0.05  F= 32 K= 8 arm=0.3 bud=0.5 halfW=0.067 perB=[0.033, 0.031, 0.043] anyT=[0.521, 0.649, 0.644] overall=0.004 all3=0.000
+leak halved, recall -0.05  F= 32 K= 8 arm=0.3 bud=0.9 halfW=0.067 perB=[0.027, 0.031, 0.042] anyT=[0.516, 0.664, 0.674] overall=0.017 all3=0.002
+leak halved, recall -0.05  F= 32 K= 8 arm=0.6 bud=0.5 halfW=0.058 perB=[0.031, 0.034, 0.03] anyT=[0.495, 0.586, 0.568] overall=0.004 all3=0.000
+leak halved, recall -0.05  F= 32 K= 8 arm=0.6 bud=0.9 halfW=0.057 perB=[0.031, 0.027, 0.042] anyT=[0.462, 0.582, 0.586] overall=0.015 all3=0.004
+leak halved, recall -0.05  F= 32 K= 8 arm=0.9 bud=0.5 halfW=0.041 perB=[0.035, 0.04, 0.04] anyT=[0.355, 0.36, 0.309] overall=0.001 all3=0.000
+leak halved, recall -0.05  F= 32 K= 8 arm=0.9 bud=0.9 halfW=0.041 perB=[0.046, 0.041, 0.036] anyT=[0.359, 0.359, 0.354] overall=0.006 all3=0.000
+leak halved, recall -0.05  F= 32 K=16 arm=0.0 bud=0.5 halfW=0.052 perB=[0.024, 0.04, 0.048] anyT=[0.371, 0.457, 0.469] overall=0.009 all3=0.000
+leak halved, recall -0.05  F= 32 K=16 arm=0.0 bud=0.9 halfW=0.052 perB=[0.021, 0.037, 0.041] anyT=[0.402, 0.525, 0.498] overall=0.016 all3=0.002
+leak halved, recall -0.05  F= 32 K=16 arm=0.3 bud=0.5 halfW=0.047 perB=[0.025, 0.042, 0.027] anyT=[0.362, 0.435, 0.397] overall=0.002 all3=0.000
+leak halved, recall -0.05  F= 32 K=16 arm=0.3 bud=0.9 halfW=0.047 perB=[0.028, 0.032, 0.032] anyT=[0.353, 0.42, 0.387] overall=0.014 all3=0.004
+leak halved, recall -0.05  F= 32 K=16 arm=0.6 bud=0.5 halfW=0.041 perB=[0.026, 0.036, 0.046] anyT=[0.28, 0.292, 0.313] overall=0.007 all3=0.000
+leak halved, recall -0.05  F= 32 K=16 arm=0.6 bud=0.9 halfW=0.040 perB=[0.026, 0.027, 0.039] anyT=[0.319, 0.308, 0.297] overall=0.009 all3=0.001
+leak halved, recall -0.05  F= 32 K=16 arm=0.9 bud=0.5 halfW=0.029 perB=[0.032, 0.042, 0.029] anyT=[0.093, 0.102, 0.072] overall=0.001 all3=0.000
+leak halved, recall -0.05  F= 32 K=16 arm=0.9 bud=0.9 halfW=0.029 perB=[0.029, 0.028, 0.029] anyT=[0.091, 0.093, 0.065] overall=0.002 all3=0.000
+null                       F= 64 K= 8 arm=0.0 bud=0.5 halfW=0.052 perB=[0.029, 0.027, 0.03] anyT=[0.054, 0.06, 0.061] overall=0.004 all3=0.000
+null                       F= 64 K= 8 arm=0.0 bud=0.9 halfW=0.052 perB=[0.039, 0.04, 0.034] anyT=[0.061, 0.067, 0.065] overall=0.016 all3=0.002
+null                       F= 64 K= 8 arm=0.3 bud=0.5 halfW=0.047 perB=[0.041, 0.045, 0.039] anyT=[0.059, 0.068, 0.07] overall=0.006 all3=0.000
+null                       F= 64 K= 8 arm=0.3 bud=0.9 halfW=0.048 perB=[0.047, 0.043, 0.031] anyT=[0.072, 0.07, 0.063] overall=0.013 all3=0.001
+null                       F= 64 K= 8 arm=0.6 bud=0.5 halfW=0.041 perB=[0.045, 0.047, 0.032] anyT=[0.06, 0.063, 0.049] overall=0.006 all3=0.000
+null                       F= 64 K= 8 arm=0.6 bud=0.9 halfW=0.041 perB=[0.043, 0.026, 0.039] anyT=[0.067, 0.042, 0.06] overall=0.007 all3=0.001
+null                       F= 64 K= 8 arm=0.9 bud=0.5 halfW=0.028 perB=[0.049, 0.064, 0.063] anyT=[0.051, 0.067, 0.066] overall=0.012 all3=0.000
+null                       F= 64 K= 8 arm=0.9 bud=0.9 halfW=0.028 perB=[0.044, 0.059, 0.055] anyT=[0.048, 0.062, 0.059] overall=0.014 all3=0.000
+null                       F= 64 K=16 arm=0.0 bud=0.5 halfW=0.037 perB=[0.053, 0.033, 0.05] anyT=[0.074, 0.052, 0.085] overall=0.011 all3=0.001
+null                       F= 64 K=16 arm=0.0 bud=0.9 halfW=0.037 perB=[0.046, 0.034, 0.043] anyT=[0.058, 0.052, 0.059] overall=0.011 all3=0.002
+null                       F= 64 K=16 arm=0.3 bud=0.5 halfW=0.034 perB=[0.067, 0.042, 0.034] anyT=[0.074, 0.062, 0.048] overall=0.008 all3=0.000
+null                       F= 64 K=16 arm=0.3 bud=0.9 halfW=0.034 perB=[0.044, 0.046, 0.04] anyT=[0.061, 0.065, 0.057] overall=0.022 all3=0.003
+null                       F= 64 K=16 arm=0.6 bud=0.5 halfW=0.029 perB=[0.044, 0.04, 0.047] anyT=[0.047, 0.051, 0.055] overall=0.008 all3=0.002
+null                       F= 64 K=16 arm=0.6 bud=0.9 halfW=0.029 perB=[0.056, 0.05, 0.045] anyT=[0.063, 0.055, 0.059] overall=0.017 all3=0.002
+null                       F= 64 K=16 arm=0.9 bud=0.5 halfW=0.020 perB=[0.055, 0.076, 0.052] anyT=[0.056, 0.076, 0.052] overall=0.013 all3=0.001
+null                       F= 64 K=16 arm=0.9 bud=0.9 halfW=0.020 perB=[0.068, 0.062, 0.049] anyT=[0.069, 0.066, 0.052] overall=0.014 all3=0.000
+leak halved, recall same   F= 64 K= 8 arm=0.0 bud=0.5 halfW=0.052 perB=[0.425, 0.467, 0.52] anyT=[0.909, 0.97, 0.966] overall=0.457 all3=0.169
+leak halved, recall same   F= 64 K= 8 arm=0.0 bud=0.9 halfW=0.052 perB=[0.381, 0.452, 0.499] anyT=[0.898, 0.962, 0.969] overall=0.426 all3=0.239
+leak halved, recall same   F= 64 K= 8 arm=0.3 bud=0.5 halfW=0.047 perB=[0.527, 0.524, 0.598] anyT=[0.935, 0.975, 0.974] overall=0.562 all3=0.217
+leak halved, recall same   F= 64 K= 8 arm=0.3 bud=0.9 halfW=0.047 perB=[0.47, 0.504, 0.615] anyT=[0.918, 0.966, 0.976] overall=0.533 all3=0.272
+leak halved, recall same   F= 64 K= 8 arm=0.6 bud=0.5 halfW=0.041 perB=[0.651, 0.677, 0.713] anyT=[0.953, 0.96, 0.97] overall=0.709 all3=0.374
+leak halved, recall same   F= 64 K= 8 arm=0.6 bud=0.9 halfW=0.041 perB=[0.631, 0.674, 0.718] anyT=[0.951, 0.973, 0.971] overall=0.680 all3=0.426
+leak halved, recall same   F= 64 K= 8 arm=0.9 bud=0.5 halfW=0.029 perB=[0.908, 0.901, 0.937] anyT=[0.978, 0.966, 0.97] overall=0.904 all3=0.775
+leak halved, recall same   F= 64 K= 8 arm=0.9 bud=0.9 halfW=0.028 perB=[0.905, 0.916, 0.936] anyT=[0.975, 0.969, 0.966] overall=0.909 all3=0.798
+leak halved, recall same   F= 64 K=16 arm=0.0 bud=0.5 halfW=0.037 perB=[0.685, 0.747, 0.8] anyT=[0.919, 0.968, 0.972] overall=0.771 all3=0.470
+leak halved, recall same   F= 64 K=16 arm=0.0 bud=0.9 halfW=0.037 perB=[0.705, 0.743, 0.808] anyT=[0.916, 0.966, 0.971] overall=0.781 all3=0.558
+leak halved, recall same   F= 64 K=16 arm=0.3 bud=0.5 halfW=0.034 perB=[0.753, 0.803, 0.851] anyT=[0.924, 0.967, 0.961] overall=0.836 all3=0.549
+leak halved, recall same   F= 64 K=16 arm=0.3 bud=0.9 halfW=0.033 perB=[0.777, 0.807, 0.854] anyT=[0.924, 0.972, 0.964] overall=0.837 all3=0.628
+leak halved, recall same   F= 64 K=16 arm=0.6 bud=0.5 halfW=0.029 perB=[0.899, 0.899, 0.946] anyT=[0.953, 0.971, 0.972] overall=0.908 all3=0.783
+leak halved, recall same   F= 64 K=16 arm=0.6 bud=0.9 halfW=0.029 perB=[0.883, 0.913, 0.933] anyT=[0.96, 0.971, 0.965] overall=0.912 all3=0.791
+leak halved, recall same   F= 64 K=16 arm=0.9 bud=0.5 halfW=0.020 perB=[0.961, 0.956, 0.969] anyT=[0.961, 0.956, 0.969] overall=0.893 all3=0.890
+leak halved, recall same   F= 64 K=16 arm=0.9 bud=0.9 halfW=0.020 perB=[0.971, 0.962, 0.966] anyT=[0.972, 0.962, 0.966] overall=0.910 all3=0.908
+leak halved, recall -0.05  F= 64 K= 8 arm=0.0 bud=0.5 halfW=0.052 perB=[0.033, 0.031, 0.033] anyT=[0.501, 0.556, 0.484] overall=0.002 all3=0.000
+leak halved, recall -0.05  F= 64 K= 8 arm=0.0 bud=0.9 halfW=0.052 perB=[0.026, 0.023, 0.025] anyT=[0.541, 0.541, 0.513] overall=0.013 all3=0.002
+leak halved, recall -0.05  F= 64 K= 8 arm=0.3 bud=0.5 halfW=0.048 perB=[0.025, 0.039, 0.03] anyT=[0.477, 0.479, 0.43] overall=0.005 all3=0.001
+leak halved, recall -0.05  F= 64 K= 8 arm=0.3 bud=0.9 halfW=0.047 perB=[0.024, 0.032, 0.034] anyT=[0.47, 0.487, 0.426] overall=0.016 all3=0.001
+leak halved, recall -0.05  F= 64 K= 8 arm=0.6 bud=0.5 halfW=0.041 perB=[0.033, 0.034, 0.022] anyT=[0.362, 0.362, 0.309] overall=0.002 all3=0.000
+leak halved, recall -0.05  F= 64 K= 8 arm=0.6 bud=0.9 halfW=0.042 perB=[0.035, 0.033, 0.03] anyT=[0.369, 0.354, 0.293] overall=0.014 all3=0.004
+leak halved, recall -0.05  F= 64 K= 8 arm=0.9 bud=0.5 halfW=0.029 perB=[0.034, 0.021, 0.029] anyT=[0.108, 0.095, 0.066] overall=0.000 all3=0.000
+leak halved, recall -0.05  F= 64 K= 8 arm=0.9 bud=0.9 halfW=0.030 perB=[0.034, 0.029, 0.033] anyT=[0.111, 0.098, 0.084] overall=0.001 all3=0.000
+leak halved, recall -0.05  F= 64 K=16 arm=0.0 bud=0.5 halfW=0.037 perB=[0.037, 0.039, 0.03] anyT=[0.27, 0.287, 0.224] overall=0.005 all3=0.001
+leak halved, recall -0.05  F= 64 K=16 arm=0.0 bud=0.9 halfW=0.037 perB=[0.031, 0.029, 0.034] anyT=[0.276, 0.27, 0.236] overall=0.014 all3=0.002
+leak halved, recall -0.05  F= 64 K=16 arm=0.3 bud=0.5 halfW=0.034 perB=[0.024, 0.027, 0.032] anyT=[0.179, 0.172, 0.161] overall=0.004 all3=0.001
+leak halved, recall -0.05  F= 64 K=16 arm=0.3 bud=0.9 halfW=0.034 perB=[0.033, 0.028, 0.027] anyT=[0.179, 0.172, 0.156] overall=0.013 all3=0.002
+leak halved, recall -0.05  F= 64 K=16 arm=0.6 bud=0.5 halfW=0.029 perB=[0.032, 0.024, 0.035] anyT=[0.113, 0.103, 0.077] overall=0.000 all3=0.000
+leak halved, recall -0.05  F= 64 K=16 arm=0.6 bud=0.9 halfW=0.029 perB=[0.032, 0.035, 0.029] anyT=[0.107, 0.1, 0.069] overall=0.005 all3=0.002
+leak halved, recall -0.05  F= 64 K=16 arm=0.9 bud=0.5 halfW=0.021 perB=[0.01, 0.005, 0.001] anyT=[0.01, 0.005, 0.001] overall=0.000 all3=0.000
+leak halved, recall -0.05  F= 64 K=16 arm=0.9 bud=0.9 halfW=0.021 perB=[0.007, 0.004, 0.002] anyT=[0.007, 0.004, 0.002] overall=0.000 all3=0.000
+null                       F=128 K= 8 arm=0.0 bud=0.5 halfW=0.037 perB=[0.043, 0.045, 0.04] anyT=[0.053, 0.054, 0.054] overall=0.010 all3=0.001
+null                       F=128 K= 8 arm=0.0 bud=0.9 halfW=0.037 perB=[0.056, 0.054, 0.046] anyT=[0.065, 0.069, 0.062] overall=0.030 all3=0.005
+null                       F=128 K= 8 arm=0.3 bud=0.5 halfW=0.034 perB=[0.057, 0.049, 0.046] anyT=[0.064, 0.06, 0.059] overall=0.013 all3=0.000
+null                       F=128 K= 8 arm=0.3 bud=0.9 halfW=0.034 perB=[0.057, 0.044, 0.039] anyT=[0.065, 0.054, 0.045] overall=0.016 all3=0.002
+null                       F=128 K= 8 arm=0.6 bud=0.5 halfW=0.029 perB=[0.072, 0.05, 0.045] anyT=[0.073, 0.053, 0.052] overall=0.009 all3=0.001
+null                       F=128 K= 8 arm=0.6 bud=0.9 halfW=0.029 perB=[0.044, 0.058, 0.039] anyT=[0.045, 0.06, 0.042] overall=0.014 all3=0.001
+null                       F=128 K= 8 arm=0.9 bud=0.5 halfW=0.020 perB=[0.059, 0.046, 0.053] anyT=[0.059, 0.046, 0.053] overall=0.008 all3=0.000
+null                       F=128 K= 8 arm=0.9 bud=0.9 halfW=0.020 perB=[0.052, 0.051, 0.049] anyT=[0.052, 0.051, 0.049] overall=0.017 all3=0.001
+null                       F=128 K=16 arm=0.0 bud=0.5 halfW=0.026 perB=[0.057, 0.049, 0.055] anyT=[0.061, 0.052, 0.07] overall=0.013 all3=0.000
+null                       F=128 K=16 arm=0.0 bud=0.9 halfW=0.026 perB=[0.072, 0.056, 0.054] anyT=[0.074, 0.059, 0.063] overall=0.033 all3=0.004
+null                       F=128 K=16 arm=0.3 bud=0.5 halfW=0.024 perB=[0.056, 0.065, 0.068] anyT=[0.056, 0.068, 0.076] overall=0.019 all3=0.001
+null                       F=128 K=16 arm=0.3 bud=0.9 halfW=0.024 perB=[0.06, 0.069, 0.05] anyT=[0.061, 0.072, 0.051] overall=0.036 all3=0.008
+null                       F=128 K=16 arm=0.6 bud=0.5 halfW=0.021 perB=[0.059, 0.058, 0.047] anyT=[0.059, 0.058, 0.054] overall=0.012 all3=0.000
+null                       F=128 K=16 arm=0.6 bud=0.9 halfW=0.021 perB=[0.056, 0.053, 0.058] anyT=[0.056, 0.055, 0.06] overall=0.024 all3=0.004
+null                       F=128 K=16 arm=0.9 bud=0.5 halfW=0.014 perB=[0.055, 0.061, 0.046] anyT=[0.055, 0.061, 0.046] overall=0.010 all3=0.000
+null                       F=128 K=16 arm=0.9 bud=0.9 halfW=0.014 perB=[0.072, 0.062, 0.063] anyT=[0.072, 0.062, 0.063] overall=0.029 all3=0.001
+leak halved, recall same   F=128 K= 8 arm=0.0 bud=0.5 halfW=0.037 perB=[0.736, 0.757, 0.808] anyT=[0.976, 0.976, 0.974] overall=0.802 all3=0.515
+leak halved, recall same   F=128 K= 8 arm=0.0 bud=0.9 halfW=0.037 perB=[0.728, 0.748, 0.809] anyT=[0.97, 0.972, 0.977] overall=0.790 all3=0.577
+leak halved, recall same   F=128 K= 8 arm=0.3 bud=0.5 halfW=0.034 perB=[0.799, 0.832, 0.882] anyT=[0.984, 0.965, 0.977] overall=0.865 all3=0.624
+leak halved, recall same   F=128 K= 8 arm=0.3 bud=0.9 halfW=0.034 perB=[0.795, 0.819, 0.864] anyT=[0.97, 0.981, 0.965] overall=0.849 all3=0.660
+leak halved, recall same   F=128 K= 8 arm=0.6 bud=0.5 halfW=0.029 perB=[0.903, 0.921, 0.935] anyT=[0.972, 0.976, 0.966] overall=0.910 all3=0.788
+leak halved, recall same   F=128 K= 8 arm=0.6 bud=0.9 halfW=0.029 perB=[0.906, 0.896, 0.953] anyT=[0.979, 0.954, 0.98] overall=0.911 all3=0.815
+leak halved, recall same   F=128 K= 8 arm=0.9 bud=0.5 halfW=0.020 perB=[0.97, 0.976, 0.976] anyT=[0.97, 0.976, 0.976] overall=0.924 all3=0.924
+leak halved, recall same   F=128 K= 8 arm=0.9 bud=0.9 halfW=0.020 perB=[0.97, 0.962, 0.957] anyT=[0.97, 0.962, 0.957] overall=0.904 all3=0.904
+leak halved, recall same   F=128 K=16 arm=0.0 bud=0.5 halfW=0.026 perB=[0.939, 0.953, 0.957] anyT=[0.965, 0.972, 0.962] overall=0.908 all3=0.870
+leak halved, recall same   F=128 K=16 arm=0.0 bud=0.9 halfW=0.026 perB=[0.943, 0.946, 0.971] anyT=[0.977, 0.968, 0.975] overall=0.934 all3=0.892
+leak halved, recall same   F=128 K=16 arm=0.3 bud=0.5 halfW=0.024 perB=[0.97, 0.978, 0.965] anyT=[0.972, 0.978, 0.965] overall=0.920 all3=0.918
+leak halved, recall same   F=128 K=16 arm=0.3 bud=0.9 halfW=0.024 perB=[0.967, 0.956, 0.964] anyT=[0.971, 0.961, 0.966] overall=0.917 all3=0.909
+leak halved, recall same   F=128 K=16 arm=0.6 bud=0.5 halfW=0.021 perB=[0.975, 0.98, 0.971] anyT=[0.975, 0.98, 0.971] overall=0.930 all3=0.930
+leak halved, recall same   F=128 K=16 arm=0.6 bud=0.9 halfW=0.021 perB=[0.97, 0.971, 0.961] anyT=[0.97, 0.971, 0.961] overall=0.917 all3=0.917
+leak halved, recall same   F=128 K=16 arm=0.9 bud=0.5 halfW=0.014 perB=[0.969, 0.972, 0.964] anyT=[0.969, 0.972, 0.964] overall=0.909 all3=0.909
+leak halved, recall same   F=128 K=16 arm=0.9 bud=0.9 halfW=0.014 perB=[0.965, 0.971, 0.968] anyT=[0.965, 0.971, 0.968] overall=0.913 all3=0.913
+leak halved, recall -0.05  F=128 K= 8 arm=0.0 bud=0.5 halfW=0.037 perB=[0.03, 0.022, 0.031] anyT=[0.281, 0.275, 0.25] overall=0.005 all3=0.000
+leak halved, recall -0.05  F=128 K= 8 arm=0.0 bud=0.9 halfW=0.038 perB=[0.024, 0.03, 0.038] anyT=[0.299, 0.278, 0.232] overall=0.012 all3=0.001
+leak halved, recall -0.05  F=128 K= 8 arm=0.3 bud=0.5 halfW=0.034 perB=[0.026, 0.026, 0.024] anyT=[0.225, 0.175, 0.144] overall=0.003 all3=0.000
+leak halved, recall -0.05  F=128 K= 8 arm=0.3 bud=0.9 halfW=0.034 perB=[0.033, 0.023, 0.037] anyT=[0.214, 0.2, 0.137] overall=0.007 all3=0.000
+leak halved, recall -0.05  F=128 K= 8 arm=0.6 bud=0.5 halfW=0.029 perB=[0.025, 0.029, 0.036] anyT=[0.097, 0.093, 0.071] overall=0.002 all3=0.000
+leak halved, recall -0.05  F=128 K= 8 arm=0.6 bud=0.9 halfW=0.030 perB=[0.03, 0.027, 0.022] anyT=[0.098, 0.095, 0.061] overall=0.008 all3=0.004
+leak halved, recall -0.05  F=128 K= 8 arm=0.9 bud=0.5 halfW=0.021 perB=[0.008, 0.003, 0.002] anyT=[0.009, 0.003, 0.002] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K= 8 arm=0.9 bud=0.9 halfW=0.021 perB=[0.002, 0.002, 0.001] anyT=[0.002, 0.002, 0.001] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.0 bud=0.5 halfW=0.027 perB=[0.025, 0.026, 0.022] anyT=[0.055, 0.049, 0.032] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.0 bud=0.9 halfW=0.027 perB=[0.021, 0.018, 0.024] anyT=[0.053, 0.046, 0.038] overall=0.005 all3=0.003
+leak halved, recall -0.05  F=128 K=16 arm=0.3 bud=0.5 halfW=0.024 perB=[0.013, 0.017, 0.008] anyT=[0.02, 0.022, 0.011] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.3 bud=0.9 halfW=0.024 perB=[0.017, 0.014, 0.009] anyT=[0.027, 0.021, 0.011] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.6 bud=0.5 halfW=0.021 perB=[0.006, 0.004, 0.003] anyT=[0.006, 0.004, 0.003] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.6 bud=0.9 halfW=0.021 perB=[0.005, 0.003, 0.003] anyT=[0.005, 0.003, 0.003] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.9 bud=0.5 halfW=0.015 perB=[0.0, 0.0, 0.0] anyT=[0.0, 0.0, 0.0] overall=0.000 all3=0.000
+leak halved, recall -0.05  F=128 K=16 arm=0.9 bud=0.9 halfW=0.015 perB=[0.0, 0.0, 0.0] anyT=[0.0, 0.0, 0.0] overall=0.000 all3=0.000

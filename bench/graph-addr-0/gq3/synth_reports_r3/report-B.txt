@@ -1,0 +1,15 @@
+== ffn_in (primary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; DT 0.1015625; shuffled band [0.0, 0.3246093750000001]
+entity, subject position (non-initial), layer 0: held-out entities all 1.0 carriers 1.0; DT 1.0; chance 0.042
+joint (descriptive): 0.9921875 product 0.9922027587890625
+interaction: statistic 0.0043; entity-permutation p 0.3238; relation-permutation p 0.3298; no pair-specific component detected at this size
+object sharing: {'difference': 0.0048203892988047834, 'sharing_entity_pairs': 54, 'null_mean': -0.0002178736675031519, 'null_p97.5': 0.018400100897637283, 'p': 0.3008495752123938, 'draws': 2000, 'positive': False}
+pair decoders: {'layer': 1, 'position': 'final', 'n': 512, 'candidates': 144, 'DP_pair_reference': 0.984375, 'DC_composite_same_144_candidates': 0.99609375, 'DC_composite_entity_24_candidates': 0.9921875, 'DA_additive_composite_supplementary': 1.0, 'DP_minus_DC': -0.01171875, 'DP_minus_DA_supplementary': -0.015625}
+
+== resid (secondary)
+relation, final position, layer 3: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; DT 0.109375; shuffled band [0.0, 0.30078125]
+entity, subject position (non-initial), layer 1: held-out entities all 1.0 carriers 1.0; DT 1.0; chance 0.042
+joint (descriptive): 0.98828125 product 0.988311767578125
+interaction: statistic 0.0119; entity-permutation p 0.09445; relation-permutation p 0.07996; no pair-specific component detected at this size
+object sharing: {'difference': 0.010031269713186696, 'sharing_entity_pairs': 54, 'null_mean': 0.0004826119952453264, 'null_p97.5': 0.0193207330550075, 'p': 0.17091454272863568, 'draws': 2000, 'positive': False}
+pair decoders: {'layer': 3, 'position': 'final', 'n': 512, 'candidates': 144, 'DP_pair_reference': 0.994140625, 'DC_composite_same_144_candidates': 1.0, 'DC_composite_entity_24_candidates': 0.99609375, 'DA_additive_composite_supplementary': 1.0, 'DP_minus_DC': -0.005859375, 'DP_minus_DA_supplementary': -0.005859375}

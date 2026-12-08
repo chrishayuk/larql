@@ -1,0 +1,254 @@
+
+== countries: 11 relations, 92 core templates, chance 0.091
+feature                         subj  build in  build LOO  held in  held LOO  build->held
+length                             1     0.292      0.078    0.295     0.027        0.119
+length                             2     0.292      0.078    0.295     0.027        0.119
+length                             4     0.292      0.078    0.295     0.027        0.119
+final token                        1     0.188      0.045    0.250     0.093        0.164
+final token                        2     0.188      0.045    0.250     0.093        0.164
+final token                        4     0.188      0.045    0.250     0.093        0.164
+subject-to-end distance            1     0.271      0.023    0.295     0.032        0.121
+subject-to-end distance            2     0.271      0.023    0.295     0.032        0.121
+subject-to-end distance            4     0.271      0.023    0.295     0.032        0.121
+length + distance + final          1     0.562      0.027    0.591     0.027        0.128
+length + distance + final          2     0.562      0.027    0.591     0.027        0.128
+length + distance + final          4     0.562      0.027    0.591     0.027        0.128
+length                         mixed                                                0.125
+final token                    mixed                                                0.164
+subject-to-end distance        mixed                                                0.121
+length + distance + final      mixed                                                0.159
+templates whose final token or length is unique to one relation in its split: final 8, length 1
+   countries/time_zone/B1.v3b           final   ▁include
+   countries/time_zone/B3.v3b           final   ▁including
+   countries/continent/B3.v3a           final   ▁of
+   countries/continent/B3.v3b           final   ▁of
+   countries/time_zone/B2.v3b           length  16
+   countries/internet_domain/H1.v3a     final   ▁domain
+   countries/continent/H1.v3a           final   ▁of
+   countries/continent/H1.v3b           final   ▁of
+   countries/continent/H3.v3a           final   ▁of
+final tokens (core): build:':'x13, build:'▁include'x1, build:'▁including'x1, build:'▁is'x31, build:'▁of'x2, heldout:':'x14, heldout:'▁domain'x1, heldout:'▁including'x3, heldout:'▁is'x23, heldout:'▁of'x3
+stress-tier final tokens: currency:'▁the', government_form:'▁a', plug_type:'▁type', capital:'▁is'
+content words, build vs held-out, per relation (shared / build-only / held-only):
+   calling_code       J=0.40 shared=['calling', 'code'] build-only=['whose'] held-only=['dial', 'phone'] stress∩build=[]
+   capital            J=0.33 shared=['capital'] build-only=['whose'] held-only=['city'] stress∩build=[]
+   continent          J=0.33 shared=['belong', 'continent'] build-only=['lies', 'located'] held-only=['geographically', 'part'] stress∩build=[]
+   currency           J=0.50 shared=['currency'] build-only=['whose'] held-only=[] stress∩build=[]
+   government_form    J=0.50 shared=['form', 'government'] build-only=['have', 'whose'] held-only=[] stress∩build=[]
+   highest_point      J=0.50 shared=['highest', 'point'] build-only=['whose'] held-only=['place'] stress∩build=[]
+   internet_domain    J=0.43 shared=['domain', 'internet', 'top-level'] build-only=['whose'] held-only=['assigned', 'country-code', 'uses'] stress∩build=[]
+   lowest_point       J=0.50 shared=['lowest', 'point'] build-only=['whose'] held-only=['place'] stress∩build=[]
+   official_language  J=1.00 shared=['language', 'official'] build-only=[] held-only=[] stress∩build=[]
+   plug_type          J=0.40 shared=['plug', 'type'] build-only=['are'] held-only=['including', 'uses'] stress∩build=['plug', 'type']
+   time_zone          J=0.67 shared=['including', 'time', 'uses', 'zone'] build-only=['include'] held-only=['observe'] stress∩build=[]
+content words shared between relations: {"calling_code / capital": ["whose"], "calling_code / currency": ["whose"], "calling_code / government_form": ["whose"], "calling_code / highest_point": ["whose"], "calling_code / internet_domain": ["whose"], "calling_code / lowest_point": ["whose"], "capital / currency": ["whose"], "capital / government_form": ["whose"], "capital / highest_point": ["whose"], "capital / internet_domain": ["whose"], "capital / lowest_point": ["whose"], "currency / government_form": ["whose"], "currency / highest_point": ["whose"], "currency / internet_domain": ["whose"], "currency / lowest_point": ["whose"], "government_form / highest_point": ["whose"], "government_form / internet_domain": ["whose"], "government_form / lowest_point": ["whose"], "highest_point / internet_domain": ["whose"], "highest_point / lowest_point": ["place", "point", "whose"], "internet_domain / lowest_point": ["whose"], "internet_domain / plug_type": ["uses"], "internet_domain / time_zone": ["uses"], "plug_type / time_zone": ["including", "uses"]}
+
+== people: 6 relations, 65 core templates, chance 0.167
+feature                         subj  build in  build LOO  held in  held LOO  build->held
+length                             1     0.500      0.194    0.483     0.080        0.092
+length                             2     0.500      0.194    0.483     0.080        0.092
+length                             4     0.500      0.194    0.483     0.080        0.092
+final token                        1     0.250      0.009    0.414     0.184        0.216
+final token                        2     0.250      0.009    0.414     0.184        0.216
+final token                        4     0.250      0.009    0.414     0.184        0.216
+subject-to-end distance            1     0.333      0.019    0.448     0.138        0.247
+subject-to-end distance            2     0.333      0.019    0.448     0.138        0.247
+subject-to-end distance            4     0.333      0.019    0.448     0.138        0.247
+length + distance + final          1     0.806      0.106    0.862     0.126        0.155
+length + distance + final          2     0.806      0.106    0.862     0.126        0.155
+length + distance + final          4     0.806      0.106    0.862     0.126        0.155
+length                         mixed                                                0.150
+final token                    mixed                                                0.216
+subject-to-end distance        mixed                                                0.247
+length + distance + final      mixed                                                0.197
+templates whose final token or length is unique to one relation in its split: final 8, length 8
+   people/occupation/B3.v3b             final   ▁of
+   people/educated_at/B3.v3a            final   ▁at
+   people/language/B1.v3a               length  12
+   people/language/B2.v3a               length  17
+   people/language/B2.v3b               length  17
+   people/occupation/H3.v3a             final   ▁included
+   people/field/H1.v3b                  final   ▁as
+   people/educated_at/H1.v3a            final   ▁at
+   people/educated_at/H3.v3b            final   ▁at
+   people/language/H1.v3a               final   ▁in
+   people/language/H3.v3b               final   ▁in
+   people/occupation/H3.v3a             length  12
+   people/field/H3.v3a                  length  17
+   people/notable_work/H1               length  10
+   people/language/H1.v3b               length  11
+   people/language/H3.v3a               length  18
+final tokens (core): build:':'x12, build:'▁at'x1, build:'▁included'x9, build:'▁including'x5, build:'▁of'x1, build:'▁was'x8, heldout:':'x9, heldout:'▁as'x1, heldout:'▁at'x2, heldout:'▁in'x2, heldout:'▁included'x1, heldout:'▁of'x3, heldout:'▁was'x11
+stress-tier final tokens: educated_at:'▁at'
+content words, build vs held-out, per relation (shared / build-only / held-only):
+   award              J=0.29 shared=['award', 'received'] build-only=['included', 'including', 'receive'] held-only=['among', 'recipient'] stress∩build=[]
+   educated_at        J=0.38 shared=['attended', 'educated', 'institution'] build-only=['including', 'studied'] held-only=['been', 'had', 'student'] stress∩build=['studied']
+   field              J=0.29 shared=['field', 'worked'] build-only=['included', 'including', 'work'] held-only=['active', 'such'] stress∩build=[]
+   language           J=0.55 shared=['language', 'or', 'spoke', 'spoken', 'written', 'wrote'] build-only=['included', 'including', 'signed', 'speak', 'write'] held-only=[] stress∩build=[]
+   notable_work       J=0.40 shared=['notable', 'work'] build-only=['created', 'included', 'including'] held-only=[] stress∩build=[]
+   occupation         J=0.40 shared=['included', 'occupation'] build-only=['among', 'have'] held-only=['had'] stress∩build=[]
+content words shared between relations: {"award / educated_at": ["including"], "award / field": ["included", "including"], "award / language": ["included", "including"], "award / notable_work": ["included", "including"], "award / occupation": ["among", "included"], "educated_at / field": ["including"], "educated_at / language": ["including"], "educated_at / notable_work": ["including"], "educated_at / occupation": ["had"], "field / language": ["included", "including"], "field / notable_work": ["included", "including", "work"], "field / occupation": ["included"], "language / notable_work": ["included", "including"], "language / occupation": ["included"], "notable_work / occupation": ["included"]}
+
+per template (2-token subject): length, distance, final
+  countries/currency/B1                len=  7 dist=  1 final='▁is'      The currency of {S} is
+  countries/currency/B2                len= 13 dist=  3 final=':'        Question: What is the currency of {S}? Answer:
+  countries/currency/H1                len=  7 dist=  4 final='▁is'      {S}'s currency is
+  countries/currency/H2                len= 13 dist=  3 final=':'        Question: Which currency is used in {S}? Answer:
+  countries/currency/H3                len= 12 dist=  6 final='▁is'      I looked up {S} and found that its currency is
+  countries/currency/S1                len= 10 dist=  3 final='▁the'     The money used in {S} is called the
+  countries/currency/B3.v3a            len=  8 dist=  4 final='▁is'      In {S}, the currency is
+  countries/currency/B3.v3b            len=  9 dist=  6 final='▁is'      {S} is a country whose currency is
+  countries/official_language/B1       len=  8 dist=  1 final='▁is'      An official language of {S} is
+  countries/official_language/B2       len= 14 dist=  3 final=':'        Question: What is an official language of {S}? Answer:
+  countries/official_language/H2       len= 13 dist=  3 final=':'        Question: Name an official language of {S}. Answer:
+  countries/official_language/H3       len= 15 dist=  9 final='▁is'      I looked up {S} and found that one of its official languages is
+  countries/official_language/B3.v3a   len= 13 dist= 10 final='▁is'      {S} is a country where one of the official languages is
+  countries/official_language/B3.v3b   len=  9 dist=  5 final='▁is'      For {S}, one official language is
+  countries/official_language/H1.v3a   len= 10 dist=  5 final='▁is'      One of {S}'s official languages is
+  countries/official_language/H1.v3b   len= 11 dist=  7 final='▁is'      In {S}, one of the official languages is
+  countries/government_form/B1         len=  9 dist=  1 final='▁is'      The form of government of {S} is
+  countries/government_form/B2         len= 14 dist=  4 final=':'        Question: What form of government does {S} have? Answer:
+  countries/government_form/H1         len=  9 dist=  6 final='▁is'      {S}'s form of government is
+  countries/government_form/H2         len= 15 dist=  3 final=':'        Question: What is the form of government in {S}? Answer:
+  countries/government_form/H3         len= 14 dist=  8 final='▁is'      I looked up {S} and found that its form of government is
+  countries/government_form/S1         len= 10 dist=  4 final='▁a'       Politically, {S} is governed as a
+  countries/government_form/B3.v3a     len= 10 dist=  6 final='▁is'      In {S}, the form of government is
+  countries/government_form/B3.v3b     len= 11 dist=  8 final='▁is'      {S} is a country whose form of government is
+  countries/time_zone/H2               len= 14 dist=  3 final=':'        Question: Name a time zone used in {S}. Answer:
+  countries/time_zone/B1.v3a           len= 11 dist=  1 final='▁is'      One of the time zones used in {S} is
+  countries/time_zone/B1.v3b           len=  9 dist=  1 final='▁include' The time zones used in {S} include
+  countries/time_zone/B2.v3a           len= 15 dist=  3 final=':'        Question: What is one time zone used in {S}? Answer:
+  countries/time_zone/B2.v3b           len= 16 dist=  7 final=':'        Question: Which time zones does {S} use? Name one. Answer:
+  countries/time_zone/B3.v3a           len= 12 dist=  8 final='▁is'      In {S}, one of the time zones used is
+  countries/time_zone/B3.v3b           len= 11 dist=  8 final='▁including' {S} is a country that uses time zones including
+  countries/time_zone/H1.v3a           len= 10 dist=  5 final='▁is'      One of {S}'s time zones is
+  countries/time_zone/H1.v3b           len=  7 dist=  4 final='▁including' {S} observes time zones including
+  countries/time_zone/H3.v3a           len= 15 dist=  9 final='▁is'      I looked up {S} and found that one of its time zones is
+  countries/time_zone/H3.v3b           len= 17 dist= 11 final='▁is'      I looked up {S} and found that one of the time zones it uses is
+  countries/lowest_point/B1            len=  8 dist=  1 final='▁is'      The lowest point of {S} is
+  countries/lowest_point/B2            len= 14 dist=  3 final=':'        Question: What is the lowest point of {S}? Answer:
+  countries/lowest_point/H1            len=  8 dist=  5 final='▁is'      {S}'s lowest point is
+  countries/lowest_point/H3            len= 13 dist=  7 final='▁is'      I looked up {S} and found that its lowest point is
+  countries/lowest_point/B3.v3a        len=  9 dist=  5 final='▁is'      In {S}, the lowest point is
+  countries/lowest_point/B3.v3b        len= 10 dist=  7 final='▁is'      {S} is a country whose lowest point is
+  countries/lowest_point/H2.v3a        len= 17 dist=  3 final=':'        Question: What is the name of the lowest point in {S}? Answer:
+  countries/lowest_point/H2.v3b        len= 15 dist=  3 final=':'        Question: Which place is the lowest point in {S}? Answer:
+  countries/plug_type/B1               len=  9 dist=  1 final='▁is'      A plug type used in {S} is
+  countries/plug_type/H2               len= 14 dist=  3 final=':'        Question: Name a plug type used in {S}. Answer:
+  countries/plug_type/B2.v3a           len= 15 dist=  3 final=':'        Question: What is one plug type used in {S}? Answer:
+  countries/plug_type/B2.v3b           len= 17 dist=  6 final=':'        Question: Which plug types are used in {S}? Name one. Answer:
+  countries/plug_type/B3.v3a           len= 12 dist=  8 final='▁is'      In {S}, one of the plug types used is
+  countries/plug_type/B3.v3b           len= 14 dist= 11 final='▁is'      {S} is a country where one of the plug types used is
+  countries/plug_type/H1.v3a           len=  7 dist=  4 final='▁including' {S} uses plug types including
+  countries/plug_type/H1.v3b           len= 11 dist=  1 final='▁is'      One of the plug types used in {S} is
+  countries/plug_type/H3.v3a           len= 17 dist= 11 final='▁is'      I looked up {S} and found that one of the plug types used there is
+  countries/plug_type/H3.v3b           len= 14 dist=  8 final='▁including' I looked up {S} and found that it uses plug types including
+  countries/plug_type/S1.v3a           len= 14 dist=  8 final='▁type'    Travellers to {S} may need an adapter for plugs of type
+  countries/capital/B1                 len=  7 dist=  1 final='▁is'      The capital of {S} is
+  countries/capital/B2                 len= 13 dist=  3 final=':'        Question: What is the capital of {S}? Answer:
+  countries/capital/H1                 len=  7 dist=  4 final='▁is'      {S}'s capital is
+  countries/capital/H2                 len= 14 dist=  3 final=':'        Question: Which city is the capital of {S}? Answer:
+  countries/capital/H3                 len= 12 dist=  6 final='▁is'      I looked up {S} and found that its capital is
+  countries/capital/S1                 len=  9 dist=  1 final='▁is'      The seat of government of {S} is
+  countries/capital/B3.v3a             len=  8 dist=  4 final='▁is'      In {S}, the capital is
+  countries/capital/B3.v3b             len=  9 dist=  6 final='▁is'      {S} is a country whose capital is
+  countries/calling_code/B1            len=  8 dist=  1 final='▁is'      The calling code of {S} is
+  countries/calling_code/B2            len= 14 dist=  3 final=':'        Question: What is the calling code of {S}? Answer:
+  countries/calling_code/H1            len=  8 dist=  5 final='▁is'      {S}'s calling code is
+  countries/calling_code/H2            len= 16 dist=  3 final=':'        Question: Which calling code do you dial to phone {S}? Answer:
+  countries/calling_code/H3            len= 13 dist=  7 final='▁is'      I looked up {S} and found that its calling code is
+  countries/calling_code/B3.v3a        len=  9 dist=  5 final='▁is'      For {S}, the calling code is
+  countries/calling_code/B3.v3b        len= 10 dist=  7 final='▁is'      {S} is a country whose calling code is
+  countries/internet_domain/B1         len= 11 dist=  1 final='▁is'      The top-level internet domain of {S} is
+  countries/internet_domain/B2         len= 17 dist=  3 final=':'        Question: What is the top-level internet domain of {S}? Answer:
+  countries/internet_domain/H3         len= 16 dist= 10 final='▁is'      I looked up {S} and found that its top-level internet domain is
+  countries/internet_domain/B3.v3a     len= 12 dist=  8 final='▁is'      For {S}, the top-level internet domain is
+  countries/internet_domain/B3.v3b     len= 13 dist= 10 final='▁is'      {S} is a country whose top-level internet domain is
+  countries/internet_domain/H1.v3a     len= 10 dist=  7 final='▁domain'  {S} uses the top-level internet domain
+  countries/internet_domain/H1.v3b     len= 13 dist= 10 final='▁is'      {S}'s country-code top-level domain is
+  countries/internet_domain/H2.v3a     len= 16 dist=  4 final=':'        Question: Which top-level internet domain does {S} use? Answer:
+  countries/internet_domain/H2.v3b     len= 17 dist=  3 final=':'        Question: Which top-level internet domain is assigned to {S}? Answer:
+  countries/highest_point/B1           len=  8 dist=  1 final='▁is'      The highest point of {S} is
+  countries/highest_point/B2           len= 14 dist=  3 final=':'        Question: What is the highest point of {S}? Answer:
+  countries/highest_point/H1           len=  8 dist=  5 final='▁is'      {S}'s highest point is
+  countries/highest_point/H3           len= 13 dist=  7 final='▁is'      I looked up {S} and found that its highest point is
+  countries/highest_point/B3.v3a       len=  9 dist=  5 final='▁is'      In {S}, the highest point is
+  countries/highest_point/B3.v3b       len= 10 dist=  7 final='▁is'      {S} is a country whose highest point is
+  countries/highest_point/H2.v3a       len= 17 dist=  3 final=':'        Question: What is the name of the highest point in {S}? Answer:
+  countries/highest_point/H2.v3b       len= 15 dist=  3 final=':'        Question: Which place is the highest point in {S}? Answer:
+  countries/continent/B2               len= 12 dist=  3 final=':'        Question: On which continent is {S}? Answer:
+  countries/continent/H2               len= 13 dist=  5 final=':'        Question: Which continent is {S} part of? Answer:
+  countries/continent/B1.v3a           len=  9 dist=  3 final='▁is'      The continent that {S} belongs to is
+  countries/continent/B1.v3b           len=  9 dist=  2 final='▁is'      The continent on which {S} lies is
+  countries/continent/B3.v3a           len=  9 dist=  6 final='▁of'      {S} is located on the continent of
+  countries/continent/B3.v3b           len= 10 dist=  7 final='▁of'      {S} is a country on the continent of
+  countries/continent/H1.v3a           len=  9 dist=  6 final='▁of'      {S} is part of the continent of
+  countries/continent/H1.v3b           len= 11 dist=  5 final='▁of'      Geographically, {S} belongs to the continent of
+  countries/continent/H3.v3a           len= 15 dist=  9 final='▁of'      I looked up {S} and found that it is on the continent of
+  countries/continent/H3.v3b           len= 16 dist= 10 final='▁is'      I looked up {S} and found that the continent it is part of is
+  people/occupation/H1                 len=  9 dist=  4 final='▁was'     One of {S}'s occupations was
+  people/occupation/B1.v3a             len=  9 dist=  1 final='▁was'     One of the occupations of {S} was
+  people/occupation/B1.v3b             len=  7 dist=  1 final='▁included' The occupations of {S} included
+  people/occupation/B2.v3a             len= 15 dist=  3 final=':'        Question: What was one of the occupations of {S}? Answer:
+  people/occupation/B2.v3b             len= 15 dist=  7 final=':'        Question: What occupations did {S} have? Name one. Answer:
+  people/occupation/B3.v3a             len=  7 dist=  4 final='▁included' {S}'s occupations included
+  people/occupation/B3.v3b             len= 10 dist=  6 final='▁of'      Among {S}'s occupations was that of
+  people/occupation/H2.v3a             len= 14 dist=  6 final=':'        Question: Name one of {S}'s occupations. Answer:
+  people/occupation/H2.v3b             len= 14 dist=  4 final=':'        Question: What was one occupation that {S} had? Answer:
+  people/occupation/H3.v3a             len= 12 dist=  6 final='▁included' I looked up {S} and found that their occupations included
+  people/occupation/H3.v3b             len= 14 dist=  8 final='▁was'     I looked up {S} and found that one occupation they had was
+  people/field/B1.v3a                  len= 10 dist=  3 final='▁was'     One of the fields {S} worked in was
+  people/field/B1.v3b                  len=  9 dist=  2 final='▁included' The fields in which {S} worked included
+  people/field/B2.v3a                  len= 16 dist=  5 final=':'        Question: What was one of the fields {S} worked in? Answer:
+  people/field/B2.v3b                  len= 16 dist=  7 final=':'        Question: In which fields did {S} work? Name one. Answer:
+  people/field/B3.v3a                  len=  7 dist=  4 final='▁including' {S} worked in fields including
+  people/field/B3.v3b                  len=  9 dist=  6 final='▁included' {S}'s fields of work included
+  people/field/H1.v3a                  len=  8 dist=  5 final='▁of'      {S} worked in the field of
+  people/field/H1.v3b                  len=  9 dist=  6 final='▁as'      {S} was active in fields such as
+  people/field/H2.v3a                  len= 14 dist=  5 final=':'        Question: Name one field that {S} worked in. Answer:
+  people/field/H2.v3b                  len= 15 dist=  5 final=':'        Question: Name a field in which {S} was active. Answer:
+  people/field/H3.v3a                  len= 17 dist= 11 final='▁was'     I looked up {S} and found that one of the fields they worked in was
+  people/field/H3.v3b                  len= 15 dist=  9 final='▁of'      I looked up {S} and found that they worked in the field of
+  people/educated_at/H2                len= 14 dist=  5 final=':'        Question: Name one institution where {S} was educated. Answer:
+  people/educated_at/S1                len=  5 dist=  2 final='▁at'      {S} studied at
+  people/educated_at/B1.v3a            len= 10 dist=  1 final='▁was'     One of the institutions attended by {S} was
+  people/educated_at/B1.v3b            len= 10 dist=  2 final='▁was'     One of the institutions where {S} studied was
+  people/educated_at/B2.v3a            len= 15 dist=  8 final=':'        Question: Where was {S} educated? Name one institution. Answer:
+  people/educated_at/B2.v3b            len= 14 dist=  4 final=':'        Question: What was one institution that {S} attended? Answer:
+  people/educated_at/B3.v3a            len=  6 dist=  3 final='▁at'      {S} was educated at
+  people/educated_at/B3.v3b            len=  6 dist=  3 final='▁including' {S} attended institutions including
+  people/educated_at/H1.v3a            len=  7 dist=  4 final='▁at'      {S} was a student at
+  people/educated_at/H1.v3b            len=  9 dist=  2 final='▁was'     One of the institutions {S} attended was
+  people/educated_at/H3.v3a            len= 14 dist=  8 final='▁was'     I looked up {S} and found that one institution they attended was
+  people/educated_at/H3.v3b            len= 15 dist=  9 final='▁at'      I looked up {S} and found that they had been a student at
+  people/award/H2                      len= 13 dist=  3 final=':'        Question: Name one award received by {S}. Answer:
+  people/award/H3                      len= 14 dist=  8 final='▁was'     I looked up {S} and found that one award they received was
+  people/award/B1.v3a                  len= 10 dist=  1 final='▁was'     One of the awards received by {S} was
+  people/award/B1.v3b                  len=  8 dist=  1 final='▁included' The awards received by {S} included
+  people/award/B2.v3a                  len= 16 dist=  3 final=':'        Question: What was one of the awards received by {S}? Answer:
+  people/award/B2.v3b                  len= 15 dist=  7 final=':'        Question: Which awards did {S} receive? Name one. Answer:
+  people/award/B3.v3a                  len=  6 dist=  3 final='▁including' {S} received awards including
+  people/award/B3.v3b                  len=  7 dist=  4 final='▁included' {S}'s awards included
+  people/award/H1.v3a                  len=  8 dist=  2 final='▁was'     Among the awards {S} received was
+  people/award/H1.v3b                  len=  7 dist=  4 final='▁of'      {S} was a recipient of
+  people/notable_work/B1               len=  8 dist=  1 final='▁was'     A notable work by {S} was
+  people/notable_work/H1               len= 10 dist=  5 final='▁was'     One of {S}'s notable works was
+  people/notable_work/H2               len= 13 dist=  3 final=':'        Question: Name one notable work by {S}. Answer:
+  people/notable_work/H3               len= 15 dist=  9 final='▁was'     I looked up {S} and found that one of their notable works was
+  people/notable_work/B2.v3a           len= 16 dist=  3 final=':'        Question: What was one of the notable works by {S}? Answer:
+  people/notable_work/B2.v3b           len= 14 dist=  3 final=':'        Question: What is one notable work by {S}? Answer:
+  people/notable_work/B3.v3a           len=  8 dist=  5 final='▁included' {S}'s notable works included
+  people/notable_work/B3.v3b           len=  7 dist=  4 final='▁including' {S} created notable works including
+  people/language/B1.v3a               len= 12 dist=  1 final='▁was'     One of the languages spoken or written by {S} was
+  people/language/B1.v3b               len= 10 dist=  4 final='▁included' The languages that {S} spoke or wrote included
+  people/language/B1.v3c               len= 14 dist=  1 final='▁was'     One of the languages spoken, written or signed by {S} was
+  people/language/B2.v3a               len= 17 dist=  6 final=':'        Question: What was one of the languages {S} spoke or wrote? Answer:
+  people/language/B2.v3b               len= 17 dist=  9 final=':'        Question: Which languages did {S} speak or write? Name one. Answer:
+  people/language/B3.v3a               len=  8 dist=  5 final='▁including' {S} spoke or wrote languages including
+  people/language/B3.v3b               len=  7 dist=  4 final='▁included' {S}'s languages included
+  people/language/H1.v3a               len=  7 dist=  4 final='▁in'      {S} spoke or wrote in
+  people/language/H1.v3b               len= 11 dist=  4 final='▁was'     One of the languages {S} spoke or wrote was
+  people/language/H2.v3a               len= 15 dist=  6 final=':'        Question: Name one language that {S} spoke or wrote. Answer:
+  people/language/H2.v3b               len= 15 dist=  3 final=':'        Question: Name a language spoken or written by {S}. Answer:
+  people/language/H3.v3a               len= 18 dist= 12 final='▁was'     I looked up {S} and found that one of the languages they spoke or wrote was
+  people/language/H3.v3b               len= 14 dist=  8 final='▁in'      I looked up {S} and found that they spoke or wrote in

@@ -1,0 +1,1617 @@
+{
+ "rules": "r4",
+ "cases": {
+  "A": {
+   "numbers": {
+    "relation_layer": 3,
+    "entity_layer_subject": 2,
+    "entity_layer_final": 2,
+    "relation": 0.1015625,
+    "relation_shuffled_upper": 0.14853515625000002,
+    "entity_subject_all": 0.04,
+    "entity_subject_carriers": 0.06,
+    "entity_subject_shuffled_upper": 0.065,
+    "DT_subject": 0.035,
+    "entity_subject_minus_layer0": 0.0049999999999999975,
+    "admission_baseline_subject_all": 0.025,
+    "admission_baseline_subject_carriers": 0.046875,
+    "entity_subject_minus_admission_baseline": 0.015,
+    "entity_final_all": 0.03515625,
+    "entity_final_shuffled_upper": 0.05869140625000002,
+    "relation_at_subject_non_initial": 0.125,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": -0.0057922932751541855,
+     "p_entity": 0.6581709145427287,
+     "p_relation": 0.6333333333333333,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": -0.005268082708841701,
+     "p_entity": 0.6966516741629185,
+     "p_relation": 0.7206396801599201,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.004135562975950325,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.015129152518596107,
+      "mean_cosine_unique_object_pairs": -0.03538607891122188,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.18981826486957842,
+      "mean_cosine_unique_object_pairs": -0.030590145318332464,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": -0.012914272448116005,
+      "mean_cosine_unique_object_pairs": 0.03817989271290858,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.009660032123703184,
+      "p": 0.3183408295852074,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": 0.06911605444691941,
+      "mean_cosine_unique_object_pairs": -0.03368555642752858,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": -0.011469264993644803,
+    "DP": 0.001953125,
+    "DC_same_candidates": 0.005859375,
+    "DA": 0.00390625,
+    "DP_minus_DC": -0.00390625,
+    "DP_minus_DA": -0.001953125,
+    "pair_decoders_informative": true,
+    "resid_primary_pair_effect": false,
+    "seconds": 9.9
+   },
+   "expectations": {
+    "relation at chance": true,
+    "entity (subject) at chance": true,
+    "entity (final) at chance": true,
+    "no pair effect (primary)": true,
+    "no pair effect (secondary)": true,
+    "no relation object-like": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "B": {
+   "numbers": {
+    "relation_layer": 1,
+    "entity_layer_subject": 1,
+    "entity_layer_final": 1,
+    "relation": 0.99609375,
+    "relation_shuffled_upper": 0.3246093750000001,
+    "entity_subject_all": 1.0,
+    "entity_subject_carriers": 1.0,
+    "entity_subject_shuffled_upper": 0.25,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": 0.0,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": 0.0,
+    "entity_final_all": 0.99609375,
+    "entity_final_shuffled_upper": 0.25,
+    "relation_at_subject_non_initial": 0.56,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": -0.015278648882766846,
+     "p_entity": 0.8775612193903048,
+     "p_relation": 0.875,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.00427219783531378,
+     "p_entity": 0.3058470764617691,
+     "p_relation": 0.34632683658170915,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": -0.023791614398580747,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.10856558318801228,
+      "mean_cosine_unique_object_pairs": -0.00765679534580129,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.04686216107346819,
+      "mean_cosine_unique_object_pairs": -0.009197902509236494,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": -0.05527759818533431,
+      "mean_cosine_unique_object_pairs": 0.03906726299811778,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.014601541825278468,
+      "p": 0.22138930534732634,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": 0.010414292286405913,
+      "mean_cosine_unique_object_pairs": -0.0017647660348370647,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": -0.0006687630580675629,
+    "DP": 0.984375,
+    "DC_same_candidates": 0.99609375,
+    "DA": 1.0,
+    "DP_minus_DC": -0.01171875,
+    "DP_minus_DA": -0.015625,
+    "pair_decoders_informative": false,
+    "resid_primary_pair_effect": false,
+    "seconds": 11.9
+   },
+   "expectations": {
+    "relation >= 0.90": true,
+    "entity layers >= 1": true,
+    "entity (subject, all) >= 0.90": true,
+    "entity (subject, carriers) >= 0.90": true,
+    "entity (final) >= 0.90": true,
+    "DT (subject) >= 0.90": true,
+    "admission baseline (subject, all) >= 0.90": true,
+    "no pair effect (primary)": true,
+    "no pair effect (secondary)": true,
+    "no relation object-like": true,
+    "pair decoders flagged uninformative": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "C+": {
+   "numbers": {
+    "relation_layer": 1,
+    "entity_layer_subject": 3,
+    "entity_layer_final": 2,
+    "relation": 0.95703125,
+    "relation_shuffled_upper": 0.25068359375000016,
+    "entity_subject_all": 1.0,
+    "entity_subject_carriers": 0.995,
+    "entity_subject_shuffled_upper": 0.125,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": 0.0,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": 0.0,
+    "entity_final_all": 0.953125,
+    "entity_final_shuffled_upper": 0.2421875,
+    "relation_at_subject_non_initial": 0.53,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": 0.024718938572899054,
+     "p_entity": 0.029985007496251874,
+     "p_relation": 0.016666666666666666,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.011833984768787562,
+     "p_entity": 0.06646676661669165,
+     "p_relation": 0.08895552223888056,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.028584140802680937,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.05896255825420256,
+      "mean_cosine_unique_object_pairs": 0.029695513438380314,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.07732855022310337,
+      "mean_cosine_unique_object_pairs": 0.00647362583180342,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": -0.0007011020304825397,
+      "mean_cosine_unique_object_pairs": 0.013392549951997262,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.0038146242346125546,
+      "p": 0.42028985507246375,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": 0.06108784097335274,
+      "mean_cosine_unique_object_pairs": 0.046191045040936005,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.02486737501315959,
+    "DP": 0.736328125,
+    "DC_same_candidates": 0.884765625,
+    "DA": 0.880859375,
+    "DP_minus_DC": -0.1484375,
+    "DP_minus_DA": -0.14453125,
+    "pair_decoders_informative": true,
+    "resid_primary_pair_effect": false,
+    "seconds": 9.7
+   },
+   "expectations": {
+    "no pair effect (primary)": true,
+    "no relation object-like (primary)": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "C-": {
+   "numbers": {
+    "relation_layer": 1,
+    "entity_layer_subject": 3,
+    "entity_layer_final": 2,
+    "relation": 0.9453125,
+    "relation_shuffled_upper": 0.23076171875000007,
+    "entity_subject_all": 0.985,
+    "entity_subject_carriers": 0.97,
+    "entity_subject_shuffled_upper": 0.13,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": -0.015000000000000013,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": -0.015000000000000013,
+    "entity_final_all": 0.9609375,
+    "entity_final_shuffled_upper": 0.23056640625000002,
+    "relation_at_subject_non_initial": 0.55,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": -0.007260692407819491,
+     "p_entity": 0.7091454272863568,
+     "p_relation": 0.725,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.00027151021174940955,
+     "p_entity": 0.5122438780609695,
+     "p_relation": 0.49375312343828087,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": -0.014076949904253728,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.11601512524339103,
+      "mean_cosine_unique_object_pairs": 0.01919575771930836,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.030297740112600946,
+      "mean_cosine_unique_object_pairs": -0.0007711890437672572,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": -0.03159215933180321,
+      "mean_cosine_unique_object_pairs": 0.03663572267017369,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.038684460663956644,
+      "p": 0.031484257871064465,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": -0.0215042733244304,
+      "mean_cosine_unique_object_pairs": -0.00493674154034076,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.007209319980224062,
+    "DP": 0.73046875,
+    "DC_same_candidates": 0.896484375,
+    "DA": 0.91015625,
+    "DP_minus_DC": -0.166015625,
+    "DP_minus_DA": -0.1796875,
+    "pair_decoders_informative": true,
+    "resid_primary_pair_effect": false,
+    "seconds": 10.5
+   },
+   "expectations": {
+    "no pair effect (primary)": true,
+    "no relation object-like (primary)": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "C2+": {
+   "numbers": {
+    "relation_layer": 1,
+    "entity_layer_subject": 3,
+    "entity_layer_final": 3,
+    "relation": 0.98828125,
+    "relation_shuffled_upper": 0.31279296875000007,
+    "entity_subject_all": 1.0,
+    "entity_subject_carriers": 0.995,
+    "entity_subject_shuffled_upper": 0.125,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": 0.0,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": 0.0,
+    "entity_final_all": 0.9921875,
+    "entity_final_shuffled_upper": 0.25,
+    "relation_at_subject_non_initial": 0.56,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": -0.011623542725006628,
+     "p_entity": 0.7996001999000499,
+     "p_relation": 0.7583333333333333,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": -0.03931647727071802,
+     "p_entity": 1.0,
+     "p_relation": 0.9675162418790605,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.02303202883836101,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.02334278799495957,
+      "mean_cosine_unique_object_pairs": -0.03232890816503324,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.09827238932321161,
+      "mean_cosine_unique_object_pairs": -0.02383014706951015,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": -0.014778238359375388,
+      "mean_cosine_unique_object_pairs": 0.017841159839869895,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.03029155173181012,
+      "p": 0.06746626686656672,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": -0.018380863016599355,
+      "mean_cosine_unique_object_pairs": 0.006246606864653897,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": -0.0018078519383317182,
+    "DP": 0.919921875,
+    "DC_same_candidates": 0.986328125,
+    "DA": 1.0,
+    "DP_minus_DC": -0.06640625,
+    "DP_minus_DA": -0.080078125,
+    "pair_decoders_informative": false,
+    "resid_primary_pair_effect": false,
+    "seconds": 7.7
+   },
+   "expectations": {
+    "no pair effect (primary)": true,
+    "no relation object-like (primary)": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "C2-": {
+   "numbers": {
+    "relation_layer": 2,
+    "entity_layer_subject": 1,
+    "entity_layer_final": 3,
+    "relation": 1.0,
+    "relation_shuffled_upper": 0.25410156250000004,
+    "entity_subject_all": 1.0,
+    "entity_subject_carriers": 1.0,
+    "entity_subject_shuffled_upper": 0.25,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": 0.0,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": 0.0,
+    "entity_final_all": 0.9921875,
+    "entity_final_shuffled_upper": 0.25,
+    "relation_at_subject_non_initial": 0.54,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": 0.003024851926160242,
+     "p_entity": 0.4027986006996502,
+     "p_relation": 0.4,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.01784730279363857,
+     "p_entity": 0.020989505247376312,
+     "p_relation": 0.21489255372313842,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.03729416052384972,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.1131053449999485,
+      "mean_cosine_unique_object_pairs": 0.013581455272871452,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.02096375285682529,
+      "mean_cosine_unique_object_pairs": -0.028545158872964663,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": -0.005097610701543575,
+      "mean_cosine_unique_object_pairs": 0.09240407805461381,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.008591762190335993,
+      "p": 0.3168415792103948,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": -0.02844788335272751,
+      "mean_cosine_unique_object_pairs": -0.00637886298114606,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.021671134399444854,
+    "DP": 0.888671875,
+    "DC_same_candidates": 0.982421875,
+    "DA": 0.9765625,
+    "DP_minus_DC": -0.09375,
+    "DP_minus_DA": -0.087890625,
+    "pair_decoders_informative": false,
+    "resid_primary_pair_effect": false,
+    "seconds": 8.8
+   },
+   "expectations": {
+    "no pair effect (primary)": true,
+    "no relation object-like (primary)": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "D": {
+   "numbers": {
+    "relation_layer": 2,
+    "entity_layer_subject": 1,
+    "entity_layer_final": 3,
+    "relation": 0.99609375,
+    "relation_shuffled_upper": 0.27744140625,
+    "entity_subject_all": 1.0,
+    "entity_subject_carriers": 0.995,
+    "entity_subject_shuffled_upper": 0.25,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": 0.0,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": 0.0,
+    "entity_final_all": 0.9921875,
+    "entity_final_shuffled_upper": 0.24609375,
+    "relation_at_subject_non_initial": 0.545,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": 0.5061109075102773,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.008333333333333333,
+     "relation_null_method": "enumerated",
+     "pair_effect": true,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "object-like"
+     }
+    },
+    "secondary": {
+     "statistic": 0.48707343010282717,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.0004997501249375312,
+     "pair_effect": true,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "object-like",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "object-like"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.4778877716070167,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.4708856478911989,
+      "mean_cosine_unique_object_pairs": 0.4694967707617747,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.49277219174438547,
+      "mean_cosine_unique_object_pairs": 0.5153345246960632,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": 0.5636937328017555,
+      "mean_cosine_unique_object_pairs": 0.5790596327473654,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.23505870727398376,
+      "p": 0.0004997501249375312,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": 0.48884517157286184,
+      "mean_cosine_unique_object_pairs": 0.541410788999634,
+      "interpretation_shared_object_pairs": "object-like",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.5166378977623708,
+    "DP": 1.0,
+    "DC_same_candidates": 0.982421875,
+    "DA": 1.0,
+    "DP_minus_DC": 0.017578125,
+    "DP_minus_DA": 0.0,
+    "pair_decoders_informative": false,
+    "resid_primary_pair_effect": true,
+    "seconds": 7.6
+   },
+   "expectations": {
+    "pair effect (primary)": true,
+    "time zone object-like (primary)": true,
+    "relations under 10 sharing pairs unavailable": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "E": {
+   "numbers": {
+    "relation_layer": 3,
+    "entity_layer_subject": 2,
+    "entity_layer_final": 3,
+    "relation": 0.98828125,
+    "relation_shuffled_upper": 0.2504882812500001,
+    "entity_subject_all": 0.995,
+    "entity_subject_carriers": 0.995,
+    "entity_subject_shuffled_upper": 0.25,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": -0.0050000000000000044,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 1.0,
+    "entity_subject_minus_admission_baseline": -0.0050000000000000044,
+    "entity_final_all": 0.9765625,
+    "entity_final_shuffled_upper": 0.24609375,
+    "relation_at_subject_non_initial": 0.56,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": 0.5337636606664807,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.008333333333333333,
+     "relation_null_method": "enumerated",
+     "pair_effect": true,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.52656166694645,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.0004997501249375312,
+     "pair_effect": true,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.4827565815776879,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.5793483845580463,
+      "mean_cosine_unique_object_pairs": 0.5188081636613655,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.4975290579674606,
+      "mean_cosine_unique_object_pairs": 0.5223236151036981,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": 0.5541421384529448,
+      "mean_cosine_unique_object_pairs": 0.5378278550962392,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.007259362580780554,
+      "p": 0.36281859070464767,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": 0.5783796626378925,
+      "mean_cosine_unique_object_pairs": 0.6305322525488133,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.5384496935975608,
+    "DP": 1.0,
+    "DC_same_candidates": 0.986328125,
+    "DA": 0.998046875,
+    "DP_minus_DC": 0.013671875,
+    "DP_minus_DA": 0.001953125,
+    "pair_decoders_informative": false,
+    "resid_primary_pair_effect": true,
+    "seconds": 10.4
+   },
+   "expectations": {
+    "pair effect (primary)": true,
+    "no relation object-like (primary, secondary)": true,
+    "time zone unresolved (primary)": true,
+    "pair decoders flagged uninformative": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "E-low": {
+   "numbers": {
+    "relation_layer": 2,
+    "entity_layer_subject": 2,
+    "entity_layer_final": 1,
+    "relation": 0.34375,
+    "relation_shuffled_upper": 0.17597656250000004,
+    "entity_subject_all": 0.26,
+    "entity_subject_carriers": 0.175,
+    "entity_subject_shuffled_upper": 0.1,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": -0.74,
+    "admission_baseline_subject_all": 0.3,
+    "admission_baseline_subject_carriers": 0.203125,
+    "entity_subject_minus_admission_baseline": -0.03999999999999998,
+    "entity_final_all": 0.203125,
+    "entity_final_shuffled_upper": 0.09375,
+    "relation_at_subject_non_initial": 0.315,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": 0.5331425771441408,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.008333333333333333,
+     "relation_null_method": "enumerated",
+     "pair_effect": true,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.536675133672551,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.0004997501249375312,
+     "pair_effect": true,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": 0.48375966669689074,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.5796881451377744,
+      "mean_cosine_unique_object_pairs": 0.5070971008847589,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.47668227150279097,
+      "mean_cosine_unique_object_pairs": 0.5221224096779137,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": 0.5641773486122619,
+      "mean_cosine_unique_object_pairs": 0.5330404705790148,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.023346161376829152,
+      "p": 0.16741629185407297,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": 0.5923204011922534,
+      "mean_cosine_unique_object_pairs": 0.6026098803213681,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.5297259056319892,
+    "DP": 0.986328125,
+    "DC_same_candidates": 0.162109375,
+    "DA": 0.40234375,
+    "DP_minus_DC": 0.82421875,
+    "DP_minus_DA": 0.583984375,
+    "pair_decoders_informative": true,
+    "resid_primary_pair_effect": true,
+    "seconds": 10.4
+   },
+   "expectations": {
+    "pair effect (primary)": true,
+    "composite < 0.95 (informative)": true,
+    "DP - composite >= 0.10": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "G": {
+   "numbers": {
+    "relation_layer": 1,
+    "entity_layer_subject": 3,
+    "entity_layer_final": 3,
+    "relation": 0.9921875,
+    "relation_shuffled_upper": 0.30878906250000004,
+    "entity_subject_all": 0.995,
+    "entity_subject_carriers": 0.995,
+    "entity_subject_shuffled_upper": 0.125,
+    "DT_subject": 0.995,
+    "entity_subject_minus_layer0": 0.0,
+    "admission_baseline_subject_all": 1.0,
+    "admission_baseline_subject_carriers": 0.984375,
+    "entity_subject_minus_admission_baseline": -0.0050000000000000044,
+    "entity_final_all": 0.98828125,
+    "entity_final_shuffled_upper": 0.24619140625000002,
+    "relation_at_subject_non_initial": 0.54,
+    "final_text_bar": 0.125,
+    "prefix_bar_subject_non_initial": 0.16,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": 0.48065764121672216,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.008333333333333333,
+     "relation_null_method": "enumerated",
+     "pair_effect": true,
+     "interpretation": {
+      "capital": "object-like",
+      "highest_point": "object-like",
+      "lowest_point": "object-like",
+      "official_language": "object-like",
+      "time_zone": "object-like"
+     }
+    },
+    "secondary": {
+     "statistic": 0.4882656695941794,
+     "p_entity": 0.0004997501249375312,
+     "p_relation": 0.0004997501249375312,
+     "pair_effect": true,
+     "interpretation": {
+      "calling_code": "object-like",
+      "capital": "object-like",
+      "currency": "object-like",
+      "government_form": "object-like",
+      "highest_point": "object-like",
+      "internet_domain": "object-like",
+      "lowest_point": "object-like",
+      "official_language": "object-like",
+      "time_zone": "object-like"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.3904128484482951,
+      "p": 0.0004997501249375312,
+      "pairs_with_shared_object": 8,
+      "pairs_with_unique_object": 8,
+      "mean_cosine_shared_object_pairs": 0.36917003861351594,
+      "mean_cosine_unique_object_pairs": 0.5071957450905943,
+      "interpretation_shared_object_pairs": "object-like",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.39826836199284643,
+      "p": 0.0004997501249375312,
+      "pairs_with_shared_object": 8,
+      "pairs_with_unique_object": 8,
+      "mean_cosine_shared_object_pairs": 0.33357501282189556,
+      "mean_cosine_unique_object_pairs": 0.5087507831668883,
+      "interpretation_shared_object_pairs": "object-like",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.46202493820581764,
+      "p": 0.0004997501249375312,
+      "pairs_with_shared_object": 8,
+      "pairs_with_unique_object": 8,
+      "mean_cosine_shared_object_pairs": 0.44126819773665316,
+      "mean_cosine_unique_object_pairs": 0.5044868732726705,
+      "interpretation_shared_object_pairs": "object-like",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.4331046614432243,
+      "p": 0.0004997501249375312,
+      "pairs_with_shared_object": 8,
+      "pairs_with_unique_object": 8,
+      "mean_cosine_shared_object_pairs": 0.4350894389432919,
+      "mean_cosine_unique_object_pairs": 0.5436572701582283,
+      "interpretation_shared_object_pairs": "object-like",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.49906902133544667,
+      "p": 0.0004997501249375312,
+      "pairs_with_shared_object": 8,
+      "pairs_with_unique_object": 8,
+      "mean_cosine_shared_object_pairs": 0.5452216529135607,
+      "mean_cosine_unique_object_pairs": 0.6181613994499237,
+      "interpretation_shared_object_pairs": "object-like",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": 0.536450414227661,
+    "DP": 1.0,
+    "DC_same_candidates": 0.978515625,
+    "DA": 1.0,
+    "DP_minus_DC": 0.021484375,
+    "DP_minus_DA": 0.0,
+    "pair_decoders_informative": false,
+    "resid_primary_pair_effect": true,
+    "seconds": 11.3
+   },
+   "expectations": {
+    "pair effect (primary)": true,
+    "every primary relation available, shared pairs object-like": true,
+    "unique-object pairs unresolved in every primary relation": true,
+    "mean cosine of unique-object pairs >= 0.15": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  },
+  "F": {
+   "numbers": {
+    "relation_layer": 3,
+    "entity_layer_subject": 2,
+    "entity_layer_final": 2,
+    "relation": 0.6328125,
+    "relation_shuffled_upper": 0.21503906250000004,
+    "entity_subject_all": 0.03,
+    "entity_subject_carriers": 0.045,
+    "entity_subject_shuffled_upper": 0.065,
+    "DT_subject": 1.0,
+    "entity_subject_minus_layer0": -0.97,
+    "admission_baseline_subject_all": 0.35,
+    "admission_baseline_subject_carriers": 0.625,
+    "entity_subject_minus_admission_baseline": -0.31999999999999995,
+    "entity_final_all": 0.0390625,
+    "entity_final_shuffled_upper": 0.0625,
+    "relation_at_subject_non_initial": 0.475,
+    "final_text_bar": 0.625,
+    "prefix_bar_subject_non_initial": 0.52,
+    "primary": {
+     "relations": [
+      "capital",
+      "highest_point",
+      "lowest_point",
+      "official_language",
+      "time_zone"
+     ],
+     "unavailable": [
+      "calling_code",
+      "currency",
+      "government_form",
+      "internet_domain"
+     ],
+     "statistic": -0.01869175977812368,
+     "p_entity": 0.9250374812593704,
+     "p_relation": 0.8666666666666667,
+     "relation_null_method": "enumerated",
+     "pair_effect": false,
+     "interpretation": {
+      "capital": "unavailable",
+      "highest_point": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "secondary": {
+     "statistic": 0.0017336353251563743,
+     "p_entity": 0.4127936031984008,
+     "p_relation": 0.4177911044477761,
+     "pair_effect": false,
+     "interpretation": {
+      "calling_code": "unavailable",
+      "capital": "unavailable",
+      "currency": "unavailable",
+      "government_form": "unresolved (object vs pair cannot be separated)",
+      "highest_point": "unavailable",
+      "internet_domain": "unavailable",
+      "lowest_point": "unavailable",
+      "official_language": "unavailable",
+      "time_zone": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "object_sharing_primary": {
+     "capital": {
+      "sharing_entity_pairs": 0,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 0,
+      "pairs_with_unique_object": 16,
+      "mean_cosine_shared_object_pairs": null,
+      "mean_cosine_unique_object_pairs": -0.05591518251583358,
+      "interpretation_shared_object_pairs": null,
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "highest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": 0.1026351736881495,
+      "mean_cosine_unique_object_pairs": -0.021258589001210176,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "lowest_point": {
+      "sharing_entity_pairs": 1,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 2,
+      "pairs_with_unique_object": 14,
+      "mean_cosine_shared_object_pairs": -0.051132667082043434,
+      "mean_cosine_unique_object_pairs": -0.03096210131913315,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "official_language": {
+      "sharing_entity_pairs": 7,
+      "status": "unavailable",
+      "difference": null,
+      "p": null,
+      "pairs_with_shared_object": 11,
+      "pairs_with_unique_object": 5,
+      "mean_cosine_shared_object_pairs": 0.011313315972619453,
+      "mean_cosine_unique_object_pairs": 0.03638511085786322,
+      "interpretation_shared_object_pairs": "unavailable",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     },
+     "time_zone": {
+      "sharing_entity_pairs": 12,
+      "status": "available",
+      "difference": 0.0462402286526147,
+      "p": 0.022988505747126436,
+      "pairs_with_shared_object": 12,
+      "pairs_with_unique_object": 4,
+      "mean_cosine_shared_object_pairs": -0.005572839661748606,
+      "mean_cosine_unique_object_pairs": -0.05302779119277727,
+      "interpretation_shared_object_pairs": "unresolved (object vs pair cannot be separated)",
+      "interpretation_unique_object_pairs": "unresolved (object vs pair cannot be separated)"
+     }
+    },
+    "mean_cosine_unique_object_pairs_primary": -0.02495571063421819,
+    "DP": 0.03125,
+    "DC_same_candidates": 0.05078125,
+    "DA": 0.02734375,
+    "DP_minus_DC": -0.01953125,
+    "DP_minus_DA": 0.00390625,
+    "pair_decoders_informative": true,
+    "resid_primary_pair_effect": false,
+    "seconds": 8.5
+   },
+   "expectations": {
+    "final bar >= 0.35": true,
+    "prefix bar >= 0.35": true,
+    "relation (final) <= final bar + 0.10": true,
+    "relation (subject) <= prefix bar + 0.10": true,
+    "entity (subject) at chance": true,
+    "DT (subject) >= 0.90": true,
+    "no pair effect (primary)": true,
+    "no pair effect (secondary)": true,
+    "the word \"address\" is absent from the report": true
+   },
+   "pass": true
+  }
+ },
+ "all_required_pass": true,
+ "required_cases": [
+  "A",
+  "B",
+  "C+",
+  "C-",
+  "C2+",
+  "C2-",
+  "D",
+  "E",
+  "E-low",
+  "G",
+  "F"
+ ]
+}

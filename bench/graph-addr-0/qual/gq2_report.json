@@ -1,0 +1,31 @@
+{
+ "criteria": {
+  "1_logits_identical_with_capture": true,
+  "2_runs_identical_captures": true,
+  "2_runs_identical_logits": true,
+  "3_row_counts": true,
+  "3_expected_bytes_formula": true,
+  "4_hashes_recomputed": true,
+  "4_manifest_complete": true,
+  "5_token_ids": true
+ },
+ "pass": true,
+ "prompts": 20,
+ "token_positions": 249,
+ "token_steps_compared": 249,
+ "layers": 34,
+ "hidden": 2560,
+ "width": 10240,
+ "a_layers": [
+  6,
+  17,
+  28
+ ],
+ "bytes": {
+  "a_rows.f32": 30597120,
+  "ffn_in.f32": 86691840,
+  "resid.f32": 86691840
+ },
+ "executable_sha256": "sha256:00b671e341e29f676f7b74656756af488e54009bc80296604b55a6d516e0ab59",
+ "bank_sha256": "sha256:0f8130d567f855f0f64d4a9f2b0d81db9d20be35fe9f2f50e1a251378b56dc60"
+}

@@ -1,0 +1,21 @@
+== ffn_in (primary)
+relation, final position, layer 2: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; layer 0 0.0703125; shuffled band [0.0, 0.27744140625]
+entity, subject_non_initial, layer 1 (24 candidates, chance 0.042): absolute 1.0 (carriers only 0.995); minus layer 0 0.0; minus admission-reference baseline 0.0 (baseline 1.0)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.9921875 (carriers only 0.984375); minus layer 0 0.984375; minus admission-reference baseline -0.0078125 (baseline 1.0)
+joint (descriptive): 0.98046875 product 0.98052978515625
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.5061; entity-permutation p 0.0004998; relation-permutation p 0.008333 (enumerated); stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'unavailable', 'highest_point': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'object-like'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.4871; entity-permutation p 0.0004998; relation-permutation p 0.0004998 (sampled); stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: []; object reading: {'calling_code': 'unavailable', 'capital': 'unavailable', 'currency': 'unavailable', 'government_form': 'object-like', 'highest_point': 'unavailable', 'internet_domain': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'object-like'}
+pair decoders (uninformative: the composite is at ceiling): DP 1.0 composite 0.982421875
+
+== resid (secondary)
+relation, final position, layer 1: held-out entities x held-out sentences 1.000 (9 candidates); text bar 0.125; layer 0 0.125; shuffled band [0.003808593750000002, 0.31650390625]
+entity, subject_non_initial, layer 2 (24 candidates, chance 0.042): absolute 1.0 (carriers only 1.0); minus layer 0 0.0; minus admission-reference baseline 0.0 (baseline 1.0)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.99609375 (carriers only 0.96484375); minus layer 0 0.96484375; minus admission-reference baseline -0.00390625 (baseline 1.0)
+joint (descriptive): 0.98046875 product 0.98046875
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.4887; entity-permutation p 0.0004998; relation-permutation p 0.008333 (enumerated); stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'unavailable', 'highest_point': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'object-like'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.4912; entity-permutation p 0.0004998; relation-permutation p 0.0004998 (sampled); stable pair-specific information detected; the answer itself (the object) is the leading explanation
+  unavailable relations: []; object reading: {'calling_code': 'unavailable', 'capital': 'unavailable', 'currency': 'unavailable', 'government_form': 'object-like', 'highest_point': 'unavailable', 'internet_domain': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'object-like'}
+pair decoders (uninformative: the composite is at ceiling): DP 0.998046875 composite 0.98828125

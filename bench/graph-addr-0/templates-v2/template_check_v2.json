@@ -1,0 +1,4578 @@
+{
+ "subjects": {
+  "1": "Entity",
+  "2": "Zzq",
+  "4": "Vexlorinth"
+ },
+ "templates": [
+  {
+   "id": "countries/currency/B1",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The currency of {S} is",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "currency"
+   ]
+  },
+  {
+   "id": "countries/currency/B2",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the currency of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "currency"
+   ]
+  },
+  {
+   "id": "countries/currency/B3",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its currency is",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "currency"
+   ]
+  },
+  {
+   "id": "countries/currency/H1",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s currency is",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "currency"
+   ]
+  },
+  {
+   "id": "countries/currency/H2",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Which currency is used in {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "currency"
+   ]
+  },
+  {
+   "id": "countries/currency/H3",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its currency is",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "currency"
+   ]
+  },
+  {
+   "id": "countries/currency/S1",
+   "domain": "countries",
+   "relation": "currency",
+   "tier": "stress",
+   "declared": "late",
+   "question": false,
+   "text": "The money used in {S} is called the",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 3,
+     "final": "▁the"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 3,
+     "final": "▁the"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 3,
+     "final": "▁the"
+    }
+   },
+   "words": [
+    "called",
+    "money"
+   ]
+  },
+  {
+   "id": "countries/official_language/B1",
+   "domain": "countries",
+   "relation": "official_language",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "An official language of {S} is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "language",
+    "official"
+   ]
+  },
+  {
+   "id": "countries/official_language/B2",
+   "domain": "countries",
+   "relation": "official_language",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is an official language of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "language",
+    "official"
+   ]
+  },
+  {
+   "id": "countries/official_language/B3",
+   "domain": "countries",
+   "relation": "official_language",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. An official language there is",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 9,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "language",
+    "official"
+   ]
+  },
+  {
+   "id": "countries/official_language/H1",
+   "domain": "countries",
+   "relation": "official_language",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "In {S}, an official language is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 2,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 2,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 2,
+     "distance": 5,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "language",
+    "official"
+   ]
+  },
+  {
+   "id": "countries/official_language/H2",
+   "domain": "countries",
+   "relation": "official_language",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name an official language of {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "language",
+    "official"
+   ]
+  },
+  {
+   "id": "countries/official_language/H3",
+   "domain": "countries",
+   "relation": "official_language",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one of its official languages is",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "language",
+    "official"
+   ]
+  },
+  {
+   "id": "countries/government_form/B1",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The form of government of {S} is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "form",
+    "government"
+   ]
+  },
+  {
+   "id": "countries/government_form/B2",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What form of government does {S} have? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 4,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 4,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 4,
+     "final": ":"
+    }
+   },
+   "words": [
+    "form",
+    "government",
+    "have"
+   ]
+  },
+  {
+   "id": "countries/government_form/B3",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its form of government is",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 9,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "form",
+    "government"
+   ]
+  },
+  {
+   "id": "countries/government_form/H1",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s form of government is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 6,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "form",
+    "government"
+   ]
+  },
+  {
+   "id": "countries/government_form/H2",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the form of government in {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 10,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 10,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 10,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "form",
+    "government"
+   ]
+  },
+  {
+   "id": "countries/government_form/H3",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its form of government is",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "form",
+    "government"
+   ]
+  },
+  {
+   "id": "countries/government_form/S1",
+   "domain": "countries",
+   "relation": "government_form",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "Politically, {S} is governed as a",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 4,
+     "final": "▁a"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 4,
+     "final": "▁a"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 4,
+     "final": "▁a"
+    }
+   },
+   "words": [
+    "governed",
+    "politically"
+   ]
+  },
+  {
+   "id": "countries/time_zone/B1",
+   "domain": "countries",
+   "relation": "time_zone",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "A time zone used in {S} is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "time",
+    "zone"
+   ]
+  },
+  {
+   "id": "countries/time_zone/B2",
+   "domain": "countries",
+   "relation": "time_zone",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What time zone is {S} in? Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 7,
+     "distance": 4,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 7,
+     "distance": 4,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 7,
+     "distance": 4,
+     "final": ":"
+    }
+   },
+   "words": [
+    "time",
+    "zone"
+   ]
+  },
+  {
+   "id": "countries/time_zone/B3",
+   "domain": "countries",
+   "relation": "time_zone",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. A time zone used there is",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "time",
+    "zone"
+   ]
+  },
+  {
+   "id": "countries/time_zone/H1",
+   "domain": "countries",
+   "relation": "time_zone",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "In {S}, a time zone in use is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 2,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 2,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 2,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "time",
+    "zone"
+   ]
+  },
+  {
+   "id": "countries/time_zone/H2",
+   "domain": "countries",
+   "relation": "time_zone",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name a time zone used in {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "time",
+    "zone"
+   ]
+  },
+  {
+   "id": "countries/time_zone/H3",
+   "domain": "countries",
+   "relation": "time_zone",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that a time zone used there is",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "time",
+    "zone"
+   ]
+  },
+  {
+   "id": "countries/lowest_point/B1",
+   "domain": "countries",
+   "relation": "lowest_point",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The lowest point of {S} is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "lowest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/lowest_point/B2",
+   "domain": "countries",
+   "relation": "lowest_point",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the lowest point of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "lowest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/lowest_point/B3",
+   "domain": "countries",
+   "relation": "lowest_point",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its lowest point is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "lowest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/lowest_point/H1",
+   "domain": "countries",
+   "relation": "lowest_point",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s lowest point is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "lowest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/lowest_point/H2",
+   "domain": "countries",
+   "relation": "lowest_point",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Where is the lowest point in {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "lowest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/lowest_point/H3",
+   "domain": "countries",
+   "relation": "lowest_point",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its lowest point is",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "lowest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/plug_type/B1",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "A plug type used in {S} is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "plug",
+    "type"
+   ]
+  },
+  {
+   "id": "countries/plug_type/B2",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What plug type is used in {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "plug",
+    "type"
+   ]
+  },
+  {
+   "id": "countries/plug_type/B3",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. A plug type used there is",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "plug",
+    "type"
+   ]
+  },
+  {
+   "id": "countries/plug_type/H1",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "In {S}, a plug type in use is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 2,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 2,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 2,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "plug",
+    "type"
+   ]
+  },
+  {
+   "id": "countries/plug_type/H2",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name a plug type used in {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "plug",
+    "type"
+   ]
+  },
+  {
+   "id": "countries/plug_type/H3",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that a plug type used there is",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "plug",
+    "type"
+   ]
+  },
+  {
+   "id": "countries/plug_type/S1",
+   "domain": "countries",
+   "relation": "plug_type",
+   "tier": "stress",
+   "declared": "late",
+   "question": false,
+   "text": "Electrical sockets in {S} accept plugs of",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁of"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁of"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁of"
+    }
+   },
+   "words": [
+    "accept",
+    "electrical",
+    "plug",
+    "socket"
+   ]
+  },
+  {
+   "id": "countries/capital/B1",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The capital of {S} is",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "capital"
+   ]
+  },
+  {
+   "id": "countries/capital/B2",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the capital of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "capital"
+   ]
+  },
+  {
+   "id": "countries/capital/B3",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its capital is",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "capital"
+   ]
+  },
+  {
+   "id": "countries/capital/H1",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s capital is",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "capital"
+   ]
+  },
+  {
+   "id": "countries/capital/H2",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Which city is the capital of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "capital",
+    "city"
+   ]
+  },
+  {
+   "id": "countries/capital/H3",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its capital is",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "capital"
+   ]
+  },
+  {
+   "id": "countries/capital/S1",
+   "domain": "countries",
+   "relation": "capital",
+   "tier": "stress",
+   "declared": "late",
+   "question": false,
+   "text": "The seat of government of {S} is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "government",
+    "seat"
+   ]
+  },
+  {
+   "id": "countries/calling_code/B1",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The calling code of {S} is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "calling",
+    "code"
+   ]
+  },
+  {
+   "id": "countries/calling_code/B2",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the calling code of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "calling",
+    "code"
+   ]
+  },
+  {
+   "id": "countries/calling_code/B3",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its calling code is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "calling",
+    "code"
+   ]
+  },
+  {
+   "id": "countries/calling_code/H1",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s calling code is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "calling",
+    "code"
+   ]
+  },
+  {
+   "id": "countries/calling_code/H2",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Which calling code do you dial to phone {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 15,
+     "subject_tokens": 1,
+     "subject_first": 11,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 16,
+     "subject_tokens": 2,
+     "subject_first": 11,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 18,
+     "subject_tokens": 4,
+     "subject_first": 11,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "calling",
+    "code",
+    "dial",
+    "phone"
+   ]
+  },
+  {
+   "id": "countries/calling_code/H3",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its calling code is",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "calling",
+    "code"
+   ]
+  },
+  {
+   "id": "countries/calling_code/S1",
+   "domain": "countries",
+   "relation": "calling_code",
+   "tier": "stress",
+   "declared": "late",
+   "question": false,
+   "text": "To phone {S} from abroad, you first dial",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁dial"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁dial"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁dial"
+    }
+   },
+   "words": [
+    "abroad",
+    "dial",
+    "first",
+    "phone"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/B1",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The top-level internet domain of {S} is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "domain",
+    "internet",
+    "top-level"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/B2",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the top-level internet domain of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 16,
+     "subject_tokens": 1,
+     "subject_first": 12,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 17,
+     "subject_tokens": 2,
+     "subject_first": 12,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 19,
+     "subject_tokens": 4,
+     "subject_first": 12,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "domain",
+    "internet",
+    "top-level"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/B3",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its top-level internet domain is",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 11,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 11,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 11,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "domain",
+    "internet",
+    "top-level"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/H1",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s top-level internet domain is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "domain",
+    "internet",
+    "top-level"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/H2",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Which top-level internet domain belongs to {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 15,
+     "subject_tokens": 1,
+     "subject_first": 11,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 16,
+     "subject_tokens": 2,
+     "subject_first": 11,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 18,
+     "subject_tokens": 4,
+     "subject_first": 11,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "belong",
+    "domain",
+    "internet",
+    "top-level"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/H3",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its top-level internet domain is",
+   "m": {
+    "1": {
+     "length": 15,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 16,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 18,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "domain",
+    "internet",
+    "top-level"
+   ]
+  },
+  {
+   "id": "countries/internet_domain/S1",
+   "domain": "countries",
+   "relation": "internet_domain",
+   "tier": "stress",
+   "declared": "late",
+   "question": false,
+   "text": "Web addresses registered in {S} usually end in",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 3,
+     "final": "▁in"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 3,
+     "final": "▁in"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 3,
+     "final": "▁in"
+    }
+   },
+   "words": [
+    "addresse",
+    "end",
+    "registered",
+    "usually",
+    "web"
+   ]
+  },
+  {
+   "id": "countries/highest_point/B1",
+   "domain": "countries",
+   "relation": "highest_point",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The highest point of {S} is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "highest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/highest_point/B2",
+   "domain": "countries",
+   "relation": "highest_point",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What is the highest point of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "highest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/highest_point/B3",
+   "domain": "countries",
+   "relation": "highest_point",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its highest point is",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 8,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "highest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/highest_point/H1",
+   "domain": "countries",
+   "relation": "highest_point",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s highest point is",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "highest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/highest_point/H2",
+   "domain": "countries",
+   "relation": "highest_point",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Where is the highest point in {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "highest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/highest_point/H3",
+   "domain": "countries",
+   "relation": "highest_point",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its highest point is",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "highest",
+    "point"
+   ]
+  },
+  {
+   "id": "countries/continent/B1",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "The continent where {S} is located is",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "continent",
+    "located"
+   ]
+  },
+  {
+   "id": "countries/continent/B2",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: On which continent is {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 7,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 7,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 7,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "continent"
+   ]
+  },
+  {
+   "id": "countries/continent/B3",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is a country. Its continent is",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 7,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "continent"
+   ]
+  },
+  {
+   "id": "countries/continent/H1",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "{S}'s continent is",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "continent"
+   ]
+  },
+  {
+   "id": "countries/continent/H2",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Which continent is {S} part of? Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 6,
+     "distance": 5,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 6,
+     "distance": 5,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 6,
+     "distance": 5,
+     "final": ":"
+    }
+   },
+   "words": [
+    "continent",
+    "part"
+   ]
+  },
+  {
+   "id": "countries/continent/H3",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its continent is",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 6,
+     "final": "▁is"
+    }
+   },
+   "words": [
+    "continent"
+   ]
+  },
+  {
+   "id": "countries/continent/S1",
+   "domain": "countries",
+   "relation": "continent",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} lies on the landmass of",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 6,
+     "final": "▁of"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 6,
+     "final": "▁of"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 6,
+     "final": "▁of"
+    }
+   },
+   "words": [
+    "landmas",
+    "lies"
+   ]
+  },
+  {
+   "id": "people/occupation/B1",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "An occupation of {S} was",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 1,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "occupation"
+   ]
+  },
+  {
+   "id": "people/occupation/B2",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What was an occupation of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "occupation"
+   ]
+  },
+  {
+   "id": "people/occupation/B3",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was a historical figure. One of their occupations was",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "occupation"
+   ]
+  },
+  {
+   "id": "people/occupation/H1",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "One of {S}'s occupations was",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "occupation"
+   ]
+  },
+  {
+   "id": "people/occupation/H2",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name one occupation of {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 11,
+     "subject_tokens": 1,
+     "subject_first": 7,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 12,
+     "subject_tokens": 2,
+     "subject_first": 7,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 14,
+     "subject_tokens": 4,
+     "subject_first": 7,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "occupation"
+   ]
+  },
+  {
+   "id": "people/occupation/H3",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one of their occupations was",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "occupation"
+   ]
+  },
+  {
+   "id": "people/occupation/S1",
+   "domain": "people",
+   "relation": "occupation",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} worked as a",
+   "m": {
+    "1": {
+     "length": 5,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 3,
+     "final": "▁a"
+    },
+    "2": {
+     "length": 6,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 3,
+     "final": "▁a"
+    },
+    "4": {
+     "length": 8,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 3,
+     "final": "▁a"
+    }
+   },
+   "words": [
+    "worked"
+   ]
+  },
+  {
+   "id": "people/field/B1",
+   "domain": "people",
+   "relation": "field",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "A field of work of {S} was",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 6,
+     "distance": 1,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "field",
+    "work"
+   ]
+  },
+  {
+   "id": "people/field/B2",
+   "domain": "people",
+   "relation": "field",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What was a field of work of {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 10,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 10,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 10,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "field",
+    "work"
+   ]
+  },
+  {
+   "id": "people/field/B3",
+   "domain": "people",
+   "relation": "field",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was a historical figure. One of their fields of work was",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 12,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 12,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 12,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "field",
+    "work"
+   ]
+  },
+  {
+   "id": "people/field/H1",
+   "domain": "people",
+   "relation": "field",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "One of {S}'s fields of work was",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "field",
+    "work"
+   ]
+  },
+  {
+   "id": "people/field/H2",
+   "domain": "people",
+   "relation": "field",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name one field of work of {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "field",
+    "work"
+   ]
+  },
+  {
+   "id": "people/field/H3",
+   "domain": "people",
+   "relation": "field",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one of their fields of work was",
+   "m": {
+    "1": {
+     "length": 15,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 16,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 18,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "field",
+    "work"
+   ]
+  },
+  {
+   "id": "people/field/S1",
+   "domain": "people",
+   "relation": "field",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} specialised in",
+   "m": {
+    "1": {
+     "length": 4,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 2,
+     "final": "▁in"
+    },
+    "2": {
+     "length": 5,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 2,
+     "final": "▁in"
+    },
+    "4": {
+     "length": 7,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 2,
+     "final": "▁in"
+    }
+   },
+   "words": [
+    "specialised"
+   ]
+  },
+  {
+   "id": "people/educated_at/B1",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "An institution where {S} was educated was",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 3,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "educated",
+    "institution"
+   ]
+  },
+  {
+   "id": "people/educated_at/B2",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What was an institution where {S} was educated? Answer:",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 5,
+     "final": ":"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 5,
+     "final": ":"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 5,
+     "final": ":"
+    }
+   },
+   "words": [
+    "educated",
+    "institution"
+   ]
+  },
+  {
+   "id": "people/educated_at/B3",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was a historical figure. One institution where they were educated was",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 12,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 12,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 12,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "educated",
+    "institution",
+    "were"
+   ]
+  },
+  {
+   "id": "people/educated_at/H1",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "One of {S}'s places of education was",
+   "m": {
+    "1": {
+     "length": 10,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 11,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 13,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 6,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "education",
+    "place"
+   ]
+  },
+  {
+   "id": "people/educated_at/H2",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name one institution where {S} was educated. Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 7,
+     "distance": 5,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 7,
+     "distance": 5,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 7,
+     "distance": 5,
+     "final": ":"
+    }
+   },
+   "words": [
+    "educated",
+    "institution"
+   ]
+  },
+  {
+   "id": "people/educated_at/H3",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one institution where they were educated was",
+   "m": {
+    "1": {
+     "length": 15,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 16,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 18,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 10,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "educated",
+    "institution",
+    "were"
+   ]
+  },
+  {
+   "id": "people/educated_at/S1",
+   "domain": "people",
+   "relation": "educated_at",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} studied at",
+   "m": {
+    "1": {
+     "length": 4,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 2,
+     "final": "▁at"
+    },
+    "2": {
+     "length": 5,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 2,
+     "final": "▁at"
+    },
+    "4": {
+     "length": 7,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 2,
+     "final": "▁at"
+    }
+   },
+   "words": [
+    "studied"
+   ]
+  },
+  {
+   "id": "people/award/B1",
+   "domain": "people",
+   "relation": "award",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "An award received by {S} was",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "award",
+    "received"
+   ]
+  },
+  {
+   "id": "people/award/B2",
+   "domain": "people",
+   "relation": "award",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What was an award received by {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "award",
+    "received"
+   ]
+  },
+  {
+   "id": "people/award/B3",
+   "domain": "people",
+   "relation": "award",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was a historical figure. One award they received was",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "award",
+    "received"
+   ]
+  },
+  {
+   "id": "people/award/H1",
+   "domain": "people",
+   "relation": "award",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "One of {S}'s awards was",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "award"
+   ]
+  },
+  {
+   "id": "people/award/H2",
+   "domain": "people",
+   "relation": "award",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name one award received by {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "award",
+    "received"
+   ]
+  },
+  {
+   "id": "people/award/H3",
+   "domain": "people",
+   "relation": "award",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one award they received was",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "award",
+    "received"
+   ]
+  },
+  {
+   "id": "people/award/S1",
+   "domain": "people",
+   "relation": "award",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was honoured with the",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁the"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁the"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁the"
+    }
+   },
+   "words": [
+    "honoured"
+   ]
+  },
+  {
+   "id": "people/notable_work/B1",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "A notable work by {S} was",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "notable",
+    "work"
+   ]
+  },
+  {
+   "id": "people/notable_work/B2",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What was a notable work by {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "notable",
+    "work"
+   ]
+  },
+  {
+   "id": "people/notable_work/B3",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was a historical figure. One of their notable works was",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 11,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 11,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 11,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "notable",
+    "work"
+   ]
+  },
+  {
+   "id": "people/notable_work/H1",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "One of {S}'s notable works was",
+   "m": {
+    "1": {
+     "length": 9,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 5,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 10,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 5,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 12,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 5,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "notable",
+    "work"
+   ]
+  },
+  {
+   "id": "people/notable_work/H2",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name one notable work by {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "notable",
+    "work"
+   ]
+  },
+  {
+   "id": "people/notable_work/H3",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one of their notable works was",
+   "m": {
+    "1": {
+     "length": 14,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 15,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 17,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 9,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "notable",
+    "work"
+   ]
+  },
+  {
+   "id": "people/notable_work/S1",
+   "domain": "people",
+   "relation": "notable_work",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} is best remembered for creating",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁creating"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁creating"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 5,
+     "final": "▁creating"
+    }
+   },
+   "words": [
+    "best",
+    "creating",
+    "remembered"
+   ]
+  },
+  {
+   "id": "people/language/B1",
+   "domain": "people",
+   "relation": "language",
+   "tier": "build",
+   "declared": "late",
+   "question": false,
+   "text": "A language used by {S} was",
+   "m": {
+    "1": {
+     "length": 7,
+     "subject_tokens": 1,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 8,
+     "subject_tokens": 2,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 10,
+     "subject_tokens": 4,
+     "subject_first": 5,
+     "distance": 1,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "language"
+   ]
+  },
+  {
+   "id": "people/language/B2",
+   "domain": "people",
+   "relation": "language",
+   "tier": "build",
+   "declared": "late",
+   "question": true,
+   "text": "Question: What was a language used by {S}? Answer:",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 9,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "language"
+   ]
+  },
+  {
+   "id": "people/language/B3",
+   "domain": "people",
+   "relation": "language",
+   "tier": "build",
+   "declared": "early",
+   "question": false,
+   "text": "{S} was a historical figure. One language they used was",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 10,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "language"
+   ]
+  },
+  {
+   "id": "people/language/H1",
+   "domain": "people",
+   "relation": "language",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "One of {S}'s languages was",
+   "m": {
+    "1": {
+     "length": 8,
+     "subject_tokens": 1,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 9,
+     "subject_tokens": 2,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 11,
+     "subject_tokens": 4,
+     "subject_first": 3,
+     "distance": 4,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "language"
+   ]
+  },
+  {
+   "id": "people/language/H2",
+   "domain": "people",
+   "relation": "language",
+   "tier": "heldout",
+   "declared": "late",
+   "question": true,
+   "text": "Question: Name one language used by {S}. Answer:",
+   "m": {
+    "1": {
+     "length": 12,
+     "subject_tokens": 1,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "2": {
+     "length": 13,
+     "subject_tokens": 2,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    },
+    "4": {
+     "length": 15,
+     "subject_tokens": 4,
+     "subject_first": 8,
+     "distance": 3,
+     "final": ":"
+    }
+   },
+   "words": [
+    "language"
+   ]
+  },
+  {
+   "id": "people/language/H3",
+   "domain": "people",
+   "relation": "language",
+   "tier": "heldout",
+   "declared": "early",
+   "question": false,
+   "text": "I looked up {S} and found that one language they used was",
+   "m": {
+    "1": {
+     "length": 13,
+     "subject_tokens": 1,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    },
+    "2": {
+     "length": 14,
+     "subject_tokens": 2,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    },
+    "4": {
+     "length": 16,
+     "subject_tokens": 4,
+     "subject_first": 4,
+     "distance": 8,
+     "final": "▁was"
+    }
+   },
+   "words": [
+    "language"
+   ]
+  },
+  {
+   "id": "people/language/S1",
+   "domain": "people",
+   "relation": "language",
+   "tier": "stress",
+   "declared": "early",
+   "question": false,
+   "text": "{S} spoke and wrote in",
+   "m": {
+    "1": {
+     "length": 6,
+     "subject_tokens": 1,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁in"
+    },
+    "2": {
+     "length": 7,
+     "subject_tokens": 2,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁in"
+    },
+    "4": {
+     "length": 9,
+     "subject_tokens": 4,
+     "subject_first": 1,
+     "distance": 4,
+     "final": "▁in"
+    }
+   },
+   "words": [
+    "spoke",
+    "wrote"
+   ]
+  }
+ ],
+ "baselines": {
+  "countries": {
+   "chance": 0.09090909090909091,
+   "length | subject 1 tok": {
+    "build_in_sample": 0.30303030303030304,
+    "build_loo": 0.01790633608815427,
+    "heldout_in_sample": 0.30303030303030304,
+    "heldout_loo": 0.030303030303030304,
+    "build_to_heldout": 0.11488259215531942
+   },
+   "length | subject 2 tok": {
+    "build_in_sample": 0.30303030303030304,
+    "build_loo": 0.01790633608815427,
+    "heldout_in_sample": 0.30303030303030304,
+    "heldout_loo": 0.030303030303030304,
+    "build_to_heldout": 0.11488259215531942
+   },
+   "length | subject 4 tok": {
+    "build_in_sample": 0.30303030303030304,
+    "build_loo": 0.01790633608815427,
+    "heldout_in_sample": 0.30303030303030304,
+    "heldout_loo": 0.030303030303030304,
+    "build_to_heldout": 0.11488259215531942
+   },
+   "final token | subject 1 tok": {
+    "build_in_sample": 0.09090909090909091,
+    "build_loo": 0.0,
+    "heldout_in_sample": 0.09090909090909091,
+    "heldout_loo": 0.0,
+    "build_to_heldout": 0.09090909090909087
+   },
+   "final token | subject 2 tok": {
+    "build_in_sample": 0.09090909090909091,
+    "build_loo": 0.0,
+    "heldout_in_sample": 0.09090909090909091,
+    "heldout_loo": 0.0,
+    "build_to_heldout": 0.09090909090909087
+   },
+   "final token | subject 4 tok": {
+    "build_in_sample": 0.09090909090909091,
+    "build_loo": 0.0,
+    "heldout_in_sample": 0.09090909090909091,
+    "heldout_loo": 0.0,
+    "build_to_heldout": 0.09090909090909087
+   },
+   "subject-to-end distance | subject 1 tok": {
+    "build_in_sample": 0.2727272727272727,
+    "build_loo": 0.009488827670645853,
+    "heldout_in_sample": 0.24242424242424243,
+    "heldout_loo": 0.0027548209366391185,
+    "build_to_heldout": 0.03994490358126722
+   },
+   "subject-to-end distance | subject 2 tok": {
+    "build_in_sample": 0.2727272727272727,
+    "build_loo": 0.009488827670645853,
+    "heldout_in_sample": 0.24242424242424243,
+    "heldout_loo": 0.0027548209366391185,
+    "build_to_heldout": 0.03994490358126722
+   },
+   "subject-to-end distance | subject 4 tok": {
+    "build_in_sample": 0.2727272727272727,
+    "build_loo": 0.009488827670645853,
+    "heldout_in_sample": 0.24242424242424243,
+    "heldout_loo": 0.0027548209366391185,
+    "build_to_heldout": 0.03994490358126722
+   },
+   "length + distance + final | subject 1 tok": {
+    "build_in_sample": 0.48484848484848486,
+    "build_loo": 0.019283746556473833,
+    "heldout_in_sample": 0.48484848484848486,
+    "heldout_loo": 0.019283746556473833,
+    "build_to_heldout": 0.10220385674931126
+   },
+   "length + distance + final | subject 2 tok": {
+    "build_in_sample": 0.48484848484848486,
+    "build_loo": 0.019283746556473833,
+    "heldout_in_sample": 0.48484848484848486,
+    "heldout_loo": 0.019283746556473833,
+    "build_to_heldout": 0.10220385674931126
+   },
+   "length + distance + final | subject 4 tok": {
+    "build_in_sample": 0.48484848484848486,
+    "build_loo": 0.019283746556473833,
+    "heldout_in_sample": 0.48484848484848486,
+    "heldout_loo": 0.019283746556473833,
+    "build_to_heldout": 0.10220385674931126
+   },
+   "length | mixed subject lengths": {
+    "build_to_heldout": 0.1328053259871442
+   },
+   "final token | mixed subject lengths": {
+    "build_to_heldout": 0.09090909090909094
+   },
+   "subject-to-end distance | mixed subject lengths": {
+    "build_to_heldout": 0.0399449035812672
+   },
+   "length + distance + final | mixed subject lengths": {
+    "build_to_heldout": 0.08885390703572528
+   }
+  },
+  "people": {
+   "chance": 0.16666666666666666,
+   "length | subject 1 tok": {
+    "build_in_sample": 0.5,
+    "build_loo": 0.08333333333333331,
+    "heldout_in_sample": 0.4444444444444444,
+    "heldout_loo": 0.027777777777777776,
+    "build_to_heldout": 0.05555555555555555
+   },
+   "length | subject 2 tok": {
+    "build_in_sample": 0.5,
+    "build_loo": 0.08333333333333331,
+    "heldout_in_sample": 0.4444444444444444,
+    "heldout_loo": 0.027777777777777776,
+    "build_to_heldout": 0.05555555555555555
+   },
+   "length | subject 4 tok": {
+    "build_in_sample": 0.5,
+    "build_loo": 0.08333333333333331,
+    "heldout_in_sample": 0.4444444444444444,
+    "heldout_loo": 0.027777777777777776,
+    "build_to_heldout": 0.05555555555555555
+   },
+   "final token | subject 1 tok": {
+    "build_in_sample": 0.16666666666666666,
+    "build_loo": 0.0,
+    "heldout_in_sample": 0.16666666666666666,
+    "heldout_loo": 0.0,
+    "build_to_heldout": 0.16666666666666663
+   },
+   "final token | subject 2 tok": {
+    "build_in_sample": 0.16666666666666666,
+    "build_loo": 0.0,
+    "heldout_in_sample": 0.16666666666666666,
+    "heldout_loo": 0.0,
+    "build_to_heldout": 0.16666666666666663
+   },
+   "final token | subject 4 tok": {
+    "build_in_sample": 0.16666666666666666,
+    "build_loo": 0.0,
+    "heldout_in_sample": 0.16666666666666666,
+    "heldout_loo": 0.0,
+    "build_to_heldout": 0.16666666666666663
+   },
+   "subject-to-end distance | subject 1 tok": {
+    "build_in_sample": 0.3333333333333333,
+    "build_loo": 0.018518518518518517,
+    "heldout_in_sample": 0.3888888888888889,
+    "heldout_loo": 0.009259259259259259,
+    "build_to_heldout": 0.18518518518518512
+   },
+   "subject-to-end distance | subject 2 tok": {
+    "build_in_sample": 0.3333333333333333,
+    "build_loo": 0.018518518518518517,
+    "heldout_in_sample": 0.3888888888888889,
+    "heldout_loo": 0.009259259259259259,
+    "build_to_heldout": 0.18518518518518512
+   },
+   "subject-to-end distance | subject 4 tok": {
+    "build_in_sample": 0.3333333333333333,
+    "build_loo": 0.018518518518518517,
+    "heldout_in_sample": 0.3888888888888889,
+    "heldout_loo": 0.009259259259259259,
+    "build_to_heldout": 0.18518518518518512
+   },
+   "length + distance + final | subject 1 tok": {
+    "build_in_sample": 0.6111111111111112,
+    "build_loo": 0.06481481481481481,
+    "heldout_in_sample": 0.5555555555555556,
+    "heldout_loo": 0.046296296296296294,
+    "build_to_heldout": 0.12962962962962962
+   },
+   "length + distance + final | subject 2 tok": {
+    "build_in_sample": 0.6111111111111112,
+    "build_loo": 0.06481481481481481,
+    "heldout_in_sample": 0.5555555555555556,
+    "heldout_loo": 0.046296296296296294,
+    "build_to_heldout": 0.12962962962962962
+   },
+   "length + distance + final | subject 4 tok": {
+    "build_in_sample": 0.6111111111111112,
+    "build_loo": 0.06481481481481481,
+    "heldout_in_sample": 0.5555555555555556,
+    "heldout_loo": 0.046296296296296294,
+    "build_to_heldout": 0.12962962962962962
+   },
+   "length | mixed subject lengths": {
+    "build_to_heldout": 0.12160493827160493
+   },
+   "final token | mixed subject lengths": {
+    "build_to_heldout": 0.1666666666666667
+   },
+   "subject-to-end distance | mixed subject lengths": {
+    "build_to_heldout": 0.1851851851851851
+   },
+   "length + distance + final | mixed subject lengths": {
+    "build_to_heldout": 0.16975308641975306
+   }
+  }
+ },
+ "flags": {
+  "countries": [
+   {
+    "id": "countries/internet_domain/B2",
+    "split": "build",
+    "feature": "length",
+    "value": 17
+   }
+  ],
+  "people": [
+   {
+    "id": "people/occupation/B1",
+    "split": "build",
+    "feature": "length",
+    "value": 7
+   },
+   {
+    "id": "people/occupation/H2",
+    "split": "heldout",
+    "feature": "length",
+    "value": 12
+   },
+   {
+    "id": "people/notable_work/H1",
+    "split": "heldout",
+    "feature": "length",
+    "value": 10
+   },
+   {
+    "id": "people/notable_work/H3",
+    "split": "heldout",
+    "feature": "length",
+    "value": 15
+   }
+  ]
+ },
+ "overlap": {
+  "countries": {
+   "per_relation": {
+    "calling_code": {
+     "shared": [
+      "calling",
+      "code"
+     ],
+     "build_only": [],
+     "heldout_only": [
+      "dial",
+      "phone"
+     ],
+     "jaccard": 0.5,
+     "stress_shared_with_build": []
+    },
+    "capital": {
+     "shared": [
+      "capital"
+     ],
+     "build_only": [],
+     "heldout_only": [
+      "city"
+     ],
+     "jaccard": 0.5,
+     "stress_shared_with_build": []
+    },
+    "continent": {
+     "shared": [
+      "continent"
+     ],
+     "build_only": [
+      "located"
+     ],
+     "heldout_only": [
+      "part"
+     ],
+     "jaccard": 0.3333333333333333,
+     "stress_shared_with_build": []
+    },
+    "currency": {
+     "shared": [
+      "currency"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "government_form": {
+     "shared": [
+      "form",
+      "government"
+     ],
+     "build_only": [
+      "have"
+     ],
+     "heldout_only": [],
+     "jaccard": 0.6666666666666666,
+     "stress_shared_with_build": []
+    },
+    "highest_point": {
+     "shared": [
+      "highest",
+      "point"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "internet_domain": {
+     "shared": [
+      "domain",
+      "internet",
+      "top-level"
+     ],
+     "build_only": [],
+     "heldout_only": [
+      "belong"
+     ],
+     "jaccard": 0.75,
+     "stress_shared_with_build": []
+    },
+    "lowest_point": {
+     "shared": [
+      "lowest",
+      "point"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "official_language": {
+     "shared": [
+      "language",
+      "official"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "plug_type": {
+     "shared": [
+      "plug",
+      "type"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": [
+      "plug"
+     ]
+    },
+    "time_zone": {
+     "shared": [
+      "time",
+      "zone"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    }
+   },
+   "between_relations": {
+    "highest_point / lowest_point": [
+     "point"
+    ]
+   }
+  },
+  "people": {
+   "per_relation": {
+    "award": {
+     "shared": [
+      "award",
+      "received"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "educated_at": {
+     "shared": [
+      "educated",
+      "institution",
+      "were"
+     ],
+     "build_only": [],
+     "heldout_only": [
+      "education",
+      "place"
+     ],
+     "jaccard": 0.6,
+     "stress_shared_with_build": []
+    },
+    "field": {
+     "shared": [
+      "field",
+      "work"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "language": {
+     "shared": [
+      "language"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "notable_work": {
+     "shared": [
+      "notable",
+      "work"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    },
+    "occupation": {
+     "shared": [
+      "occupation"
+     ],
+     "build_only": [],
+     "heldout_only": [],
+     "jaccard": 1.0,
+     "stress_shared_with_build": []
+    }
+   },
+   "between_relations": {
+    "field / notable_work": [
+     "work"
+    ]
+   }
+  }
+ }
+}

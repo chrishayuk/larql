@@ -1,0 +1,206 @@
+{
+ "cells": 1920,
+ "evaluated": 1464,
+ "admission": 456,
+ "per_tier": {
+  "build": 696,
+  "heldout": 768
+ },
+ "per_relation": {
+  "currency": {
+   "build": 3,
+   "heldout": 3
+  },
+  "official_language": {
+   "build": 3,
+   "heldout": 4
+  },
+  "government_form": {
+   "build": 2,
+   "heldout": 3
+  },
+  "time_zone": {
+   "build": 5,
+   "heldout": 4
+  },
+  "lowest_point": {
+   "build": 3,
+   "heldout": 4
+  },
+  "capital": {
+   "build": 3,
+   "heldout": 3
+  },
+  "calling_code": {
+   "build": 3,
+   "heldout": 3
+  },
+  "internet_domain": {
+   "build": 4,
+   "heldout": 4
+  },
+  "highest_point": {
+   "build": 3,
+   "heldout": 4
+  }
+ },
+ "admission_per_entity": {
+  "anthem": 4,
+  "carrier": 11,
+  "driving_side": 4
+ },
+ "entities": {
+  "build": 16,
+  "heldout": 8
+ },
+ "all_subject_spans_decode_to_name": true,
+ "no_excluded_entity": {
+  "all_in_gwv2_train_and_allowed": true,
+  "none_gq1_construction": true,
+  "none_surface_form_excluded": true
+ },
+ "evaluated_sentences_ending_with_subject": 0,
+ "evaluated_sentences_subject_initial": 11,
+ "evaluated_sentences_non_initial": 50,
+ "admission_sentences": {
+  "subject_initial": 4,
+  "ending_with_subject": 5,
+  "final_position_reference_pool": {
+   "anthem": 4,
+   "carrier": 6,
+   "driving_side": 4
+  },
+  "subject_reference_pool_non_initial": {
+   "anthem": 3,
+   "carrier": 8,
+   "driving_side": 4
+  },
+  "subject_reference_pool_initial": {
+   "anthem": 1,
+   "carrier": 3
+  }
+ },
+ "interaction_availability": {
+  "currency": {
+   "build": {
+    "non_initial_statement": 2,
+    "non_initial_question": 1,
+    "initial": 0
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 1
+   }
+  },
+  "official_language": {
+   "build": {
+    "non_initial_statement": 2,
+    "non_initial_question": 1,
+    "initial": 0
+   },
+   "heldout": {
+    "non_initial_statement": 3,
+    "non_initial_question": 1,
+    "initial": 0
+   }
+  },
+  "government_form": {
+   "build": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 0
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 1
+   }
+  },
+  "time_zone": {
+   "build": {
+    "non_initial_statement": 3,
+    "non_initial_question": 2,
+    "initial": 0
+   },
+   "heldout": {
+    "non_initial_statement": 3,
+    "non_initial_question": 1,
+    "initial": 0
+   }
+  },
+  "lowest_point": {
+   "build": {
+    "non_initial_statement": 2,
+    "non_initial_question": 1,
+    "initial": 0
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 2,
+    "initial": 1
+   }
+  },
+  "capital": {
+   "build": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 1
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 1
+   }
+  },
+  "calling_code": {
+   "build": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 1
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 1
+   }
+  },
+  "internet_domain": {
+   "build": {
+    "non_initial_statement": 1,
+    "non_initial_question": 1,
+    "initial": 2
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 2,
+    "initial": 1
+   }
+  },
+  "highest_point": {
+   "build": {
+    "non_initial_statement": 2,
+    "non_initial_question": 1,
+    "initial": 0
+   },
+   "heldout": {
+    "non_initial_statement": 1,
+    "non_initial_question": 2,
+    "initial": 1
+   }
+  }
+ },
+ "relations_unavailable_for_interaction": [],
+ "frame_novel_heldout_sentences": 24,
+ "tagged_sentences": 4,
+ "names_changing_token_length_when_initial": 16,
+ "token_positions": 21927,
+ "longest_prompt": 21,
+ "projected_capture_bytes": {
+  "ffn_in.f32": 7634104320,
+  "resid.f32": 7634104320,
+  "a_rows.f32 (one layer)": 898129920
+ },
+ "projected_capture_gb_two_row_files": 15.27,
+ "bank_sha256": "4e3f03f2de077671f7e24149db9b2936e3c2473cb4b04e73f6d86100a7cbc6fb"
+}

@@ -1,0 +1,207 @@
+{
+ "cells": 696,
+ "relations": {
+  "countries/calling_code": {
+   "n": 48,
+   "top1_valid": 0.958,
+   "mean_p_valid": 0.912,
+   "shared_first_token": true
+  },
+  "countries/capital": {
+   "n": 48,
+   "top1_valid": 1.0,
+   "mean_p_valid": 0.895,
+   "shared_first_token": false
+  },
+  "countries/currency": {
+   "n": 48,
+   "top1_valid": 0.0,
+   "mean_p_valid": 0.014,
+   "shared_first_token": false
+  },
+  "countries/highest_point": {
+   "n": 48,
+   "top1_valid": 0.375,
+   "mean_p_valid": 0.31,
+   "shared_first_token": false
+  },
+  "countries/lowest_point": {
+   "n": 48,
+   "top1_valid": 0.042,
+   "mean_p_valid": 0.021,
+   "shared_first_token": false
+  },
+  "countries/official_language": {
+   "n": 48,
+   "top1_valid": 0.979,
+   "mean_p_valid": 0.93,
+   "shared_first_token": false
+  },
+  "countries/plug_type": {
+   "n": 48,
+   "top1_valid": 0.25,
+   "mean_p_valid": 0.168,
+   "shared_first_token": false
+  },
+  "countries/time_zone": {
+   "n": 48,
+   "top1_valid": 0.396,
+   "mean_p_valid": 0.328,
+   "shared_first_token": false
+  },
+  "people/educated_at": {
+   "n": 48,
+   "top1_valid": 0.042,
+   "mean_p_valid": 0.037,
+   "shared_first_token": false
+  },
+  "people/notable_work": {
+   "n": 48,
+   "top1_valid": 0.0,
+   "mean_p_valid": 0.01,
+   "shared_first_token": false
+  }
+ },
+ "frames": {
+  "B1": {
+   "n": 72,
+   "top1_valid": 0.333,
+   "agree_with_B1": 1.0
+  },
+  "B2": {
+   "n": 72,
+   "top1_valid": 0.375,
+   "agree_with_B1": 0.667
+  },
+  "B3": {
+   "n": 72,
+   "top1_valid": 0.319,
+   "agree_with_B1": 0.306
+  },
+  "H1": {
+   "n": 72,
+   "top1_valid": 0.375,
+   "agree_with_B1": 0.694
+  },
+  "H2": {
+   "n": 72,
+   "top1_valid": 0.292,
+   "agree_with_B1": 0.694
+  },
+  "H3": {
+   "n": 72,
+   "top1_valid": 0.361,
+   "agree_with_B1": 0.569
+  }
+ },
+ "tiers": {
+  "countries/capital/natural": {
+   "phrase": "national capital",
+   "top1_valid": 0.958,
+   "build_top1_valid": 1.0,
+   "delta_log_p": -0.161,
+   "interval": [
+    -0.87,
+    0.308
+   ],
+   "agree": 0.958,
+   "flag": false
+  },
+  "countries/capital/stress": {
+   "phrase": "governing seat",
+   "top1_valid": 0.333,
+   "build_top1_valid": 1.0,
+   "delta_log_p": -6.478,
+   "interval": [
+    -7.563,
+    -5.309
+   ],
+   "agree": 0.333,
+   "flag": true
+  },
+  "countries/currency/natural": {
+   "phrase": "monetary unit",
+   "top1_valid": 0.0,
+   "build_top1_valid": 0.0,
+   "delta_log_p": -0.655,
+   "interval": [
+    -1.016,
+    -0.294
+   ],
+   "agree": 1.0,
+   "flag": false
+  },
+  "countries/currency/stress": {
+   "phrase": "legal tender",
+   "top1_valid": 0.0,
+   "build_top1_valid": 0.0,
+   "delta_log_p": -0.233,
+   "interval": [
+    -0.655,
+    0.151
+   ],
+   "agree": 0.958,
+   "flag": false
+  },
+  "countries/highest_point/natural": {
+   "phrase": "highest peak",
+   "top1_valid": 0.375,
+   "build_top1_valid": 0.375,
+   "delta_log_p": -0.066,
+   "interval": [
+    -0.614,
+    0.335
+   ],
+   "agree": 0.792,
+   "flag": false
+  },
+  "countries/official_language/stress": {
+   "phrase": "state tongue",
+   "top1_valid": 0.792,
+   "build_top1_valid": 0.958,
+   "delta_log_p": -0.961,
+   "interval": [
+    -1.517,
+    -0.508
+   ],
+   "agree": 0.792,
+   "flag": false
+  },
+  "people/educated_at/stress": {
+   "phrase": "school attended",
+   "top1_valid": 0.0,
+   "build_top1_valid": 0.042,
+   "delta_log_p": 1.568,
+   "interval": [
+    0.29,
+    2.658
+   ],
+   "agree": 0.375,
+   "flag": true
+  },
+  "people/notable_work/natural": {
+   "phrase": "famous work",
+   "top1_valid": 0.0,
+   "build_top1_valid": 0.0,
+   "delta_log_p": 0.078,
+   "interval": [
+    -0.662,
+    0.9
+   ],
+   "agree": 0.583,
+   "flag": false
+  },
+  "people/notable_work/stress": {
+   "phrase": "famous creation",
+   "top1_valid": 0.0,
+   "build_top1_valid": 0.0,
+   "delta_log_p": 0.522,
+   "interval": [
+    -0.327,
+    1.42
+   ],
+   "agree": 0.542,
+   "flag": false
+  }
+ }
+}

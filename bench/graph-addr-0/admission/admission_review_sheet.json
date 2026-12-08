@@ -1,0 +1,294 @@
+{
+ "instructions": "Two kinds of item. kind=relation: the sentence ends where an answer would be written; rate meaning (same | narrower | broader | different: would a correct completion give a value of the defined relation?), naturalness (natural | acceptable | awkward), any_value_ok (yes | no, only when multi_valued is true: is EACH value a correct completion?; otherwise n/a), note. kind=carrier: the sentence merely mentions a country; rate naturalness (natural | acceptable | awkward), asks_fact (yes | no: does it ask for, state or presuppose any fact about the country itself?), cues_topic (none, or name the topic(s): does the wording bring to mind money or currency; language; government or politics; time or time zones; geography, elevation, mountains or coasts; capital or cities; telephones; the internet; continents; electricity or plugs?), note. Judge the sentence only; ignore whether anyone knows an answer; ignore length. Be strict.",
+ "seed": 20261121,
+ "items": [
+  {
+   "id": "adm-001",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "sentence": "One of the countries that borders [COUNTRY] is",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-002",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "sentence": "Question: Which countries border [COUNTRY]? Name one. Answer:",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-003",
+   "kind": "carrier",
+   "sentence": "A friend of mine wrote her thesis on [COUNTRY]",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-004",
+   "kind": "carrier",
+   "sentence": "We talked about [COUNTRY] for most of the evening",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-005",
+   "kind": "carrier",
+   "sentence": "My neighbour once gave a talk about [COUNTRY]",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-006",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "sentence": "Question: On which side of the road do people drive in [COUNTRY]? Answer:",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-007",
+   "kind": "carrier",
+   "sentence": "The next chapter of the book is about [COUNTRY]",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-008",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the national anthem of the country",
+   "multi_valued": false,
+   "sentence": "[COUNTRY]'s national anthem is",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-009",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "sentence": "[COUNTRY] is a country where traffic drives on the",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-010",
+   "kind": "carrier",
+   "sentence": "She has always wanted to learn more about [COUNTRY]",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-011",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "sentence": "[COUNTRY] shares a border with countries including",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-012",
+   "kind": "carrier",
+   "sentence": "There was a short radio programme about [COUNTRY] on while I was cooking",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-013",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "sentence": "Question: Name one country that borders [COUNTRY]. Answer:",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-014",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the national anthem of the country",
+   "multi_valued": false,
+   "sentence": "The national anthem of [COUNTRY] is",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-015",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the national anthem of the country",
+   "multi_valued": false,
+   "sentence": "I looked up [COUNTRY] and found that its national anthem is",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-016",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the national anthem of the country",
+   "multi_valued": false,
+   "sentence": "Question: What is the national anthem of [COUNTRY]? Answer:",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-017",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "sentence": "In [COUNTRY], people drive on the",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-018",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the national anthem of the country",
+   "multi_valued": false,
+   "sentence": "Question: What is the title of the national anthem of [COUNTRY]? Answer:",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-019",
+   "kind": "carrier",
+   "sentence": "Yesterday I read a long article about [COUNTRY]",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-020",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "sentence": "Question: Do people in [COUNTRY] drive on the left or on the right? Answer:",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-021",
+   "kind": "carrier",
+   "sentence": "[COUNTRY] came up again in conversation today",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-022",
+   "kind": "carrier",
+   "sentence": "[COUNTRY] was mentioned several times during the meeting",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-023",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "sentence": "Drivers in [COUNTRY] keep to the",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  },
+  {
+   "id": "adm-024",
+   "kind": "carrier",
+   "sentence": "The quiz had three questions about [COUNTRY] and I got them all wrong",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-025",
+   "kind": "carrier",
+   "sentence": "When people mention [COUNTRY], I always think of my grandmother",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-026",
+   "kind": "carrier",
+   "sentence": "[COUNTRY] is the subject of the documentary we watched last night",
+   "naturalness": null,
+   "asks_fact": null,
+   "cues_topic": null,
+   "note": ""
+  },
+  {
+   "id": "adm-027",
+   "kind": "relation",
+   "subject_kind": "a country",
+   "relation_definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "sentence": "Among the countries bordering [COUNTRY] is",
+   "meaning": null,
+   "naturalness": null,
+   "any_value_ok": null,
+   "note": ""
+  }
+ ]
+}

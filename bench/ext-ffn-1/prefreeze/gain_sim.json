@@ -1,0 +1,2081 @@
+{
+ "power": [
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0278,
+   "per_budget": [
+    0.157,
+    0.301,
+    0.43
+   ],
+   "overall": 0.219
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0238,
+   "per_budget": [
+    0.203,
+    0.385,
+    0.555
+   ],
+   "overall": 0.333
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0167,
+   "per_budget": [
+    0.357,
+    0.64,
+    0.839
+   ],
+   "overall": 0.642
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0195,
+   "per_budget": [
+    0.246,
+    0.523,
+    0.719
+   ],
+   "overall": 0.491
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.017,
+   "per_budget": [
+    0.334,
+    0.595,
+    0.837
+   ],
+   "overall": 0.608
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.012,
+   "per_budget": [
+    0.543,
+    0.882,
+    0.973
+   ],
+   "overall": 0.873
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0139,
+   "per_budget": [
+    0.428,
+    0.797,
+    0.944
+   ],
+   "overall": 0.799
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0119,
+   "per_budget": [
+    0.538,
+    0.898,
+    0.965
+   ],
+   "overall": 0.875
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.2,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.02,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0085,
+   "per_budget": [
+    0.807,
+    0.973,
+    0.979
+   ],
+   "overall": 0.918
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0314,
+   "per_budget": [
+    0.283,
+    0.479,
+    0.63
+   ],
+   "overall": 0.458
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0271,
+   "per_budget": [
+    0.392,
+    0.575,
+    0.755
+   ],
+   "overall": 0.589
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0192,
+   "per_budget": [
+    0.634,
+    0.846,
+    0.95
+   ],
+   "overall": 0.859
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0224,
+   "per_budget": [
+    0.531,
+    0.755,
+    0.897
+   ],
+   "overall": 0.762
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0191,
+   "per_budget": [
+    0.615,
+    0.863,
+    0.959
+   ],
+   "overall": 0.872
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0136,
+   "per_budget": [
+    0.894,
+    0.971,
+    0.966
+   ],
+   "overall": 0.913
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0158,
+   "per_budget": [
+    0.811,
+    0.96,
+    0.977
+   ],
+   "overall": 0.922
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0136,
+   "per_budget": [
+    0.865,
+    0.964,
+    0.974
+   ],
+   "overall": 0.907
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0097,
+   "per_budget": [
+    0.972,
+    0.964,
+    0.976
+   ],
+   "overall": 0.915
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0337,
+   "per_budget": [
+    0.449,
+    0.625,
+    0.783
+   ],
+   "overall": 0.647
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.029,
+   "per_budget": [
+    0.611,
+    0.749,
+    0.901
+   ],
+   "overall": 0.788
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0201,
+   "per_budget": [
+    0.874,
+    0.969,
+    0.973
+   ],
+   "overall": 0.923
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0239,
+   "per_budget": [
+    0.742,
+    0.912,
+    0.963
+   ],
+   "overall": 0.895
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0205,
+   "per_budget": [
+    0.858,
+    0.958,
+    0.976
+   ],
+   "overall": 0.928
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0144,
+   "per_budget": [
+    0.975,
+    0.973,
+    0.978
+   ],
+   "overall": 0.93
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0169,
+   "per_budget": [
+    0.947,
+    0.976,
+    0.98
+   ],
+   "overall": 0.932
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0146,
+   "per_budget": [
+    0.971,
+    0.975,
+    0.974
+   ],
+   "overall": 0.927
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.4,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.04,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0102,
+   "per_budget": [
+    0.972,
+    0.973,
+    0.973
+   ],
+   "overall": 0.919
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.034,
+   "per_budget": [
+    0.596,
+    0.811,
+    0.809
+   ],
+   "overall": 0.772
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0296,
+   "per_budget": [
+    0.731,
+    0.887,
+    0.907
+   ],
+   "overall": 0.875
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0206,
+   "per_budget": [
+    0.942,
+    0.97,
+    0.977
+   ],
+   "overall": 0.911
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0242,
+   "per_budget": [
+    0.905,
+    0.957,
+    0.974
+   ],
+   "overall": 0.921
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0208,
+   "per_budget": [
+    0.96,
+    0.97,
+    0.966
+   ],
+   "overall": 0.917
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0146,
+   "per_budget": [
+    0.976,
+    0.965,
+    0.971
+   ],
+   "overall": 0.916
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0173,
+   "per_budget": [
+    0.969,
+    0.964,
+    0.968
+   ],
+   "overall": 0.907
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0148,
+   "per_budget": [
+    0.965,
+    0.972,
+    0.976
+   ],
+   "overall": 0.923
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.5,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0104,
+   "per_budget": [
+    0.982,
+    0.969,
+    0.971
+   ],
+   "overall": 0.926
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0336,
+   "per_budget": [
+    0.79,
+    0.809,
+    0.865
+   ],
+   "overall": 0.856
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0289,
+   "per_budget": [
+    0.886,
+    0.913,
+    0.939
+   ],
+   "overall": 0.901
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0202,
+   "per_budget": [
+    0.97,
+    0.975,
+    0.969
+   ],
+   "overall": 0.92
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0239,
+   "per_budget": [
+    0.967,
+    0.974,
+    0.973
+   ],
+   "overall": 0.934
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0206,
+   "per_budget": [
+    0.982,
+    0.97,
+    0.974
+   ],
+   "overall": 0.933
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0143,
+   "per_budget": [
+    0.972,
+    0.969,
+    0.967
+   ],
+   "overall": 0.912
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.017,
+   "per_budget": [
+    0.972,
+    0.97,
+    0.975
+   ],
+   "overall": 0.924
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.6,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0145,
+   "per_budget": [
+    0.974,
+    0.964,
+    0.97
+   ],
+   "overall": 0.917
+  },
+  {
+   "scenario": "leak halved, recall same",
+   "facts": 256,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0102,
+   "per_budget": [
+    0.97,
+    0.97,
+    0.968
+   ],
+   "overall": 0.913
+  }
+ ],
+ "boundary": [
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0317,
+   "per_budget": [
+    0.012,
+    0.022,
+    0.034
+   ],
+   "overall": 0.004
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0312,
+   "per_budget": [
+    0.022,
+    0.034,
+    0.025
+   ],
+   "overall": 0.015
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0192,
+   "per_budget": [
+    0.023,
+    0.051,
+    0.06
+   ],
+   "overall": 0.005
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0191,
+   "per_budget": [
+    0.028,
+    0.054,
+    0.049
+   ],
+   "overall": 0.013
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0222,
+   "per_budget": [
+    0.028,
+    0.053,
+    0.053
+   ],
+   "overall": 0.01
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0224,
+   "per_budget": [
+    0.026,
+    0.041,
+    0.047
+   ],
+   "overall": 0.014
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0135,
+   "per_budget": [
+    0.042,
+    0.06,
+    0.066
+   ],
+   "overall": 0.01
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0134,
+   "per_budget": [
+    0.045,
+    0.059,
+    0.059
+   ],
+   "overall": 0.013
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0337,
+   "per_budget": [
+    0.044,
+    0.039,
+    0.044
+   ],
+   "overall": 0.009
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0332,
+   "per_budget": [
+    0.028,
+    0.044,
+    0.043
+   ],
+   "overall": 0.016
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.02,
+   "per_budget": [
+    0.063,
+    0.071,
+    0.057
+   ],
+   "overall": 0.015
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0201,
+   "per_budget": [
+    0.054,
+    0.059,
+    0.06
+   ],
+   "overall": 0.015
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0238,
+   "per_budget": [
+    0.032,
+    0.055,
+    0.061
+   ],
+   "overall": 0.012
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0239,
+   "per_budget": [
+    0.023,
+    0.053,
+    0.053
+   ],
+   "overall": 0.016
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0143,
+   "per_budget": [
+    0.04,
+    0.064,
+    0.062
+   ],
+   "overall": 0.009
+  },
+  {
+   "scenario": "null",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0144,
+   "per_budget": [
+    0.039,
+    0.067,
+    0.051
+   ],
+   "overall": 0.012
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0309,
+   "per_budget": [
+    0.06,
+    0.037,
+    0.028
+   ],
+   "overall": 0.007
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0308,
+   "per_budget": [
+    0.059,
+    0.037,
+    0.027
+   ],
+   "overall": 0.019
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0188,
+   "per_budget": [
+    0.086,
+    0.044,
+    0.023
+   ],
+   "overall": 0.001
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0189,
+   "per_budget": [
+    0.08,
+    0.05,
+    0.022
+   ],
+   "overall": 0.002
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.022,
+   "per_budget": [
+    0.075,
+    0.026,
+    0.028
+   ],
+   "overall": 0.003
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0219,
+   "per_budget": [
+    0.064,
+    0.038,
+    0.037
+   ],
+   "overall": 0.022
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0135,
+   "per_budget": [
+    0.111,
+    0.009,
+    0.001
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0135,
+   "per_budget": [
+    0.115,
+    0.015,
+    0.001
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0337,
+   "per_budget": [
+    0.028,
+    0.034,
+    0.033
+   ],
+   "overall": 0.002
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0336,
+   "per_budget": [
+    0.043,
+    0.032,
+    0.036
+   ],
+   "overall": 0.015
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0209,
+   "per_budget": [
+    0.003,
+    0.002,
+    0.005
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0207,
+   "per_budget": [
+    0.008,
+    0.005,
+    0.001
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.024,
+   "per_budget": [
+    0.031,
+    0.018,
+    0.011
+   ],
+   "overall": 0.001
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.024,
+   "per_budget": [
+    0.022,
+    0.019,
+    0.018
+   ],
+   "overall": 0.004
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0146,
+   "per_budget": [
+    0.001,
+    0.0,
+    0.0
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.015,
+   "per_budget": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0329,
+   "per_budget": [
+    0.034,
+    0.033,
+    0.035
+   ],
+   "overall": 0.005
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0324,
+   "per_budget": [
+    0.035,
+    0.034,
+    0.038
+   ],
+   "overall": 0.02
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0216,
+   "per_budget": [
+    0.048,
+    0.035,
+    0.035
+   ],
+   "overall": 0.003
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0215,
+   "per_budget": [
+    0.041,
+    0.035,
+    0.035
+   ],
+   "overall": 0.006
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0234,
+   "per_budget": [
+    0.034,
+    0.034,
+    0.042
+   ],
+   "overall": 0.006
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0234,
+   "per_budget": [
+    0.03,
+    0.028,
+    0.032
+   ],
+   "overall": 0.014
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0153,
+   "per_budget": [
+    0.044,
+    0.021,
+    0.019
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.3,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.03,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0153,
+   "per_budget": [
+    0.022,
+    0.022,
+    0.02
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0327,
+   "per_budget": [
+    0.042,
+    0.03,
+    0.029
+   ],
+   "overall": 0.006
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.033,
+   "per_budget": [
+    0.034,
+    0.027,
+    0.034
+   ],
+   "overall": 0.013
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0215,
+   "per_budget": [
+    0.027,
+    0.031,
+    0.035
+   ],
+   "overall": 0.002
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0216,
+   "per_budget": [
+    0.032,
+    0.044,
+    0.038
+   ],
+   "overall": 0.007
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0231,
+   "per_budget": [
+    0.043,
+    0.023,
+    0.033
+   ],
+   "overall": 0.006
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0231,
+   "per_budget": [
+    0.034,
+    0.035,
+    0.03
+   ],
+   "overall": 0.007
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0153,
+   "per_budget": [
+    0.028,
+    0.026,
+    0.018
+   ],
+   "overall": 0.0
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 128,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "recall_margin_mid": 0.05,
+   "leak_margins": [
+    0.003,
+    0.008,
+    0.01
+   ],
+   "half_width_mid": 0.0152,
+   "per_budget": [
+    0.043,
+    0.02,
+    0.015
+   ],
+   "overall": 0.0
+  }
+ ],
+ "sign_flip": [
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "true_rate": 0.01,
+   "sign_flip_estimate": 0.0101
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "true_rate": 0.02,
+   "sign_flip_estimate": 0.0176
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "true_rate": 0.015,
+   "sign_flip_estimate": 0.0098
+  },
+  {
+   "scenario": "null",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "true_rate": 0.025,
+   "sign_flip_estimate": 0.0127
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "true_rate": 0.0,
+   "sign_flip_estimate": 0.0154
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "true_rate": 0.01,
+   "sign_flip_estimate": 0.0193
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "true_rate": 0.0,
+   "sign_flip_estimate": 0.0246
+  },
+  {
+   "scenario": "recall at -margin, leak halved",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "true_rate": 0.0,
+   "sign_flip_estimate": 0.0272
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.5,
+   "true_rate": 0.01,
+   "sign_flip_estimate": 0.0052
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.3,
+   "budget_corr": 0.9,
+   "true_rate": 0.02,
+   "sign_flip_estimate": 0.0118
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.5,
+   "true_rate": 0.005,
+   "sign_flip_estimate": 0.0061
+  },
+  {
+   "scenario": "leak at +margin, recall +0.10",
+   "facts": 64,
+   "k": 16,
+   "gain": 0.6,
+   "arm_corr": 0.9,
+   "budget_corr": 0.9,
+   "true_rate": 0.0,
+   "sign_flip_estimate": 0.0106
+  }
+ ]
+}

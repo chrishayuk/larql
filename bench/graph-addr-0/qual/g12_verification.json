@@ -1,0 +1,107 @@
+{
+ "complete": 149,
+ "allowed": 128,
+ "train_complete": 37,
+ "relations": {
+  "currency": {
+   "coverage": 197,
+   "objects": 107,
+   "shared_objects": 7,
+   "entities_sharing": 37,
+   "entities_alone": 91,
+   "distinct_value_sets": 104,
+   "subject_name_in_object": 50,
+   "rule_met": true
+  },
+  "official_language": {
+   "coverage": 196,
+   "objects": 116,
+   "shared_objects": 22,
+   "entities_sharing": 95,
+   "entities_alone": 33,
+   "distinct_value_sets": 91,
+   "subject_name_in_object": 22,
+   "rule_met": true
+  },
+  "government_form": {
+   "coverage": 160,
+   "objects": 36,
+   "shared_objects": 18,
+   "entities_sharing": 124,
+   "entities_alone": 4,
+   "distinct_value_sets": 57,
+   "subject_name_in_object": 0,
+   "rule_met": true
+  },
+  "time_zone": {
+   "coverage": 197,
+   "objects": 143,
+   "shared_objects": 20,
+   "entities_sharing": 117,
+   "entities_alone": 11,
+   "distinct_value_sets": 102,
+   "subject_name_in_object": 15,
+   "rule_met": true
+  },
+  "lowest_point": {
+   "coverage": 194,
+   "objects": 82,
+   "shared_objects": 15,
+   "entities_sharing": 62,
+   "entities_alone": 66,
+   "distinct_value_sets": 81,
+   "subject_name_in_object": 2,
+   "rule_met": true
+  },
+  "plug_type": {
+   "coverage": 193,
+   "objects": 14,
+   "shared_objects": 14,
+   "entities_sharing": 128,
+   "entities_alone": 0,
+   "distinct_value_sets": 47,
+   "subject_name_in_object": 0,
+   "rule_met": false
+  },
+  "capital": {
+   "coverage": 197,
+   "objects": 135,
+   "shared_objects": 0,
+   "entities_sharing": 0,
+   "entities_alone": 128,
+   "distinct_value_sets": 128,
+   "subject_name_in_object": 8,
+   "rule_met": false
+  },
+  "calling_code": {
+   "coverage": 197,
+   "objects": 127,
+   "shared_objects": 2,
+   "entities_sharing": 4,
+   "entities_alone": 124,
+   "distinct_value_sets": 127,
+   "subject_name_in_object": 0,
+   "rule_met": true
+  },
+  "internet_domain": {
+   "coverage": 196,
+   "objects": 159,
+   "shared_objects": 0,
+   "entities_sharing": 0,
+   "entities_alone": 128,
+   "distinct_value_sets": 128,
+   "subject_name_in_object": 0,
+   "rule_met": false
+  },
+  "highest_point": {
+   "coverage": 196,
+   "objects": 124,
+   "shared_objects": 5,
+   "entities_sharing": 10,
+   "entities_alone": 118,
+   "distinct_value_sets": 124,
+   "subject_name_in_object": 1,
+   "rule_met": true
+  }
+ }
+}

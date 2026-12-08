@@ -1,0 +1,1344 @@
+{
+ "status": "DRAFT v2, model-free, not validated, not frozen. Replaces the two-token noun-phrase design of templates/templates.json.",
+ "design": {
+  "unit": "a complete sentence or question with one {S} slot; no {R} slot",
+  "splits": "build templates construct references; heldout templates are natural sentence-level paraphrases; stress is an optional secondary tier",
+  "shapes": {
+   "build": [
+    "statement, subject late",
+    "question (Question: ... Answer:), subject late",
+    "two-sentence statement, subject early"
+   ],
+   "heldout": [
+    "possessive or locative statement, subject early",
+    "question with a different interrogative, subject late",
+    "reported statement, subject early"
+   ]
+  },
+  "multi_valued": "indefinite forms ('An ... of {S}', 'one of', 'Name one ...'); any annotated value is a valid answer",
+  "tense": "present for countries; past for people (all deceased)",
+  "scoring": "address decoding never scores the answer. Answer accuracy, if measured, uses full-string or likelihood scoring over every annotated value."
+ },
+ "relations": [
+  {
+   "domain": "countries",
+   "relation": "currency",
+   "stratum": "primary_shared_object",
+   "multi_valued": false,
+   "definition": "the currency used by the country",
+   "note": "A few countries have more than one annotated currency; any is valid. Answers contain the country name for 50 of 128 countries.",
+   "templates": [
+    {
+     "id": "countries/currency/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The currency of {S} is",
+     "relation_words": "currency",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/currency/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the currency of {S}? Answer:",
+     "relation_words": "currency",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/currency/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its currency is",
+     "relation_words": "currency",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/currency/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s currency is",
+     "relation_words": "currency",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/currency/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Which currency is used in {S}? Answer:",
+     "relation_words": "currency used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/currency/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its currency is",
+     "relation_words": "currency",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/currency/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "The money used in {S} is called the",
+     "relation_words": "money used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "official_language",
+   "stratum": "primary_shared_object",
+   "multi_valued": true,
+   "definition": "a language designated as official by the country",
+   "note": "",
+   "templates": [
+    {
+     "id": "countries/official_language/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "An official language of {S} is",
+     "relation_words": "official language",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is an official language of {S}? Answer:",
+     "relation_words": "official language",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. An official language there is",
+     "relation_words": "official language",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, an official language is",
+     "relation_words": "official language",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name an official language of {S}. Answer:",
+     "relation_words": "official language",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one of its official languages is",
+     "relation_words": "official languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "government_form",
+   "stratum": "primary_shared_object",
+   "multi_valued": false,
+   "definition": "the country's basic form of government (e.g. republic, constitutional monarchy)",
+   "note": "",
+   "templates": [
+    {
+     "id": "countries/government_form/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The form of government of {S} is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What form of government does {S} have? Answer:",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its form of government is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s form of government is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the form of government in {S}? Answer:",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its form of government is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "Politically, {S} is governed as a",
+     "relation_words": "governed as",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "time_zone",
+   "stratum": "primary_shared_object",
+   "multi_valued": true,
+   "definition": "a time zone the country is located in",
+   "note": "One standard name; the sentence varies, not the noun.",
+   "templates": [
+    {
+     "id": "countries/time_zone/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "A time zone used in {S} is",
+     "relation_words": "time zone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/time_zone/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What time zone is {S} in? Answer:",
+     "relation_words": "time zone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/time_zone/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. A time zone used there is",
+     "relation_words": "time zone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/time_zone/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, a time zone in use is",
+     "relation_words": "time zone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/time_zone/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name a time zone used in {S}. Answer:",
+     "relation_words": "time zone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/time_zone/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that a time zone used there is",
+     "relation_words": "time zone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "lowest_point",
+   "stratum": "primary_shared_object",
+   "multi_valued": false,
+   "definition": "the lowest physical point within the country (a named place or body of water)",
+   "note": "One standard name; the sentence varies, not the noun.",
+   "templates": [
+    {
+     "id": "countries/lowest_point/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The lowest point of {S} is",
+     "relation_words": "lowest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/lowest_point/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the lowest point of {S}? Answer:",
+     "relation_words": "lowest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/lowest_point/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its lowest point is",
+     "relation_words": "lowest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/lowest_point/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s lowest point is",
+     "relation_words": "lowest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/lowest_point/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Where is the lowest point in {S}? Answer:",
+     "relation_words": "lowest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/lowest_point/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its lowest point is",
+     "relation_words": "lowest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "plug_type",
+   "stratum": "primary_shared_object_RULE_NOT_MET",
+   "multi_valued": true,
+   "definition": "a type of electrical plug used in the country",
+   "note": "FLAG: fails the shared-object rule as written (every plug type is shared; no country has an unshared one). Kept so the owner can decide; not counted as primary until then.",
+   "templates": [
+    {
+     "id": "countries/plug_type/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "A plug type used in {S} is",
+     "relation_words": "plug type",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/plug_type/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What plug type is used in {S}? Answer:",
+     "relation_words": "plug type",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/plug_type/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. A plug type used there is",
+     "relation_words": "plug type",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/plug_type/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, a plug type in use is",
+     "relation_words": "plug type",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/plug_type/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name a plug type used in {S}. Answer:",
+     "relation_words": "plug type",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/plug_type/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that a plug type used there is",
+     "relation_words": "plug type",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/plug_type/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "Electrical sockets in {S} accept plugs of",
+     "relation_words": "electrical sockets plugs",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "capital",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the country's capital (seat of government)",
+   "note": "",
+   "templates": [
+    {
+     "id": "countries/capital/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The capital of {S} is",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the capital of {S}? Answer:",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its capital is",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s capital is",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Which city is the capital of {S}? Answer:",
+     "relation_words": "capital city",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its capital is",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "The seat of government of {S} is",
+     "relation_words": "seat of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "calling_code",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the country's international telephone calling code",
+   "note": "One standard name; the sentence varies, not the noun.",
+   "templates": [
+    {
+     "id": "countries/calling_code/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The calling code of {S} is",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the calling code of {S}? Answer:",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its calling code is",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s calling code is",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Which calling code do you dial to phone {S}? Answer:",
+     "relation_words": "calling code dial phone",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its calling code is",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "To phone {S} from abroad, you first dial",
+     "relation_words": "phone abroad dial",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "internet_domain",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the country's top-level internet domain",
+   "note": "",
+   "templates": [
+    {
+     "id": "countries/internet_domain/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The top-level internet domain of {S} is",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the top-level internet domain of {S}? Answer:",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its top-level internet domain is",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s top-level internet domain is",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Which top-level internet domain belongs to {S}? Answer:",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its top-level internet domain is",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "Web addresses registered in {S} usually end in",
+     "relation_words": "web addresses end",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "highest_point",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the highest physical point within the country (usually a named mountain)",
+   "note": "",
+   "templates": [
+    {
+     "id": "countries/highest_point/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The highest point of {S} is",
+     "relation_words": "highest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/highest_point/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What is the highest point of {S}? Answer:",
+     "relation_words": "highest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/highest_point/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its highest point is",
+     "relation_words": "highest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/highest_point/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s highest point is",
+     "relation_words": "highest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/highest_point/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Where is the highest point in {S}? Answer:",
+     "relation_words": "highest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/highest_point/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its highest point is",
+     "relation_words": "highest point",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "continent",
+   "stratum": "dependent_diagnostic",
+   "multi_valued": false,
+   "definition": "the continent the country is on",
+   "note": "",
+   "templates": [
+    {
+     "id": "countries/continent/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The continent where {S} is located is",
+     "relation_words": "continent located",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/continent/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: On which continent is {S}? Answer:",
+     "relation_words": "continent",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/continent/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country. Its continent is",
+     "relation_words": "continent",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/continent/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S}'s continent is",
+     "relation_words": "continent",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/continent/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Which continent is {S} part of? Answer:",
+     "relation_words": "continent part",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/continent/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that its continent is",
+     "relation_words": "continent",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/continent/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} lies on the landmass of",
+     "relation_words": "lies landmass",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "occupation",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "an occupation of the person",
+   "note": "'worked as a' forces the article 'a'; values starting with a vowel need 'an'. It is stress-tier for that reason.",
+   "templates": [
+    {
+     "id": "people/occupation/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "An occupation of {S} was",
+     "relation_words": "occupation",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/occupation/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was an occupation of {S}? Answer:",
+     "relation_words": "occupation",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/occupation/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was a historical figure. One of their occupations was",
+     "relation_words": "occupations",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/occupation/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "One of {S}'s occupations was",
+     "relation_words": "occupations",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/occupation/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one occupation of {S}. Answer:",
+     "relation_words": "occupation",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/occupation/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one of their occupations was",
+     "relation_words": "occupations",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/occupation/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} worked as a",
+     "relation_words": "worked as",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "field",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "the person's field of work or specialisation",
+   "note": "",
+   "templates": [
+    {
+     "id": "people/field/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "A field of work of {S} was",
+     "relation_words": "field of work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/field/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was a field of work of {S}? Answer:",
+     "relation_words": "field of work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/field/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was a historical figure. One of their fields of work was",
+     "relation_words": "fields of work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/field/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "One of {S}'s fields of work was",
+     "relation_words": "fields of work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/field/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one field of work of {S}. Answer:",
+     "relation_words": "field of work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/field/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one of their fields of work was",
+     "relation_words": "fields of work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/field/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} specialised in",
+     "relation_words": "specialised",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "educated_at",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "an educational institution the person attended",
+   "note": "",
+   "templates": [
+    {
+     "id": "people/educated_at/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "An institution where {S} was educated was",
+     "relation_words": "institution educated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/educated_at/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was an institution where {S} was educated? Answer:",
+     "relation_words": "institution educated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/educated_at/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was a historical figure. One institution where they were educated was",
+     "relation_words": "institution educated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/educated_at/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "One of {S}'s places of education was",
+     "relation_words": "places of education",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/educated_at/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one institution where {S} was educated. Answer:",
+     "relation_words": "institution educated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/educated_at/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one institution where they were educated was",
+     "relation_words": "institution educated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/educated_at/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} studied at",
+     "relation_words": "studied at",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "award",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "an award the person received",
+   "note": "",
+   "templates": [
+    {
+     "id": "people/award/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "An award received by {S} was",
+     "relation_words": "award received",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/award/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was an award received by {S}? Answer:",
+     "relation_words": "award received",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/award/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was a historical figure. One award they received was",
+     "relation_words": "award received",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/award/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "One of {S}'s awards was",
+     "relation_words": "awards",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/award/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one award received by {S}. Answer:",
+     "relation_words": "award received",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/award/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one award they received was",
+     "relation_words": "award received",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/award/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was honoured with the",
+     "relation_words": "honoured with",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "notable_work",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "a notable work created by the person",
+   "note": "",
+   "templates": [
+    {
+     "id": "people/notable_work/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "A notable work by {S} was",
+     "relation_words": "notable work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/notable_work/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was a notable work by {S}? Answer:",
+     "relation_words": "notable work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/notable_work/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was a historical figure. One of their notable works was",
+     "relation_words": "notable works",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/notable_work/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "One of {S}'s notable works was",
+     "relation_words": "notable works",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/notable_work/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one notable work by {S}. Answer:",
+     "relation_words": "notable work",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/notable_work/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one of their notable works was",
+     "relation_words": "notable works",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/notable_work/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is best remembered for creating",
+     "relation_words": "remembered creating",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "language",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "a language the person spoke, wrote or signed",
+   "note": "",
+   "templates": [
+    {
+     "id": "people/language/B1",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "A language used by {S} was",
+     "relation_words": "language used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/B2",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was a language used by {S}? Answer:",
+     "relation_words": "language used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/B3",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} was a historical figure. One language they used was",
+     "relation_words": "language used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/H1",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "One of {S}'s languages was",
+     "relation_words": "languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/H2",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one language used by {S}. Answer:",
+     "relation_words": "language used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/H3",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one language they used was",
+     "relation_words": "language used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/S1",
+     "tier": "stress",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} spoke and wrote in",
+     "relation_words": "spoke wrote",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  }
+ ]
+}

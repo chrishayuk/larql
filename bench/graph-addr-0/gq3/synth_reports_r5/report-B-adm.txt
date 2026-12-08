@@ -1,0 +1,21 @@
+== ffn_in (primary)
+relation, final position, layer 1: held-out entities x held-out sentences 1.000 (9 candidates); text bar 0.125; layer 0 0.0859375; shuffled band [0.0078125, 0.32832031250000004]
+entity, subject_non_initial, layer 1 (24 candidates, chance 0.042): absolute 0.855 (carriers only 0.69); minus layer 0 -0.14; minus admission-reference baseline 0.755 (baseline 0.1)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.78125 (carriers only 0.53515625); minus layer 0 0.7578125; minus admission-reference baseline 0.7008928571428571 (baseline 0.08035714285714286)
+joint (descriptive): 0.8671875 product 0.8671875
+interaction primary_frame_novel (5 relations, 80 pairs): statistic -0.0043; entity-permutation p 0.6437; relation-permutation p 0.6833 (enumerated); no pair-specific component detected at this size
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic -0.0144; entity-permutation p 0.9485; relation-permutation p 0.9035 (sampled); secondary, not a finding: no pair-specific component detected at this size
+  unavailable relations: []; object reading: {'calling_code': 'not applicable: no pair effect noted', 'capital': 'not applicable: no pair effect noted', 'currency': 'not applicable: no pair effect noted', 'government_form': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'internet_domain': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+pair decoders (descriptive only): DP 0.982421875 composite 0.873046875
+
+== resid (secondary)
+relation, final position, layer 2: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; layer 0 0.08984375; shuffled band [0.0, 0.29316406250000004]
+entity, subject_non_initial, layer 3 (24 candidates, chance 0.042): absolute 0.94 (carriers only 0.75); minus layer 0 -0.06000000000000005; minus admission-reference baseline 0.8733333333333333 (baseline 0.06666666666666667)
+entity, final, layer 1 (24 candidates, chance 0.042): absolute 0.83203125 (carriers only 0.5546875); minus layer 0 0.8046875; minus admission-reference baseline 0.6981026785714286 (baseline 0.13392857142857142)
+joint (descriptive): 0.875 product 0.8754730224609375
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.0003; entity-permutation p 0.4768; relation-permutation p 0.5417 (enumerated); secondary, not a finding: no pair-specific component detected at this size
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic -0.0105; entity-permutation p 0.8716; relation-permutation p 0.8861 (sampled); secondary, not a finding: no pair-specific component detected at this size
+  unavailable relations: []; object reading: {'calling_code': 'not applicable: no pair effect noted', 'capital': 'not applicable: no pair effect noted', 'currency': 'not applicable: no pair effect noted', 'government_form': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'internet_domain': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+pair decoders (descriptive only): DP 0.974609375 composite 0.8671875

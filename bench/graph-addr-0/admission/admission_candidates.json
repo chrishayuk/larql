@@ -1,0 +1,239 @@
+{
+ "status": "Candidates, unreviewed. Not frozen.",
+ "candidates": [
+  {
+   "id": "carrier/C01",
+   "kind": "carrier",
+   "subject_position": "late",
+   "question": false,
+   "text": "Yesterday I read a long article about {S}"
+  },
+  {
+   "id": "carrier/C02",
+   "kind": "carrier",
+   "subject_position": "late",
+   "question": false,
+   "text": "My neighbour once gave a talk about {S}"
+  },
+  {
+   "id": "carrier/C03",
+   "kind": "carrier",
+   "subject_position": "early",
+   "question": false,
+   "text": "{S} was mentioned several times during the meeting"
+  },
+  {
+   "id": "carrier/C04",
+   "kind": "carrier",
+   "subject_position": "middle",
+   "question": false,
+   "text": "We talked about {S} for most of the evening"
+  },
+  {
+   "id": "carrier/C05",
+   "kind": "carrier",
+   "subject_position": "late",
+   "question": false,
+   "text": "The next chapter of the book is about {S}"
+  },
+  {
+   "id": "carrier/C06",
+   "kind": "carrier",
+   "subject_position": "early",
+   "question": false,
+   "text": "{S} is the subject of the documentary we watched last night"
+  },
+  {
+   "id": "carrier/C07",
+   "kind": "carrier",
+   "subject_position": "late",
+   "question": false,
+   "text": "She has always wanted to learn more about {S}"
+  },
+  {
+   "id": "carrier/C08",
+   "kind": "carrier",
+   "subject_position": "late",
+   "question": false,
+   "text": "A friend of mine wrote her thesis on {S}"
+  },
+  {
+   "id": "carrier/C09",
+   "kind": "carrier",
+   "subject_position": "middle",
+   "question": false,
+   "text": "When people mention {S}, I always think of my grandmother"
+  },
+  {
+   "id": "carrier/C10",
+   "kind": "carrier",
+   "subject_position": "middle",
+   "question": false,
+   "text": "There was a short radio programme about {S} on while I was cooking"
+  },
+  {
+   "id": "carrier/C11",
+   "kind": "carrier",
+   "subject_position": "early",
+   "question": false,
+   "text": "{S} came up again in conversation today"
+  },
+  {
+   "id": "carrier/C12",
+   "kind": "carrier",
+   "subject_position": "middle",
+   "question": false,
+   "text": "The quiz had three questions about {S} and I got them all wrong"
+  },
+  {
+   "id": "borders/B1",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "subject_position": "late",
+   "question": false,
+   "text": "One of the countries that borders {S} is"
+  },
+  {
+   "id": "borders/B2",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "subject_position": "late",
+   "question": true,
+   "text": "Question: Name one country that borders {S}. Answer:"
+  },
+  {
+   "id": "borders/B3",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "subject_position": "early",
+   "question": false,
+   "text": "{S} shares a border with countries including"
+  },
+  {
+   "id": "borders/B4",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "subject_position": "late",
+   "question": true,
+   "text": "Question: Which countries border {S}? Name one. Answer:"
+  },
+  {
+   "id": "borders/B5",
+   "kind": "admission_relation",
+   "relation": "borders",
+   "definition": "a country that shares a border with the country (land or maritime, as annotated)",
+   "multi_valued": true,
+   "subject_position": "late",
+   "question": false,
+   "text": "Among the countries bordering {S} is"
+  },
+  {
+   "id": "driving_side/D1",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "subject_position": "early",
+   "question": false,
+   "text": "In {S}, people drive on the"
+  },
+  {
+   "id": "driving_side/D2",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "subject_position": "late",
+   "question": true,
+   "text": "Question: On which side of the road do people drive in {S}? Answer:"
+  },
+  {
+   "id": "driving_side/D3",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "subject_position": "middle",
+   "question": false,
+   "text": "Drivers in {S} keep to the"
+  },
+  {
+   "id": "driving_side/D4",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "subject_position": "early",
+   "question": false,
+   "text": "{S} is a country where traffic drives on the"
+  },
+  {
+   "id": "driving_side/D5",
+   "kind": "admission_relation",
+   "relation": "driving_side",
+   "definition": "the side of the road on which traffic drives in the country (left or right)",
+   "multi_valued": false,
+   "subject_position": "middle",
+   "question": true,
+   "text": "Question: Do people in {S} drive on the left or on the right? Answer:"
+  },
+  {
+   "id": "anthem/A1",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "definition": "the national anthem of the country",
+   "multi_valued": false,
+   "subject_position": "late",
+   "question": false,
+   "text": "The national anthem of {S} is"
+  },
+  {
+   "id": "anthem/A2",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "definition": "the national anthem of the country",
+   "multi_valued": false,
+   "subject_position": "late",
+   "question": true,
+   "text": "Question: What is the national anthem of {S}? Answer:"
+  },
+  {
+   "id": "anthem/A3",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "definition": "the national anthem of the country",
+   "multi_valued": false,
+   "subject_position": "early",
+   "question": false,
+   "text": "{S}'s national anthem is"
+  },
+  {
+   "id": "anthem/A4",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "definition": "the national anthem of the country",
+   "multi_valued": false,
+   "subject_position": "late",
+   "question": true,
+   "text": "Question: What is the title of the national anthem of {S}? Answer:"
+  },
+  {
+   "id": "anthem/A5",
+   "kind": "admission_relation",
+   "relation": "anthem",
+   "definition": "the national anthem of the country",
+   "multi_valued": false,
+   "subject_position": "early",
+   "question": false,
+   "text": "I looked up {S} and found that its national anthem is"
+  }
+ ]
+}

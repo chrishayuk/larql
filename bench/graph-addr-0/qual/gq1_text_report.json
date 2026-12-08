@@ -1,0 +1,97 @@
+{
+ "calling_code/build": {
+  "phrase": "calling code",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.583
+ },
+ "capital/build": {
+  "phrase": "capital city",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 1.0
+ },
+ "capital/natural": {
+  "phrase": "national capital",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.958
+ },
+ "capital/stress": {
+  "phrase": "governing seat",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.417
+ },
+ "currency/build": {
+  "phrase": "local currency",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.917
+ },
+ "currency/natural": {
+  "phrase": "monetary unit",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.917
+ },
+ "currency/stress": {
+  "phrase": "legal tender",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.833
+ },
+ "educated_at/build": {
+  "phrase": "alma mater",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.167
+ },
+ "educated_at/stress": {
+  "phrase": "school attended",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.167
+ },
+ "highest_point/build": {
+  "phrase": "highest point",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.625
+ },
+ "highest_point/natural": {
+  "phrase": "highest peak",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.5
+ },
+ "lowest_point/build": {
+  "phrase": "lowest point",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.167
+ },
+ "notable_work/build": {
+  "phrase": "notable work",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.292
+ },
+ "notable_work/natural": {
+  "phrase": "famous work",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.333
+ },
+ "notable_work/stress": {
+  "phrase": "famous creation",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.333
+ },
+ "official_language/build": {
+  "phrase": "official language",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 1.0
+ },
+ "official_language/stress": {
+  "phrase": "state tongue",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.833
+ },
+ "plug_type/build": {
+  "phrase": "plug type",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.0
+ },
+ "time_zone/build": {
+  "phrase": "time zone",
+  "n_heldout_frames": 24,
+  "answer_in_continuation": 0.125
+ }
+}

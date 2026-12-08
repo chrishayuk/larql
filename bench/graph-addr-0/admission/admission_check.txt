@@ -1,0 +1,32 @@
+coverage of admission relations (countries with at least one value):
+  allowed: {'n': 128, 'anthem': 128, 'borders': 128, 'driving_side': 128, 'anthem+driving_side': 128, 'all_three': 128}
+  allowed_gwv2_train: {'n': 37, 'anthem': 37, 'borders': 37, 'driving_side': 37, 'anthem+driving_side': 37, 'all_three': 37, 'anthem_multi_valued': 0, 'driving_side_multi_valued': 0}
+
+id                 len(2-tok subj)  after subject  final token  text
+carrier/C01                     10              0  'inth'       Yesterday I read a long article about {S}
+carrier/C02                     10              0  'inth'       My neighbour once gave a talk about {S}
+carrier/C03                     10              7  '▁meeting'   {S} was mentioned several times during the meeting
+carrier/C04                     11              5  '▁evening'   We talked about {S} for most of the evening
+carrier/C05                     11              0  'inth'       The next chapter of the book is about {S}
+carrier/C06                     13             10  '▁night'     {S} is the subject of the documentary we watched last night
+carrier/C07                     11              0  'inth'       She has always wanted to learn more about {S}
+carrier/C08                     11              0  'inth'       A friend of mine wrote her thesis on {S}
+carrier/C09                     13              7  '▁grandmother' When people mention {S}, I always think of my grandmother
+carrier/C10                     15              5  '▁cooking'   There was a short radio programme about {S} on while I was cooking
+carrier/C11                      9              6  '▁today'     {S} came up again in conversation today
+carrier/C12                     15              6  '▁wrong'     The quiz had three questions about {S} and I got them all wrong
+borders/B1                      10              1  '▁is'        One of the countries that borders {S} is
+borders/B2                      13              3  ':'          Question: Name one country that borders {S}. Answer:
+borders/B3                       9              6  '▁including' {S} shares a border with countries including
+borders/B4                      14              6  ':'          Question: Which countries border {S}? Name one. Answer:
+borders/B5                       8              1  '▁is'        Among the countries bordering {S} is
+driving_side/D1                  9              5  '▁the'       In {S}, people drive on the
+driving_side/D2                 18              3  ':'          Question: On which side of the road do people drive in {S}? Answer:
+driving_side/D3                  8              3  '▁the'       Drivers in {S} keep to the
+driving_side/D4                 11              8  '▁the'       {S} is a country where traffic drives on the
+driving_side/D5                 19             11  ':'          Question: Do people in {S} drive on the left or on the right? Answer:
+anthem/A1                        8              1  '▁is'        The national anthem of {S} is
+anthem/A2                       14              3  ':'          Question: What is the national anthem of {S}? Answer:
+anthem/A3                        8              5  '▁is'        {S}'s national anthem is
+anthem/A4                       17              3  ':'          Question: What is the title of the national anthem of {S}? Answer:
+anthem/A5                       13              7  '▁is'        I looked up {S} and found that its national anthem is

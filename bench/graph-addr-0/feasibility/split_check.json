@@ -1,0 +1,75 @@
+{
+ "countries": {
+  "entities_with_all_relations": 149,
+  "usable_after_reserve": 119,
+  "needed": 60,
+  "construction_relations": [
+   "lowest_point",
+   "time_zone",
+   "government_form"
+  ],
+  "new_relations": [
+   "currency",
+   "official_language",
+   "plug_type"
+  ],
+  "cells": {
+   "G-pair": 20,
+   "G-entity": 60,
+   "G-relation": 60,
+   "G-joint": 60,
+   "single-object stratum, new relation": 80
+  },
+  "build_pairs": 40,
+  "min_build_relations_per_entity": 2,
+  "min_build_entities_per_relation": 13,
+  "admission_pairs": 120,
+  "object_collisions": []
+ },
+ "people": {
+  "entities_with_all_relations": 180,
+  "usable_after_reserve": 180,
+  "needed": 120,
+  "construction_relations": [
+   "language",
+   "notable_work",
+   "occupation"
+  ],
+  "new_relations": [
+   "award",
+   "educated_at",
+   "field"
+  ],
+  "cells": {
+   "G-pair": 40,
+   "G-entity": 120,
+   "G-relation": 120,
+   "G-joint": 120,
+   "single-object stratum, new relation": 0
+  },
+  "build_pairs": 80,
+  "min_build_relations_per_entity": 2,
+  "min_build_entities_per_relation": 26,
+  "admission_pairs": 280,
+  "object_collisions": [
+   [
+    "occupation",
+    "field",
+    5,
+    180
+   ],
+   [
+    "birthplace",
+    "deathplace",
+    18,
+    180
+   ],
+   [
+    "deathplace",
+    "burial_place",
+    5,
+    180
+   ]
+  ]
+ }
+}

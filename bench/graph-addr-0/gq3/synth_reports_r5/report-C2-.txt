@@ -1,0 +1,21 @@
+== ffn_in (primary)
+relation, final position, layer 2: held-out entities x held-out sentences 1.000 (9 candidates); text bar 0.125; layer 0 0.1015625; shuffled band [0.00390625, 0.25410156250000004]
+entity, subject_non_initial, layer 1 (24 candidates, chance 0.042): absolute 1.0 (carriers only 1.0); minus layer 0 0.0; minus admission-reference baseline 0.0 (baseline 1.0)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.9921875 (carriers only 0.96484375); minus layer 0 0.98046875; minus admission-reference baseline -0.0078125 (baseline 1.0)
+joint (descriptive): 0.9921875 product 0.9921875
+interaction primary_frame_novel (5 relations, 80 pairs): statistic 0.0030; entity-permutation p 0.4028; relation-permutation p 0.4 (enumerated); no pair-specific component detected at this size
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.0178; entity-permutation p 0.02099; relation-permutation p 0.2149 (sampled); secondary, not a finding: no pair-specific component detected at this size
+  unavailable relations: []; object reading: {'calling_code': 'not applicable: no pair effect noted', 'capital': 'not applicable: no pair effect noted', 'currency': 'not applicable: no pair effect noted', 'government_form': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'internet_domain': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+pair decoders (uninformative: the composite is at ceiling): DP 0.888671875 composite 0.982421875
+
+== resid (secondary)
+relation, final position, layer 2: held-out entities x held-out sentences 0.996 (9 candidates); text bar 0.125; layer 0 0.07421875; shuffled band [0.003808593750000002, 0.2734375]
+entity, subject_non_initial, layer 2 (24 candidates, chance 0.042): absolute 1.0 (carriers only 1.0); minus layer 0 0.0; minus admission-reference baseline 0.0 (baseline 1.0)
+entity, final, layer 2 (24 candidates, chance 0.042): absolute 0.984375 (carriers only 0.9765625); minus layer 0 0.94921875; minus admission-reference baseline -0.015625 (baseline 1.0)
+joint (descriptive): 0.98046875 product 0.98052978515625
+interaction primary_frame_novel (5 relations, 80 pairs): statistic -0.0110; entity-permutation p 0.7906; relation-permutation p 0.7667 (enumerated); secondary, not a finding: no pair-specific component detected at this size
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.0230; entity-permutation p 0.009495; relation-permutation p 0.1079 (sampled); secondary, not a finding: no pair-specific component detected at this size
+  unavailable relations: []; object reading: {'calling_code': 'not applicable: no pair effect noted', 'capital': 'not applicable: no pair effect noted', 'currency': 'not applicable: no pair effect noted', 'government_form': 'not applicable: no pair effect noted', 'highest_point': 'not applicable: no pair effect noted', 'internet_domain': 'not applicable: no pair effect noted', 'lowest_point': 'not applicable: no pair effect noted', 'official_language': 'not applicable: no pair effect noted', 'time_zone': 'not applicable: no pair effect noted'}
+pair decoders (uninformative: the composite is at ceiling): DP 0.8828125 composite 0.9765625

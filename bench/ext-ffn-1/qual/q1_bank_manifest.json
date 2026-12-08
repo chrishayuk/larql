@@ -1,0 +1,59 @@
+{
+ "seed": 20261121,
+ "cells": 560,
+ "by_class": {
+  "known": 120,
+  "fict": 120,
+  "open": 36,
+  "text": 284
+ },
+ "skipped": [
+  [
+   "open/08",
+   "spans overlap or reach the readout"
+  ],
+  [
+   "open/14",
+   "spans overlap or reach the readout"
+  ],
+  [
+   "open/17",
+   "spans overlap or reach the readout"
+  ],
+  [
+   "open/19",
+   "spans overlap or reach the readout"
+  ]
+ ],
+ "throwaway_fictional_names": [
+  "Brenatch Brenubel",
+  "Brenesk Velatch",
+  "Brenlund Quilymph",
+  "Dravarrow Yulvath",
+  "Dravlund Moxubel",
+  "Kesesk Dravivar",
+  "Ostmire Brenmire",
+  "Ostmire Tharatch",
+  "Ostubel Brenatch",
+  "Pimivar Ostesk",
+  "Quilmire Thararrow",
+  "Quilorin Ostesk",
+  "Thareska Ostlund",
+  "Tharubel Zorubel",
+  "Tharymph Haxeska",
+  "Velivar Velubel",
+  "Yulivar Kesmire",
+  "Yulorin Dravvath",
+  "Yulymph Pimivar",
+  "Zorlund Quilubel"
+ ],
+ "shards": {
+  "q1-shard0.json": "sha256:bb425cd4e0efd968061a9a9050283c8289233a98f69098dcf45aabb668e98d1a",
+  "q1-shard1.json": "sha256:cbd98137c28bc649e14334a670fbc0f8c42251a222ccc0925e3a0117b04ba4dd",
+  "q1-shard2.json": "sha256:591023cbe251e62703fad6ee5257a71a59e1f857d54be0f7ba745177c9eabf6c",
+  "q1-shard3.json": "sha256:5489d954a3cae96694933e66a637e2befe05c8dedf1b59e47f3a6bf70ff5acc9"
+ },
+ "tokens": 5853,
+ "q2_cells": 112,
+ "q2_plan": "sha256:2ee9ed4b666c4797c1633eb451d1f23787b73e915faa9126dae4ca176c542901"
+}

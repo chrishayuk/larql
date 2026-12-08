@@ -1,0 +1,16 @@
+{
+ "schema": "graphaddr.capture.manifest.v1",
+ "status": "synthetic",
+ "synthetic_case": "C-",
+ "cells": 1920,
+ "positions": 21927,
+ "layers": 4,
+ "hidden": 96,
+ "layout": "position-major, layer-minor; f32 little-endian",
+ "sha256": {
+  "ffn_in.f32": "sha256:11df27db6fc7e4d783a77e953c50bfe72252f694783bffa269cbb2785ce0662b",
+  "resid.f32": "sha256:0504086c33d77d32b05c8c2647b599f274718c767f7ef3066bed5aa7344981db"
+ },
+ "noise_sd": 0.15,
+ "seed": 20261122
+}

@@ -1,0 +1,150 @@
+{
+ "status": "DRAFT, tokenizer-checked only. No prompt here has been run on any model.",
+ "note": "{S} is the subject, {R} the relation phrase. A template is a frame filled with a phrase. Each relation has three phrases: build, natural (the PRIMARY held-out wording: an ordinary paraphrase, which may share a head word with the build phrase) and stress (a SECONDARY held-out wording that shares no content word, at the cost of unusual phrasing). Primary held-out templates are held-out frames with natural phrases. 'Natural' is the drafter's judgement and has not been validated on any model.",
+ "frames": [
+  {
+   "id": "B1",
+   "split": "build",
+   "subject": "late",
+   "text": "The {R} of {S} is"
+  },
+  {
+   "id": "B2",
+   "split": "build",
+   "subject": "early",
+   "text": "Regarding {S}: the {R} is"
+  },
+  {
+   "id": "B3",
+   "split": "build",
+   "subject": "late",
+   "text": "Question: what is the {R} of {S}? Answer:"
+  },
+  {
+   "id": "H1",
+   "split": "heldout",
+   "subject": "early",
+   "text": "{S}'s {R} is"
+  },
+  {
+   "id": "H2",
+   "split": "heldout",
+   "subject": "late",
+   "text": "As for the {R}, that of {S} is"
+  },
+  {
+   "id": "H3",
+   "split": "heldout",
+   "subject": "early",
+   "text": "I looked up {S} and found that the {R} is"
+  }
+ ],
+ "relations": {
+  "countries": {
+   "capital": {
+    "build": "capital city",
+    "stress": "governing seat",
+    "natural": "national capital",
+    "stratum": "single_object"
+   },
+   "currency": {
+    "build": "local currency",
+    "stress": "legal tender",
+    "natural": "monetary unit",
+    "stratum": "shared_object"
+   },
+   "official_language": {
+    "build": "official language",
+    "stress": "state tongue",
+    "natural": "main language",
+    "stratum": "shared_object"
+   },
+   "continent": {
+    "build": "home continent",
+    "stress": "world region",
+    "natural": "own continent",
+    "stratum": "dependent_diagnostic"
+   },
+   "government_form": {
+    "build": "political system",
+    "stress": "regime kind",
+    "natural": "government system",
+    "stratum": "shared_object"
+   },
+   "time_zone": {
+    "build": "time zone",
+    "stress": "clock offset",
+    "natural": "standard time",
+    "stratum": "shared_object"
+   },
+   "highest_point": {
+    "build": "highest point",
+    "stress": "tallest peak",
+    "natural": "tallest mountain",
+    "stratum": "single_object"
+   },
+   "calling_code": {
+    "build": "calling code",
+    "stress": "phone prefix",
+    "natural": "telephone code",
+    "stratum": "single_object"
+   },
+   "internet_domain": {
+    "build": "internet domain",
+    "stress": "web suffix",
+    "natural": "web domain",
+    "stratum": "single_object"
+   },
+   "lowest_point": {
+    "build": "lowest point",
+    "stress": "deepest spot",
+    "natural": "lowest elevation",
+    "stratum": "shared_object"
+   },
+   "plug_type": {
+    "build": "plug type",
+    "stress": "electrical connector",
+    "natural": "socket type",
+    "stratum": "shared_object"
+   }
+  },
+  "people": {
+   "occupation": {
+    "build": "main occupation",
+    "stress": "chief profession",
+    "natural": "primary profession",
+    "stratum": "shared_object"
+   },
+   "field": {
+    "build": "working field",
+    "stress": "specialist area",
+    "natural": "specialist field",
+    "stratum": "shared_object"
+   },
+   "educated_at": {
+    "build": "alma mater",
+    "stress": "school attended",
+    "natural": "former university",
+    "stratum": "shared_object"
+   },
+   "award": {
+    "build": "major award",
+    "stress": "honour received",
+    "natural": "top prize",
+    "stratum": "shared_object"
+   },
+   "notable_work": {
+    "build": "notable work",
+    "stress": "famous creation",
+    "natural": "famous work",
+    "stratum": "shared_object"
+   },
+   "language": {
+    "build": "spoken language",
+    "stress": "everyday tongue",
+    "natural": "native tongue",
+    "stratum": "shared_object"
+   }
+  }
+ }
+}

@@ -1,0 +1,1775 @@
+{
+ "relations": {
+  "countries/currency": {
+   "build": "local currency",
+   "natural": "monetary unit",
+   "stress": "legal tender",
+   "drafted": {
+    "build": "local currency",
+    "stress": "legal tender",
+    "natural": "monetary unit",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "national currency",
+    "local currency",
+    "official currency",
+    "monetary unit"
+   ],
+   "ratings": {
+    "national currency": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "local currency": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "official currency": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "monetary unit": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "legal tender": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Legal concept; 'the legal tender of France' reads stiffly."
+      ],
+      [
+       "same",
+       "awkward",
+       "Usually a predicate ('is legal tender'); as a noun it is odd."
+      ]
+     ]
+    }
+   },
+   "notes": []
+  },
+  "countries/official_language": {
+   "build": "official language",
+   "natural": null,
+   "stress": "state tongue",
+   "drafted": {
+    "build": "official language",
+    "stress": "state tongue",
+    "natural": "main language",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "official language"
+   ],
+   "ratings": {
+    "state tongue": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Archaic-sounding coinage; understandable as state language."
+      ],
+      [
+       "same",
+       "awkward",
+       "Archaic or literary wording."
+      ]
+     ]
+    },
+    "national language": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "yes",
+       "Legally distinct from official in many countries (Ireland, Switzerland); or identity language."
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "National and official language can differ (e.g. India, Switzerland)."
+      ]
+     ]
+    },
+    "main language": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "different",
+       "yes",
+       "Reads as most widely spoken language, not officially designated one."
+      ],
+      [
+       "different",
+       "yes",
+       "Reads as most widely spoken, not officially designated."
+      ]
+     ]
+    },
+    "state language": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "awkward",
+       "Calque; reads oddly outside certain countries."
+      ]
+     ]
+    },
+    "official language": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing natural phrase"
+   ]
+  },
+  "countries/government_form": {
+   "build": null,
+   "natural": null,
+   "stress": "government system",
+   "drafted": {
+    "build": "political system",
+    "stress": "regime kind",
+    "natural": "government system",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "form of government": {
+     "same": true,
+     "natural": true,
+     "tokens": 3,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "regime kind": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "no",
+       "Not idiomatic; 'regime' suggests democracy/autocracy axis, not republic/monarchy."
+      ],
+      [
+       "same",
+       "no",
+       "Unidiomatic; 'regime' also carries a pejorative sense."
+      ]
+     ]
+    },
+    "political system": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "broader",
+       "yes",
+       "Invites party system, democracy type, federalism, not just form."
+      ],
+      [
+       "broader",
+       "yes",
+       "Also covers party system, electoral system, etc."
+      ]
+     ]
+    },
+    "government system": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "'System of government' is idiomatic; may invite parliamentary/presidential."
+      ],
+      [
+       "same",
+       "awkward",
+       "'System of government' is the idiom."
+      ]
+     ]
+    },
+    "governing system": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "broader",
+       "awkward",
+       "Vague; could mean any governance arrangement."
+      ],
+      [
+       "same",
+       "awkward",
+       "Understandable but unusual."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase",
+    "stress replaced"
+   ]
+  },
+  "countries/time_zone": {
+   "build": "time zone",
+   "natural": null,
+   "stress": null,
+   "drafted": {
+    "build": "time zone",
+    "stress": "clock offset",
+    "natural": "standard time",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "time zone"
+   ],
+   "ratings": {
+    "clock offset": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "awkward",
+       "Invites a UTC offset or offset from reader's own clock."
+      ],
+      [
+       "different",
+       "awkward",
+       "Reads as device clock error or a bare UTC offset."
+      ]
+     ]
+    },
+    "time zone": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "standard time": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "awkward",
+       "Only the non-daylight-saving zone; phrase odd with 'of France'."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Suggests standard vs daylight time; zone name less clear."
+      ]
+     ]
+    },
+    "local time": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "different",
+       "yes",
+       "Reads as the current clock reading there."
+      ],
+      [
+       "different",
+       "yes",
+       "Reads as the current clock time there."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing natural phrase",
+    "NO passing stress phrase"
+   ]
+  },
+  "countries/lowest_point": {
+   "build": "lowest point",
+   "natural": null,
+   "stress": null,
+   "drafted": {
+    "build": "lowest point",
+    "stress": "deepest spot",
+    "natural": "lowest elevation",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "lowest point"
+   ],
+   "ratings": {
+    "deepest spot": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "different",
+       "awkward",
+       "Suggests deepest water (lake/sea depth), not lowest land elevation."
+      ],
+      [
+       "different",
+       "awkward",
+       "Suggests a depth, e.g. of water, not lowest land elevation."
+      ]
+     ]
+    },
+    "lowest place": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Understandable but 'lowest point' is the standard phrase."
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "lowest point": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "lowest elevation": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "yes",
+       "Invites a number (e.g. -28 m) rather than a named place."
+      ],
+      [
+       "different",
+       "yes",
+       "Reads as a numeric elevation, not a named place."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing natural phrase",
+    "NO passing stress phrase"
+   ]
+  },
+  "countries/plug_type": {
+   "build": "plug type",
+   "natural": null,
+   "stress": null,
+   "drafted": {
+    "build": "plug type",
+    "stress": "electrical connector",
+    "natural": "socket type",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "plug type"
+   ],
+   "ratings": {
+    "socket type": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "Socket vs plug; related but readers may differ."
+      ]
+     ]
+    },
+    "power plug": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "'The power plug of France' needs 'type'; odd as a noun phrase."
+      ],
+      [
+       "different",
+       "yes",
+       "Names the object, not its type letter or standard."
+      ]
+     ]
+    },
+    "electrical connector": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "broader",
+       "awkward",
+       "Any connector; not clearly the mains plug standard."
+      ],
+      [
+       "broader",
+       "awkward",
+       "Any connector, not specifically the mains plug."
+      ]
+     ]
+    },
+    "plug type": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing natural phrase",
+    "NO passing stress phrase"
+   ]
+  },
+  "countries/capital": {
+   "build": "capital city",
+   "natural": "national capital",
+   "stress": "governing seat",
+   "drafted": {
+    "build": "capital city",
+    "stress": "governing seat",
+    "natural": "national capital",
+    "stratum": "single_object"
+   },
+   "passing_two_token": [
+    "capital city",
+    "national capital"
+   ],
+   "ratings": {
+    "seat of government": {
+     "same": true,
+     "natural": true,
+     "tokens": 3,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       "Matches gloss, but diverges from capital for Netherlands, Bolivia, South Africa."
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "capital city": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "governing seat": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Uncommon inversion of 'seat of government'."
+      ],
+      [
+       "same",
+       "awkward",
+       "Unusual variant of 'seat of government'."
+      ]
+     ]
+    },
+    "national capital": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    }
+   },
+   "notes": []
+  },
+  "countries/calling_code": {
+   "build": "calling code",
+   "natural": null,
+   "stress": null,
+   "drafted": {
+    "build": "calling code",
+    "stress": "phone prefix",
+    "natural": "telephone code",
+    "stratum": "single_object"
+   },
+   "passing_two_token": [
+    "calling code"
+   ],
+   "ratings": {
+    "telephone code": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "Could mean area code or country dialling code."
+      ]
+     ]
+    },
+    "phone prefix": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Understandable; could suggest mobile/area prefixes."
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "Could mean any number prefix, not only the country's."
+      ]
+     ]
+    },
+    "calling code": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "country code": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "yes",
+       "Also means ISO two/three-letter code (FR, FRA)."
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "Could mean ISO country code or phone code."
+      ]
+     ]
+    },
+    "dialling code": {
+     "same": true,
+     "natural": true,
+     "tokens": 3,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       "Can also mean area code in British usage."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing natural phrase",
+    "NO passing stress phrase"
+   ]
+  },
+  "countries/internet_domain": {
+   "build": null,
+   "natural": null,
+   "stress": "web suffix",
+   "drafted": {
+    "build": "internet domain",
+    "stress": "web suffix",
+    "natural": "web domain",
+    "stratum": "single_object"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "country domain": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Understandable shorthand for country-code top-level domain."
+      ],
+      [
+       "ambiguous",
+       "awkward",
+       "Could mean the government's own domain name."
+      ]
+     ]
+    },
+    "web suffix": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Informal, non-standard term."
+      ],
+      [
+       "same",
+       "awkward",
+       "Informal; suffix is understood but wording is unusual."
+      ]
+     ]
+    },
+    "domain suffix": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "awkward",
+       "Understandable; 'top-level domain' is the usual term."
+      ]
+     ]
+    },
+    "web domain": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "awkward",
+       "Could mean a government website's domain name."
+      ],
+      [
+       "different",
+       "awkward",
+       "Reads as a specific website's domain."
+      ]
+     ]
+    },
+    "internet domain": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "ambiguous",
+       "awkward",
+       "Vague; could be any domain tied to the country."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase"
+   ]
+  },
+  "countries/highest_point": {
+   "build": "highest point",
+   "natural": "highest peak",
+   "stress": null,
+   "drafted": {
+    "build": "highest point",
+    "stress": "tallest peak",
+    "natural": "tallest mountain",
+    "stratum": "single_object"
+   },
+   "passing_two_token": [
+    "highest peak",
+    "highest point"
+   ],
+   "ratings": {
+    "highest peak": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "highest mountain": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "narrower",
+       "yes",
+       "Excludes highest points that are not mountains."
+      ]
+     ]
+    },
+    "tallest peak": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "Tallest may mean prominence/height from base, not elevation."
+      ]
+     ]
+    },
+    "highest point": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "tallest mountain": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "ambiguous",
+       "yes",
+       "Tallest vs highest differ for some mountains."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "natural replaced",
+    "NO passing stress phrase"
+   ]
+  },
+  "countries/continent": {
+   "build": null,
+   "natural": null,
+   "stress": "own continent",
+   "drafted": {
+    "build": "home continent",
+    "stress": "world region",
+    "natural": "own continent",
+    "stratum": "dependent_diagnostic"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "own continent": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "no",
+       "'The own continent of France' is ungrammatical."
+      ],
+      [
+       "same",
+       "awkward",
+       "Odd phrasing for a country."
+      ]
+     ]
+    },
+    "home continent": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Usually said of people, odd for a country."
+      ],
+      [
+       "same",
+       "awkward",
+       "Suggests a person's or species' home."
+      ]
+     ]
+    },
+    "world region": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "different",
+       "yes",
+       "Invites sub-continental region, e.g. Western Europe, Middle East."
+      ],
+      [
+       "different",
+       "yes",
+       "Reads as sub-regions like Southeast Asia or Western Europe."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase",
+    "stress replaced"
+   ]
+  },
+  "people/occupation": {
+   "build": null,
+   "natural": null,
+   "stress": null,
+   "drafted": {
+    "build": "main occupation",
+    "stress": "chief profession",
+    "natural": "primary profession",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "chief profession": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "awkward",
+       "Asks for the single principal occupation only."
+      ],
+      [
+       "narrower",
+       "awkward",
+       "Only the main one; 'chief' is unusual here."
+      ]
+     ]
+    },
+    "main job": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "awkward",
+       "Single principal occupation; casual for a historical figure."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the main one; informal."
+      ]
+     ]
+    },
+    "main profession": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Asks for the single principal occupation only."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the main one."
+      ]
+     ]
+    },
+    "primary profession": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Asks for the single principal occupation only."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the main one."
+      ]
+     ]
+    },
+    "main occupation": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Asks for the single principal occupation only."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the main one."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase",
+    "NO passing stress phrase"
+   ]
+  },
+  "people/field": {
+   "build": null,
+   "natural": null,
+   "stress": "specialist area",
+   "drafted": {
+    "build": "working field",
+    "stress": "specialist area",
+    "natural": "specialist field",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "specialist field": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Slightly unidiomatic; 'field of specialism' is usual."
+      ],
+      [
+       "same",
+       "awkward",
+       "Unusual; 'field of specialisation' is idiomatic."
+      ]
+     ]
+    },
+    "field of work": {
+     "same": true,
+     "natural": true,
+     "tokens": 3,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "specialist area": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Understandable but odd as noun phrase here."
+      ],
+      [
+       "same",
+       "awkward",
+       "Unusual wording."
+      ]
+     ]
+    },
+    "research area": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Applies only to researchers/scientists, not artists or politicians."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Implies researchers; excludes practitioners and artists."
+      ]
+     ]
+    },
+    "working field": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Non-native calque of 'field of work'."
+      ],
+      [
+       "same",
+       "awkward",
+       "Unusual wording."
+      ]
+     ]
+    },
+    "main field": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the principal field."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase"
+   ]
+  },
+  "people/educated_at": {
+   "build": "alma mater",
+   "natural": null,
+   "stress": "school attended",
+   "drafted": {
+    "build": "alma mater",
+    "stress": "school attended",
+    "natural": "former university",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "alma mater"
+   ],
+   "ratings": {
+    "alma mater": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       "Slightly implies a university the person graduated from."
+      ]
+     ]
+    },
+    "former university": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "awkward",
+       "Universities only; could mean former employer university."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Excludes schools; implies a single university."
+      ]
+     ]
+    },
+    "school attended": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Postpositive participle clumsy in 'The school attended of X'."
+      ],
+      [
+       "same",
+       "awkward",
+       "Fine as a clause, odd as 'the school attended of X'."
+      ]
+     ]
+    },
+    "old university": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "awkward",
+       "Universities only; 'old' may read as ancient."
+      ],
+      [
+       "narrower",
+       "awkward",
+       "'Old' is ambiguous; excludes non-universities."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing natural phrase"
+   ]
+  },
+  "people/award": {
+   "build": null,
+   "natural": null,
+   "stress": "honour received",
+   "drafted": {
+    "build": "major award",
+    "stress": "honour received",
+    "natural": "top prize",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "major award": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Only significant awards, not any award."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only prominent awards."
+      ]
+     ]
+    },
+    "top prize": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "awkward",
+       "Implies single highest prize; also contest sense."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Suggests the highest prize, not any award."
+      ]
+     ]
+    },
+    "main honour": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "awkward",
+       "Implies single principal honour; odd phrasing."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the principal one."
+      ]
+     ]
+    },
+    "major prize": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Only significant prizes, not any award."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only prominent prizes."
+      ]
+     ]
+    },
+    "honour received": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Postpositive participle clumsy in most frames."
+      ],
+      [
+       "same",
+       "awkward",
+       "Reads as a clause fragment, not a noun phrase."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase"
+   ]
+  },
+  "people/notable_work": {
+   "build": "notable work",
+   "natural": "famous work",
+   "stress": "famous creation",
+   "drafted": {
+    "build": "notable work",
+    "stress": "famous creation",
+    "natural": "famous work",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [
+    "famous work",
+    "notable work"
+   ],
+   "ratings": {
+    "famous work": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "major work": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "narrower",
+       "yes",
+       "Implies large or important, not merely known."
+      ]
+     ]
+    },
+    "notable work": {
+     "same": true,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "yes",
+       ""
+      ],
+      [
+       "same",
+       "yes",
+       ""
+      ]
+     ]
+    },
+    "best-known work": {
+     "same": false,
+     "natural": true,
+     "tokens": 4,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Asks for the single most famous work."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Suggests the single most famous work."
+      ]
+     ]
+    },
+    "famous creation": {
+     "same": true,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "same",
+       "awkward",
+       "Understandable; less usual than 'famous work'."
+      ],
+      [
+       "same",
+       "awkward",
+       "Suggests an invention or something made, odd for writings."
+      ]
+     ]
+    }
+   },
+   "notes": []
+  },
+  "people/language": {
+   "build": null,
+   "natural": null,
+   "stress": null,
+   "drafted": {
+    "build": "spoken language",
+    "stress": "everyday tongue",
+    "natural": "native tongue",
+    "stratum": "shared_object"
+   },
+   "passing_two_token": [],
+   "ratings": {
+    "main language": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Only the primary language, not any language used."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only the principal one."
+      ]
+     ]
+    },
+    "mother tongue": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Only the first/native language."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only native languages, excluding later-learned ones."
+      ]
+     ]
+    },
+    "everyday tongue": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "awkward",
+       "Only daily-use language; odd phrasing."
+      ],
+      [
+       "narrower",
+       "awkward",
+       "Spoken daily; excludes written-only languages."
+      ]
+     ]
+    },
+    "spoken language": {
+     "same": false,
+     "natural": false,
+     "tokens": 2,
+     "ratings": [
+      [
+       "ambiguous",
+       "awkward",
+       "May contrast spoken with written/signed; odd with a person."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Excludes written or signed; reads as 'a language spoken'."
+      ]
+     ]
+    },
+    "native tongue": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Only the first/native language."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only native languages."
+      ]
+     ]
+    },
+    "native language": {
+     "same": false,
+     "natural": true,
+     "tokens": 2,
+     "ratings": [
+      [
+       "narrower",
+       "yes",
+       "Only the first/native language."
+      ],
+      [
+       "narrower",
+       "yes",
+       "Only native languages."
+      ]
+     ]
+    }
+   },
+   "notes": [
+    "NO passing build phrase",
+    "NO passing natural phrase",
+    "NO passing stress phrase"
+   ]
+  }
+ },
+ "frames": {
+  "The {R} of {S} is": [
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Present 'is' slightly odd for deceased people (occupation, language)."
+   },
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": ""
+   }
+  ],
+  "Regarding {S}: the {R} is": [
+   {
+    "natural": "awkward",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Stilted register but unambiguous."
+   },
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": ""
+   }
+  ],
+  "Question: what is the {R} of {S}? Answer:": [
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Present tense slightly odd for deceased people."
+   },
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": ""
+   }
+  ],
+  "{S}'s {R} is": [
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Present 'is' slightly odd for deceased people."
+   },
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Possessive reads slightly less smoothly with long phrases."
+   }
+  ],
+  "As for the {R}, that of {S} is": [
+   {
+    "natural": "awkward",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "'That of' construction is stiff and unusual."
+   },
+   {
+    "natural": "awkward",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "'That of' is stilted; fails for phrases like 'alma mater'."
+   }
+  ],
+  "I looked up {S} and found that the {R} is": [
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Natural; 'was' expected for deceased people."
+   },
+   {
+    "natural": "yes",
+    "country_ok": true,
+    "person_ok": true,
+    "note": "Fine for both subjects."
+   }
+  ]
+ }
+}

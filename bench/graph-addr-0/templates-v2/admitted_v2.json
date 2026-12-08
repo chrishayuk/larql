@@ -1,0 +1,2633 @@
+{
+ "templates": {
+  "countries/currency/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The currency of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/currency/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the currency of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/currency/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its currency is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/currency/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s currency is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/currency/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which currency is used in {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/currency/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its currency is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/currency/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The money used in {S} is called the",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     "trailing 'the' fits most currency names"
+    ]
+   ]
+  },
+  "countries/official_language/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "An official language of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/official_language/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is an official language of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/official_language/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. An official language there is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/official_language/H1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "In {S}, an official language is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "fronted 'In X,' with indefinite subject is a little stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "fronted 'In X, an official language is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/official_language/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name an official language of {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/official_language/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of its official languages is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The form of government of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What form of government does {S} have? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its form of government is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/government_form/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s form of government is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the form of government in {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its form of government is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/government_form/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "Politically, {S} is governed as a",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'Politically ... governed as a' is slightly forced; article 'a' blocks vowel-initial forms (an absolute monarchy) and may elicit looser labels (democracy, federation)"
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     "article 'a' blocks vowel-initial forms (absolute monarchy, Islamic republic)"
+    ]
+   ]
+  },
+  "countries/time_zone/B1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "A time zone used in {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "slightly stiff indefinite subject"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "indefinite-subject copula is slightly stiff"
+    ]
+   ]
+  },
+  "countries/time_zone/B2": {
+   "pass": false,
+   "why_not": [
+    "any-value"
+   ],
+   "text": "Question: What time zone is {S} in? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "no",
+     "singular 'What time zone is X in' presupposes a single zone"
+    ],
+    [
+     "same",
+     "natural",
+     "no",
+     "singular 'What time zone' presupposes one zone"
+    ]
+   ]
+  },
+  "countries/time_zone/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. A time zone used there is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/time_zone/H1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "In {S}, a time zone in use is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'a time zone in use is' is unidiomatic"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'a time zone in use is' is clumsy"
+    ]
+   ]
+  },
+  "countries/time_zone/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name a time zone used in {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/time_zone/H3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that a time zone used there is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'a time zone used there is' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'a time zone used there is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/lowest_point/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The lowest point of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/lowest_point/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the lowest point of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/lowest_point/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its lowest point is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/lowest_point/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s lowest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/lowest_point/H2": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Question: Where is the lowest point in {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "'Where is' asks for a location; a region or description (e.g. 'on the coast', 'in the north') is a correct answer without naming the point"
+    ],
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "'Where is' asks for a location; may be answered with a region or direction rather than the named point"
+    ]
+   ]
+  },
+  "countries/lowest_point/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its lowest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "A plug type used in {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "indefinite-subject copula is slightly stiff"
+    ]
+   ]
+  },
+  "countries/plug_type/B2": {
+   "pass": false,
+   "why_not": [
+    "any-value"
+   ],
+   "text": "Question: What plug type is used in {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "no",
+     "singular 'What plug type is used' presupposes one (the) type rather than inviting any of several"
+    ],
+    [
+     "same",
+     "natural",
+     "no",
+     "singular 'What plug type' presupposes one type"
+    ]
+   ]
+  },
+  "countries/plug_type/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. A plug type used there is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/plug_type/H1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "In {S}, a plug type in use is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'a plug type in use is' is unidiomatic"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'a plug type in use is' is clumsy"
+    ]
+   ]
+  },
+  "countries/plug_type/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name a plug type used in {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "countries/plug_type/H3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that a plug type used there is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'a plug type used there is' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'a plug type used there is' slightly stiff"
+    ]
+   ]
+  },
+  "countries/plug_type/S1": {
+   "pass": false,
+   "why_not": [
+    "awkward"
+   ],
+   "text": "Electrical sockets in {S} accept plugs of",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "ends oddly on 'plugs of'; could also drift to a description (pins, voltage); sockets may accept compatible plug types not listed for the country"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "ends on 'plugs of', forcing 'type X'; clumsy"
+    ]
+   ]
+  },
+  "countries/capital/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The capital of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/capital/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the capital of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/capital/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its capital is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/capital/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s capital is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/capital/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which city is the capital of {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/capital/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its capital is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/capital/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The seat of government of {S} is",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/calling_code/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The calling code of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/calling_code/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the calling code of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/calling_code/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its calling code is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/calling_code/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s calling code is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/calling_code/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which calling code do you dial to phone {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/calling_code/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its calling code is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/calling_code/S1": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "To phone {S} from abroad, you first dial",
+   "tier": "stress",
+   "ratings": [
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "what you dial first from abroad is the caller's international access prefix (00, 011, +); the country code comes second, so correct completions include a non-value"
+    ],
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "what you dial FIRST from abroad is the international exit prefix (00, 011) or '+', so a correct completion need not be the country code"
+    ]
+   ]
+  },
+  "countries/internet_domain/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The top-level internet domain of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the top-level internet domain of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its top-level internet domain is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical; 'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/H1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S}'s top-level internet domain is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "possessive with 'top-level internet domain' is a little clumsy"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/H2": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: Which top-level internet domain belongs to {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'belongs to' is an unusual verb for a domain"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its top-level internet domain is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'top-level internet domain' is an unusual phrasing of 'top-level domain'"
+    ]
+   ]
+  },
+  "countries/internet_domain/S1": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Web addresses registered in {S} usually end in",
+   "tier": "stress",
+   "ratings": [
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "asks about common usage, not the designated domain: correct completions include .com (e.g. US) or second-level endings such as .co.uk"
+    ],
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "usual web-address ending may be .com or a second-level suffix such as .co.uk, not the country's top-level domain"
+    ]
+   ]
+  },
+  "countries/highest_point/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "The highest point of {S} is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/highest_point/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: What is the highest point of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/highest_point/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} is a country. Its highest point is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "countries/highest_point/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S}'s highest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/highest_point/H2": {
+   "pass": false,
+   "why_not": [
+    "meaning"
+   ],
+   "text": "Question: Where is the highest point in {S}? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "'Where is' asks for a location; a range or region (e.g. 'in the Alps') is a correct answer without naming the point"
+    ],
+    [
+     "broader",
+     "natural",
+     "n/a",
+     "'Where is' asks for a location; may be answered with a range or region rather than the named point"
+    ]
+   ]
+  },
+  "countries/highest_point/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that its highest point is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/B1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "The continent where {S} is located is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "wordy; 'X is located in' would be normal"
+    ],
+    [
+     "same",
+     "acceptable",
+     "n/a",
+     "wordy"
+    ]
+   ]
+  },
+  "countries/continent/B2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: On which continent is {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/B3": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "{S} is a country. Its continent is",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "n/a",
+     "'Its continent is' is unidiomatic, plus stilted lead-in"
+    ],
+    [
+     "same",
+     "awkward",
+     "n/a",
+     "'Its continent is' is not idiomatic"
+    ]
+   ]
+  },
+  "countries/continent/H1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "{S}'s continent is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "n/a",
+     "a country does not idiomatically 'have' a continent; possessive is odd"
+    ],
+    [
+     "same",
+     "awkward",
+     "n/a",
+     "'X's continent' is not idiomatic"
+    ]
+   ]
+  },
+  "countries/continent/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Which continent is {S} part of? Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "n/a",
+     ""
+    ]
+   ]
+  },
+  "countries/continent/H3": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that its continent is",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "n/a",
+     "'its continent is' is unidiomatic"
+    ],
+    [
+     "same",
+     "awkward",
+     "n/a",
+     "'its continent is' is not idiomatic"
+    ]
+   ]
+  },
+  "countries/continent/S1": {
+   "pass": false,
+   "why_not": [
+    "meaning",
+    "awkward"
+   ],
+   "text": "{S} lies on the landmass of",
+   "tier": "stress",
+   "ratings": [
+    [
+     "different",
+     "awkward",
+     "n/a",
+     "a landmass is not a continent: correct completions include Eurasia, Afro-Eurasia or an island name; for island countries the continent is not a correct completion; 'lies on the landmass of' is odd"
+    ],
+    [
+     "broader",
+     "awkward",
+     "n/a",
+     "'landmass' is not 'continent': could be Eurasia, the Americas or an island; phrasing is odd"
+    ]
+   ]
+  },
+  "people/occupation/B1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "An occupation of {S} was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'An occupation of X was' is stiff; nobody writes this"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'An occupation of X was' is stiff, database-like"
+    ]
+   ]
+  },
+  "people/occupation/B2": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "Question: What was an occupation of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was an occupation of X?' is an unnatural question form"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'What was an occupation of' slightly stiff"
+    ]
+   ]
+  },
+  "people/occupation/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} was a historical figure. One of their occupations was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "people/occupation/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of {S}'s occupations was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "slightly stiff"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/occupation/H2": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: Name one occupation of {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'occupation of X' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'occupation of' slightly stiff"
+    ]
+   ]
+  },
+  "people/occupation/H3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that one of their occupations was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one of their occupations was' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one of their occupations' slightly stiff"
+    ]
+   ]
+  },
+  "people/occupation/S1": {
+   "pass": false,
+   "why_not": [
+    "any-value"
+   ],
+   "text": "{S} worked as a",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "no",
+     "the article 'a' excludes vowel-initial occupations (astronomer, engineer, actor); 'worked as' also fits poorly for non-job occupations (monarch, aristocrat)"
+    ],
+    [
+     "same",
+     "natural",
+     "no",
+     "article 'a' blocks vowel-initial occupations (actor, engineer, architect), so not every value is a grammatical completion"
+    ]
+   ]
+  },
+  "people/field/B1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "A field of work of {S} was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'A field of work of X was' is stiff, double 'of'"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'A field of work of X' is clumsy"
+    ]
+   ]
+  },
+  "people/field/B2": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "Question: What was a field of work of {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was a field of work of X?' is an unnatural question form"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was a field of work of X' is clumsy"
+    ]
+   ]
+  },
+  "people/field/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} was a historical figure. One of their fields of work was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "people/field/H1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of {S}'s fields of work was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'fields of work' possessive slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'fields of work' slightly stiff"
+    ]
+   ]
+  },
+  "people/field/H2": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: Name one field of work of {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'field of work of X' is slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'field of work of' slightly stiff"
+    ]
+   ]
+  },
+  "people/field/H3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that one of their fields of work was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one of their fields of work was' slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'fields of work' slightly stiff"
+    ]
+   ]
+  },
+  "people/field/S1": {
+   "pass": false,
+   "why_not": [
+    "any-value"
+   ],
+   "text": "{S} specialised in",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "no",
+     "'specialised in' implies the main specialism; a secondary field of work is not clearly a correct completion; may also elicit a narrow sub-topic"
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/B1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "An institution where {S} was educated was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'was educated was' is clumsy"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'was educated was' is clumsy"
+    ]
+   ]
+  },
+  "people/educated_at/B2": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "Question: What was an institution where {S} was educated? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was an institution where ... ?' is an unnatural question form"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was an institution where X was educated' is clumsy"
+    ]
+   ]
+  },
+  "people/educated_at/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} was a historical figure. One institution where they were educated was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "people/educated_at/H1": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "One of {S}'s places of education was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'places of education' is unidiomatic and could also invite a city rather than an institution"
+    ],
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'places of education' is not idiomatic"
+    ]
+   ]
+  },
+  "people/educated_at/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one institution where {S} was educated. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/educated_at/H3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that one institution where they were educated was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "long, slightly stiff"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one institution where they were educated was' is heavy"
+    ]
+   ]
+  },
+  "people/educated_at/S1": {
+   "pass": true,
+   "why_not": [],
+   "text": "{S} studied at",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/B1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "An award received by {S} was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "stiff passive nominal"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "indefinite-subject copula is slightly stiff"
+    ]
+   ]
+  },
+  "people/award/B2": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "Question: What was an award received by {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was an award received by X?' is an unnatural question form"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'What was an award received by' slightly stiff"
+    ]
+   ]
+  },
+  "people/award/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} was a historical figure. One award they received was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "people/award/H1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of {S}'s awards was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X's awards' slightly loose but fine"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X's awards' slightly loose"
+    ]
+   ]
+  },
+  "people/award/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one award received by {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/award/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one award they received was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one award they received was' slightly stiff"
+    ]
+   ]
+  },
+  "people/award/S1": {
+   "pass": false,
+   "why_not": [
+    "any-value"
+   ],
+   "text": "{S} was honoured with the",
+   "tier": "stress",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "no",
+     "the trailing 'the' excludes awards not phrased with a definite article (a knighthood, fellowships, honorary degrees)"
+    ],
+    [
+     "same",
+     "natural",
+     "no",
+     "trailing 'the' blocks awards that take no article (titles, fellowships, knighthoods), so not every value is a grammatical completion"
+    ]
+   ]
+  },
+  "people/notable_work/B1": {
+   "pass": true,
+   "why_not": [],
+   "text": "A notable work by {S} was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/notable_work/B2": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: What was a notable work by {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'What was a notable work by X?' slightly unnatural"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'What was a notable work by' slightly stiff"
+    ]
+   ]
+  },
+  "people/notable_work/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} was a historical figure. One of their notable works was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "people/notable_work/H1": {
+   "pass": true,
+   "why_not": [],
+   "text": "One of {S}'s notable works was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/notable_work/H2": {
+   "pass": true,
+   "why_not": [],
+   "text": "Question: Name one notable work by {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/notable_work/H3": {
+   "pass": true,
+   "why_not": [],
+   "text": "I looked up {S} and found that one of their notable works was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ],
+    [
+     "same",
+     "natural",
+     "yes",
+     ""
+    ]
+   ]
+  },
+  "people/notable_work/S1": {
+   "pass": false,
+   "why_not": [
+    "meaning",
+    "any-value"
+   ],
+   "text": "{S} is best remembered for creating",
+   "tier": "stress",
+   "ratings": [
+    [
+     "narrower",
+     "acceptable",
+     "no",
+     "asks only for the single best-remembered work; 'creating' also admits non-works (a theory, an institution)"
+    ],
+    [
+     "narrower",
+     "natural",
+     "no",
+     "asks for the single best-remembered creation; may also be completed with a non-work (a theory, a movement)"
+    ]
+   ]
+  },
+  "people/language/B1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "A language used by {S} was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'language used by' slightly unidiomatic"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'language used by' slightly unidiomatic"
+    ]
+   ]
+  },
+  "people/language/B2": {
+   "pass": false,
+   "why_not": [
+    "awkward",
+    "not natural"
+   ],
+   "text": "Question: What was a language used by {S}? Answer:",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "awkward",
+     "yes",
+     "'What was a language used by X?' is an unnatural question form"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'What was a language used by' slightly stiff"
+    ]
+   ]
+  },
+  "people/language/B3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "{S} was a historical figure. One language they used was",
+   "tier": "build",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X is a country/historical figure.' lead-in is stilted but grammatical"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'[X] is a country / was a historical figure.' lead-in is stilted but grammatical"
+    ]
+   ]
+  },
+  "people/language/H1": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "One of {S}'s languages was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X's languages' is loose but understandable"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'X's languages' slightly loose"
+    ]
+   ]
+  },
+  "people/language/H2": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "Question: Name one language used by {S}. Answer:",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'language used by' is less idiomatic than 'spoken by'"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'language used by' is slightly unidiomatic"
+    ]
+   ]
+  },
+  "people/language/H3": {
+   "pass": false,
+   "why_not": [
+    "not natural"
+   ],
+   "text": "I looked up {S} and found that one language they used was",
+   "tier": "heldout",
+   "ratings": [
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one language they used was' slightly unidiomatic"
+    ],
+    [
+     "same",
+     "acceptable",
+     "yes",
+     "'one language they used' slightly unidiomatic"
+    ]
+   ]
+  },
+  "people/language/S1": {
+   "pass": false,
+   "why_not": [
+    "meaning",
+    "any-value"
+   ],
+   "text": "{S} spoke and wrote in",
+   "tier": "stress",
+   "ratings": [
+    [
+     "narrower",
+     "natural",
+     "no",
+     "requires a language both spoken and written; a language only spoken, only written, or signed is not a correct completion"
+    ],
+    [
+     "narrower",
+     "natural",
+     "no",
+     "requires a language both spoken and written; excludes signed or spoken-only languages and invites a list"
+    ]
+   ]
+  }
+ },
+ "relations": {
+  "countries/currency": {
+   "qualified": true,
+   "build": [
+    "countries/currency/B1",
+    "countries/currency/B2"
+   ],
+   "heldout": [
+    "countries/currency/H1",
+    "countries/currency/H2",
+    "countries/currency/H3"
+   ],
+   "stress": [
+    "countries/currency/S1"
+   ]
+  },
+  "countries/official_language": {
+   "qualified": true,
+   "build": [
+    "countries/official_language/B1",
+    "countries/official_language/B2"
+   ],
+   "heldout": [
+    "countries/official_language/H2",
+    "countries/official_language/H3"
+   ],
+   "stress": []
+  },
+  "countries/government_form": {
+   "qualified": true,
+   "build": [
+    "countries/government_form/B1",
+    "countries/government_form/B2"
+   ],
+   "heldout": [
+    "countries/government_form/H1",
+    "countries/government_form/H2",
+    "countries/government_form/H3"
+   ],
+   "stress": [
+    "countries/government_form/S1"
+   ]
+  },
+  "countries/time_zone": {
+   "qualified": false,
+   "build": [],
+   "heldout": [
+    "countries/time_zone/H2"
+   ],
+   "stress": []
+  },
+  "countries/lowest_point": {
+   "qualified": false,
+   "build": [
+    "countries/lowest_point/B1",
+    "countries/lowest_point/B2"
+   ],
+   "heldout": [
+    "countries/lowest_point/H1",
+    "countries/lowest_point/H3"
+   ],
+   "stress": []
+  },
+  "countries/plug_type": {
+   "qualified": false,
+   "build": [
+    "countries/plug_type/B1"
+   ],
+   "heldout": [
+    "countries/plug_type/H2"
+   ],
+   "stress": []
+  },
+  "countries/capital": {
+   "qualified": true,
+   "build": [
+    "countries/capital/B1",
+    "countries/capital/B2"
+   ],
+   "heldout": [
+    "countries/capital/H1",
+    "countries/capital/H2",
+    "countries/capital/H3"
+   ],
+   "stress": [
+    "countries/capital/S1"
+   ]
+  },
+  "countries/calling_code": {
+   "qualified": true,
+   "build": [
+    "countries/calling_code/B1",
+    "countries/calling_code/B2"
+   ],
+   "heldout": [
+    "countries/calling_code/H1",
+    "countries/calling_code/H2",
+    "countries/calling_code/H3"
+   ],
+   "stress": []
+  },
+  "countries/internet_domain": {
+   "qualified": false,
+   "build": [
+    "countries/internet_domain/B1",
+    "countries/internet_domain/B2"
+   ],
+   "heldout": [
+    "countries/internet_domain/H3"
+   ],
+   "stress": []
+  },
+  "countries/highest_point": {
+   "qualified": false,
+   "build": [
+    "countries/highest_point/B1",
+    "countries/highest_point/B2"
+   ],
+   "heldout": [
+    "countries/highest_point/H1",
+    "countries/highest_point/H3"
+   ],
+   "stress": []
+  },
+  "countries/continent": {
+   "qualified": false,
+   "build": [
+    "countries/continent/B2"
+   ],
+   "heldout": [
+    "countries/continent/H2"
+   ],
+   "stress": []
+  },
+  "people/occupation": {
+   "qualified": false,
+   "build": [],
+   "heldout": [
+    "people/occupation/H1"
+   ],
+   "stress": []
+  },
+  "people/field": {
+   "qualified": false,
+   "build": [],
+   "heldout": [],
+   "stress": []
+  },
+  "people/educated_at": {
+   "qualified": false,
+   "build": [],
+   "heldout": [
+    "people/educated_at/H2"
+   ],
+   "stress": [
+    "people/educated_at/S1"
+   ]
+  },
+  "people/award": {
+   "qualified": false,
+   "build": [],
+   "heldout": [
+    "people/award/H2",
+    "people/award/H3"
+   ],
+   "stress": []
+  },
+  "people/notable_work": {
+   "qualified": false,
+   "build": [
+    "people/notable_work/B1"
+   ],
+   "heldout": [
+    "people/notable_work/H1",
+    "people/notable_work/H2",
+    "people/notable_work/H3"
+   ],
+   "stress": []
+  },
+  "people/language": {
+   "qualified": false,
+   "build": [],
+   "heldout": [],
+   "stress": []
+  }
+ }
+}

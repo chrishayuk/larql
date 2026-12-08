@@ -1,0 +1,194 @@
+{
+ "frames": [
+  "The {R} of {S} is",
+  "Regarding {S}: the {R} is",
+  "Question: what is the {R} of {S}? Answer:",
+  "{S}'s {R} is",
+  "As for the {R}, that of {S} is",
+  "I looked up {S} and found that the {R} is"
+ ],
+ "relations": {
+  "countries/currency": {
+   "subject_kind": "a country",
+   "definition": "the currency used by the country",
+   "phrases": [
+    "national currency",
+    "local currency",
+    "official currency",
+    "monetary unit",
+    "legal tender"
+   ]
+  },
+  "countries/official_language": {
+   "subject_kind": "a country",
+   "definition": "a language designated as official by the country",
+   "phrases": [
+    "state tongue",
+    "national language",
+    "main language",
+    "state language",
+    "official language"
+   ]
+  },
+  "countries/government_form": {
+   "subject_kind": "a country",
+   "definition": "the country's basic form of government (e.g. republic, constitutional monarchy)",
+   "phrases": [
+    "form of government",
+    "regime kind",
+    "political system",
+    "government system",
+    "governing system"
+   ]
+  },
+  "countries/time_zone": {
+   "subject_kind": "a country",
+   "definition": "a time zone the country is located in",
+   "phrases": [
+    "clock offset",
+    "time zone",
+    "standard time",
+    "local time"
+   ]
+  },
+  "countries/lowest_point": {
+   "subject_kind": "a country",
+   "definition": "the lowest physical point within the country (a named place or body of water)",
+   "phrases": [
+    "deepest spot",
+    "lowest place",
+    "lowest point",
+    "lowest elevation"
+   ]
+  },
+  "countries/plug_type": {
+   "subject_kind": "a country",
+   "definition": "a type of electrical plug used in the country",
+   "phrases": [
+    "socket type",
+    "power plug",
+    "electrical connector",
+    "plug type"
+   ]
+  },
+  "countries/capital": {
+   "subject_kind": "a country",
+   "definition": "the country's capital (seat of government)",
+   "phrases": [
+    "seat of government",
+    "capital city",
+    "governing seat",
+    "national capital"
+   ]
+  },
+  "countries/calling_code": {
+   "subject_kind": "a country",
+   "definition": "the country's international telephone calling code",
+   "phrases": [
+    "telephone code",
+    "phone prefix",
+    "calling code",
+    "country code",
+    "dialling code"
+   ]
+  },
+  "countries/internet_domain": {
+   "subject_kind": "a country",
+   "definition": "the country's top-level internet domain",
+   "phrases": [
+    "country domain",
+    "web suffix",
+    "domain suffix",
+    "web domain",
+    "internet domain"
+   ]
+  },
+  "countries/highest_point": {
+   "subject_kind": "a country",
+   "definition": "the highest physical point within the country (usually a named mountain)",
+   "phrases": [
+    "highest peak",
+    "highest mountain",
+    "tallest peak",
+    "highest point",
+    "tallest mountain"
+   ]
+  },
+  "countries/continent": {
+   "subject_kind": "a country",
+   "definition": "the continent the country is on",
+   "phrases": [
+    "own continent",
+    "home continent",
+    "world region"
+   ]
+  },
+  "people/occupation": {
+   "subject_kind": "a person (deceased, historical)",
+   "definition": "an occupation of the person",
+   "phrases": [
+    "chief profession",
+    "main job",
+    "main profession",
+    "primary profession",
+    "main occupation"
+   ]
+  },
+  "people/field": {
+   "subject_kind": "a person (deceased, historical)",
+   "definition": "the person's field of work or specialisation",
+   "phrases": [
+    "specialist field",
+    "field of work",
+    "specialist area",
+    "research area",
+    "working field",
+    "main field"
+   ]
+  },
+  "people/educated_at": {
+   "subject_kind": "a person (deceased, historical)",
+   "definition": "an educational institution the person attended",
+   "phrases": [
+    "alma mater",
+    "former university",
+    "school attended",
+    "old university"
+   ]
+  },
+  "people/award": {
+   "subject_kind": "a person (deceased, historical)",
+   "definition": "an award the person received",
+   "phrases": [
+    "major award",
+    "top prize",
+    "main honour",
+    "major prize",
+    "honour received"
+   ]
+  },
+  "people/notable_work": {
+   "subject_kind": "a person (deceased, historical)",
+   "definition": "a notable work created by the person",
+   "phrases": [
+    "famous work",
+    "major work",
+    "notable work",
+    "best-known work",
+    "famous creation"
+   ]
+  },
+  "people/language": {
+   "subject_kind": "a person (deceased, historical)",
+   "definition": "a language the person spoke, wrote or signed",
+   "phrases": [
+    "main language",
+    "mother tongue",
+    "everyday tongue",
+    "spoken language",
+    "native tongue",
+    "native language"
+   ]
+  }
+ }
+}

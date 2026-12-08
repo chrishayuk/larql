@@ -1,0 +1,55 @@
+{
+ "seed": 20261121,
+ "cells": 696,
+ "skipped": [],
+ "construction_entities": {
+  "countries": [
+   "Q916",
+   "Q228",
+   "Q711",
+   "Q760",
+   "Q115",
+   "Q754",
+   "Q1014",
+   "Q1006"
+  ],
+  "people": [
+   "Q2831",
+   "Q23380",
+   "Q450675",
+   "Q44412",
+   "Q25328",
+   "Q23434",
+   "Q8772",
+   "Q46096"
+  ]
+ },
+ "labels": {
+  "countries": [
+   "Angola",
+   "Andorra",
+   "Mongolia",
+   "Saint Lucia",
+   "Ethiopia",
+   "Trinidad and Tobago",
+   "Liberia",
+   "Guinea"
+  ],
+  "people": [
+   "Michael Jackson",
+   "Jean-Auguste-Dominique Ingres",
+   "Pope Francis",
+   "Hans Christian Ørsted",
+   "Antoni Gaudí",
+   "Ernest Hemingway",
+   "Joseph Fourier",
+   "Felix Mendelssohn"
+  ]
+ },
+ "tokens": 7528,
+ "shards": {
+  "gq1-shard0.json": "sha256:8384894cda80032c1142ccd7e228a29b5a4caa8d0b3797e5e2a5de698f4ba275",
+  "gq1-shard1.json": "sha256:aba65f161a221f3eb97ed5cda2dd9377ead0bbab80652fdb618015c6e2691386",
+  "gq1-shard2.json": "sha256:96c56c155d7e7cf0c464e3433be8e77697fe5e93f7ef1a4e92843f41f5e866b5"
+ }
+}

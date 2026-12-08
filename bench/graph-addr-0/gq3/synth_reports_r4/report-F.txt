@@ -1,0 +1,21 @@
+== ffn_in (primary)
+relation, final position, layer 3: held-out entities x held-out sentences 0.633 (9 candidates); text bar 0.625; layer 0 0.09765625; shuffled band [0.04296875, 0.21503906250000004]
+entity, subject_non_initial, layer 2 (24 candidates, chance 0.042): absolute 0.03 (carriers only 0.045); minus layer 0 -0.97; minus admission-reference baseline -0.31999999999999995 (baseline 0.35)
+entity, final, layer 2 (24 candidates, chance 0.042): absolute 0.0390625 (carriers only 0.04296875); minus layer 0 -0.00390625; minus admission-reference baseline 0.012276785714285716 (baseline 0.026785714285714284)
+joint (descriptive): 0.01953125 product 0.0296630859375
+interaction primary_frame_novel (5 relations, 80 pairs): statistic -0.0187; entity-permutation p 0.925; relation-permutation p 0.8667 (enumerated); no pair-specific component detected at this size
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'unavailable', 'highest_point': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'unresolved (object vs pair cannot be separated)'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.0017; entity-permutation p 0.4128; relation-permutation p 0.4178 (sampled); no pair-specific component detected at this size
+  unavailable relations: []; object reading: {'calling_code': 'unavailable', 'capital': 'unavailable', 'currency': 'unavailable', 'government_form': 'unresolved (object vs pair cannot be separated)', 'highest_point': 'unavailable', 'internet_domain': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'unresolved (object vs pair cannot be separated)'}
+pair decoders (descriptive only): DP 0.03125 composite 0.05078125
+
+== resid (secondary)
+relation, final position, layer 1: held-out entities x held-out sentences 0.609 (9 candidates); text bar 0.625; layer 0 0.09765625; shuffled band [0.02734375, 0.28535156250000004]
+entity, subject_non_initial, layer 2 (24 candidates, chance 0.042): absolute 0.035 (carriers only 0.035); minus layer 0 -0.965; minus admission-reference baseline -0.29833333333333334 (baseline 0.3333333333333333)
+entity, final, layer 3 (24 candidates, chance 0.042): absolute 0.05078125 (carriers only 0.04296875); minus layer 0 0.01171875; minus admission-reference baseline -0.029575892857142863 (baseline 0.08035714285714286)
+joint (descriptive): 0.01953125 product 0.02142333984375
+interaction primary_frame_novel (5 relations, 80 pairs): statistic -0.0067; entity-permutation p 0.6892; relation-permutation p 0.7333 (enumerated); no pair-specific component detected at this size
+  unavailable relations: ['calling_code', 'currency', 'government_form', 'internet_domain']; object reading: {'capital': 'unavailable', 'highest_point': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'unresolved (object vs pair cannot be separated)'}
+interaction secondary_all_heldout (9 relations, 144 pairs): statistic 0.0026; entity-permutation p 0.3898; relation-permutation p 0.3938 (sampled); no pair-specific component detected at this size
+  unavailable relations: []; object reading: {'calling_code': 'unavailable', 'capital': 'unavailable', 'currency': 'unavailable', 'government_form': 'unresolved (object vs pair cannot be separated)', 'highest_point': 'unavailable', 'internet_domain': 'unavailable', 'lowest_point': 'unavailable', 'official_language': 'unavailable', 'time_zone': 'unresolved (object vs pair cannot be separated)'}
+pair decoders (descriptive only): DP 0.025390625 composite 0.056640625

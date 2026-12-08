@@ -1,0 +1,695 @@
+{
+ "reviewer": "A",
+ "items": {
+  "v2-001": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-002": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "no",
+   "note": "'specialised in' implies the main specialism; a secondary field of work is not clearly a correct completion; may also elicit a narrow sub-topic"
+  },
+  "v2-003": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-004": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-005": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'language used by' is less idiomatic than 'spoken by'"
+  },
+  "v2-006": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-007": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-008": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-009": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-010": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "a country does not idiomatically 'have' a continent; possessive is odd"
+  },
+  "v2-011": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-012": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-013": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "'Its continent is' is unidiomatic, plus stilted lead-in"
+  },
+  "v2-014": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-015": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-016": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-017": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-018": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'An occupation of X was' is stiff; nobody writes this"
+  },
+  "v2-019": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-020": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-021": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-022": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'one of their occupations was' slightly stiff"
+  },
+  "v2-023": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-024": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-025": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'places of education' is unidiomatic and could also invite a city rather than an institution"
+  },
+  "v2-026": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-027": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'was educated was' is clumsy"
+  },
+  "v2-028": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-029": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-030": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-031": {
+   "meaning": "broader",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": "asks about common usage, not the designated domain: correct completions include .com (e.g. US) or second-level endings such as .co.uk"
+  },
+  "v2-032": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X's awards' slightly loose but fine"
+  },
+  "v2-033": {
+   "meaning": "narrower",
+   "naturalness": "acceptable",
+   "any_value_ok": "no",
+   "note": "asks only for the single best-remembered work; 'creating' also admits non-works (a theory, an institution)"
+  },
+  "v2-034": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'A field of work of X was' is stiff, double 'of'"
+  },
+  "v2-035": {
+   "meaning": "different",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "a landmass is not a continent: correct completions include Eurasia, Afro-Eurasia or an island name; for island countries the continent is not a correct completion; 'lies on the landmass of' is odd"
+  },
+  "v2-036": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-037": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-038": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'field of work of X' is slightly stiff"
+  },
+  "v2-039": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-040": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'one of their fields of work was' slightly stiff"
+  },
+  "v2-041": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-042": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-043": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-044": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-045": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-046": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'What was an institution where ... ?' is an unnatural question form"
+  },
+  "v2-047": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-048": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'a plug type used there is' slightly stiff"
+  },
+  "v2-049": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-050": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-051": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-052": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'belongs to' is an unusual verb for a domain"
+  },
+  "v2-053": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-054": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'What was an occupation of X?' is an unnatural question form"
+  },
+  "v2-055": {
+   "meaning": "broader",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": "'Where is' asks for a location; a region or description (e.g. 'on the coast', 'in the north') is a correct answer without naming the point"
+  },
+  "v2-056": {
+   "meaning": "broader",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": "'Where is' asks for a location; a range or region (e.g. 'in the Alps') is a correct answer without naming the point"
+  },
+  "v2-057": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-058": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'fields of work' possessive slightly stiff"
+  },
+  "v2-059": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "possessive with 'top-level internet domain' is a little clumsy"
+  },
+  "v2-060": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-061": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "no",
+   "note": "the article 'a' excludes vowel-initial occupations (astronomer, engineer, actor); 'worked as' also fits poorly for non-job occupations (monarch, aristocrat)"
+  },
+  "v2-062": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "ends oddly on 'plugs of'; could also drift to a description (pins, voltage); sockets may accept compatible plug types not listed for the country"
+  },
+  "v2-063": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "long, slightly stiff"
+  },
+  "v2-064": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-065": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "n/a",
+   "note": "'its continent is' is unidiomatic"
+  },
+  "v2-066": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "no",
+   "note": "requires a language both spoken and written; a language only spoken, only written, or signed is not a correct completion"
+  },
+  "v2-067": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-068": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-069": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-070": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-071": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'What was a field of work of X?' is an unnatural question form"
+  },
+  "v2-072": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "no",
+   "note": "singular 'What plug type is used' presupposes one (the) type rather than inviting any of several"
+  },
+  "v2-073": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-074": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'one language they used was' slightly unidiomatic"
+  },
+  "v2-075": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'a time zone used there is' slightly stiff"
+  },
+  "v2-076": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-077": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-078": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-079": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "wordy; 'X is located in' would be normal"
+  },
+  "v2-080": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "stiff passive nominal"
+  },
+  "v2-081": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-082": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-083": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-084": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-085": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-086": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'Politically ... governed as a' is slightly forced; article 'a' blocks vowel-initial forms (an absolute monarchy) and may elicit looser labels (democracy, federation)"
+  },
+  "v2-087": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-088": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'language used by' slightly unidiomatic"
+  },
+  "v2-089": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-090": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-091": {
+   "meaning": "broader",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": "what you dial first from abroad is the caller's international access prefix (00, 011, +); the country code comes second, so correct completions include a non-value"
+  },
+  "v2-092": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-093": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-094": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'What was a language used by X?' is an unnatural question form"
+  },
+  "v2-095": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'What was an award received by X?' is an unnatural question form"
+  },
+  "v2-096": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-097": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-098": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'What was a notable work by X?' slightly unnatural"
+  },
+  "v2-099": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "slightly stiff"
+  },
+  "v2-100": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "no",
+   "note": "the trailing 'the' excludes awards not phrased with a definite article (a knighthood, fellowships, honorary degrees)"
+  },
+  "v2-101": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "no",
+   "note": "singular 'What time zone is X in' presupposes a single zone"
+  },
+  "v2-102": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X's languages' is loose but understandable"
+  },
+  "v2-103": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-104": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "slightly stiff indefinite subject"
+  },
+  "v2-105": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'a time zone in use is' is unidiomatic"
+  },
+  "v2-106": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-107": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-108": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-109": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "fronted 'In X,' with indefinite subject is a little stiff"
+  },
+  "v2-110": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'occupation of X' slightly stiff"
+  },
+  "v2-111": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v2-112": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v2-113": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'a plug type in use is' is unidiomatic"
+  },
+  "v2-114": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X is a country/historical figure.' lead-in is stilted but grammatical"
+  },
+  "v2-115": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  }
+ }
+}

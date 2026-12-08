@@ -1,0 +1,95 @@
+{
+ "cells": 112,
+ "token_steps": 1101,
+ "totals": {
+  "mapping/base/input_row": 0,
+  "mapping/base/layer_or_count": 0,
+  "mapping/base/output_row": 0,
+  "mapping/empty/input_row": 0,
+  "mapping/empty/layer_or_count": 0,
+  "mapping/empty/output_row": 0,
+  "mapping/items/input_row": 0,
+  "mapping/items/layer_or_count": 0,
+  "mapping/items/output_row": 0,
+  "provider_calls": 37434,
+  "provider_calls_expected": 37434,
+  "steps_differ/observed_capture": 0,
+  "steps_differ/observed_noop": 0,
+  "steps_differ/provider_base_log_off": 0,
+  "steps_differ/provider_base_log_on": 0,
+  "steps_differ/provider_empty_extension": 0,
+  "steps_differ/provider_zero_items": 0,
+  "zero_items/a_differs_from_local": 0,
+  "zero_items/added": 1767,
+  "zero_items/added_not_numerically_equal": 0,
+  "zero_items/added_rows_with_sign_flips": 0,
+  "zero_items/bypassed": 1536,
+  "zero_items/bypassed_not_base_bits": 0,
+  "zero_items/calls_with_items": 3303,
+  "zero_items/sign_flips": 0
+ },
+ "max_abs_logit_difference_zero_items": 0.0,
+ "n4_independent": {
+  "rows": 5505,
+  "max_abs_x_diff": 4.107825191113079e-15,
+  "max_rel_x_diff": 1.6484345087989074e-12,
+  "fired_set_mismatch": 0,
+  "gate_value_max_abs_diff": 8.215650382226158e-15,
+  "near_threshold": [],
+  "fired": {
+   "t-rho0": 666,
+   "th-rho0": 666,
+   "l-always": 1101,
+   "t-rho05": 108
+  },
+  "not_fired": {
+   "gate-never": 1101,
+   "t-rho05": 993,
+   "t-rho0": 435,
+   "th-rho0": 435
+  },
+  "x_summary": {
+   "gate-never": {
+    "min": -0.6070934360049001,
+    "median": -0.02725300568461421,
+    "max": 0.4243212784157419
+   },
+   "t-rho0": {
+    "min": -0.1992069321121619,
+    "median": 0.0009167896780407359,
+    "max": 0.5127637332829053
+   },
+   "th-rho0": {
+    "min": -0.1992069321121619,
+    "median": 0.0009167896780407359,
+    "max": 0.5127637332829053
+   },
+   "l-always": {
+    "min": -0.331000795530917,
+    "median": -0.003963476327054502,
+    "max": 0.6723206286816805
+   },
+   "t-rho05": {
+    "min": -0.331000795530917,
+    "median": -0.003963476327054502,
+    "max": 0.6723206286816805
+   }
+  }
+ },
+ "cross_build": {
+  "steps": 1101,
+  "differing": 0
+ },
+ "repeat": {
+  "cells": 28,
+  "capture_differs": 0,
+  "logits_differ": 0
+ },
+ "runner_sha256": "sha256:df54dc3fc124962b57dddd6189c2bd741567fd842c220f21a6ce67894ff3d994",
+ "env": {
+  "LARQL_CPU_ARITHMETIC": null,
+  "LARQL_CPU_MAX_FORMAT": "bf16",
+  "LARQL_KQUANT_EXEC": null,
+  "RAYON_NUM_THREADS": null
+ }
+}

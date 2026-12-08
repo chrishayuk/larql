@@ -1,0 +1,439 @@
+{
+ "status": "DRAFT v4 candidates, model-free, NOT reviewed, not frozen. Final bounded rewording round (owner round 13).",
+ "relations": [
+  {
+   "domain": "countries",
+   "relation": "official_language",
+   "stratum": "primary_shared_object",
+   "multi_valued": true,
+   "definition": "a language designated as official by the country",
+   "templates": [
+    {
+     "id": "countries/official_language/Be.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} has official languages including",
+     "relation_words": "official languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/Be.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} recognises official languages including",
+     "relation_words": "official languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/Be.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} counts among its official languages",
+     "relation_words": "official languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/official_language/Be.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "Among {S}'s official languages is",
+     "relation_words": "official languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "government_form",
+   "stratum": "primary_shared_object",
+   "multi_valued": false,
+   "definition": "the country's basic form of government (e.g. republic, constitutional monarchy)",
+   "templates": [
+    {
+     "id": "countries/government_form/Be.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, the form of government is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/Be.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} has a form of government known as",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/Be.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country whose form of government is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/government_form/Be.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "When it comes to {S}, the form of government is",
+     "relation_words": "form of government",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "capital",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the country's capital (seat of government)",
+   "templates": [
+    {
+     "id": "countries/capital/Be.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, the capital is",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/Be.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country whose capital is",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/Be.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} has as its capital the city of",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/capital/Be.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} has its capital in",
+     "relation_words": "capital",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "calling_code",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the country's international telephone calling code",
+   "templates": [
+    {
+     "id": "countries/calling_code/Be.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, the calling code is",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/Be.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} has the calling code",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/Be.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country whose calling code is",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/calling_code/Be.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} can be phoned from abroad using the calling code",
+     "relation_words": "calling code",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "countries",
+   "relation": "internet_domain",
+   "stratum": "single_object",
+   "multi_valued": false,
+   "definition": "the country's top-level internet domain",
+   "templates": [
+    {
+     "id": "countries/internet_domain/Be.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "In {S}, the top-level internet domain is",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/Be.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} uses the top-level internet domain",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/Be.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} is a country whose top-level internet domain is",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "countries/internet_domain/Be.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} has been assigned the top-level internet domain",
+     "relation_words": "top-level internet domain",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  },
+  {
+   "domain": "people",
+   "relation": "language",
+   "stratum": "people_core",
+   "multi_valued": true,
+   "definition": "a language the person spoke, wrote or signed",
+   "templates": [
+    {
+     "id": "people/language/Bs.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "One of the languages used by {S} was",
+     "relation_words": "languages used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bs.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "The languages used by {S} included",
+     "relation_words": "languages used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bs.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} used languages including",
+     "relation_words": "used languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bs.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} communicated in languages including",
+     "relation_words": "communicated languages",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bs.v4e",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": false,
+     "text": "Among the languages that {S} used was",
+     "relation_words": "languages used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bq.v4a",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was one of the languages used by {S}? Answer:",
+     "relation_words": "languages used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bq.v4b",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Which languages did {S} use? Name one. Answer:",
+     "relation_words": "languages use",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bq.v4c",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one language that {S} used. Answer:",
+     "relation_words": "language used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Bq.v4d",
+     "tier": "build",
+     "split": "build",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: In which languages did {S} communicate? Name one. Answer:",
+     "relation_words": "languages communicate",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hs.v4a",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "{S} communicated in",
+     "relation_words": "communicated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hs.v4b",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "One of the languages in which {S} communicated was",
+     "relation_words": "languages communicated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hs.v4c",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that the languages they used included",
+     "relation_words": "languages used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hs.v4d",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "early",
+     "question": false,
+     "text": "I looked up {S} and found that one of the languages they communicated in was",
+     "relation_words": "languages communicated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hs.v4e",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": false,
+     "text": "Among the languages {S} communicated in was",
+     "relation_words": "languages communicated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hq.v4a",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name one of the languages {S} used. Answer:",
+     "relation_words": "languages used",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hq.v4b",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: Name a language in which {S} communicated. Answer:",
+     "relation_words": "language communicated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hq.v4c",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What languages did {S} communicate in? Name one. Answer:",
+     "relation_words": "languages communicate",
+     "valid_answers": "any annotated value of the relation for the entity"
+    },
+    {
+     "id": "people/language/Hq.v4d",
+     "tier": "heldout",
+     "split": "heldout",
+     "subject_position": "late",
+     "question": true,
+     "text": "Question: What was one language that {S} communicated in? Answer:",
+     "relation_words": "language communicated",
+     "valid_answers": "any annotated value of the relation for the entity"
+    }
+   ]
+  }
+ ]
+}

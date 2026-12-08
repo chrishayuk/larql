@@ -1,0 +1,110 @@
+POWER  leak halved, recall same; K=16; budget corr 0.5
+gain=0.2 dr=0.020 F= 64 arm=0.3 halfW=0.028 perB=[0.157, 0.301, 0.43] overall=0.219
+gain=0.2 dr=0.020 F= 64 arm=0.6 halfW=0.024 perB=[0.203, 0.385, 0.555] overall=0.333
+gain=0.2 dr=0.020 F= 64 arm=0.9 halfW=0.017 perB=[0.357, 0.64, 0.839] overall=0.642
+gain=0.2 dr=0.020 F=128 arm=0.3 halfW=0.019 perB=[0.246, 0.523, 0.719] overall=0.491
+gain=0.2 dr=0.020 F=128 arm=0.6 halfW=0.017 perB=[0.334, 0.595, 0.837] overall=0.608
+gain=0.2 dr=0.020 F=128 arm=0.9 halfW=0.012 perB=[0.543, 0.882, 0.973] overall=0.873
+gain=0.2 dr=0.020 F=256 arm=0.3 halfW=0.014 perB=[0.428, 0.797, 0.944] overall=0.799
+gain=0.2 dr=0.020 F=256 arm=0.6 halfW=0.012 perB=[0.538, 0.898, 0.965] overall=0.875
+gain=0.2 dr=0.020 F=256 arm=0.9 halfW=0.009 perB=[0.807, 0.973, 0.979] overall=0.918
+gain=0.3 dr=0.030 F= 64 arm=0.3 halfW=0.031 perB=[0.283, 0.479, 0.63] overall=0.458
+gain=0.3 dr=0.030 F= 64 arm=0.6 halfW=0.027 perB=[0.392, 0.575, 0.755] overall=0.589
+gain=0.3 dr=0.030 F= 64 arm=0.9 halfW=0.019 perB=[0.634, 0.846, 0.95] overall=0.859
+gain=0.3 dr=0.030 F=128 arm=0.3 halfW=0.022 perB=[0.531, 0.755, 0.897] overall=0.762
+gain=0.3 dr=0.030 F=128 arm=0.6 halfW=0.019 perB=[0.615, 0.863, 0.959] overall=0.872
+gain=0.3 dr=0.030 F=128 arm=0.9 halfW=0.014 perB=[0.894, 0.971, 0.966] overall=0.913
+gain=0.3 dr=0.030 F=256 arm=0.3 halfW=0.016 perB=[0.811, 0.96, 0.977] overall=0.922
+gain=0.3 dr=0.030 F=256 arm=0.6 halfW=0.014 perB=[0.865, 0.964, 0.974] overall=0.907
+gain=0.3 dr=0.030 F=256 arm=0.9 halfW=0.010 perB=[0.972, 0.964, 0.976] overall=0.915
+gain=0.4 dr=0.040 F= 64 arm=0.3 halfW=0.034 perB=[0.449, 0.625, 0.783] overall=0.647
+gain=0.4 dr=0.040 F= 64 arm=0.6 halfW=0.029 perB=[0.611, 0.749, 0.901] overall=0.788
+gain=0.4 dr=0.040 F= 64 arm=0.9 halfW=0.020 perB=[0.874, 0.969, 0.973] overall=0.923
+gain=0.4 dr=0.040 F=128 arm=0.3 halfW=0.024 perB=[0.742, 0.912, 0.963] overall=0.895
+gain=0.4 dr=0.040 F=128 arm=0.6 halfW=0.021 perB=[0.858, 0.958, 0.976] overall=0.928
+gain=0.4 dr=0.040 F=128 arm=0.9 halfW=0.014 perB=[0.975, 0.973, 0.978] overall=0.930
+gain=0.4 dr=0.040 F=256 arm=0.3 halfW=0.017 perB=[0.947, 0.976, 0.98] overall=0.932
+gain=0.4 dr=0.040 F=256 arm=0.6 halfW=0.015 perB=[0.971, 0.975, 0.974] overall=0.927
+gain=0.4 dr=0.040 F=256 arm=0.9 halfW=0.010 perB=[0.972, 0.973, 0.973] overall=0.919
+gain=0.5 dr=0.050 F= 64 arm=0.3 halfW=0.034 perB=[0.596, 0.811, 0.809] overall=0.772
+gain=0.5 dr=0.050 F= 64 arm=0.6 halfW=0.030 perB=[0.731, 0.887, 0.907] overall=0.875
+gain=0.5 dr=0.050 F= 64 arm=0.9 halfW=0.021 perB=[0.942, 0.97, 0.977] overall=0.911
+gain=0.5 dr=0.050 F=128 arm=0.3 halfW=0.024 perB=[0.905, 0.957, 0.974] overall=0.921
+gain=0.5 dr=0.050 F=128 arm=0.6 halfW=0.021 perB=[0.96, 0.97, 0.966] overall=0.917
+gain=0.5 dr=0.050 F=128 arm=0.9 halfW=0.015 perB=[0.976, 0.965, 0.971] overall=0.916
+gain=0.5 dr=0.050 F=256 arm=0.3 halfW=0.017 perB=[0.969, 0.964, 0.968] overall=0.907
+gain=0.5 dr=0.050 F=256 arm=0.6 halfW=0.015 perB=[0.965, 0.972, 0.976] overall=0.923
+gain=0.5 dr=0.050 F=256 arm=0.9 halfW=0.010 perB=[0.982, 0.969, 0.971] overall=0.926
+gain=0.6 dr=0.050 F= 64 arm=0.3 halfW=0.034 perB=[0.79, 0.809, 0.865] overall=0.856
+gain=0.6 dr=0.050 F= 64 arm=0.6 halfW=0.029 perB=[0.886, 0.913, 0.939] overall=0.901
+gain=0.6 dr=0.050 F= 64 arm=0.9 halfW=0.020 perB=[0.97, 0.975, 0.969] overall=0.920
+gain=0.6 dr=0.050 F=128 arm=0.3 halfW=0.024 perB=[0.967, 0.974, 0.973] overall=0.934
+gain=0.6 dr=0.050 F=128 arm=0.6 halfW=0.021 perB=[0.982, 0.97, 0.974] overall=0.933
+gain=0.6 dr=0.050 F=128 arm=0.9 halfW=0.014 perB=[0.972, 0.969, 0.967] overall=0.912
+gain=0.6 dr=0.050 F=256 arm=0.3 halfW=0.017 perB=[0.972, 0.97, 0.975] overall=0.924
+gain=0.6 dr=0.050 F=256 arm=0.6 halfW=0.015 perB=[0.974, 0.964, 0.97] overall=0.917
+gain=0.6 dr=0.050 F=256 arm=0.9 halfW=0.010 perB=[0.97, 0.97, 0.968] overall=0.913
+
+BOUNDARY  complete verdict; K=16
+null                             gain=0.3 F= 64 arm=0.3 bud=0.5 perB=[0.012, 0.022, 0.034] overall=0.0040
+null                             gain=0.3 F= 64 arm=0.3 bud=0.9 perB=[0.022, 0.034, 0.025] overall=0.0150
+null                             gain=0.3 F= 64 arm=0.9 bud=0.5 perB=[0.023, 0.051, 0.06] overall=0.0050
+null                             gain=0.3 F= 64 arm=0.9 bud=0.9 perB=[0.028, 0.054, 0.049] overall=0.0130
+null                             gain=0.3 F=128 arm=0.3 bud=0.5 perB=[0.028, 0.053, 0.053] overall=0.0100
+null                             gain=0.3 F=128 arm=0.3 bud=0.9 perB=[0.026, 0.041, 0.047] overall=0.0140
+null                             gain=0.3 F=128 arm=0.9 bud=0.5 perB=[0.042, 0.06, 0.066] overall=0.0100
+null                             gain=0.3 F=128 arm=0.9 bud=0.9 perB=[0.045, 0.059, 0.059] overall=0.0130
+null                             gain=0.6 F= 64 arm=0.3 bud=0.5 perB=[0.044, 0.039, 0.044] overall=0.0090
+null                             gain=0.6 F= 64 arm=0.3 bud=0.9 perB=[0.028, 0.044, 0.043] overall=0.0160
+null                             gain=0.6 F= 64 arm=0.9 bud=0.5 perB=[0.063, 0.071, 0.057] overall=0.0150
+null                             gain=0.6 F= 64 arm=0.9 bud=0.9 perB=[0.054, 0.059, 0.06] overall=0.0150
+null                             gain=0.6 F=128 arm=0.3 bud=0.5 perB=[0.032, 0.055, 0.061] overall=0.0120
+null                             gain=0.6 F=128 arm=0.3 bud=0.9 perB=[0.023, 0.053, 0.053] overall=0.0160
+null                             gain=0.6 F=128 arm=0.9 bud=0.5 perB=[0.04, 0.064, 0.062] overall=0.0090
+null                             gain=0.6 F=128 arm=0.9 bud=0.9 perB=[0.039, 0.067, 0.051] overall=0.0120
+recall at -margin, leak halved   gain=0.3 F= 64 arm=0.3 bud=0.5 perB=[0.06, 0.037, 0.028] overall=0.0070
+recall at -margin, leak halved   gain=0.3 F= 64 arm=0.3 bud=0.9 perB=[0.059, 0.037, 0.027] overall=0.0190
+recall at -margin, leak halved   gain=0.3 F= 64 arm=0.9 bud=0.5 perB=[0.086, 0.044, 0.023] overall=0.0010
+recall at -margin, leak halved   gain=0.3 F= 64 arm=0.9 bud=0.9 perB=[0.08, 0.05, 0.022] overall=0.0020
+recall at -margin, leak halved   gain=0.3 F=128 arm=0.3 bud=0.5 perB=[0.075, 0.026, 0.028] overall=0.0030
+recall at -margin, leak halved   gain=0.3 F=128 arm=0.3 bud=0.9 perB=[0.064, 0.038, 0.037] overall=0.0220
+recall at -margin, leak halved   gain=0.3 F=128 arm=0.9 bud=0.5 perB=[0.111, 0.009, 0.001] overall=0.0000
+recall at -margin, leak halved   gain=0.3 F=128 arm=0.9 bud=0.9 perB=[0.115, 0.015, 0.001] overall=0.0000
+recall at -margin, leak halved   gain=0.6 F= 64 arm=0.3 bud=0.5 perB=[0.028, 0.034, 0.033] overall=0.0020
+recall at -margin, leak halved   gain=0.6 F= 64 arm=0.3 bud=0.9 perB=[0.043, 0.032, 0.036] overall=0.0150
+recall at -margin, leak halved   gain=0.6 F= 64 arm=0.9 bud=0.5 perB=[0.003, 0.002, 0.005] overall=0.0000
+recall at -margin, leak halved   gain=0.6 F= 64 arm=0.9 bud=0.9 perB=[0.008, 0.005, 0.001] overall=0.0000
+recall at -margin, leak halved   gain=0.6 F=128 arm=0.3 bud=0.5 perB=[0.031, 0.018, 0.011] overall=0.0010
+recall at -margin, leak halved   gain=0.6 F=128 arm=0.3 bud=0.9 perB=[0.022, 0.019, 0.018] overall=0.0040
+recall at -margin, leak halved   gain=0.6 F=128 arm=0.9 bud=0.5 perB=[0.001, 0.0, 0.0] overall=0.0000
+recall at -margin, leak halved   gain=0.6 F=128 arm=0.9 bud=0.9 perB=[0.0, 0.0, 0.0] overall=0.0000
+leak at +margin, recall +0.10    gain=0.3 F= 64 arm=0.3 bud=0.5 perB=[0.034, 0.033, 0.035] overall=0.0050
+leak at +margin, recall +0.10    gain=0.3 F= 64 arm=0.3 bud=0.9 perB=[0.035, 0.034, 0.038] overall=0.0200
+leak at +margin, recall +0.10    gain=0.3 F= 64 arm=0.9 bud=0.5 perB=[0.048, 0.035, 0.035] overall=0.0030
+leak at +margin, recall +0.10    gain=0.3 F= 64 arm=0.9 bud=0.9 perB=[0.041, 0.035, 0.035] overall=0.0060
+leak at +margin, recall +0.10    gain=0.3 F=128 arm=0.3 bud=0.5 perB=[0.034, 0.034, 0.042] overall=0.0060
+leak at +margin, recall +0.10    gain=0.3 F=128 arm=0.3 bud=0.9 perB=[0.03, 0.028, 0.032] overall=0.0140
+leak at +margin, recall +0.10    gain=0.3 F=128 arm=0.9 bud=0.5 perB=[0.044, 0.021, 0.019] overall=0.0000
+leak at +margin, recall +0.10    gain=0.3 F=128 arm=0.9 bud=0.9 perB=[0.022, 0.022, 0.02] overall=0.0000
+leak at +margin, recall +0.10    gain=0.6 F= 64 arm=0.3 bud=0.5 perB=[0.042, 0.03, 0.029] overall=0.0060
+leak at +margin, recall +0.10    gain=0.6 F= 64 arm=0.3 bud=0.9 perB=[0.034, 0.027, 0.034] overall=0.0130
+leak at +margin, recall +0.10    gain=0.6 F= 64 arm=0.9 bud=0.5 perB=[0.027, 0.031, 0.035] overall=0.0020
+leak at +margin, recall +0.10    gain=0.6 F= 64 arm=0.9 bud=0.9 perB=[0.032, 0.044, 0.038] overall=0.0070
+leak at +margin, recall +0.10    gain=0.6 F=128 arm=0.3 bud=0.5 perB=[0.043, 0.023, 0.033] overall=0.0060
+leak at +margin, recall +0.10    gain=0.6 F=128 arm=0.3 bud=0.9 perB=[0.034, 0.035, 0.03] overall=0.0070
+leak at +margin, recall +0.10    gain=0.6 F=128 arm=0.9 bud=0.5 perB=[0.028, 0.026, 0.018] overall=0.0000
+leak at +margin, recall +0.10    gain=0.6 F=128 arm=0.9 bud=0.9 perB=[0.043, 0.02, 0.015] overall=0.0000
+
+SIGN-FLIP  what a joint equality-null sign-flip estimates; F=64 K=16 gain 0.6
+null                             arm=0.3 bud=0.5 true=0.0100 sign-flip=0.0101
+null                             arm=0.3 bud=0.9 true=0.0200 sign-flip=0.0176
+null                             arm=0.9 bud=0.5 true=0.0150 sign-flip=0.0098
+null                             arm=0.9 bud=0.9 true=0.0250 sign-flip=0.0127
+recall at -margin, leak halved   arm=0.3 bud=0.5 true=0.0000 sign-flip=0.0154
+recall at -margin, leak halved   arm=0.3 bud=0.9 true=0.0100 sign-flip=0.0193
+recall at -margin, leak halved   arm=0.9 bud=0.5 true=0.0000 sign-flip=0.0246
+recall at -margin, leak halved   arm=0.9 bud=0.9 true=0.0000 sign-flip=0.0272
+leak at +margin, recall +0.10    arm=0.3 bud=0.5 true=0.0100 sign-flip=0.0052
+leak at +margin, recall +0.10    arm=0.3 bud=0.9 true=0.0200 sign-flip=0.0118
+leak at +margin, recall +0.10    arm=0.9 bud=0.5 true=0.0050 sign-flip=0.0061
+leak at +margin, recall +0.10    arm=0.9 bud=0.9 true=0.0000 sign-flip=0.0106

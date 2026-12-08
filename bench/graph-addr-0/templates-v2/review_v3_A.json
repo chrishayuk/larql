@@ -1,0 +1,665 @@
+{
+ "reviewer": "A",
+ "items": {
+  "v3-001": {
+   "meaning": "narrower",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine; 'spoke or wrote languages including' is clumsy"
+  },
+  "v3-002": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-003": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-004": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-005": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-006": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-007": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'occupations of X' slightly stiff"
+  },
+  "v3-008": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-009": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-010": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-011": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "formal 'was that of'; fine but stiff"
+  },
+  "v3-012": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-013": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted; 'top-level internet domain' is not the usual term"
+  },
+  "v3-014": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-015": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-016": {
+   "meaning": "same",
+   "naturalness": "awkward",
+   "any_value_ok": "yes",
+   "note": "'is a country that uses time zones including' is clumsy"
+  },
+  "v3-017": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'top-level internet domain' is not the usual term"
+  },
+  "v3-018": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-019": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-020": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'Which ...? Name one.' is slightly stilted"
+  },
+  "v3-021": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'institutions' not explicitly educational, but 'attended' makes it clear"
+  },
+  "v3-022": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-023": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-024": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-025": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-026": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "slightly odd fronting; could also be completed with an elevation rather than a named place"
+  },
+  "v3-027": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'institutions' not explicitly educational, but 'attended' makes it clear"
+  },
+  "v3-028": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-029": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'top-level internet domain' is not the usual term"
+  },
+  "v3-030": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-031": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-032": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "fronted 'In X, the form of government is' slightly stiff"
+  },
+  "v3-033": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'attended institutions including' is stiff"
+  },
+  "v3-034": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-035": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-036": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-037": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-038": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-039": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'spoken, written or signed' is a heavy list but correct"
+  },
+  "v3-040": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-041": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-042": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-043": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-044": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-045": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "singular 'the field of' leans towards the main field, but any field is a true completion"
+  },
+  "v3-046": {
+   "meaning": "different",
+   "naturalness": "acceptable",
+   "any_value_ok": "no",
+   "note": "ambiguous: 'an adapter for plugs of type' can name the traveller's own (foreign) plug type rather than a type used in the country; also invites a single answer"
+  },
+  "v3-047": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-048": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'belongs to' a continent is slightly loose"
+  },
+  "v3-049": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-050": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'observes time zones including' is a little stiff"
+  },
+  "v3-051": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "singular 'the field of' leans towards the main field, but any field is a true completion"
+  },
+  "v3-052": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-053": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-054": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-055": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-056": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-057": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'one occupation they had was' is clumsy"
+  },
+  "v3-058": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'institution' not explicitly educational; slightly stiff"
+  },
+  "v3-059": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'Which ...? Name one.' is slightly stilted"
+  },
+  "v3-060": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-061": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'top-level internet domain' is not the usual term"
+  },
+  "v3-062": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-063": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-064": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-065": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-066": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-067": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'For X, the calling code is' is stiff"
+  },
+  "v3-068": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-069": {
+   "meaning": "narrower",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine; 'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-070": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-071": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-072": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'For X, one official language is' is stiff"
+  },
+  "v3-073": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-074": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'Which ...? Name one.' is slightly stilted"
+  },
+  "v3-075": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-076": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-077": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-078": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'uses plug types including' slightly stiff"
+  },
+  "v3-079": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'I looked up ... and found that' frame is a little contrived"
+  },
+  "v3-080": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'Which ...? Name one.' is slightly stilted"
+  },
+  "v3-081": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'is a country whose/where' frame is slightly stilted"
+  },
+  "v3-082": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "slightly odd fronting"
+  },
+  "v3-083": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'X's languages' is terse but covers spoken, written and signed"
+  },
+  "v3-084": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'one occupation that X had' is clumsy"
+  },
+  "v3-085": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-086": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'the continent it is part of is' is roundabout"
+  },
+  "v3-087": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "fronted 'In X, the capital is' slightly stiff"
+  },
+  "v3-088": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-089": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-090": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-091": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'created notable works including' is stiff"
+  },
+  "v3-092": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-093": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-094": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-095": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-096": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-097": {
+   "meaning": "narrower",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine"
+  },
+  "v3-098": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "formal relative clause"
+  },
+  "v3-099": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-100": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'Which ...? Name one.' is slightly stilted"
+  },
+  "v3-101": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-102": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-103": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-104": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-105": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-106": {
+   "meaning": "narrower",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'spoke or wrote' omits signed languages, so a signed-language value is not a correct completion (minor); any spoken/written value is fine; 'Which ...? Name one.' is slightly stilted"
+  },
+  "v3-107": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "n/a",
+   "note": ""
+  },
+  "v3-108": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "n/a",
+   "note": "'For X, the top-level internet domain is' is stiff; unusual term"
+  },
+  "v3-109": {
+   "meaning": "same",
+   "naturalness": "natural",
+   "any_value_ok": "yes",
+   "note": ""
+  },
+  "v3-110": {
+   "meaning": "same",
+   "naturalness": "acceptable",
+   "any_value_ok": "yes",
+   "note": "'worked in fields including' slightly stiff"
+  }
+ }
+}

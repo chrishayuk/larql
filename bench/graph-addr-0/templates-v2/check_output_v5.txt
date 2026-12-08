@@ -1,0 +1,136 @@
+admitted core templates scored: 131; relations not qualified and left out: none
+
+== countries, all qualified relations: 11 relations, 36 build + 41 held-out templates, chance 0.091
+feature                     subj  build LOO  held LOO  build->held
+length                         1      0.003     0.037        0.091
+length                         2      0.003     0.037        0.091
+length                         4      0.003     0.037        0.091
+length                     mixed                             0.097
+final token                    1      0.116     0.122        0.158
+final token                    2      0.116     0.122        0.158
+final token                    4      0.116     0.122        0.158
+final token                mixed                             0.158
+subject-to-end distance        1      0.008     0.059        0.097
+subject-to-end distance        2      0.008     0.059        0.097
+subject-to-end distance        4      0.008     0.059        0.097
+subject-to-end distance    mixed                             0.097
+all three                      1      0.033     0.031        0.121
+all three                      2      0.033     0.031        0.121
+all three                      4      0.033     0.031        0.121
+all three                  mixed                             0.132
+strongest build->held-out baseline: 0.158 against chance 0.091
+admitted templates whose final token or length (2-token subject) is unique to one relation in its split: final 11, length 1
+   countries/time_zone/B1.v3b           build    final   '▁include'   The time zones used in {S} include
+   countries/calling_code/Be.v4b        build    final   '▁code'      {S} has the calling code
+   countries/internet_domain/Be.v4b     build    final   '▁domain'    {S} uses the top-level internet domain
+   countries/internet_domain/Be.v4d     build    final   '▁domain'    {S} has been assigned the top-level internet domain
+   countries/continent/B3.v3a           build    final   '▁of'        {S} is located on the continent of
+   countries/continent/B3.v3b           build    final   '▁of'        {S} is a country on the continent of
+   countries/time_zone/B2.v3b           build    length  16           Question: Which time zones does {S} use? Name one. Answer:
+   countries/plug_type/H1.v3a           heldout  final   '▁including' {S} uses plug types including
+   countries/plug_type/H3.v3b           heldout  final   '▁including' I looked up {S} and found that it uses plug types including
+   countries/continent/H1.v3a           heldout  final   '▁of'        {S} is part of the continent of
+   countries/continent/H1.v3b           heldout  final   '▁of'        Geographically, {S} belongs to the continent of
+   countries/continent/H3.v3a           heldout  final   '▁of'        I looked up {S} and found that it is on the continent of
+
+== countries, primary shared-object stratum: 5 relations, 16 build + 18 held-out templates, chance 0.200
+feature                     subj  build LOO  held LOO  build->held
+length                         1      0.075     0.056        0.262
+length                         2      0.075     0.056        0.262
+length                         4      0.075     0.056        0.262
+length                     mixed                             0.248
+final token                    1      0.038     0.022        0.194
+final token                    2      0.038     0.022        0.194
+final token                    4      0.038     0.022        0.194
+final token                mixed                             0.194
+subject-to-end distance        1      0.050     0.056        0.208
+subject-to-end distance        2      0.050     0.056        0.208
+subject-to-end distance        4      0.050     0.056        0.208
+subject-to-end distance    mixed                             0.208
+all three                      1      0.125     0.111        0.200
+all three                      2      0.125     0.111        0.200
+all three                      4      0.125     0.111        0.200
+all three                  mixed                             0.217
+strongest build->held-out baseline: 0.262 against chance 0.200
+admitted templates whose final token or length (2-token subject) is unique to one relation in its split: final 1, length 11
+   countries/time_zone/B1.v3b           build    final   '▁include'   The time zones used in {S} include
+   countries/currency/B1                build    length  7            The currency of {S} is
+   countries/currency/B2                build    length  13           Question: What is the currency of {S}? Answer:
+   countries/time_zone/B1.v3a           build    length  11           One of the time zones used in {S} is
+   countries/time_zone/B2.v3a           build    length  15           Question: What is one time zone used in {S}? Answer:
+   countries/time_zone/B2.v3b           build    length  16           Question: Which time zones does {S} use? Name one. Answer:
+   countries/time_zone/B3.v3a           build    length  12           In {S}, one of the time zones used is
+   countries/currency/H1                heldout  length  7            {S}'s currency is
+   countries/currency/H3                heldout  length  12           I looked up {S} and found that its currency is
+   countries/official_language/H1.v3b   heldout  length  11           In {S}, one of the official languages is
+   countries/government_form/H1         heldout  length  9            {S}'s form of government is
+   countries/lowest_point/H1            heldout  length  8            {S}'s lowest point is
+
+== countries, single-object stratum: 4 relations, 13 build + 14 held-out templates, chance 0.250
+feature                     subj  build LOO  held LOO  build->held
+length                         1      0.096     0.143        0.250
+length                         2      0.096     0.143        0.250
+length                         4      0.096     0.143        0.250
+length                     mixed                             0.244
+final token                    1      0.173     0.000        0.250
+final token                    2      0.173     0.000        0.250
+final token                    4      0.173     0.000        0.250
+final token                mixed                             0.250
+subject-to-end distance        1      0.096     0.196        0.268
+subject-to-end distance        2      0.096     0.196        0.268
+subject-to-end distance        4      0.096     0.196        0.268
+subject-to-end distance    mixed                             0.268
+all three                      1      0.173     0.143        0.268
+all three                      2      0.173     0.143        0.268
+all three                      4      0.173     0.143        0.268
+all three                  mixed                             0.288
+strongest build->held-out baseline: 0.288 against chance 0.250
+admitted templates whose final token or length (2-token subject) is unique to one relation in its split: final 3, length 9
+   countries/calling_code/Be.v4b        build    final   '▁code'      {S} has the calling code
+   countries/internet_domain/Be.v4b     build    final   '▁domain'    {S} uses the top-level internet domain
+   countries/internet_domain/Be.v4d     build    final   '▁domain'    {S} has been assigned the top-level internet domain
+   countries/capital/B2                 build    length  13           Question: What is the capital of {S}? Answer:
+   countries/internet_domain/B1         build    length  11           The top-level internet domain of {S} is
+   countries/internet_domain/B2         build    length  17           Question: What is the top-level internet domain of {S}? Answer:
+   countries/internet_domain/Be.v4b     build    length  10           {S} uses the top-level internet domain
+   countries/internet_domain/Be.v4d     build    length  12           {S} has been assigned the top-level internet domain
+   countries/capital/H1                 heldout  length  7            {S}'s capital is
+   countries/capital/H2                 heldout  length  14           Question: Which city is the capital of {S}? Answer:
+   countries/capital/H3                 heldout  length  12           I looked up {S} and found that its capital is
+   countries/highest_point/H2.v3b       heldout  length  15           Question: Which place is the highest point in {S}? Answer:
+
+== people, all qualified relations: 6 relations, 29 build + 25 held-out templates, chance 0.167
+feature                     subj  build LOO  held LOO  build->held
+length                         1      0.121     0.069        0.087
+length                         2      0.121     0.069        0.087
+length                         4      0.121     0.069        0.087
+length                     mixed                             0.176
+final token                    1      0.163     0.373        0.393
+final token                    2      0.163     0.373        0.393
+final token                    4      0.163     0.373        0.393
+final token                mixed                             0.393
+subject-to-end distance        1      0.029     0.187        0.247
+subject-to-end distance        2      0.029     0.187        0.247
+subject-to-end distance        4      0.029     0.187        0.247
+subject-to-end distance    mixed                             0.247
+all three                      1      0.086     0.180        0.167
+all three                      2      0.086     0.180        0.167
+all three                      4      0.086     0.180        0.167
+all three                  mixed                             0.216
+strongest build->held-out baseline: 0.393 against chance 0.167
+admitted templates whose final token or length (2-token subject) is unique to one relation in its split: final 8, length 7
+   people/educated_at/B3.v3a            build    final   '▁at'        {S} was educated at
+   people/award/B3.v3a                  build    final   '▁including' {S} received awards including
+   people/notable_work/B2.v3b           build    length  14           Question: What is one notable work by {S}? Answer:
+   people/language/Bq.v4c               build    length  13           Question: Name one language that {S} used. Answer:
+   people/occupation/H3.v3a             heldout  final   '▁included'  I looked up {S} and found that their occupations included
+   people/field/H1.v3a                  heldout  final   '▁of'        {S} worked in the field of
+   people/field/H1.v3b                  heldout  final   '▁as'        {S} was active in fields such as
+   people/field/H3.v3b                  heldout  final   '▁of'        I looked up {S} and found that they worked in the field of
+   people/educated_at/H1.v3a            heldout  final   '▁at'        {S} was a student at
+   people/educated_at/H3.v3b            heldout  final   '▁at'        I looked up {S} and found that they had been a student at
+   people/occupation/H3.v3a             heldout  length  12           I looked up {S} and found that their occupations included
+   people/educated_at/H1.v3a            heldout  length  7            {S} was a student at
+   people/notable_work/H1               heldout  length  10           One of {S}'s notable works was
+   people/language/Hs.v4b               heldout  length  11           One of the languages in which {S} communicated was
+   people/language/Hq.v4c               heldout  length  16           Question: What languages did {S} communicate in? Name one. Answer:
