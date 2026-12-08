@@ -1,0 +1,10 @@
+b13c594b793495aadab41656304e012d9e97da69236feb9a5729d24778717a69  gw-sg-bridge-1/adjudication-1b.json
+464f4c25e0bb90e73f9fa193bcc3ce85c05ea015c10d85052c7666c039d83c82  gw-sg-bridge-1/census-1b.stderr
+c39f7af7673770444e3707d4d07a4de25f0fc7e725b09ba157c8fb9bbcd610df  gw-sg-bridge-1/census-1b/manifest.json
+dba10e681c14d48dec4b06e789a9f31c9192f08bb49fff16d7717237c18a845d  gw-sg-bridge-1/census-1b/natural.jsonl
+3ed0f45da2343a8b3ed3e67f5e30c95a4d54a06b79b55c84b0e9b1bdca60a0ea  gw-sg-bridge-1/census.stderr
+f07b6c7a88396f684dd6daaf95997e69137cf9b6187a6c587f326d826187fce0  gw-sg-bridge-1/census/manifest.json
+d38a2734fbc4bd727190a396664829b051cc428289fdd4f887b2423b9d8ee500  gw-sg-bridge-1/census/natural.jsonl
+b046212d286bc350866606bd9afeb85232d364d75c7140f7517884be5ed25745  gw-sg-bridge-1/replay-1b.stderr
+eed8e2bfe39d7cced5abd15f9fe7f8c0ea5f0e113a9edddfe5319b827c928e82  gw-sg-bridge-1/replay-1b/manifest.json
+2f0e5f510dcfa9e0a22aff2c7205e1b7dea9a522895d8a6156946b920678d6eb  gw-sg-bridge-1/replay-1b/outcomes.jsonl

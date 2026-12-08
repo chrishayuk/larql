@@ -1,0 +1,362 @@
+{
+ "assumptions": {
+  "confidence": 0.95,
+  "control_bar": 0.2,
+  "eligible_fraction": 0.8,
+  "intra_subject_correlation": [
+   0.0,
+   0.3
+  ],
+  "oracle_rate": 0.76,
+  "rows_per_subject": 4,
+  "splits": 2,
+  "subjects_per_split": 15
+ },
+ "bootstrap_draws": 1000,
+ "schema": "larql.gwsgconstruct1.precision.v1",
+ "seed": 20261114,
+ "simplifications": [
+  "one contrast per split, unadjusted; the registered family would widen bounds",
+  "target-subject bootstrap only; the donor-subject bound can only be lower",
+  "eligibility is independent across rows"
+ ],
+ "simulations": 2000,
+ "table": [
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.1350309686591646,
+   "pass_probability_by_margin": {
+    "0.05": 0.028,
+    "0.1": 0.1225,
+    "0.15": 0.3055,
+    "0.2": 0.5465,
+    "0.25": 0.774
+   },
+   "true_shortfall": 0.0
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.1404352167597293,
+   "pass_probability_by_margin": {
+    "0.05": 0.0045,
+    "0.1": 0.0245,
+    "0.15": 0.1035,
+    "0.2": 0.2755,
+    "0.25": 0.511
+   },
+   "true_shortfall": 0.05
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.14323723110438777,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.005,
+    "0.15": 0.03,
+    "0.2": 0.1005,
+    "0.25": 0.282
+   },
+   "true_shortfall": 0.1
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.14647744418126918,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0045,
+    "0.2": 0.0275,
+    "0.25": 0.1135
+   },
+   "true_shortfall": 0.15
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.1482724708349657,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0,
+    "0.2": 0.0035,
+    "0.25": 0.023
+   },
+   "true_shortfall": 0.2
+  },
+  {
+   "control_pass_probability": 0.956,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.1491011526008026,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0,
+    "0.2": 0.0,
+    "0.25": 0.0005
+   },
+   "true_shortfall": 0.3
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.11240642444884051,
+   "pass_probability_by_margin": {
+    "0.05": 0.046,
+    "0.1": 0.185,
+    "0.15": 0.4805,
+    "0.2": 0.745,
+    "0.25": 0.902
+   },
+   "true_shortfall": 0.0
+  },
+  {
+   "control_pass_probability": 0.9995,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.11715547152438006,
+   "pass_probability_by_margin": {
+    "0.05": 0.008,
+    "0.1": 0.042,
+    "0.15": 0.1935,
+    "0.2": 0.448,
+    "0.25": 0.7105
+   },
+   "true_shortfall": 0.05
+  },
+  {
+   "control_pass_probability": 0.9995,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.12175333387346043,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.008,
+    "0.15": 0.0365,
+    "0.2": 0.1545,
+    "0.25": 0.405
+   },
+   "true_shortfall": 0.1
+  },
+  {
+   "control_pass_probability": 0.9955,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.12480443511919284,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0055,
+    "0.2": 0.0365,
+    "0.25": 0.1495
+   },
+   "true_shortfall": 0.15
+  },
+  {
+   "control_pass_probability": 0.9825,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.12778997987381488,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0,
+    "0.2": 0.0055,
+    "0.25": 0.0395
+   },
+   "true_shortfall": 0.2
+  },
+  {
+   "control_pass_probability": 0.8545,
+   "coupling": "independent_given_subject",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.12950164132033123,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0,
+    "0.2": 0.0,
+    "0.25": 0.0005
+   },
+   "true_shortfall": 0.3
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.0,
+   "pass_probability_by_margin": {
+    "0.05": 1.0,
+    "0.1": 1.0,
+    "0.15": 1.0,
+    "0.2": 1.0,
+    "0.25": 1.0
+   },
+   "true_shortfall": 0.0
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.03948544911719672,
+   "pass_probability_by_margin": {
+    "0.05": 0.099,
+    "0.1": 0.3805,
+    "0.15": 0.7755,
+    "0.2": 0.9705,
+    "0.25": 0.996
+   },
+   "true_shortfall": 0.05
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.06236985113023353,
+   "pass_probability_by_margin": {
+    "0.05": 0.002,
+    "0.1": 0.0215,
+    "0.15": 0.1725,
+    "0.2": 0.538,
+    "0.25": 0.855
+   },
+   "true_shortfall": 0.1
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.07684666007964405,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.012,
+    "0.2": 0.113,
+    "0.25": 0.415
+   },
+   "true_shortfall": 0.15
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.08756018397532422,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.001,
+    "0.2": 0.0115,
+    "0.25": 0.089
+   },
+   "true_shortfall": 0.2
+  },
+  {
+   "control_pass_probability": 0.9565,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.0,
+   "mean_bound_distance": 0.10204339927346634,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0,
+    "0.2": 0.0,
+    "0.25": 0.0
+   },
+   "true_shortfall": 0.3
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.0,
+   "pass_probability_by_margin": {
+    "0.05": 1.0,
+    "0.1": 1.0,
+    "0.15": 1.0,
+    "0.2": 1.0,
+    "0.25": 1.0
+   },
+   "true_shortfall": 0.0
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.03982057532120585,
+   "pass_probability_by_margin": {
+    "0.05": 0.085,
+    "0.1": 0.3765,
+    "0.15": 0.7695,
+    "0.2": 0.9615,
+    "0.25": 0.997
+   },
+   "true_shortfall": 0.05
+  },
+  {
+   "control_pass_probability": 1.0,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.06255756029404591,
+   "pass_probability_by_margin": {
+    "0.05": 0.002,
+    "0.1": 0.023,
+    "0.15": 0.1675,
+    "0.2": 0.532,
+    "0.25": 0.8405
+   },
+   "true_shortfall": 0.1
+  },
+  {
+   "control_pass_probability": 0.9985,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.07815274413854383,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0005,
+    "0.15": 0.0135,
+    "0.2": 0.11,
+    "0.25": 0.4135
+   },
+   "true_shortfall": 0.15
+  },
+  {
+   "control_pass_probability": 0.996,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.08941228282527351,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0005,
+    "0.2": 0.009,
+    "0.25": 0.088
+   },
+   "true_shortfall": 0.2
+  },
+  {
+   "control_pass_probability": 0.911,
+   "coupling": "nested",
+   "intra_subject_correlation": 0.3,
+   "mean_bound_distance": 0.10578818809944332,
+   "pass_probability_by_margin": {
+    "0.05": 0.0,
+    "0.1": 0.0,
+    "0.15": 0.0,
+    "0.2": 0.0,
+    "0.25": 0.0015
+   },
+   "true_shortfall": 0.3
+  }
+ ]
+}

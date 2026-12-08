@@ -1,0 +1,25 @@
+{
+ "container": "/Users/christopherhay/chris-models/gemma3-4b-it.vindex3",
+ "container_files": {
+  "index.json": "sha256:4d0287a4e15de26cc52e355497609d30f7764c42047179486aed2b6fd774c693",
+  "system_graph.json": "sha256:912298227396219423be39a1cb98ef3e18f062fb4f51f3fa58653c87ac9f2a57"
+ },
+ "executable_sha256": "sha256:a9a5a923e9f4b9fbe23c0e0e64aca02776145b4f5118eabf1e5c5d7db485c36c",
+ "files": {
+  "bench/gw-answer-path-1/pool.json": "sha256:d5f71d3d5fe0e1487b40fde168c4432dcaad341e074e0d9c78b09ef981a64ff0",
+  "bench/gw-breadcrumb-1/design-freeze.json": "sha256:e526f48fd3272f6f784499373aff4d55b54d54b6a88088dee0e273b8509e2311",
+  "bench/gw-breadcrumb-1/generic-vocabulary.json": "sha256:614c05bb8dd38923e434290ccc944481498bbbe77d004d738e8411d908b846e9",
+  "bench/gw-breadcrumb-1/qualification-protocol.json": "sha256:204a51a1a08a2441fe61c621ec5f11b219d076d644b425f52842ee164912b4ac",
+  "bench/gw-breadcrumb-1/stage-b-protocol.json": "sha256:d15fa2680255375597cda322ee05375cab79936181c58b1d7eda86d63b7b1fc4",
+  "bench/gw-sg-construct-2/population.json": "sha256:772c2d6ff127377ec98251afafa266f38a9417680fcece15f1e0c80692366d87",
+  "crates/larql-demos/examples/inference/gwbreadcrumb1.rs": "sha256:4ba787e3de91e70d364e08f6027784f797600345d4597f4fc35d61cc61a81c73",
+  "docs/gw-breadcrumb-1-protocol.md": "sha256:ef27cd17749493fa7ff777736ed958177d8c180eeaae16227e86d5b52044caec",
+  "scripts/gwbreadcrumb1.py": "sha256:706fd66da85d41fabd015f79fd285e85d013d89f3486867dba78ce4a99d13b4e",
+  "scripts/gwbreadcrumb1_bound.py": "sha256:75281a038d0097cbd837b82996823868044b00100d273dfbd4bb77bff9fd31aa",
+  "scripts/gwbreadcrumb1_stage.py": "sha256:97f16eb77cae6e3c2e4db926573daa778b0c9252d939f68529dc4e7d6721a964"
+ },
+ "git_head": "7b5334ddfae9e2e4247236a070f44ccc90e03cfe",
+ "note": "the files are not committed at this head; each is identified by its hash",
+ "schema": "larql.gwbreadcrumb1.stage-b-freeze.v1",
+ "status": "frozen_before_any_baseline_run"
+}

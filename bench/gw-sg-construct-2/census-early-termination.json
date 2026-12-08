@@ -1,0 +1,101 @@
+{
+ "correct_prompts_per_entity": {
+  "0": 528,
+  "1": 152,
+  "2": 109,
+  "3": 5
+ },
+ "entities_fully_observed": 794,
+ "first_token_correct": {
+  "country|canonical": {
+   "correct": 2,
+   "observed": 794
+  },
+  "country|question": {
+   "correct": 22,
+   "observed": 794
+  },
+  "seat|canonical": {
+   "correct": 180,
+   "observed": 794
+  },
+  "seat|question": {
+   "correct": 181,
+   "observed": 794
+  }
+ },
+ "freeze_sha256": "sha256:c059c941e097661c94b811a6787c0cdce4016bf350659691e8c1aec3e29c11bd",
+ "futility": "validation is fully observed with 0 entities correct on all four prompts against a minimum of 150; no unrun shard contains a validation entity, so no completion can reach the minimum",
+ "minimum_required": {
+  "construction": 75,
+  "selection": 45,
+  "test": 150,
+  "validation": 150
+ },
+ "note": "Not the frozen report, which requires all 16 shards and was not run. A descriptive tally of the complete shards only.",
+ "population_sha256": "sha256:772c2d6ff127377ec98251afafa266f38a9417680fcece15f1e0c80692366d87",
+ "prompts_observed": 3179,
+ "roles": {
+  "construction": {
+   "all_four_correct": 0,
+   "entities": 193,
+   "fully_observed": 24
+  },
+  "selection": {
+   "all_four_correct": 0,
+   "entities": 116,
+   "fully_observed": 0
+  },
+  "site": {
+   "all_four_correct": 0,
+   "entities": 77,
+   "fully_observed": 0
+  },
+  "test": {
+   "all_four_correct": 0,
+   "entities": 385,
+   "fully_observed": 385
+  },
+  "validation": {
+   "all_four_correct": 0,
+   "entities": 385,
+   "fully_observed": 385
+  }
+ },
+ "schema": "larql.gwsgconstruct2.census-early-termination.v1",
+ "shard_manifest_sha256": {
+  "census-0": "sha256:aabe4ae95e2848db22c454348e797aa66bf0bdfe57703deb78c9b5a4782c9267",
+  "census-1": "sha256:f9050c4968959076a166555d486065141496330e86dc5150616c47a240589fef",
+  "census-10": "sha256:77815f0184595401fc9907f9d0ad6accb2d11f61fd5561b6181d70df057ec875",
+  "census-2": "sha256:1a85fffc420e2b3b15ec568a1cfdedfd1cc3272026ef3e1532a21d0e5429702b",
+  "census-3": "sha256:6e9d64cd5edc50ad5257504283bfdc1815d82bd1f783ecbbfb11f520f06c1370",
+  "census-4": "sha256:a2cb06a5da97eb6813f0ef6acc9b62c8e52cead3b3d409b6086bac39ca485938",
+  "census-5": "sha256:a7255eb7ec29318141923fd9f8a8d5d6f9209a0f178fd14419832e75e91c6dc6",
+  "census-6": "sha256:d5ef2ada4ec6fbf5c74972bcc0c225f5063df068ec16bb9ebfc2795541825da7",
+  "census-7": "sha256:17d4768485e1aca7a4fc527190c04cbec38ac0082f5e395231d0e0a40805c12e",
+  "census-8": "sha256:f1488ac1864c98e86fc9b5ce57333e6d958c39b2c8424b9988952c932ac07b24",
+  "census-9": "sha256:a9c0c779ae8ed627ee5a6b3db028642bcfb1d01988296c0872db54d68e9f74da"
+ },
+ "shards_complete": [
+  "census-0",
+  "census-1",
+  "census-2",
+  "census-3",
+  "census-4",
+  "census-5",
+  "census-6",
+  "census-7",
+  "census-8",
+  "census-9",
+  "census-10"
+ ],
+ "shards_not_run": [
+  "census-11",
+  "census-12",
+  "census-13",
+  "census-14",
+  "census-15"
+ ],
+ "status": "terminated_early_for_deterministic_futility",
+ "verdict": "infeasible"
+}

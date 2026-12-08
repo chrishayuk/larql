@@ -1,0 +1,486 @@
+{
+ "by_split": {
+  "test": {
+   "bootstrap": [
+    {
+     "clusters": "target_subject",
+     "critical": 1.7632378440430991,
+     "lower": [
+      1.0,
+      0.6964236590093733,
+      0.676943117672601,
+      0.6441291034506806,
+      0.6194728641888507
+     ],
+     "redraws": 0,
+     "se": [
+      0.0,
+      0.06665568672983119,
+      0.06747544018311671,
+      0.06993540742732694,
+      0.0771777283628779
+     ]
+    },
+    {
+     "clusters": "donor_subject",
+     "critical": 1.7510212132623222,
+     "lower": [
+      1.0,
+      0.7190154877977214,
+      0.6852733011076295,
+      0.6471493377537885,
+      0.6222222222222222
+     ],
+     "redraws": 0,
+     "se": [
+      0.0,
+      0.05421864672758188,
+      0.06318887823932574,
+      0.0686984953695742,
+      0.07614604113500166
+     ]
+    }
+   ],
+   "contrasts": {
+    "C-E1": {
+     "bar": 0.2,
+     "by_relation": {
+      "capital": 0.6818181818181818,
+      "language": 0.9523809523809523
+     },
+     "coverage": {
+      "eligible_rows": 43,
+      "row_fraction": 0.7818181818181819,
+      "set_rows": 55,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 13,
+       "language": 13
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.6964236590093733,
+     "point": 0.813953488372093,
+     "set": "S-X",
+     "verdict": "pass"
+    },
+    "C-E2": {
+     "bar": 0.0,
+     "by_relation": {
+      "capital": 0.7142857142857143,
+      "language": 0.9047619047619048
+     },
+     "coverage": {
+      "eligible_rows": 49,
+      "row_fraction": 0.8448275862068966,
+      "set_rows": 58,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 15,
+       "language": 13
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.676943117672601,
+     "point": 0.7959183673469388,
+     "set": "S-E",
+     "verdict": "pass"
+    },
+    "C-R": {
+     "bar": 0.2,
+     "by_relation": {
+      "capital": 1.0,
+      "language": 1.0
+     },
+     "coverage": {
+      "eligible_rows": 43,
+      "row_fraction": 0.7818181818181819,
+      "set_rows": 55,
+      "subjects": 13,
+      "subjects_by_relation": {
+       "capital": 12,
+       "language": 13
+      },
+      "sufficient": true
+     },
+     "degenerate": true,
+     "lower": 1.0,
+     "point": 1.0,
+     "set": "S-X",
+     "verdict": "pass"
+    },
+    "C-X1": {
+     "bar": 0.2,
+     "by_relation": {
+      "capital": 0.7727272727272727,
+      "language": 0.7619047619047619
+     },
+     "coverage": {
+      "eligible_rows": 43,
+      "row_fraction": 0.7818181818181819,
+      "set_rows": 55,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 13,
+       "language": 13
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.6441291034506806,
+     "point": 0.7674418604651163,
+     "set": "S-X",
+     "verdict": "pass"
+    },
+    "C-X2": {
+     "bar": 0.0,
+     "by_relation": {
+      "capital": 0.7272727272727273,
+      "language": 0.782608695652174
+     },
+     "coverage": {
+      "eligible_rows": 45,
+      "row_fraction": 0.8181818181818182,
+      "set_rows": 55,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 13,
+       "language": 13
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.6194728641888507,
+     "point": 0.7555555555555555,
+     "set": "S-X",
+     "verdict": "pass"
+    }
+   },
+   "control": {
+    "coverage": {
+     "eligible_rows": 50,
+     "row_fraction": 0.9090909090909091,
+     "set_rows": 55,
+     "subjects": 15,
+     "subjects_by_relation": {
+      "capital": 14,
+      "language": 13
+     },
+     "sufficient": true
+    },
+    "point": 0.0,
+    "redraws": 0,
+    "upper": 0.0,
+    "valid": true
+   },
+   "gates": {
+    "G-E": "pass",
+    "G-R": "pass",
+    "G-X": "pass"
+   },
+   "split": "test"
+  },
+  "validation": {
+   "bootstrap": [
+    {
+     "clusters": "target_subject",
+     "critical": 1.883358554237686,
+     "lower": [
+      0.9398947774557017,
+      0.7613526570048309,
+      0.6034952240002946,
+      0.6449988777254475,
+      0.5584436878045878
+     ],
+     "redraws": 0,
+     "se": [
+      0.020371103539041674,
+      0.05745722721942018,
+      0.09821088716487725,
+      0.061523434946164024,
+      0.06852455784642104
+     ]
+    },
+    {
+     "clusters": "donor_subject",
+     "critical": 1.778433160209599,
+     "lower": [
+      0.9422750405876664,
+      0.7629399585921325,
+      0.577862235087934,
+      0.614986593551561,
+      0.4535406494806619
+     ],
+     "redraws": 0,
+     "se": [
+      0.020234569272937875,
+      0.059954605652205346,
+      0.11841845287499253,
+      0.08202893138173216,
+      0.131553637074426
+     ]
+    }
+   ],
+   "contrasts": {
+    "C-E1": {
+     "bar": 0.2,
+     "by_relation": {
+      "capital": 0.8095238095238095,
+      "language": 0.92
+     },
+     "coverage": {
+      "eligible_rows": 46,
+      "row_fraction": 0.8518518518518519,
+      "set_rows": 54,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 12,
+       "language": 15
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.7613526570048309,
+     "point": 0.8695652173913043,
+     "set": "S-X",
+     "verdict": "pass"
+    },
+    "C-E2": {
+     "bar": 0.0,
+     "by_relation": {
+      "capital": 0.7916666666666666,
+      "language": 0.7857142857142857
+     },
+     "coverage": {
+      "eligible_rows": 52,
+      "row_fraction": 0.896551724137931,
+      "set_rows": 58,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 13,
+       "language": 15
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.577862235087934,
+     "point": 0.7884615384615384,
+     "set": "S-E",
+     "verdict": "pass"
+    },
+    "C-R": {
+     "bar": 0.2,
+     "by_relation": {
+      "capital": 0.9523809523809523,
+      "language": 1.0
+     },
+     "coverage": {
+      "eligible_rows": 46,
+      "row_fraction": 0.8518518518518519,
+      "set_rows": 54,
+      "subjects": 14,
+      "subjects_by_relation": {
+       "capital": 12,
+       "language": 14
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.9398947774557017,
+     "point": 0.9782608695652174,
+     "set": "S-X",
+     "verdict": "pass"
+    },
+    "C-X1": {
+     "bar": 0.2,
+     "by_relation": {
+      "capital": 0.8095238095238095,
+      "language": 0.72
+     },
+     "coverage": {
+      "eligible_rows": 46,
+      "row_fraction": 0.8518518518518519,
+      "set_rows": 54,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 12,
+       "language": 15
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.614986593551561,
+     "point": 0.7608695652173914,
+     "set": "S-X",
+     "verdict": "pass"
+    },
+    "C-X2": {
+     "bar": 0.0,
+     "by_relation": {
+      "capital": 0.6956521739130435,
+      "language": 0.68
+     },
+     "coverage": {
+      "eligible_rows": 48,
+      "row_fraction": 0.8888888888888888,
+      "set_rows": 54,
+      "subjects": 15,
+      "subjects_by_relation": {
+       "capital": 13,
+       "language": 15
+      },
+      "sufficient": true
+     },
+     "degenerate": false,
+     "lower": 0.4535406494806619,
+     "point": 0.6875,
+     "set": "S-X",
+     "verdict": "pass"
+    }
+   },
+   "control": {
+    "coverage": {
+     "eligible_rows": 51,
+     "row_fraction": 0.9444444444444444,
+     "set_rows": 54,
+     "subjects": 15,
+     "subjects_by_relation": {
+      "capital": 13,
+      "language": 15
+     },
+     "sufficient": true
+    },
+    "point": 0.0,
+    "redraws": 0,
+    "upper": 0.0,
+    "valid": true
+   },
+   "gates": {
+    "G-E": "pass",
+    "G-R": "pass",
+    "G-X": "pass"
+   },
+   "split": "validation"
+  }
+ },
+ "gates": {
+  "G-E": "pass",
+  "G-R": "pass",
+  "G-X": "pass"
+ },
+ "protocol_sha256": "sha256:93b502f0ed56ea323c08f71dd0733aebfec2056ef64815caa53cbeff5b0f7b7b",
+ "replay_manifest_sha256": "sha256:eed8e2bfe39d7cced5abd15f9fe7f8c0ea5f0e113a9edddfe5319b827c928e82",
+ "schema": "larql.gwsgbridge1.adjudication.v1",
+ "secondary": {
+  "test": {
+   "permuted_control": {
+    "own(E)-own(P)": {
+     "point": 0.8367346938775511,
+     "rows": 49
+    },
+    "rel(R)-rel(P)": {
+     "point": 0.9807692307692307,
+     "rows": 52
+    },
+    "rel(X)-rel(P)": {
+     "point": 0.7777777777777778,
+     "rows": 45
+    }
+   },
+   "rates_on_S-X": {
+    "E": {
+     "cross": 0.0,
+     "ent": 0.043478260869565216,
+     "own": 0.8260869565217391,
+     "rel": 0.0,
+     "rows": 46
+    },
+    "P": {
+     "cross": 0.0,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.0,
+     "rows": 50
+    },
+    "R": {
+     "cross": 0.0,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 1.0,
+     "rows": 47
+    },
+    "X": {
+     "cross": 0.022222222222222223,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.7777777777777778,
+     "rows": 45
+    },
+    "Z": {
+     "cross": 0.0,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.0,
+     "rows": 50
+    }
+   },
+   "split": "test"
+  },
+  "validation": {
+   "permuted_control": {
+    "own(E)-own(P)": {
+     "point": 0.8653846153846154,
+     "rows": 52
+    },
+    "rel(R)-rel(P)": {
+     "point": 0.9814814814814815,
+     "rows": 54
+    },
+    "rel(X)-rel(P)": {
+     "point": 0.75,
+     "rows": 48
+    }
+   },
+   "rates_on_S-X": {
+    "E": {
+     "cross": 0.0,
+     "ent": 0.08163265306122448,
+     "own": 0.8571428571428571,
+     "rel": 0.0,
+     "rows": 49
+    },
+    "P": {
+     "cross": 0.0,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.0,
+     "rows": 51
+    },
+    "R": {
+     "cross": 0.0,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.9791666666666666,
+     "rows": 48
+    },
+    "X": {
+     "cross": 0.0625,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.75,
+     "rows": 48
+    },
+    "Z": {
+     "cross": 0.0,
+     "ent": 0.0,
+     "own": 0.0,
+     "rel": 0.0,
+     "rows": 51
+    }
+   },
+   "split": "validation"
+  }
+ }
+}

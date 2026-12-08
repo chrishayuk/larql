@@ -1,0 +1,698 @@
+{
+ "caps": {
+  "10": {
+   "availability": {
+    "regions": 1737,
+    "with_a_different_country_equal_length": 1735,
+    "with_two_same_country_equal_length": 1097
+   },
+   "countries": 182,
+   "countries_with_at_least_3": 176,
+   "simulated": {
+    "0.2": {
+     "b_countries": {
+      "median": 76.0,
+      "p5": 63.0,
+      "p95": 90.0
+     },
+     "largest_b_country_share": {
+      "median": 0.08695652173913043,
+      "p5": 0.06519726247987118,
+      "p95": 0.0983722004156084
+     },
+     "largest_target_country_share": {
+      "median": 0.07513440860215054,
+      "p5": 0.0555336832895888,
+      "p95": 0.10727351916376308
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 0.03,
+      "targets>=150,countries>=50,b_countries>=40": 0.0,
+      "targets>=80,countries>=35,b_countries>=30": 0.03
+     },
+     "target_countries": {
+      "median": 25.0,
+      "p5": 17.0,
+      "p95": 33.0
+     },
+     "targets": {
+      "median": 101.0,
+      "p5": 67.0,
+      "p95": 134.05
+     },
+     "targets_with_a_b2": {
+      "median": 100.0,
+      "p5": 67.0,
+      "p95": 134.05
+     }
+    },
+    "0.3": {
+     "b_countries": {
+      "median": 107.0,
+      "p5": 93.95,
+      "p95": 120.05000000000001
+     },
+     "largest_b_country_share": {
+      "median": 0.061376601011731785,
+      "p5": 0.04923705394689415,
+      "p95": 0.08642947409351609
+     },
+     "largest_target_country_share": {
+      "median": 0.047619047619047616,
+      "p5": 0.037037037037037035,
+      "p95": 0.0630340090467415
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 0.88,
+      "targets>=150,countries>=50,b_countries>=40": 0.08333333333333333,
+      "targets>=80,countries>=35,b_countries>=30": 0.88
+     },
+     "target_countries": {
+      "median": 42.0,
+      "p5": 32.0,
+      "p95": 52.0
+     },
+     "targets": {
+      "median": 176.0,
+      "p5": 134.9,
+      "p95": 226.0
+     },
+     "targets_with_a_b2": {
+      "median": 176.0,
+      "p5": 133.95,
+      "p95": 226.0
+     }
+    },
+    "0.4": {
+     "b_countries": {
+      "median": 132.0,
+      "p5": 123.0,
+      "p95": 142.0
+     },
+     "largest_b_country_share": {
+      "median": 0.04779411764705882,
+      "p5": 0.039993355481727576,
+      "p95": 0.05930030114812723
+     },
+     "largest_target_country_share": {
+      "median": 0.03319502074688797,
+      "p5": 0.027294498756290853,
+      "p95": 0.04056269384138237
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 0.98,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 62.0,
+      "p5": 52.0,
+      "p95": 70.05000000000001
+     },
+     "targets": {
+      "median": 271.0,
+      "p5": 226.0,
+      "p95": 316.0
+     },
+     "targets_with_a_b2": {
+      "median": 271.0,
+      "p5": 226.0,
+      "p95": 316.0
+     }
+    }
+   },
+   "stage_b_hours": 0.96
+  },
+  "20": {
+   "availability": {
+    "regions": 3324,
+    "with_a_different_country_equal_length": 3320,
+    "with_two_same_country_equal_length": 2727
+   },
+   "countries": 182,
+   "countries_with_at_least_3": 176,
+   "simulated": {
+    "0.2": {
+     "b_countries": {
+      "median": 109.0,
+      "p5": 100.0,
+      "p95": 120.05000000000001
+     },
+     "largest_b_country_share": {
+      "median": 0.06720517664430113,
+      "p5": 0.05454545454545454,
+      "p95": 0.08682769388516033
+     },
+     "largest_target_country_share": {
+      "median": 0.04867508378146676,
+      "p5": 0.03943474390337934,
+      "p95": 0.06253485130111525
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 0.62,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 51.0,
+      "p5": 42.0,
+      "p95": 60.05000000000001
+     },
+     "targets": {
+      "median": 334.0,
+      "p5": 272.0,
+      "p95": 410.1
+     },
+     "targets_with_a_b2": {
+      "median": 334.0,
+      "p5": 271.85,
+      "p95": 410.1
+     }
+    },
+    "0.3": {
+     "b_countries": {
+      "median": 139.0,
+      "p5": 130.0,
+      "p95": 147.0
+     },
+     "largest_b_country_share": {
+      "median": 0.04845801795458546,
+      "p5": 0.04044835793170505,
+      "p95": 0.05976432235453288
+     },
+     "largest_target_country_share": {
+      "median": 0.03114754098360656,
+      "p5": 0.02647372040626748,
+      "p95": 0.037334348763456295
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 1.0,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 78.0,
+      "p5": 67.95,
+      "p95": 88.0
+     },
+     "targets": {
+      "median": 570.0,
+      "p5": 475.0,
+      "p95": 660.0
+     },
+     "targets_with_a_b2": {
+      "median": 570.0,
+      "p5": 475.0,
+      "p95": 660.0
+     }
+    },
+    "0.4": {
+     "b_countries": {
+      "median": 157.0,
+      "p5": 150.0,
+      "p95": 163.0
+     },
+     "largest_b_country_share": {
+      "median": 0.03801949068430554,
+      "p5": 0.032660014055556436,
+      "p95": 0.04483271066832711
+     },
+     "largest_target_country_share": {
+      "median": 0.022209890245406337,
+      "p5": 0.019380716547339985,
+      "p95": 0.026080378276063947
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 1.0,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 103.0,
+      "p5": 91.0,
+      "p95": 114.0
+     },
+     "targets": {
+      "median": 827.0,
+      "p5": 720.7,
+      "p95": 951.1500000000001
+     },
+     "targets_with_a_b2": {
+      "median": 827.0,
+      "p5": 720.7,
+      "p95": 951.1500000000001
+     }
+    }
+   },
+   "stage_b_hours": 1.85
+  },
+  "40": {
+   "availability": {
+    "regions": 6130,
+    "with_a_different_country_equal_length": 6128,
+    "with_two_same_country_equal_length": 5574
+   },
+   "countries": 182,
+   "countries_with_at_least_3": 176,
+   "simulated": {
+    "0.2": {
+     "b_countries": {
+      "median": 128.0,
+      "p5": 118.0,
+      "p95": 137.0
+     },
+     "largest_b_country_share": {
+      "median": 0.06330783874954077,
+      "p5": 0.052679308543797286,
+      "p95": 0.07692307692307693
+     },
+     "largest_target_country_share": {
+      "median": 0.03975329390885546,
+      "p5": 0.03254633051381019,
+      "p95": 0.05006974566897327
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 1.0,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 74.0,
+      "p5": 65.0,
+      "p95": 84.0
+     },
+     "targets": {
+      "median": 840.0,
+      "p5": 692.8,
+      "p95": 1015.2
+     },
+     "targets_with_a_b2": {
+      "median": 839.0,
+      "p5": 691.85,
+      "p95": 1015.2
+     }
+    },
+    "0.3": {
+     "b_countries": {
+      "median": 153.0,
+      "p5": 145.0,
+      "p95": 160.0
+     },
+     "largest_b_country_share": {
+      "median": 0.04500857974117781,
+      "p5": 0.03935650667696593,
+      "p95": 0.05397160247692406
+     },
+     "largest_target_country_share": {
+      "median": 0.026285566975592138,
+      "p5": 0.022860271579158844,
+      "p95": 0.03106679913427733
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 1.0,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 104.0,
+      "p5": 93.95,
+      "p95": 114.0
+     },
+     "targets": {
+      "median": 1357.0,
+      "p5": 1166.95,
+      "p95": 1549.05
+     },
+     "targets_with_a_b2": {
+      "median": 1356.5,
+      "p5": 1166.95,
+      "p95": 1548.1
+     }
+    },
+    "0.4": {
+     "b_countries": {
+      "median": 166.0,
+      "p5": 160.0,
+      "p95": 172.0
+     },
+     "largest_b_country_share": {
+      "median": 0.03588923237199171,
+      "p5": 0.03176963244651498,
+      "p95": 0.041314699022976374
+     },
+     "largest_target_country_share": {
+      "median": 0.01944596563815046,
+      "p5": 0.01724926500730309,
+      "p95": 0.021659045530676015
+     },
+     "share_of_draws_meeting": {
+      "targets>=120,countries>=35,b_countries>=30": 1.0,
+      "targets>=150,countries>=50,b_countries>=40": 1.0,
+      "targets>=80,countries>=35,b_countries>=30": 1.0
+     },
+     "target_countries": {
+      "median": 126.0,
+      "p5": 117.0,
+      "p95": 136.0
+     },
+     "targets": {
+      "median": 1910.5,
+      "p5": 1739.7,
+      "p95": 2130.1
+     },
+     "targets_with_a_b2": {
+      "median": 1910.5,
+      "p5": 1739.7,
+      "p95": 2130.05
+     }
+    }
+   },
+   "stage_b_hours": 3.41
+  }
+ },
+ "decided": {
+  "cap_per_country": 20,
+  "primary_requires": [
+   "B",
+   "B2",
+   "C",
+   "C2"
+  ],
+  "proposed_floors": {
+   "b_countries": 30,
+   "target_countries": 35,
+   "targets": 120
+  },
+  "secondary_requires": [
+   "C_s",
+   "B_s",
+   "B2_s"
+  ],
+  "secondary_rule": "subject-disjoint",
+  "simulated": {
+   "0.1": {
+    "b_countries": {
+     "median": 63.0,
+     "p5": 54.0,
+     "p95": 76.0
+    },
+    "largest_b_country_share": {
+     "median": 0.09615384615384616,
+     "p5": 0.08571428571428572,
+     "p95": 0.1
+    },
+    "largest_target_country_share": {
+     "median": 0.09935299241010327,
+     "p5": 0.06956289235061613,
+     "p95": 0.1456584536958369
+    },
+    "secondary_b_countries": {
+     "median": 56.0,
+     "p5": 45.95,
+     "p95": 68.0
+    },
+    "secondary_share_of_primary": {
+     "median": 0.6915789473684211,
+     "p5": 0.5337562266500623,
+     "p95": 0.8364828826593897
+    },
+    "secondary_target_countries": {
+     "median": 17.0,
+     "p5": 12.0,
+     "p95": 23.05000000000001
+    },
+    "secondary_targets": {
+     "median": 98.0,
+     "p5": 63.900000000000006,
+     "p95": 137.10000000000002
+    },
+    "share_of_draws_meeting": {
+     "targets>=120,countries>=35,b_countries>=30": 0.03,
+     "targets>=150,countries>=50,b_countries>=40": 0.0,
+     "targets>=80,countries>=35,b_countries>=30": 0.03
+    },
+    "target_countries": {
+     "median": 24.0,
+     "p5": 18.0,
+     "p95": 32.0
+    },
+    "targets": {
+     "median": 141.5,
+     "p5": 100.0,
+     "p95": 198.0
+    },
+    "targets_with_a_b2": {
+     "median": 141.5,
+     "p5": 100.0,
+     "p95": 198.0
+    }
+   },
+   "0.15": {
+    "b_countries": {
+     "median": 86.0,
+     "p5": 76.0,
+     "p95": 95.0
+    },
+    "largest_b_country_share": {
+     "median": 0.085,
+     "p5": 0.06997593582887701,
+     "p95": 0.1
+    },
+    "largest_target_country_share": {
+     "median": 0.04,
+     "p5": 0.029750000000000006,
+     "p95": 0.0894973544973545
+    },
+    "secondary_b_countries": {
+     "median": 76.0,
+     "p5": 65.0,
+     "p95": 85.0
+    },
+    "secondary_share_of_primary": {
+     "median": 0.68,
+     "p5": 0.5560663265306123,
+     "p95": 0.7884848484848486
+    },
+    "secondary_target_countries": {
+     "median": 26.0,
+     "p5": 19.0,
+     "p95": 33.0
+    },
+    "secondary_targets": {
+     "median": 134.0,
+     "p5": 107.95,
+     "p95": 156.0
+    },
+    "share_of_draws_meeting": {
+     "targets>=120,countries>=35,b_countries>=30": 0.6966666666666667,
+     "targets>=150,countries>=50,b_countries>=40": 0.006666666666666667,
+     "targets>=80,countries>=35,b_countries>=30": 0.6966666666666667
+    },
+    "target_countries": {
+     "median": 37.0,
+     "p5": 29.0,
+     "p95": 46.0
+    },
+    "targets": {
+     "median": 200.0,
+     "p5": 173.95,
+     "p95": 200.0
+    },
+    "targets_with_a_b2": {
+     "median": 200.0,
+     "p5": 173.95,
+     "p95": 200.0
+    }
+   },
+   "0.2": {
+    "b_countries": {
+     "median": 99.0,
+     "p5": 90.0,
+     "p95": 107.0
+    },
+    "largest_b_country_share": {
+     "median": 0.075,
+     "p5": 0.06,
+     "p95": 0.095
+    },
+    "largest_target_country_share": {
+     "median": 0.025,
+     "p5": 0.02,
+     "p95": 0.035
+    },
+    "secondary_b_countries": {
+     "median": 86.0,
+     "p5": 76.0,
+     "p95": 94.0
+    },
+    "secondary_share_of_primary": {
+     "median": 0.665,
+     "p5": 0.575719696969697,
+     "p95": 0.7602500000000001
+    },
+    "secondary_target_countries": {
+     "median": 35.0,
+     "p5": 27.950000000000003,
+     "p95": 43.0
+    },
+    "secondary_targets": {
+     "median": 133.0,
+     "p5": 115.0,
+     "p95": 152.05
+    },
+    "share_of_draws_meeting": {
+     "targets>=120,countries>=35,b_countries>=30": 0.9966666666666667,
+     "targets>=150,countries>=50,b_countries>=40": 0.5566666666666666,
+     "targets>=80,countries>=35,b_countries>=30": 0.9966666666666667
+    },
+    "target_countries": {
+     "median": 50.0,
+     "p5": 40.95,
+     "p95": 60.0
+    },
+    "targets": {
+     "median": 200.0,
+     "p5": 200.0,
+     "p95": 200.0
+    },
+    "targets_with_a_b2": {
+     "median": 200.0,
+     "p5": 200.0,
+     "p95": 200.0
+    }
+   },
+   "0.3": {
+    "b_countries": {
+     "median": 116.0,
+     "p5": 107.0,
+     "p95": 124.0
+    },
+    "largest_b_country_share": {
+     "median": 0.06,
+     "p5": 0.05,
+     "p95": 0.075
+    },
+    "largest_target_country_share": {
+     "median": 0.015,
+     "p5": 0.015,
+     "p95": 0.01507537688442211
+    },
+    "secondary_b_countries": {
+     "median": 100.0,
+     "p5": 92.0,
+     "p95": 110.0
+    },
+    "secondary_share_of_primary": {
+     "median": 0.67,
+     "p5": 0.595,
+     "p95": 0.735
+    },
+    "secondary_target_countries": {
+     "median": 55.0,
+     "p5": 46.0,
+     "p95": 64.0
+    },
+    "secondary_targets": {
+     "median": 134.0,
+     "p5": 119.0,
+     "p95": 147.0
+    },
+    "share_of_draws_meeting": {
+     "targets>=120,countries>=35,b_countries>=30": 1.0,
+     "targets>=150,countries>=50,b_countries>=40": 1.0,
+     "targets>=80,countries>=35,b_countries>=30": 1.0
+    },
+    "target_countries": {
+     "median": 77.0,
+     "p5": 68.0,
+     "p95": 88.0
+    },
+    "targets": {
+     "median": 200.0,
+     "p5": 199.0,
+     "p95": 200.0
+    },
+    "targets_with_a_b2": {
+     "median": 200.0,
+     "p5": 199.0,
+     "p95": 200.0
+    }
+   },
+   "0.4": {
+    "b_countries": {
+     "median": 127.0,
+     "p5": 119.0,
+     "p95": 135.0
+    },
+    "largest_b_country_share": {
+     "median": 0.05025125628140704,
+     "p5": 0.045,
+     "p95": 0.07
+    },
+    "largest_target_country_share": {
+     "median": 0.01,
+     "p5": 0.01,
+     "p95": 0.015
+    },
+    "secondary_b_countries": {
+     "median": 110.0,
+     "p5": 101.0,
+     "p95": 118.05000000000001
+    },
+    "secondary_share_of_primary": {
+     "median": 0.675,
+     "p5": 0.615,
+     "p95": 0.7251821608040201
+    },
+    "secondary_target_countries": {
+     "median": 73.0,
+     "p5": 63.0,
+     "p95": 81.0
+    },
+    "secondary_targets": {
+     "median": 135.0,
+     "p5": 123.0,
+     "p95": 145.0
+    },
+    "share_of_draws_meeting": {
+     "targets>=120,countries>=35,b_countries>=30": 1.0,
+     "targets>=150,countries>=50,b_countries>=40": 1.0,
+     "targets>=80,countries>=35,b_countries>=30": 1.0
+    },
+    "target_countries": {
+     "median": 103.0,
+     "p5": 91.95,
+     "p95": 112.0
+    },
+    "targets": {
+     "median": 200.0,
+     "p5": 199.0,
+     "p95": 200.0
+    },
+    "targets_with_a_b2": {
+     "median": 200.0,
+     "p5": 199.0,
+     "p95": 200.0
+    }
+   }
+  },
+  "target_cap": 200,
+  "target_seed": "larql-gwbreadcrumb2-target-balance-v1"
+ },
+ "inventory": {
+  "countries": 182,
+  "regions": 40694
+ },
+ "inventory_sha256": "sha256:23052dea95e7ca321aeb398be7aa01f9433e51c18826964c33c40d03967e0c5f",
+ "model_execution": "none",
+ "rules": {
+  "b_country_share": 0.1,
+  "b_reuse": 3,
+  "cap_seed": "larql-gwbreadcrumb2-admin2-cap-v1",
+  "draws": 300,
+  "icc": 0.3,
+  "rank_seed": "larql-gwbreadcrumb2-donor-rank-v1",
+  "sim_seed": 20261115
+ },
+ "schema": "larql.gwbreadcrumb2.feasibility.v1"
+}

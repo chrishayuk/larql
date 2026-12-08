@@ -253,6 +253,94 @@ name = "gwcar1b_record"
 path = "examples/inference/gwcar1b_record.rs"
 
 [[example]]
+name = "gwsgbridge1"
+path = "examples/inference/gwsgbridge1.rs"
+
+[[example]]
+name = "gwsgconstruct1_census"
+path = "examples/inference/gwsgconstruct1_census.rs"
+
+[[example]]
+name = "gwsgopsite1_observe"
+path = "examples/inference/gwsgopsite1_observe.rs"
+
+[[example]]
+name = "gwanswerpath1_observe"
+path = "examples/inference/gwanswerpath1_observe.rs"
+
+[[example]]
+name = "gwbreadcrumb1"
+path = "examples/inference/gwbreadcrumb1.rs"
+
+[[example]]
+name = "gwbreadcrumb1_spotcheck"
+path = "examples/inference/gwbreadcrumb1_spotcheck.rs"
+
+[[example]]
+name = "gwbreadcrumb2_qualify"
+path = "examples/inference/gwbreadcrumb2_qualify.rs"
+
+[[example]]
+name = "gwbreadcrumb2_runner"
+path = "examples/inference/gwbreadcrumb2_runner.rs"
+
+[[example]]
+name = "gwbreadcrumb2_spotcheck"
+path = "examples/inference/gwbreadcrumb2_spotcheck.rs"
+
+[[example]]
+name = "gwbreadcrumb2_baseline"
+path = "examples/inference/gwbreadcrumb2_baseline.rs"
+
+[[example]]
+name = "gwbreadcrumb2_runner_v2"
+path = "examples/inference/gwbreadcrumb2_runner_v2.rs"
+
+[[example]]
+name = "gwbreadcrumb2_spotcheck_v2"
+path = "examples/inference/gwbreadcrumb2_spotcheck_v2.rs"
+
+[[example]]
+name = "gwbreadcrumb2_seal"
+path = "examples/inference/gwbreadcrumb2_seal.rs"
+
+[[example]]
+name = "gwsubjectpath_runner"
+path = "examples/inference/gwsubjectpath_runner.rs"
+
+[[example]]
+name = "gwsubjectpath_runner_l"
+path = "examples/inference/gwsubjectpath_runner_l.rs"
+
+[[example]]
+name = "gwtemplate_baseline"
+path = "examples/inference/gwtemplate_baseline.rs"
+
+[[example]]
+name = "gwtemplate_xpos_runner"
+path = "examples/inference/gwtemplate_xpos_runner.rs"
+
+[[example]]
+name = "gwtemplate_test3_capture"
+path = "examples/inference/gwtemplate_test3_capture.rs"
+
+[[example]]
+name = "gwtemplate_test3_derived_runner"
+path = "examples/inference/gwtemplate_test3_derived_runner.rs"
+
+[[example]]
+name = "gwcompress_band_runner"
+path = "examples/inference/gwcompress_band_runner.rs"
+
+[[example]]
+name = "gwelem_band_runner"
+path = "examples/inference/gwelem_band_runner.rs"
+
+[[example]]
+name = "gwtemplate_xpos_spotcheck"
+path = "examples/inference/gwtemplate_xpos_spotcheck.rs"
+
+[[example]]
 name = "attr1d_witness"
 path = "examples/inference/attr1d_witness.rs"
 

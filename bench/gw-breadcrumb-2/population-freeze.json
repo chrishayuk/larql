@@ -1,0 +1,199 @@
+{
+ "calibration": {
+  "path": "bench/gw-breadcrumb-2/calibration.modelfree.json",
+  "sha256": "sha256:d4e259f1b28bb63ab5010fc744c359d66925b2570539a7b476023fbc21299c5e"
+ },
+ "candidate_set": {
+  "added_from_admin2": 9,
+  "from_breadcrumb1": 190,
+  "path": "bench/gw-breadcrumb-2/candidate-set.json",
+  "sha256": "sha256:1df05f07b35489cc65c512d64f14191c4db2ec4a0cd4a31b99d0946ac758ce5a",
+  "tokens": 199
+ },
+ "cap": {
+  "capped_codes_sha256": "sha256:617022233ef0162934a3ddaba2ba2b21f11954d4b7707461fa231e04858dbb6e",
+  "per_country": 20,
+  "regions": 3324,
+  "seed": "larql-gwbreadcrumb2-admin2-cap-v1"
+ },
+ "donors": {
+  "b_country_share": 0.1,
+  "b_reuse": 3,
+  "c_c2_uncapped": true,
+  "caps_count_b_and_b2_together": true,
+  "exploratory": [
+   "C_s",
+   "B_s",
+   "B2_s"
+  ],
+  "implementation": [
+   "gwbreadcrumb2_feasibility.assign",
+   "gwbreadcrumb2_feasibility.assign_secondary"
+  ],
+  "primary": [
+   "B",
+   "B2",
+   "C",
+   "C2"
+  ],
+  "subject_disjoint_for_exploratory_only": true
+ },
+ "eligibility": {
+  "horizon": 12,
+  "implementation": "gwbreadcrumb2_score.eligible",
+  "prefix": [
+   5628,
+   528
+  ],
+  "rule_4_gap_min_nats": 1.0,
+  "rules_1_to_3": "gwbreadcrumb1.path_length (frozen)"
+ },
+ "envelope": {
+  "calibration_sha256": "sha256:d4e259f1b28bb63ab5010fc744c359d66925b2570539a7b476023fbc21299c5e",
+  "check": "gwbreadcrumb2_feasibility.envelope_check",
+  "donor": [
+   14,
+   139
+  ],
+  "loaded_by": "gwbreadcrumb2_feasibility.load_envelope",
+  "source": "bench/gw-breadcrumb-2/calibration.modelfree.json",
+  "target": [
+   16,
+   194
+  ]
+ },
+ "feasibility": {
+  "path": "bench/gw-breadcrumb-2/feasibility.draft.json",
+  "sha256": "sha256:d40bc435893c8d99535c6a90b2efb4ddb95e6807a3390fd3d338ff2c5fccf868"
+ },
+ "floors": {
+  "b_b2_countries": 30,
+  "target_countries": 35,
+  "targets": 120
+ },
+ "implementation": {
+  "scripts/gwbreadcrumb1.py": "sha256:706fd66da85d41fabd015f79fd285e85d013d89f3486867dba78ce4a99d13b4e",
+  "scripts/gwbreadcrumb2_feasibility.py": "sha256:2b3cb24bde657b055df0810860a02f541d12729f15af1ea6bba9671ab3b5b420",
+  "scripts/gwbreadcrumb2_freeze.py": "sha256:5cae35707ff74b0dcc2209cb17b6bfb7a5e156325565e74c01421ef6f703bb64",
+  "scripts/gwbreadcrumb2_population.py": "sha256:65a85bbeda80f9e65647426944052ff11d0efd57c01ff35ec47fea68f09e9a72",
+  "scripts/gwbreadcrumb2_score.py": "sha256:356c85e319b99ec5400ac0db0cd065a31c0aca90d39aa4206e7dda3763893d4c",
+  "scripts/test_gwbreadcrumb2_feasibility.py": "sha256:3f2087fea2b82e31f7be23c0188ad43088ae8b1ef2f57a2d6c8a15717c6f1693",
+  "scripts/test_gwbreadcrumb2_population.py": "sha256:bb1e39bae3e82bd2312610586090bd2bc212e7b203e1672f9e79d4d04bd4538b",
+  "scripts/test_gwbreadcrumb2_score.py": "sha256:6b7975914328ce58a2b8b528751ef4ce45a785da6fb133861f8aa5f4ae3061ee"
+ },
+ "inventory": {
+  "admin2_units": 47753,
+  "countries": 182,
+  "excluded": 7059,
+  "funnel": {
+   "admin2_units": 47753,
+   "country_name_begins_with_a_function_word": 386,
+   "country_token_in_prompt": 25,
+   "country_token_is_a_function_word": 402,
+   "included": 40694,
+   "name_contains_a_country_name": 49,
+   "name_duplicated_within_country": 4530,
+   "name_is_a_country_name": 34,
+   "name_is_a_first_level_name": 581,
+   "name_not_plain_latin": 824,
+   "name_previously_run": 143,
+   "name_shared_across_countries": 1259
+  },
+  "included": 40694,
+  "path": "bench/gw-breadcrumb-2/population.draft.json",
+  "rules": {
+   "function_words": [
+    "a",
+    "al",
+    "an",
+    "and",
+    "as",
+    "at",
+    "be",
+    "but",
+    "by",
+    "da",
+    "das",
+    "de",
+    "del",
+    "di",
+    "do",
+    "dos",
+    "du",
+    "el",
+    "for",
+    "he",
+    "i",
+    "if",
+    "il",
+    "in",
+    "is",
+    "it",
+    "its",
+    "la",
+    "las",
+    "le",
+    "les",
+    "lo",
+    "los",
+    "no",
+    "of",
+    "on",
+    "one",
+    "or",
+    "so",
+    "that",
+    "the",
+    "there",
+    "this",
+    "to",
+    "we"
+   ],
+   "head": [
+    2,
+    818,
+    2891,
+    529
+   ],
+   "is_token": 563,
+   "plain_latin": "[A-Za-z](?:[A-Za-z .'\\-]*[A-Za-z.])?",
+   "prior_populations": [
+    "bench/gw-sg-construct-2/population.json",
+    "bench/gw-answer-path-1/pool.json"
+   ],
+   "template": "The country of {subject} is"
+  },
+  "sha256": "sha256:23052dea95e7ca321aeb398be7aa01f9433e51c18826964c33c40d03967e0c5f"
+ },
+ "model_execution": "none",
+ "protocol": {
+  "path": "docs/gw-breadcrumb-2-protocol.md",
+  "sha256": "sha256:db2e8518bc020077b9d058c09e9d7f68daf96fb5c17a3fb6c0d55130ec0d8d83"
+ },
+ "schema": "larql.gwbreadcrumb2.population-freeze.v1",
+ "selection": {
+  "donor_rank_seed": "larql-gwbreadcrumb2-donor-rank-v1",
+  "target_balance_seed": "larql-gwbreadcrumb2-target-balance-v1",
+  "target_cap": 200,
+  "target_rank": "sha256(json.dumps([donor_rank_seed, code, '']))"
+ },
+ "source": {
+  "downloaded_at": "2026-11-15T10:56:55Z",
+  "files": {
+   "admin1CodesASCII.txt": "sha256:2e4867f5397acb056ea26377601b57af37cb4c81399770225018e9e439e91ad3",
+   "admin2Codes.txt": "sha256:67492a022984623460aaaec97f4d1d49e74356c8b5730be9fe23e736223b71dc",
+   "countryInfo.txt": "sha256:79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
+  },
+  "geonames_dir": "output/gw-breadcrumb-2-sources/geonames-20261115",
+  "prior_populations": {
+   "bench/gw-answer-path-1/pool.json": "sha256:d5f71d3d5fe0e1487b40fde168c4432dcaad341e074e0d9c78b09ef981a64ff0",
+   "bench/gw-sg-construct-2/population.json": "sha256:772c2d6ff127377ec98251afafa266f38a9417680fcece15f1e0c80692366d87"
+  },
+  "tokenizer": {
+   "path": "/Users/christopherhay/chris-models/gemma3-4b-it.vindex3/tokenizer.json",
+   "sha256": "sha256:4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795"
+  }
+ },
+ "stage": 2,
+ "status": "frozen_population"
+}

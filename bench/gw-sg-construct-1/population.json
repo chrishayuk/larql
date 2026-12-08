@@ -1,0 +1,6736 @@
+{
+ "authorities": {
+  "gw0_input_sha256": "sha256:faada97d311f206dae635f23fc4bdb1bd93085ac823e6e16cc2f009d6d954f43",
+  "gwcar1b_protocol_sha256": "sha256:36260c75d3c1ee21035d546f79bb2aaca84fbfd4a5b4941155b759b43e0738bd",
+  "gwv2_input_sha256": "sha256:6645a45f926e356230dee71be4fc406176030eccfa4fe0c7036a23ddb26b6c19",
+  "sg_line": {
+   "file": "semantic_graph/results/sg_rep2_entity_precheck.json",
+   "sets": {
+    "arc": [
+     "Austria",
+     "Denmark",
+     "France",
+     "Germany",
+     "Italy",
+     "Japan",
+     "Norway",
+     "Vietnam"
+    ],
+    "precheck_only": [
+     "Poland",
+     "Portugal",
+     "Spain"
+    ],
+    "replication": [
+     "Finland",
+     "Greece",
+     "Russia",
+     "Sweden",
+     "Thailand",
+     "Turkey"
+    ]
+   },
+   "sha256": "sha256:022261838b6763baeea661966af96d6f879b74bf7b697df8e7b2c2771b0e4fc2"
+  }
+ },
+ "counts": {
+  "eligible": 32,
+  "eligible_also_in_gw0": 26,
+  "eligible_also_in_gwcar1b": 6,
+  "eligible_also_in_sg_line": {
+   "arc": 0,
+   "precheck_only": 3,
+   "replication": 0
+  },
+  "eligible_with_no_prior_population": 0,
+  "exclusion_reason_counts": {
+   "bridge_1b_held_out_subject": 30,
+   "capital_and_language_share_a_first_token": 1,
+   "capital_not_single_valued": 7,
+   "gwv2_subject": 74,
+   "language_not_single_valued": 97,
+   "not_an_independent_un_member": 56,
+   "sg_causal_arc_country": 8,
+   "sg_replication_country": 6
+  },
+  "independent_un_members": 194,
+  "of_which_gwv2_subjects": 74,
+  "outside_gwv2": 120,
+  "source_countries": 250
+ },
+ "eligible_subjects": [
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Iran is",
+     "target": "Tehran",
+     "target_continuation_token_ids": [
+      84401
+     ],
+     "target_token_ids": [
+      84401
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      16704,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Iran?\nAnswer:",
+     "target": "Tehran",
+     "target_continuation_token_ids": [
+      84401
+     ],
+     "target_token_ids": [
+      84401
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      16704,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Iran is",
+     "target": "Persian (Farsi)",
+     "target_continuation_token_ids": [
+      52825,
+      568,
+      236811,
+      27385,
+      236768
+     ],
+     "target_token_ids": [
+      52825
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      16704,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Iran?\nAnswer:",
+     "target": "Persian (Farsi)",
+     "target_continuation_token_ids": [
+      52825,
+      568,
+      236811,
+      27385,
+      236768
+     ],
+     "target_token_ids": [
+      52825
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      16704,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "IRN",
+   "rank_key": "0142ed7cc3252df6aff191ecbe1a20dc5db4da998e891f676bb2f31245aaca4d"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Cuba is",
+     "target": "Havana",
+     "target_continuation_token_ids": [
+      99162
+     ],
+     "target_token_ids": [
+      99162
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      33998,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Cuba?\nAnswer:",
+     "target": "Havana",
+     "target_continuation_token_ids": [
+      99162
+     ],
+     "target_token_ids": [
+      99162
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      33998,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Cuba is",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      33998,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Cuba?\nAnswer:",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      33998,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "CUB",
+   "rank_key": "0454262f9550c58d5bbeffc94207b06a3b6c834d081ebe76fd328a8feab665f6"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Ghana is",
+     "target": "Accra",
+     "target_continuation_token_ids": [
+      111407
+     ],
+     "target_token_ids": [
+      111407
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      28716,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Ghana?\nAnswer:",
+     "target": "Accra",
+     "target_continuation_token_ids": [
+      111407
+     ],
+     "target_token_ids": [
+      111407
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      28716,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Ghana is",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      28716,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Ghana?\nAnswer:",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      28716,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "GHA",
+   "rank_key": "0db5f6db0739cb7c934fcce9b61219aebedecc35e480057daa84a9fa44d0ef79"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Bhutan is",
+     "target": "Thimphu",
+     "target_continuation_token_ids": [
+      807,
+      548,
+      791,
+      236756
+     ],
+     "target_token_ids": [
+      807
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      102045,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Bhutan?\nAnswer:",
+     "target": "Thimphu",
+     "target_continuation_token_ids": [
+      807,
+      548,
+      791,
+      236756
+     ],
+     "target_token_ids": [
+      807
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      102045,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Bhutan is",
+     "target": "Dzongkha",
+     "target_continuation_token_ids": [
+      88709,
+      797,
+      125781
+     ],
+     "target_token_ids": [
+      88709
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      102045,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Bhutan?\nAnswer:",
+     "target": "Dzongkha",
+     "target_continuation_token_ids": [
+      88709,
+      797,
+      125781
+     ],
+     "target_token_ids": [
+      88709
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      102045,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "BTN",
+   "rank_key": "146ef7df89a573cbafca08be7216f34bb137d2018037a860d883594a9325a403"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Micronesia is",
+     "target": "Palikir",
+     "target_continuation_token_ids": [
+      6203,
+      56040
+     ],
+     "target_token_ids": [
+      6203
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      16482,
+      26257,
+      722,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Micronesia?\nAnswer:",
+     "target": "Palikir",
+     "target_continuation_token_ids": [
+      6203,
+      56040
+     ],
+     "target_token_ids": [
+      6203
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      16482,
+      26257,
+      722,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Micronesia is",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      16482,
+      26257,
+      722,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Micronesia?\nAnswer:",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      16482,
+      26257,
+      722,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "FSM",
+   "rank_key": "148f81c61c143b0a03662e7a50b8e10a4e2de227f3c8519135c985635990e0e5"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Panama is",
+     "target": "Panama City",
+     "target_continuation_token_ids": [
+      51135,
+      4085
+     ],
+     "target_token_ids": [
+      51135
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      51135,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Panama?\nAnswer:",
+     "target": "Panama City",
+     "target_continuation_token_ids": [
+      51135,
+      4085
+     ],
+     "target_token_ids": [
+      51135
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      51135,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Panama is",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      51135,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Panama?\nAnswer:",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      51135,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "PAN",
+   "rank_key": "15cf6ccbc91559f54b838bb8618129a4b50bb735b4818aee38110ee154bafe1e"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Tunisia is",
+     "target": "Tunis",
+     "target_continuation_token_ids": [
+      159353
+     ],
+     "target_token_ids": [
+      159353
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      75380,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Tunisia?\nAnswer:",
+     "target": "Tunis",
+     "target_continuation_token_ids": [
+      159353
+     ],
+     "target_token_ids": [
+      159353
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      75380,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Tunisia is",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      75380,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Tunisia?\nAnswer:",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      75380,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "TUN",
+   "rank_key": "18f4fbebabb6f74666a58722fcbafecaa3512b3c33653190268e727770028d00"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Brunei is",
+     "target": "Bandar Seri Begawan",
+     "target_continuation_token_ids": [
+      176229,
+      128497,
+      30506,
+      25235
+     ],
+     "target_token_ids": [
+      176229
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      167502,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Brunei?\nAnswer:",
+     "target": "Bandar Seri Begawan",
+     "target_continuation_token_ids": [
+      176229,
+      128497,
+      30506,
+      25235
+     ],
+     "target_token_ids": [
+      176229
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      167502,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Brunei is",
+     "target": "Malay",
+     "target_continuation_token_ids": [
+      68874
+     ],
+     "target_token_ids": [
+      68874
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      167502,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Brunei?\nAnswer:",
+     "target": "Malay",
+     "target_continuation_token_ids": [
+      68874
+     ],
+     "target_token_ids": [
+      68874
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      167502,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "BRN",
+   "rank_key": "1cdc63e8c15c8b50a357906e6d17a5e263f306c664d4b78c71b68c9ba823eccb"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Poland is",
+     "target": "Warsaw",
+     "target_continuation_token_ids": [
+      60671
+     ],
+     "target_token_ids": [
+      60671
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      25657,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Poland?\nAnswer:",
+     "target": "Warsaw",
+     "target_continuation_token_ids": [
+      60671
+     ],
+     "target_token_ids": [
+      60671
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      25657,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Poland is",
+     "target": "Polish",
+     "target_continuation_token_ids": [
+      32968
+     ],
+     "target_token_ids": [
+      32968
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      25657,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Poland?\nAnswer:",
+     "target": "Polish",
+     "target_continuation_token_ids": [
+      32968
+     ],
+     "target_token_ids": [
+      32968
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      25657,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "POL",
+   "rank_key": "35ee9ecaa302df4d1bbb836a70ab7766c134ed1b848193ade9a772226ada6c2a"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Egypt is",
+     "target": "Cairo",
+     "target_continuation_token_ids": [
+      59546
+     ],
+     "target_token_ids": [
+      59546
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      13547,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Egypt?\nAnswer:",
+     "target": "Cairo",
+     "target_continuation_token_ids": [
+      59546
+     ],
+     "target_token_ids": [
+      59546
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      13547,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Egypt is",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      13547,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Egypt?\nAnswer:",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      13547,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "EGY",
+   "rank_key": "41da4cec284b3a54091b64b8ebfc23b74d9611631817fc7480ecee34393d268b"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Cambodia is",
+     "target": "Phnom Penh",
+     "target_continuation_token_ids": [
+      179980,
+      182360
+     ],
+     "target_token_ids": [
+      179980
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      57964,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Cambodia?\nAnswer:",
+     "target": "Phnom Penh",
+     "target_continuation_token_ids": [
+      179980,
+      182360
+     ],
+     "target_token_ids": [
+      179980
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      57964,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Cambodia is",
+     "target": "Khmer",
+     "target_continuation_token_ids": [
+      178523
+     ],
+     "target_token_ids": [
+      178523
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      57964,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Cambodia?\nAnswer:",
+     "target": "Khmer",
+     "target_continuation_token_ids": [
+      178523
+     ],
+     "target_token_ids": [
+      178523
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      57964,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "KHM",
+   "rank_key": "42f3bab4e1ddc78b14c4833144c24094a39ce94a1953a6e6f2337d68c7c0e7f6"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Brazil is",
+     "target": "Brasília",
+     "target_continuation_token_ids": [
+      170203
+     ],
+     "target_token_ids": [
+      170203
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      14600,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Brazil?\nAnswer:",
+     "target": "Brasília",
+     "target_continuation_token_ids": [
+      170203
+     ],
+     "target_token_ids": [
+      170203
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      14600,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Brazil is",
+     "target": "Portuguese",
+     "target_continuation_token_ids": [
+      41082
+     ],
+     "target_token_ids": [
+      41082
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      14600,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Brazil?\nAnswer:",
+     "target": "Portuguese",
+     "target_continuation_token_ids": [
+      41082
+     ],
+     "target_token_ids": [
+      41082
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      14600,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "BRA",
+   "rank_key": "44df4e27f8ad98614f37fd21014307cb0872cf36acaa27dd77549b6e18f0bd0e"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Chile is",
+     "target": "Santiago",
+     "target_continuation_token_ids": [
+      44554
+     ],
+     "target_token_ids": [
+      44554
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      27491,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Chile?\nAnswer:",
+     "target": "Santiago",
+     "target_continuation_token_ids": [
+      44554
+     ],
+     "target_token_ids": [
+      44554
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      27491,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Chile is",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      27491,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Chile?\nAnswer:",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      27491,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "CHL",
+   "rank_key": "489ad11c00980226b076e5fb82be50a14fe44c0df1b63e1408c30c529355cd67"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Bulgaria is",
+     "target": "Sofia",
+     "target_continuation_token_ids": [
+      67071
+     ],
+     "target_token_ids": [
+      67071
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      49685,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Bulgaria?\nAnswer:",
+     "target": "Sofia",
+     "target_continuation_token_ids": [
+      67071
+     ],
+     "target_token_ids": [
+      67071
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      49685,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Bulgaria is",
+     "target": "Bulgarian",
+     "target_continuation_token_ids": [
+      84172
+     ],
+     "target_token_ids": [
+      84172
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      49685,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Bulgaria?\nAnswer:",
+     "target": "Bulgarian",
+     "target_continuation_token_ids": [
+      84172
+     ],
+     "target_token_ids": [
+      84172
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      49685,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "BGR",
+   "rank_key": "5287ca5e3c24f4fd467bc7dade7c69d36416620bb7878a95b65f9dcbd03b4915"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Mexico is",
+     "target": "Mexico City",
+     "target_continuation_token_ids": [
+      13251,
+      4085
+     ],
+     "target_token_ids": [
+      13251
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      13251,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Mexico?\nAnswer:",
+     "target": "Mexico City",
+     "target_continuation_token_ids": [
+      13251,
+      4085
+     ],
+     "target_token_ids": [
+      13251
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      13251,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Mexico is",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      13251,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Mexico?\nAnswer:",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      13251,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "MEX",
+   "rank_key": "5a74707ada959b35ebfaedf023f576824fe260a34ef7cbfcc8d72e333ab16bdd"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of China is",
+     "target": "Beijing",
+     "target_continuation_token_ids": [
+      30530
+     ],
+     "target_token_ids": [
+      30530
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      5818,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of China?\nAnswer:",
+     "target": "Beijing",
+     "target_continuation_token_ids": [
+      30530
+     ],
+     "target_token_ids": [
+      30530
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      5818,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of China is",
+     "target": "Chinese",
+     "target_continuation_token_ids": [
+      8555
+     ],
+     "target_token_ids": [
+      8555
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      5818,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in China?\nAnswer:",
+     "target": "Chinese",
+     "target_continuation_token_ids": [
+      8555
+     ],
+     "target_token_ids": [
+      8555
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      5818,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "CHN",
+   "rank_key": "644a5ae94165dc0c05702a0e4307054c0954d250bc9a81ca5bc0836ada3b6039"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Ecuador is",
+     "target": "Quito",
+     "target_continuation_token_ids": [
+      152389
+     ],
+     "target_token_ids": [
+      152389
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      47800,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Ecuador?\nAnswer:",
+     "target": "Quito",
+     "target_continuation_token_ids": [
+      152389
+     ],
+     "target_token_ids": [
+      152389
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      47800,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Ecuador is",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      47800,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Ecuador?\nAnswer:",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      47800,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "ECU",
+   "rank_key": "64ea516ac9fe1e18f0fbdfc3faf341be5fb108354cafce621cca7b3d33182762"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Qatar is",
+     "target": "Doha",
+     "target_continuation_token_ids": [
+      109058
+     ],
+     "target_token_ids": [
+      109058
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      43609,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Qatar?\nAnswer:",
+     "target": "Doha",
+     "target_continuation_token_ids": [
+      109058
+     ],
+     "target_token_ids": [
+      109058
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      43609,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Qatar is",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      43609,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Qatar?\nAnswer:",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      43609,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "QAT",
+   "rank_key": "65b069c2a9a44d7b575e68c61850a5931c6c671fecf95e1bb5409485f62d6971"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Jordan is",
+     "target": "Amman",
+     "target_continuation_token_ids": [
+      167876
+     ],
+     "target_token_ids": [
+      167876
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      18305,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Jordan?\nAnswer:",
+     "target": "Amman",
+     "target_continuation_token_ids": [
+      167876
+     ],
+     "target_token_ids": [
+      167876
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      18305,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Jordan is",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      18305,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Jordan?\nAnswer:",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      18305,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "JOR",
+   "rank_key": "6bd1d6b7ba9fc7d17eec87f8cbbe715a80434c7ebb68ad3d4ce5ccdb39328756"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Ukraine is",
+     "target": "Kyiv",
+     "target_continuation_token_ids": [
+      82537
+     ],
+     "target_token_ids": [
+      82537
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      14874,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Ukraine?\nAnswer:",
+     "target": "Kyiv",
+     "target_continuation_token_ids": [
+      82537
+     ],
+     "target_token_ids": [
+      82537
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      14874,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Ukraine is",
+     "target": "Ukrainian",
+     "target_continuation_token_ids": [
+      32774
+     ],
+     "target_token_ids": [
+      32774
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      14874,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Ukraine?\nAnswer:",
+     "target": "Ukrainian",
+     "target_continuation_token_ids": [
+      32774
+     ],
+     "target_token_ids": [
+      32774
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      14874,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "UKR",
+   "rank_key": "7cd947527fc7f6b318e4bd3ebb0c1ef495f87785ebef91be8ae18a57a18a9205"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Bahamas is",
+     "target": "Nassau",
+     "target_continuation_token_ids": [
+      102709
+     ],
+     "target_token_ids": [
+      102709
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      80050,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Bahamas?\nAnswer:",
+     "target": "Nassau",
+     "target_continuation_token_ids": [
+      102709
+     ],
+     "target_token_ids": [
+      102709
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      80050,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Bahamas is",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      80050,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Bahamas?\nAnswer:",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      80050,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "BHS",
+   "rank_key": "9d370cd233e97ea899c78f050d9d2085d8c67a2c4b989de7cea86e869dd55480"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of South Korea is",
+     "target": "Seoul",
+     "target_continuation_token_ids": [
+      50215
+     ],
+     "target_token_ids": [
+      50215
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      4257,
+      15400,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of South Korea?\nAnswer:",
+     "target": "Seoul",
+     "target_continuation_token_ids": [
+      50215
+     ],
+     "target_token_ids": [
+      50215
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      4257,
+      15400,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of South Korea is",
+     "target": "Korean",
+     "target_continuation_token_ids": [
+      21568
+     ],
+     "target_token_ids": [
+      21568
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      4257,
+      15400,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in South Korea?\nAnswer:",
+     "target": "Korean",
+     "target_continuation_token_ids": [
+      21568
+     ],
+     "target_token_ids": [
+      21568
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      4257,
+      15400,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "KOR",
+   "rank_key": "a93e22216b4f91055089a7800fcd452c0efe47ec10622dfe4445bc42dad88e08"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Nigeria is",
+     "target": "Abuja",
+     "target_continuation_token_ids": [
+      82029
+     ],
+     "target_token_ids": [
+      82029
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      16210,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Nigeria?\nAnswer:",
+     "target": "Abuja",
+     "target_continuation_token_ids": [
+      82029
+     ],
+     "target_token_ids": [
+      82029
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      16210,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Nigeria is",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      16210,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Nigeria?\nAnswer:",
+     "target": "English",
+     "target_continuation_token_ids": [
+      5422
+     ],
+     "target_token_ids": [
+      5422
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      16210,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "NGA",
+   "rank_key": "b460fa660b351ee1f631fb92907c6c4bab081d858b693f86a34b4a45d3116b0f"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Indonesia is",
+     "target": "Jakarta",
+     "target_continuation_token_ids": [
+      41829
+     ],
+     "target_token_ids": [
+      41829
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      14478,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Indonesia?\nAnswer:",
+     "target": "Jakarta",
+     "target_continuation_token_ids": [
+      41829
+     ],
+     "target_token_ids": [
+      41829
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      14478,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Indonesia is",
+     "target": "Indonesian",
+     "target_continuation_token_ids": [
+      60292
+     ],
+     "target_token_ids": [
+      60292
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      14478,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Indonesia?\nAnswer:",
+     "target": "Indonesian",
+     "target_continuation_token_ids": [
+      60292
+     ],
+     "target_token_ids": [
+      60292
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      14478,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "IDN",
+   "rank_key": "b7a2515878182afd626b0536e7e625a6aad944afa05433417cf04fa297411fce"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Algeria is",
+     "target": "Algiers",
+     "target_continuation_token_ids": [
+      1429,
+      215051
+     ],
+     "target_token_ids": [
+      1429
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      94726,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Algeria?\nAnswer:",
+     "target": "Algiers",
+     "target_continuation_token_ids": [
+      1429,
+      215051
+     ],
+     "target_token_ids": [
+      1429
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      94726,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Algeria is",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      94726,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Algeria?\nAnswer:",
+     "target": "Arabic",
+     "target_continuation_token_ids": [
+      37369
+     ],
+     "target_token_ids": [
+      37369
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      94726,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "DZA",
+   "rank_key": "ca358ac837353cd18656cd7d75ff75fe3b503dfe1a93b946a0e7b324bcece2a7"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Croatia is",
+     "target": "Zagreb",
+     "target_continuation_token_ids": [
+      104230
+     ],
+     "target_token_ids": [
+      104230
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      49337,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Croatia?\nAnswer:",
+     "target": "Zagreb",
+     "target_continuation_token_ids": [
+      104230
+     ],
+     "target_token_ids": [
+      104230
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      49337,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Croatia is",
+     "target": "Croatian",
+     "target_continuation_token_ids": [
+      100811
+     ],
+     "target_token_ids": [
+      100811
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      49337,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Croatia?\nAnswer:",
+     "target": "Croatian",
+     "target_continuation_token_ids": [
+      100811
+     ],
+     "target_token_ids": [
+      100811
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      49337,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "HRV",
+   "rank_key": "d92c202aeddbe3bd0db4e2a20424b6f695ec2c56e0c6c3f1e5f515cdc71a1115"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Romania is",
+     "target": "Bucharest",
+     "target_continuation_token_ids": [
+      123040
+     ],
+     "target_token_ids": [
+      123040
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      44936,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Romania?\nAnswer:",
+     "target": "Bucharest",
+     "target_continuation_token_ids": [
+      123040
+     ],
+     "target_token_ids": [
+      123040
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      44936,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Romania is",
+     "target": "Romanian",
+     "target_continuation_token_ids": [
+      75680
+     ],
+     "target_token_ids": [
+      75680
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      44936,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Romania?\nAnswer:",
+     "target": "Romanian",
+     "target_continuation_token_ids": [
+      75680
+     ],
+     "target_token_ids": [
+      75680
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      44936,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "ROU",
+   "rank_key": "dd7bc842a1d3d031e40550abe11767ef6e92c6483d07e1dcacd4ef82504e9432"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Netherlands is",
+     "target": "Amsterdam",
+     "target_continuation_token_ids": [
+      28007
+     ],
+     "target_token_ids": [
+      28007
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      23933,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Netherlands?\nAnswer:",
+     "target": "Amsterdam",
+     "target_continuation_token_ids": [
+      28007
+     ],
+     "target_token_ids": [
+      28007
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      23933,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Netherlands is",
+     "target": "Dutch",
+     "target_continuation_token_ids": [
+      23196
+     ],
+     "target_token_ids": [
+      23196
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      23933,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Netherlands?\nAnswer:",
+     "target": "Dutch",
+     "target_continuation_token_ids": [
+      23196
+     ],
+     "target_token_ids": [
+      23196
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      23933,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "NLD",
+   "rank_key": "e8a7c8bc6cc86536ff995e1ee02eb3d87639d1b2e6d0125f412328e91209407e"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Portugal is",
+     "target": "Lisbon",
+     "target_continuation_token_ids": [
+      72449
+     ],
+     "target_token_ids": [
+      72449
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      23613,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Portugal?\nAnswer:",
+     "target": "Lisbon",
+     "target_continuation_token_ids": [
+      72449
+     ],
+     "target_token_ids": [
+      72449
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      23613,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Portugal is",
+     "target": "Portuguese",
+     "target_continuation_token_ids": [
+      41082
+     ],
+     "target_token_ids": [
+      41082
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      23613,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Portugal?\nAnswer:",
+     "target": "Portuguese",
+     "target_continuation_token_ids": [
+      41082
+     ],
+     "target_token_ids": [
+      41082
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      23613,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "PRT",
+   "rank_key": "ea74c7bc8adb1e15955cdded79574640d9bbc4701bc49126bf3f8aa102344976"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Hungary is",
+     "target": "Budapest",
+     "target_continuation_token_ids": [
+      52178
+     ],
+     "target_token_ids": [
+      52178
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      38475,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Hungary?\nAnswer:",
+     "target": "Budapest",
+     "target_continuation_token_ids": [
+      52178
+     ],
+     "target_token_ids": [
+      52178
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      38475,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Hungary is",
+     "target": "Hungarian",
+     "target_continuation_token_ids": [
+      54930
+     ],
+     "target_token_ids": [
+      54930
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      38475,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Hungary?\nAnswer:",
+     "target": "Hungarian",
+     "target_continuation_token_ids": [
+      54930
+     ],
+     "target_token_ids": [
+      54930
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      38475,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "HUN",
+   "rank_key": "f031d35268d170cd9146c4111390d77ded6808251380a677b14fdb09fbbe882b"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Bangladesh is",
+     "target": "Dhaka",
+     "target_continuation_token_ids": [
+      111425
+     ],
+     "target_token_ids": [
+      111425
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      33752,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Bangladesh?\nAnswer:",
+     "target": "Dhaka",
+     "target_continuation_token_ids": [
+      111425
+     ],
+     "target_token_ids": [
+      111425
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      33752,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Bangladesh is",
+     "target": "Bengali",
+     "target_continuation_token_ids": [
+      114282
+     ],
+     "target_token_ids": [
+      114282
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      33752,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Bangladesh?\nAnswer:",
+     "target": "Bengali",
+     "target_continuation_token_ids": [
+      114282
+     ],
+     "target_token_ids": [
+      114282
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      33752,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "BGD",
+   "rank_key": "f470f74cf94eb3974f9eecd4440994665080261627a0098800456c2982ceef00"
+  },
+  {
+   "cells": {
+    "capital-canonical": {
+     "prompt": "The capital of Spain is",
+     "target": "Madrid",
+     "target_continuation_token_ids": [
+      19627
+     ],
+     "target_token_ids": [
+      19627
+     ],
+     "token_ids": [
+      2,
+      818,
+      5279,
+      529,
+      14145,
+      563
+     ]
+    },
+    "capital-question": {
+     "prompt": "Question: What is the capital of Spain?\nAnswer:",
+     "target": "Madrid",
+     "target_continuation_token_ids": [
+      19627
+     ],
+     "target_token_ids": [
+      19627
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      563,
+      506,
+      5279,
+      529,
+      14145,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    },
+    "language-canonical": {
+     "prompt": "The official language of Spain is",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      818,
+      5125,
+      5192,
+      529,
+      14145,
+      563
+     ]
+    },
+    "language-question": {
+     "prompt": "Question: What language is spoken officially in Spain?\nAnswer:",
+     "target": "Spanish",
+     "target_continuation_token_ids": [
+      14361
+     ],
+     "target_token_ids": [
+      14361
+     ],
+     "token_ids": [
+      2,
+      14977,
+      236787,
+      2900,
+      5192,
+      563,
+      22852,
+      21209,
+      528,
+      14145,
+      236881,
+      107,
+      7925,
+      236787
+     ]
+    }
+   },
+   "country_id": "ESP",
+   "rank_key": "f93fa345e809eff8509098af2ce192c702ddf9a6077f079a299f0b2cdb0ce4e6"
+  }
+ ],
+ "eligible_under_other_rules": {
+  "also_excluding_gw0": 6,
+  "also_excluding_sg_precheck_only": 29,
+  "without_the_sg_exclusion": 44
+ },
+ "entity_donor": {
+  "BGR": "MEX",
+  "BHS": "KOR",
+  "BRA": "CHL",
+  "BRN": "POL",
+  "BTN": "FSM",
+  "CHL": "BGR",
+  "CHN": "ECU",
+  "CUB": "GHA",
+  "DZA": "HRV",
+  "ECU": "QAT",
+  "EGY": "KHM",
+  "FSM": "PAN",
+  "GHA": "BTN",
+  "HRV": "ROU",
+  "HUN": "CHN",
+  "IDN": "DZA",
+  "IRN": "CUB",
+  "JOR": "UKR",
+  "KHM": "BRA",
+  "KOR": "NGA",
+  "MEX": "IRN",
+  "NGA": "IDN",
+  "NLD": "PRT",
+  "PAN": "TUN",
+  "POL": "EGY",
+  "PRT": "HUN",
+  "QAT": "JOR",
+  "ROU": "NLD",
+  "TUN": "BRN",
+  "UKR": "BHS"
+ },
+ "feasible": true,
+ "inventory": [
+  {
+   "country_id": "ABW",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Aruba"
+  },
+  {
+   "country_id": "AFG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Afghanistan"
+  },
+  {
+   "country_id": "AGO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Angola"
+  },
+  {
+   "country_id": "AIA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Anguilla"
+  },
+  {
+   "country_id": "ALA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Åland Islands"
+  },
+  {
+   "country_id": "ALB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Albania"
+  },
+  {
+   "country_id": "AND",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Andorra"
+  },
+  {
+   "country_id": "ARE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "United Arab Emirates"
+  },
+  {
+   "country_id": "ARG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Argentina"
+  },
+  {
+   "country_id": "ARM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Armenia"
+  },
+  {
+   "country_id": "ASM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "American Samoa"
+  },
+  {
+   "country_id": "ATA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "capital_not_single_valued",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Antarctica"
+  },
+  {
+   "country_id": "ATF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "French Southern and Antarctic Lands"
+  },
+  {
+   "country_id": "ATG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Antigua and Barbuda"
+  },
+  {
+   "country_id": "AUS",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Australia"
+  },
+  {
+   "country_id": "AUT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Austria"
+  },
+  {
+   "country_id": "AZE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Azerbaijan"
+  },
+  {
+   "country_id": "BDI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Burundi"
+  },
+  {
+   "country_id": "BEL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Belgium"
+  },
+  {
+   "country_id": "BEN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Benin"
+  },
+  {
+   "country_id": "BES",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "capital_not_single_valued",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Caribbean Netherlands"
+  },
+  {
+   "country_id": "BFA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Burkina Faso"
+  },
+  {
+   "country_id": "BGD",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bangladesh"
+  },
+  {
+   "country_id": "BGR",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bulgaria"
+  },
+  {
+   "country_id": "BHR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Bahrain"
+  },
+  {
+   "country_id": "BHS",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bahamas"
+  },
+  {
+   "country_id": "BIH",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bosnia and Herzegovina"
+  },
+  {
+   "country_id": "BLM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Saint Barthélemy"
+  },
+  {
+   "country_id": "BLR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Belarus"
+  },
+  {
+   "country_id": "BLZ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Belize"
+  },
+  {
+   "country_id": "BMU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bermuda"
+  },
+  {
+   "country_id": "BOL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bolivia"
+  },
+  {
+   "country_id": "BRA",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Brazil"
+  },
+  {
+   "country_id": "BRB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Barbados"
+  },
+  {
+   "country_id": "BRN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Brunei"
+  },
+  {
+   "country_id": "BTN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bhutan"
+  },
+  {
+   "country_id": "BVT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "capital_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Bouvet Island"
+  },
+  {
+   "country_id": "BWA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Botswana"
+  },
+  {
+   "country_id": "CAF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Central African Republic"
+  },
+  {
+   "country_id": "CAN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Canada"
+  },
+  {
+   "country_id": "CCK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cocos (Keeling) Islands"
+  },
+  {
+   "country_id": "CHE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Switzerland"
+  },
+  {
+   "country_id": "CHL",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Chile"
+  },
+  {
+   "country_id": "CHN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "China"
+  },
+  {
+   "country_id": "CIV",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Ivory Coast"
+  },
+  {
+   "country_id": "CMR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cameroon"
+  },
+  {
+   "country_id": "COD",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "DR Congo"
+  },
+  {
+   "country_id": "COG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Congo"
+  },
+  {
+   "country_id": "COK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cook Islands"
+  },
+  {
+   "country_id": "COL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Colombia"
+  },
+  {
+   "country_id": "COM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Comoros"
+  },
+  {
+   "country_id": "CPV",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Cape Verde"
+  },
+  {
+   "country_id": "CRI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Costa Rica"
+  },
+  {
+   "country_id": "CUB",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cuba"
+  },
+  {
+   "country_id": "CUW",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Curaçao"
+  },
+  {
+   "country_id": "CXR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Christmas Island"
+  },
+  {
+   "country_id": "CYM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cayman Islands"
+  },
+  {
+   "country_id": "CYP",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cyprus"
+  },
+  {
+   "country_id": "CZE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Czechia"
+  },
+  {
+   "country_id": "DEU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Germany"
+  },
+  {
+   "country_id": "DJI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Djibouti"
+  },
+  {
+   "country_id": "DMA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Dominica"
+  },
+  {
+   "country_id": "DNK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Denmark"
+  },
+  {
+   "country_id": "DOM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Dominican Republic"
+  },
+  {
+   "country_id": "DZA",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Algeria"
+  },
+  {
+   "country_id": "ECU",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Ecuador"
+  },
+  {
+   "country_id": "EGY",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Egypt"
+  },
+  {
+   "country_id": "ERI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Eritrea"
+  },
+  {
+   "country_id": "ESH",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Western Sahara"
+  },
+  {
+   "country_id": "ESP",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "precheck_only"
+   },
+   "subject": "Spain"
+  },
+  {
+   "country_id": "EST",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Estonia"
+  },
+  {
+   "country_id": "ETH",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Ethiopia"
+  },
+  {
+   "country_id": "FIN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_replication_country",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "replication"
+   },
+   "subject": "Finland"
+  },
+  {
+   "country_id": "FJI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Fiji"
+  },
+  {
+   "country_id": "FLK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Falkland Islands"
+  },
+  {
+   "country_id": "FRA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "France"
+  },
+  {
+   "country_id": "FRO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Faroe Islands"
+  },
+  {
+   "country_id": "FSM",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Micronesia"
+  },
+  {
+   "country_id": "GAB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Gabon"
+  },
+  {
+   "country_id": "GBR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "United Kingdom"
+  },
+  {
+   "country_id": "GEO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Georgia"
+  },
+  {
+   "country_id": "GGY",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Guernsey"
+  },
+  {
+   "country_id": "GHA",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Ghana"
+  },
+  {
+   "country_id": "GIB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Gibraltar"
+  },
+  {
+   "country_id": "GIN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Guinea"
+  },
+  {
+   "country_id": "GLP",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Guadeloupe"
+  },
+  {
+   "country_id": "GMB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Gambia"
+  },
+  {
+   "country_id": "GNB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Guinea-Bissau"
+  },
+  {
+   "country_id": "GNQ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Equatorial Guinea"
+  },
+  {
+   "country_id": "GRC",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_replication_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "replication"
+   },
+   "subject": "Greece"
+  },
+  {
+   "country_id": "GRD",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Grenada"
+  },
+  {
+   "country_id": "GRL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Greenland"
+  },
+  {
+   "country_id": "GTM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Guatemala"
+  },
+  {
+   "country_id": "GUF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "French Guiana"
+  },
+  {
+   "country_id": "GUM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Guam"
+  },
+  {
+   "country_id": "GUY",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Guyana"
+  },
+  {
+   "country_id": "HKG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Hong Kong"
+  },
+  {
+   "country_id": "HMD",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "capital_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Heard Island and McDonald Islands"
+  },
+  {
+   "country_id": "HND",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Honduras"
+  },
+  {
+   "country_id": "HRV",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Croatia"
+  },
+  {
+   "country_id": "HTI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Haiti"
+  },
+  {
+   "country_id": "HUN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Hungary"
+  },
+  {
+   "country_id": "IDN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Indonesia"
+  },
+  {
+   "country_id": "IMN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Isle of Man"
+  },
+  {
+   "country_id": "IND",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "India"
+  },
+  {
+   "country_id": "IOT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "British Indian Ocean Territory"
+  },
+  {
+   "country_id": "IRL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Ireland"
+  },
+  {
+   "country_id": "IRN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Iran"
+  },
+  {
+   "country_id": "IRQ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Iraq"
+  },
+  {
+   "country_id": "ISL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Iceland"
+  },
+  {
+   "country_id": "ISR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Israel"
+  },
+  {
+   "country_id": "ITA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Italy"
+  },
+  {
+   "country_id": "JAM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Jamaica"
+  },
+  {
+   "country_id": "JEY",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Jersey"
+  },
+  {
+   "country_id": "JOR",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Jordan"
+  },
+  {
+   "country_id": "JPN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Japan"
+  },
+  {
+   "country_id": "KAZ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Kazakhstan"
+  },
+  {
+   "country_id": "KEN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Kenya"
+  },
+  {
+   "country_id": "KGZ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Kyrgyzstan"
+  },
+  {
+   "country_id": "KHM",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Cambodia"
+  },
+  {
+   "country_id": "KIR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Kiribati"
+  },
+  {
+   "country_id": "KNA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Saint Kitts and Nevis"
+  },
+  {
+   "country_id": "KOR",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "South Korea"
+  },
+  {
+   "country_id": "KWT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Kuwait"
+  },
+  {
+   "country_id": "LAO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Laos"
+  },
+  {
+   "country_id": "LBN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Lebanon"
+  },
+  {
+   "country_id": "LBR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Liberia"
+  },
+  {
+   "country_id": "LBY",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Libya"
+  },
+  {
+   "country_id": "LCA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Saint Lucia"
+  },
+  {
+   "country_id": "LIE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Liechtenstein"
+  },
+  {
+   "country_id": "LKA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Sri Lanka"
+  },
+  {
+   "country_id": "LSO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Lesotho"
+  },
+  {
+   "country_id": "LTU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Lithuania"
+  },
+  {
+   "country_id": "LUX",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Luxembourg"
+  },
+  {
+   "country_id": "LVA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Latvia"
+  },
+  {
+   "country_id": "MAC",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "capital_not_single_valued",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Macau"
+  },
+  {
+   "country_id": "MAF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Saint Martin"
+  },
+  {
+   "country_id": "MAR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Morocco"
+  },
+  {
+   "country_id": "MCO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Monaco"
+  },
+  {
+   "country_id": "MDA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Moldova"
+  },
+  {
+   "country_id": "MDG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Madagascar"
+  },
+  {
+   "country_id": "MDV",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "capital_and_language_share_a_first_token"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Maldives"
+  },
+  {
+   "country_id": "MEX",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Mexico"
+  },
+  {
+   "country_id": "MHL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Marshall Islands"
+  },
+  {
+   "country_id": "MKD",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "North Macedonia"
+  },
+  {
+   "country_id": "MLI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Mali"
+  },
+  {
+   "country_id": "MLT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Malta"
+  },
+  {
+   "country_id": "MMR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Myanmar"
+  },
+  {
+   "country_id": "MNE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Montenegro"
+  },
+  {
+   "country_id": "MNG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Mongolia"
+  },
+  {
+   "country_id": "MNP",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Northern Mariana Islands"
+  },
+  {
+   "country_id": "MOZ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Mozambique"
+  },
+  {
+   "country_id": "MRT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Mauritania"
+  },
+  {
+   "country_id": "MSR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Montserrat"
+  },
+  {
+   "country_id": "MTQ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Martinique"
+  },
+  {
+   "country_id": "MUS",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Mauritius"
+  },
+  {
+   "country_id": "MWI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Malawi"
+  },
+  {
+   "country_id": "MYS",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Malaysia"
+  },
+  {
+   "country_id": "MYT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Mayotte"
+  },
+  {
+   "country_id": "NAM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Namibia"
+  },
+  {
+   "country_id": "NCL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "New Caledonia"
+  },
+  {
+   "country_id": "NER",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Niger"
+  },
+  {
+   "country_id": "NFK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Norfolk Island"
+  },
+  {
+   "country_id": "NGA",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Nigeria"
+  },
+  {
+   "country_id": "NIC",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Nicaragua"
+  },
+  {
+   "country_id": "NIU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Niue"
+  },
+  {
+   "country_id": "NLD",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Netherlands"
+  },
+  {
+   "country_id": "NOR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Norway"
+  },
+  {
+   "country_id": "NPL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Nepal"
+  },
+  {
+   "country_id": "NRU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Nauru"
+  },
+  {
+   "country_id": "NZL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "New Zealand"
+  },
+  {
+   "country_id": "OMN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Oman"
+  },
+  {
+   "country_id": "PAK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Pakistan"
+  },
+  {
+   "country_id": "PAN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Panama"
+  },
+  {
+   "country_id": "PCN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Pitcairn Islands"
+  },
+  {
+   "country_id": "PER",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Peru"
+  },
+  {
+   "country_id": "PHL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Philippines"
+  },
+  {
+   "country_id": "PLW",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Palau"
+  },
+  {
+   "country_id": "PNG",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Papua New Guinea"
+  },
+  {
+   "country_id": "POL",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "precheck_only"
+   },
+   "subject": "Poland"
+  },
+  {
+   "country_id": "PRI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Puerto Rico"
+  },
+  {
+   "country_id": "PRK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "North Korea"
+  },
+  {
+   "country_id": "PRT",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "precheck_only"
+   },
+   "subject": "Portugal"
+  },
+  {
+   "country_id": "PRY",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Paraguay"
+  },
+  {
+   "country_id": "PSE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Palestine"
+  },
+  {
+   "country_id": "PYF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "French Polynesia"
+  },
+  {
+   "country_id": "QAT",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Qatar"
+  },
+  {
+   "country_id": "REU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Réunion"
+  },
+  {
+   "country_id": "ROU",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Romania"
+  },
+  {
+   "country_id": "RUS",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_replication_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "replication"
+   },
+   "subject": "Russia"
+  },
+  {
+   "country_id": "RWA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Rwanda"
+  },
+  {
+   "country_id": "SAU",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Saudi Arabia"
+  },
+  {
+   "country_id": "SDN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Sudan"
+  },
+  {
+   "country_id": "SEN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Senegal"
+  },
+  {
+   "country_id": "SGP",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Singapore"
+  },
+  {
+   "country_id": "SGS",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "South Georgia"
+  },
+  {
+   "country_id": "SHN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Saint Helena, Ascension and Tristan da Cunha"
+  },
+  {
+   "country_id": "SJM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Svalbard and Jan Mayen"
+  },
+  {
+   "country_id": "SLB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Solomon Islands"
+  },
+  {
+   "country_id": "SLE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Sierra Leone"
+  },
+  {
+   "country_id": "SLV",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "El Salvador"
+  },
+  {
+   "country_id": "SMR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "San Marino"
+  },
+  {
+   "country_id": "SOM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Somalia"
+  },
+  {
+   "country_id": "SPM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Saint Pierre and Miquelon"
+  },
+  {
+   "country_id": "SRB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Serbia"
+  },
+  {
+   "country_id": "SSD",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "South Sudan"
+  },
+  {
+   "country_id": "STP",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "São Tomé and Príncipe"
+  },
+  {
+   "country_id": "SUR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Suriname"
+  },
+  {
+   "country_id": "SVK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Slovakia"
+  },
+  {
+   "country_id": "SVN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Slovenia"
+  },
+  {
+   "country_id": "SWE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_replication_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "replication"
+   },
+   "subject": "Sweden"
+  },
+  {
+   "country_id": "SWZ",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Eswatini"
+  },
+  {
+   "country_id": "SXM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Sint Maarten"
+  },
+  {
+   "country_id": "SYC",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Seychelles"
+  },
+  {
+   "country_id": "SYR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Syria"
+  },
+  {
+   "country_id": "TCA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Turks and Caicos Islands"
+  },
+  {
+   "country_id": "TCD",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Chad"
+  },
+  {
+   "country_id": "TGO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "Togo"
+  },
+  {
+   "country_id": "THA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_replication_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "replication"
+   },
+   "subject": "Thailand"
+  },
+  {
+   "country_id": "TJK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Tajikistan"
+  },
+  {
+   "country_id": "TKL",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Tokelau"
+  },
+  {
+   "country_id": "TKM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Turkmenistan"
+  },
+  {
+   "country_id": "TLS",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Timor-Leste"
+  },
+  {
+   "country_id": "TON",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Tonga"
+  },
+  {
+   "country_id": "TTO",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Trinidad and Tobago"
+  },
+  {
+   "country_id": "TUN",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Tunisia"
+  },
+  {
+   "country_id": "TUR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_replication_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "replication"
+   },
+   "subject": "Türkiye"
+  },
+  {
+   "country_id": "TUV",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Tuvalu"
+  },
+  {
+   "country_id": "TWN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Taiwan"
+  },
+  {
+   "country_id": "TZA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Tanzania"
+  },
+  {
+   "country_id": "UGA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Uganda"
+  },
+  {
+   "country_id": "UKR",
+   "eligible": true,
+   "exclusion_reasons": [],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Ukraine"
+  },
+  {
+   "country_id": "UMI",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "capital_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "United States Minor Outlying Islands"
+  },
+  {
+   "country_id": "UNK",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Kosovo"
+  },
+  {
+   "country_id": "URY",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Uruguay"
+  },
+  {
+   "country_id": "USA",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "validation",
+    "sg_line": null
+   },
+   "subject": "United States"
+  },
+  {
+   "country_id": "UZB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Uzbekistan"
+  },
+  {
+   "country_id": "VAT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Vatican City"
+  },
+  {
+   "country_id": "VCT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject",
+    "bridge_1b_held_out_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "test",
+    "sg_line": null
+   },
+   "subject": "Saint Vincent and the Grenadines"
+  },
+  {
+   "country_id": "VEN",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Venezuela"
+  },
+  {
+   "country_id": "VGB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "British Virgin Islands"
+  },
+  {
+   "country_id": "VIR",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "United States Virgin Islands"
+  },
+  {
+   "country_id": "VNM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "sg_causal_arc_country"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": "arc"
+   },
+   "subject": "Vietnam"
+  },
+  {
+   "country_id": "VUT",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Vanuatu"
+  },
+  {
+   "country_id": "WLF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "not_an_independent_un_member"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Wallis and Futuna"
+  },
+  {
+   "country_id": "WSM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Samoa"
+  },
+  {
+   "country_id": "YEM",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Yemen"
+  },
+  {
+   "country_id": "ZAF",
+   "eligible": false,
+   "exclusion_reasons": [
+    "capital_not_single_valued",
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": true,
+    "gwcar1b": false,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "South Africa"
+  },
+  {
+   "country_id": "ZMB",
+   "eligible": false,
+   "exclusion_reasons": [
+    "gwv2_subject"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": false,
+    "gwv2_split": "train",
+    "sg_line": null
+   },
+   "subject": "Zambia"
+  },
+  {
+   "country_id": "ZWE",
+   "eligible": false,
+   "exclusion_reasons": [
+    "language_not_single_valued"
+   ],
+   "prior_populations": {
+    "gw0": false,
+    "gwcar1b": true,
+    "gwv2_split": null,
+    "sg_line": null
+   },
+   "subject": "Zimbabwe"
+  }
+ ],
+ "model_execution": {
+  "carriers_captured": 0,
+  "interventions": 0,
+  "outcomes_read": 0,
+  "prompts_executed": 0
+ },
+ "rule": {
+  "eligibility": [
+   "independent UN member in the pinned source",
+   "not a GW-V2 subject in any split (which excludes every GW-SG-BRIDGE-1B held-out subject)",
+   "exactly one source capital",
+   "exactly one source language",
+   "every prompt/answer boundary tokenizes without retokenizing the prompt",
+   "the capital's and the language's first answer tokens differ",
+   "not a country the SG causal arc was discovered on or replicated on (the three dropped at SG's precheck are retained)"
+  ],
+  "entity_donor_rule": "within a split, the next subject in rank order, cyclically; the same donor subject for every relation and template",
+  "per_split": 15,
+  "prompt_families": [
+   "canonical",
+   "question"
+  ],
+  "relations": [
+   "capital",
+   "language"
+  ],
+  "required_subjects": 30,
+  "split_rule": "eligible subjects ranked by sha256 of [seed, country id]; first 15 validation, next 15 test, the remainder reserve and not executed",
+  "split_seed": "larql-gwsgconstruct1-confirmation-split-v1",
+  "templates": {
+   "capital": {
+    "canonical": "The capital of {subject} is",
+    "question": "Question: What is the capital of {subject}?\nAnswer:"
+   },
+   "language": {
+    "canonical": "The official language of {subject} is",
+    "question": "Question: What language is spoken officially in {subject}?\nAnswer:"
+   }
+  }
+ },
+ "schema": "larql.gwsgconstruct1.population-feasibility.v1",
+ "source": {
+  "commit": "c8015eebdd94c533358406b0d709f441389e1f2e",
+  "sha256": "sha256:99b85dda36895c79caf72e191d035e4b9d82e811ee34f9ca15dfa67d7c561ba8",
+  "url": "https://raw.githubusercontent.com/mledoze/countries/c8015eebdd94c533358406b0d709f441389e1f2e/countries.json"
+ },
+ "split": {
+  "BGD": "reserve",
+  "BGR": "validation",
+  "BHS": "test",
+  "BRA": "validation",
+  "BRN": "validation",
+  "BTN": "validation",
+  "CHL": "validation",
+  "CHN": "test",
+  "CUB": "validation",
+  "DZA": "test",
+  "ECU": "test",
+  "EGY": "validation",
+  "ESP": "reserve",
+  "FSM": "validation",
+  "GHA": "validation",
+  "HRV": "test",
+  "HUN": "test",
+  "IDN": "test",
+  "IRN": "validation",
+  "JOR": "test",
+  "KHM": "validation",
+  "KOR": "test",
+  "MEX": "validation",
+  "NGA": "test",
+  "NLD": "test",
+  "PAN": "validation",
+  "POL": "validation",
+  "PRT": "test",
+  "QAT": "test",
+  "ROU": "test",
+  "TUN": "validation",
+  "UKR": "test"
+ },
+ "status": "annotation_only_feasibility",
+ "tokenizer_sha256": "sha256:4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795"
+}

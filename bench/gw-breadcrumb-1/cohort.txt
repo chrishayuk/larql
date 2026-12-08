@@ -1,0 +1,16 @@
+eligibility 0.41: 300 draws; feasible 0.95; country cap reached in 0.03 of draws
+   targets                          median 97.00  5th 79.00  95th 115.00
+   target_countries                 median 57.00  5th 48.00  95th 67.00
+   b_donors                         median 89.00  5th 73.95  95th 107.00
+   b_countries                      median 59.00  5th 50.00  95th 69.00
+   largest_b_country_share_of_rows  median 0.06  5th 0.04  95th 0.08
+   largest_b_reuse                  median 2.00  5th 2.00  95th 3.00
+   without_a_b_donor                median 0.00  5th 0.00  95th 0.00
+eligibility 0.32: 300 draws; feasible 0.20; country cap reached in 0.13 of draws
+   targets                          median 70.00  5th 55.00  95th 88.00
+   target_countries                 median 44.00  5th 36.00  95th 53.00
+   b_donors                         median 65.00  5th 52.00  95th 82.05
+   b_countries                      median 47.00  5th 38.00  95th 56.00
+   largest_b_country_share_of_rows  median 0.06  5th 0.04  95th 0.09
+   largest_b_reuse                  median 2.00  5th 2.00  95th 3.00
+   without_a_b_donor                median 0.00  5th 0.00  95th 0.00

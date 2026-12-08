@@ -1,0 +1,355 @@
+{
+ "assumptions": {
+  "confidence": 0.95,
+  "control_bar": 0.2,
+  "eligible_fraction": 0.8,
+  "intra_subject_correlation": [
+   0.0,
+   0.3
+  ],
+  "oracle_rate": 0.76,
+  "rows_per_subject": 4,
+  "splits": 2,
+  "subjects_per_split": 15
+ },
+ "power": 0.9,
+ "schema": "larql.gwsgconstruct2.samplesize.v1",
+ "seed": 20261115,
+ "simplifications": [
+  "candidate and oracle outcomes independent given the subject (the hard case)",
+  "one contrast per split, unadjusted; target-subject bootstrap only",
+  "four rows per subject and 80% eligibility, independent across rows"
+ ],
+ "simulations": 600,
+ "subjects_grid": [
+  15,
+  30,
+  60,
+  100,
+  150,
+  200,
+  300
+ ],
+ "table": [
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.0,
+   "margin": 0.05,
+   "pass_probability_by_subjects": {
+    "100": 0.21833333333333332,
+    "15": 0.03166666666666667,
+    "150": 0.31833333333333336,
+    "200": 0.43666666666666665,
+    "30": 0.07,
+    "300": 0.6833333333333333,
+    "60": 0.13
+   },
+   "smallest_grid_size_reaching_power": null,
+   "true_shortfall": 0.0
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.3,
+   "margin": 0.05,
+   "pass_probability_by_subjects": {
+    "100": 0.30833333333333335,
+    "15": 0.056666666666666664,
+    "150": 0.5233333333333333,
+    "200": 0.6483333333333333,
+    "30": 0.065,
+    "300": 0.84,
+    "60": 0.16833333333333333
+   },
+   "smallest_grid_size_reaching_power": null,
+   "true_shortfall": 0.0
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.0,
+   "margin": 0.1,
+   "pass_probability_by_subjects": {
+    "100": 0.845,
+    "15": 0.135,
+    "150": 0.9533333333333334,
+    "200": 0.9933333333333333,
+    "30": 0.2633333333333333,
+    "300": 0.9983333333333333,
+    "60": 0.5983333333333334
+   },
+   "smallest_grid_size_reaching_power": 150,
+   "true_shortfall": 0.0
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.3,
+   "margin": 0.1,
+   "pass_probability_by_subjects": {
+    "100": 0.9316666666666666,
+    "15": 0.19,
+    "150": 0.9933333333333333,
+    "200": 1.0,
+    "30": 0.405,
+    "300": 1.0,
+    "60": 0.7433333333333333
+   },
+   "smallest_grid_size_reaching_power": 100,
+   "true_shortfall": 0.0
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.0,
+   "margin": 0.1,
+   "pass_probability_by_subjects": {
+    "100": 0.185,
+    "15": 0.04,
+    "150": 0.28833333333333333,
+    "200": 0.445,
+    "30": 0.043333333333333335,
+    "300": 0.6316666666666667,
+    "60": 0.08
+   },
+   "smallest_grid_size_reaching_power": null,
+   "true_shortfall": 0.05
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.3,
+   "margin": 0.1,
+   "pass_probability_by_subjects": {
+    "100": 0.29333333333333333,
+    "15": 0.035,
+    "150": 0.43333333333333335,
+    "200": 0.6283333333333333,
+    "30": 0.065,
+    "300": 0.795,
+    "60": 0.18
+   },
+   "smallest_grid_size_reaching_power": null,
+   "true_shortfall": 0.05
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.0,
+   "margin": 0.1,
+   "pass_probability_by_subjects": {
+    "100": 0.0,
+    "15": 0.005,
+    "150": 0.006666666666666667,
+    "200": 0.0033333333333333335,
+    "30": 0.0033333333333333335,
+    "300": 0.0033333333333333335,
+    "60": 0.0016666666666666668
+   },
+   "smallest_grid_size_reaching_power": null,
+   "true_shortfall": 0.1
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.3,
+   "margin": 0.1,
+   "pass_probability_by_subjects": {
+    "100": 0.005,
+    "15": 0.0016666666666666668,
+    "150": 0.0,
+    "200": 0.006666666666666667,
+    "30": 0.0,
+    "300": 0.0016666666666666668,
+    "60": 0.0033333333333333335
+   },
+   "smallest_grid_size_reaching_power": null,
+   "true_shortfall": 0.1
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.0,
+   "margin": 0.15,
+   "pass_probability_by_subjects": {
+    "100": 0.995,
+    "15": 0.31833333333333336,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.65,
+    "300": 1.0,
+    "60": 0.9283333333333333
+   },
+   "smallest_grid_size_reaching_power": 60,
+   "true_shortfall": 0.0
+  },
+  {
+   "gate": "non_inferiority",
+   "intra_subject_correlation": 0.3,
+   "margin": 0.15,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.49666666666666665,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.815,
+    "300": 1.0,
+    "60": 0.9733333333333334
+   },
+   "smallest_grid_size_reaching_power": 60,
+   "true_shortfall": 0.0
+  },
+  {
+   "bar": 0.5,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.0,
+   "pass_probability_by_subjects": {
+    "100": 0.9566666666666667,
+    "15": 0.21333333333333335,
+    "150": 0.995,
+    "200": 1.0,
+    "30": 0.445,
+    "300": 1.0,
+    "60": 0.7583333333333333
+   },
+   "smallest_grid_size_reaching_power": 100,
+   "true_rate": 0.6
+  },
+  {
+   "bar": 0.5,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.3,
+   "pass_probability_by_subjects": {
+    "100": 0.7733333333333333,
+    "15": 0.1,
+    "150": 0.92,
+    "200": 0.965,
+    "30": 0.21,
+    "300": 0.9983333333333333,
+    "60": 0.5083333333333333
+   },
+   "smallest_grid_size_reaching_power": 150,
+   "true_rate": 0.6
+  },
+  {
+   "bar": 0.5,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.0,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.8033333333333333,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.9866666666666667,
+    "300": 1.0,
+    "60": 1.0
+   },
+   "smallest_grid_size_reaching_power": 30,
+   "true_rate": 0.7
+  },
+  {
+   "bar": 0.5,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.3,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.5716666666666667,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.8666666666666667,
+    "300": 1.0,
+    "60": 0.9933333333333333
+   },
+   "smallest_grid_size_reaching_power": 60,
+   "true_rate": 0.7
+  },
+  {
+   "bar": 0.5,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.0,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.9683333333333334,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 1.0,
+    "300": 1.0,
+    "60": 1.0
+   },
+   "smallest_grid_size_reaching_power": 15,
+   "true_rate": 0.76
+  },
+  {
+   "bar": 0.5,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.3,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.8233333333333334,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.9933333333333333,
+    "300": 1.0,
+    "60": 1.0
+   },
+   "smallest_grid_size_reaching_power": 30,
+   "true_rate": 0.76
+  },
+  {
+   "bar": 0.6,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.0,
+   "pass_probability_by_subjects": {
+    "100": 0.9733333333333334,
+    "15": 0.23833333333333334,
+    "150": 0.995,
+    "200": 1.0,
+    "30": 0.47,
+    "300": 1.0,
+    "60": 0.805
+   },
+   "smallest_grid_size_reaching_power": 100,
+   "true_rate": 0.7
+  },
+  {
+   "bar": 0.6,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.3,
+   "pass_probability_by_subjects": {
+    "100": 0.8083333333333333,
+    "15": 0.125,
+    "150": 0.955,
+    "200": 0.9883333333333333,
+    "30": 0.2783333333333333,
+    "300": 1.0,
+    "60": 0.5416666666666666
+   },
+   "smallest_grid_size_reaching_power": 150,
+   "true_rate": 0.7
+  },
+  {
+   "bar": 0.6,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.0,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.6816666666666666,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.935,
+    "300": 1.0,
+    "60": 1.0
+   },
+   "smallest_grid_size_reaching_power": 30,
+   "true_rate": 0.76
+  },
+  {
+   "bar": 0.6,
+   "gate": "absolute_bar",
+   "intra_subject_correlation": 0.3,
+   "pass_probability_by_subjects": {
+    "100": 1.0,
+    "15": 0.47,
+    "150": 1.0,
+    "200": 1.0,
+    "30": 0.7566666666666667,
+    "300": 1.0,
+    "60": 0.965
+   },
+   "smallest_grid_size_reaching_power": 60,
+   "true_rate": 0.76
+  }
+ ]
+}

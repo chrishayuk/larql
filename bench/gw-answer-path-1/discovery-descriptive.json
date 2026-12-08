@@ -1,0 +1,498 @@
+{
+ "seat|canonical": {
+  "path_length": {
+   "0": 83,
+   "none": 129,
+   "3": 2,
+   "4": 2
+  },
+  "top_paths": [
+   [
+    " the village of",
+    1
+   ],
+   [
+    " a town in the",
+    1
+   ],
+   [
+    " the city of",
+    1
+   ],
+   [
+    " Ambon, not",
+    1
+   ]
+  ],
+  "first_tokens": [
+   [
+    " the",
+    29
+   ],
+   [
+    " a",
+    28
+   ],
+   [
+    " located",
+    13
+   ],
+   [
+    " M",
+    5
+   ],
+   [
+    " U",
+    4
+   ],
+   [
+    " N",
+    3
+   ],
+   [
+    " Kind",
+    3
+   ],
+   [
+    " O",
+    3
+   ],
+   [
+    " Lik",
+    2
+   ],
+   [
+    " Ma",
+    2
+   ]
+  ],
+  "first_two_tokens": [
+   [
+    " the city",
+    19
+   ],
+   [
+    " located in",
+    11
+   ],
+   [
+    " a city",
+    8
+   ],
+   [
+    " the town",
+    7
+   ],
+   [
+    " a vibrant",
+    6
+   ],
+   [
+    " a small",
+    4
+   ],
+   [
+    " a charming",
+    4
+   ],
+   [
+    " a bustling",
+    3
+   ],
+   [
+    " Maimana",
+    3
+   ],
+   [
+    " Likou",
+    2
+   ]
+  ]
+ },
+ "seat|question": {
+  "path_length": {
+   "5": 6,
+   "0": 81,
+   "none": 116,
+   "6": 10,
+   "3": 3
+  },
+  "top_paths": [
+   [
+    " The capital of",
+    3
+   ],
+   [
+    " The capital of Municipality of",
+    2
+   ],
+   [
+    " The capital of Monagas is",
+    1
+   ],
+   [
+    " The capital of Riau is",
+    1
+   ],
+   [
+    " The capital of Harbour Island is",
+    1
+   ],
+   [
+    " The capital of Anambra is",
+    1
+   ],
+   [
+    " The capital of Ashanti is",
+    1
+   ],
+   [
+    " The capital of Banten is",
+    1
+   ],
+   [
+    " The capital of Choco is",
+    1
+   ],
+   [
+    " The capital of Bougainville is",
+    1
+   ]
+  ],
+  "first_tokens": [
+   [
+    " The",
+    88
+   ],
+   [
+    " U",
+    4
+   ],
+   [
+    " O",
+    3
+   ],
+   [
+    " Ag",
+    2
+   ],
+   [
+    " Mount",
+    2
+   ],
+   [
+    " N",
+    2
+   ],
+   [
+    " Grand",
+    2
+   ],
+   [
+    " Frankfort",
+    1
+   ],
+   [
+    " João",
+    1
+   ],
+   [
+    " Maid",
+    1
+   ]
+  ],
+  "first_two_tokens": [
+   [
+    " The capital",
+    85
+   ],
+   [
+    " Mount Hagen",
+    2
+   ],
+   [
+    " Grand Bah",
+    2
+   ],
+   [
+    " Frankfort.",
+    1
+   ],
+   [
+    " Agdam",
+    1
+   ],
+   [
+    " João Pessoa",
+    1
+   ],
+   [
+    " Maidug",
+    1
+   ],
+   [
+    " Springfield.",
+    1
+   ],
+   [
+    " Culi",
+    1
+   ],
+   [
+    " Akure",
+    1
+   ]
+  ]
+ },
+ "country|canonical": {
+  "path_length": {
+   "5": 28,
+   "none": 117,
+   "4": 2,
+   "6": 33,
+   "3": 25,
+   "2": 11
+  },
+  "top_paths": [
+   [
+    " located in",
+    11
+   ],
+   [
+    " located in the heart of",
+    8
+   ],
+   [
+    " located in southeastern",
+    6
+   ],
+   [
+    " located in the northern part of",
+    6
+   ],
+   [
+    " located in the eastern part of",
+    5
+   ],
+   [
+    " located in northern",
+    5
+   ],
+   [
+    " located in the northwest of",
+    4
+   ],
+   [
+    " located in the southwestern part of",
+    4
+   ],
+   [
+    " located in the northeastern part of",
+    3
+   ],
+   [
+    " located in the south of",
+    3
+   ]
+  ],
+  "first_tokens": [
+   [
+    " located",
+    123
+   ],
+   [
+    " a",
+    54
+   ],
+   [
+    " known",
+    29
+   ],
+   [
+    " experiencing",
+    7
+   ],
+   [
+    " in",
+    3
+   ]
+  ],
+  "first_two_tokens": [
+   [
+    " located in",
+    123
+   ],
+   [
+    " known for",
+    29
+   ],
+   [
+    " a small",
+    26
+   ],
+   [
+    " a beautiful",
+    9
+   ],
+   [
+    " a fictional",
+    7
+   ],
+   [
+    " experiencing a",
+    7
+   ],
+   [
+    " a land",
+    3
+   ],
+   [
+    " in the",
+    2
+   ],
+   [
+    " a tropical",
+    1
+   ],
+   [
+    " a vast",
+    1
+   ]
+  ]
+ },
+ "country|question": {
+  "path_length": {
+   "none": 148,
+   "6": 51,
+   "5": 6,
+   "0": 9,
+   "1": 2
+  },
+  "top_paths": [
+   [
+    " Kentucky is a state in the",
+    1
+   ],
+   [
+    " Agdam is a city in",
+    1
+   ],
+   [
+    " Androy is a region of",
+    1
+   ],
+   [
+    " Borno State is part of",
+    1
+   ],
+   [
+    " Sinaloa is a state in",
+    1
+   ],
+   [
+    " Ondo State is a state in",
+    1
+   ],
+   [
+    " Jiangsu is a province in eastern",
+    1
+   ],
+   [
+    " Central Papua is a province of",
+    1
+   ],
+   [
+    " Jalisco is a state in",
+    1
+   ],
+   [
+    " Carabobo is a state in",
+    1
+   ]
+  ],
+  "first_tokens": [
+   [
+    " The",
+    29
+   ],
+   [
+    " North",
+    5
+   ],
+   [
+    " Gu",
+    4
+   ],
+   [
+    " West",
+    4
+   ],
+   [
+    " Central",
+    3
+   ],
+   [
+    " B",
+    3
+   ],
+   [
+    " Slovenia",
+    3
+   ],
+   [
+    " Ch",
+    3
+   ],
+   [
+    " Va",
+    2
+   ],
+   [
+    " N",
+    2
+   ]
+  ],
+  "first_two_tokens": [
+   [
+    " The country",
+    14
+   ],
+   [
+    " Slovenia.",
+    3
+   ],
+   [
+    " Ouham",
+    2
+   ],
+   [
+    " Romania.",
+    2
+   ],
+   [
+    " Kentucky is",
+    1
+   ],
+   [
+    " Vaerm",
+    1
+   ],
+   [
+    " Agdam",
+    1
+   ],
+   [
+    " Androy",
+    1
+   ],
+   [
+    " Paraiba",
+    1
+   ],
+   [
+    " The Republic",
+    1
+   ]
+  ]
+ }
+}

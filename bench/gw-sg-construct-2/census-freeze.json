@@ -1,0 +1,43 @@
+{
+ "container": "/Users/christopherhay/chris-models/gemma3-4b-it.vindex3",
+ "executable_sha256": "sha256:3b48c8b3415943d8ef31303305b76b347191e2a558bcf5aab91a481591c89743",
+ "population": {
+  "path": "bench/gw-sg-construct-2/population.json",
+  "sha256": "sha256:772c2d6ff127377ec98251afafa266f38a9417680fcece15f1e0c80692366d87"
+ },
+ "protocols": {
+  "census-protocol-0.json": "sha256:ceed325dea84bcf1a26beb6ad454825f0ff6dae82ee02486438e05c7299aa518",
+  "census-protocol-1.json": "sha256:b4d131c3b27fa114d6c86fd4a650e40f27c300d5bac637b86adfb64e46736698",
+  "census-protocol-10.json": "sha256:b77032c378eceb29cb6748e6618dc81508846f33e49b053db593b638e0fbf512",
+  "census-protocol-11.json": "sha256:e90ea2ca4e208af566383bd386b9b8813f1d6119d7fb481337911a38fa03047c",
+  "census-protocol-12.json": "sha256:e3c897a506e633856aabf5d81b3019c59f89eb28bce05d3fc75ff37128e9fa2c",
+  "census-protocol-13.json": "sha256:f5610fce3b7980be359d875e3410d6a1e3ea70c8bf6b66fabff38655d2c06966",
+  "census-protocol-14.json": "sha256:939836458110926e7e0320612dd2c2d6030b63981bf98561795ea45b123dd756",
+  "census-protocol-15.json": "sha256:49b78758753462c2bb2dc79f56b9b18b7d4e9c0c6072eb9dfb43f3a35c2d55d6",
+  "census-protocol-2.json": "sha256:82064fb07f1a7370b45fce9cbcdd7063dc10f2c91898088909a0e20510b5f3d4",
+  "census-protocol-3.json": "sha256:1025d18ea1e6e0138168964d040f3d6de4835705238fff0a0dda13496e0d7ba3",
+  "census-protocol-4.json": "sha256:95aa51b4811e31bc6630e9af966b691445af66b5e81b728be6b5edeeda090782",
+  "census-protocol-5.json": "sha256:a05dcf41fbd8387de2ad8b5e3abe52ab04b801b182cbcdb4438e8a98bc27cc3c",
+  "census-protocol-6.json": "sha256:896af842a30ce9b25827ec80a1f90a3a85c674e9b4958bfff16be7f3e9990441",
+  "census-protocol-7.json": "sha256:3c18b24cb1c43125fdd23efc9265e86c9e68d166d8da35814818e6d8ed64ad16",
+  "census-protocol-8.json": "sha256:5ff6a0061feeaefd9fc1a3392a61ed0a9b585586d6b016b5ab6301347707dccb",
+  "census-protocol-9.json": "sha256:9cbc9b14ec062062698aa2e0ea31ff29ad8e79931743b0e29af639b88e05f61f"
+ },
+ "requirements": {
+  "minimum": {
+   "construction": 75,
+   "selection": 45,
+   "test": 150,
+   "validation": 150
+  },
+  "target": {
+   "construction": 100,
+   "selection": 60,
+   "test": 200,
+   "validation": 200
+  }
+ },
+ "schema": "larql.gwsgconstruct2.census-freeze.v1",
+ "script_sha256": "sha256:69495d8cea8a5a0f70d03bbe55bea6b58f25e6e8eb6a4af1e60e87e5f8f76be5",
+ "shards": 16
+}

@@ -480,6 +480,62 @@ fn ip4_a_captured_carrier_replaces_bit_for_bit_and_names_its_run() {
     });
 }
 
+/// The identity replay a carrier-transfer experiment gates on: a run's own
+/// carrier, captured below the last layer and replaced at the same
+/// address, is the plain run bit for bit — at the address, through every
+/// later layer of that position, and at every later position that attends
+/// over the K and V rows the patched position appended.
+#[test]
+fn ip4_a_runs_own_captured_carrier_replaces_to_the_plain_run_bit_for_bit() {
+    let (_c, plan, store) = fixture();
+    let at: Key = (0, SublayerSite::Ffn, P);
+    assert!(at.0 < last_layer(), "layers must execute after the address");
+    assert!(P + 1 < G_TOKENS.len(), "positions must follow the address");
+    on_both_backends!(|backend| {
+        let (baseline, plain_writes) = plain(&plan, &store, backend, &G_TOKENS);
+
+        let mut capture = CarrierCapture::at([at]);
+        {
+            let mut session = DecodeSession::new(
+                &plan,
+                &store,
+                backend,
+                Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default()),
+            )
+            .unwrap();
+            for &t in &G_TOKENS {
+                session.step_observed(t, &mut capture).unwrap();
+            }
+        }
+        let captured = capture.get(at.0, at.1, at.2).unwrap().to_vec();
+        assert!(
+            bits_equal(&captured, &plain_writes.after[&at]),
+            "the capture is the plain run's carrier at the address"
+        );
+
+        let own = capture
+            .intervention(
+                "run-A",
+                at,
+                InterventionKind::Replace,
+                address(at.0, at.1, &[P]),
+            )
+            .unwrap();
+        let patched = InterventionPlan::none().with(own).unwrap();
+        let (logits, run, firings) = intervened(&plan, &store, backend, &G_TOKENS, &patched);
+
+        assert_eq!(firings.len(), 1, "the identity replace fired exactly once");
+        assert_logits_equal(&baseline, &logits, "identity replace");
+        assert_eq!(plain_writes.after.len(), run.after.len());
+        for (key, after) in &plain_writes.after {
+            assert!(
+                bits_equal(after, &run.after[key]),
+                "identity replace moved the carrier at {key:?}"
+            );
+        }
+    });
+}
+
 // ── IP5 ─────────────────────────────────────────────────────────────
 
 fn refused<T: std::fmt::Debug>(result: Result<T, crate::error::VindexError>, needle: &str) {

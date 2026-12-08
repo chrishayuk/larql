@@ -1,0 +1,10 @@
+{
+  "executable_sha256": "sha256:58b0d0dda87cda38b88978624afd4b45184a47285b848d232dc2441e16fcda46",
+  "lines_sha256": "sha256:2f0e5f510dcfa9e0a22aff2c7205e1b7dea9a522895d8a6156946b920678d6eb",
+  "plan_sha256": "sha256:f8f24893c784750598660b2ff724d1fa103fefa788ca791e4f464a6f2a225ddf",
+  "protocol_sha256": "sha256:93b502f0ed56ea323c08f71dd0733aebfec2056ef64815caa53cbeff5b0f7b7b",
+  "rows": 120,
+  "schema": "larql.gwsgbridge1.manifest.v1",
+  "stage": "replay",
+  "status": "complete"
+}

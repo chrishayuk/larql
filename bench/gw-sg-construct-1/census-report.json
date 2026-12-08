@@ -1,0 +1,237 @@
+{
+ "annotation_collisions": {
+  "test/capital/canonical": {
+   "S-E": 0,
+   "S-R": 0,
+   "S-X": 1
+  },
+  "test/capital/question": {
+   "S-E": 0,
+   "S-R": 0,
+   "S-X": 1
+  },
+  "test/language/canonical": {
+   "S-E": 1,
+   "S-R": 0,
+   "S-X": 1
+  },
+  "test/language/question": {
+   "S-E": 1,
+   "S-R": 0,
+   "S-X": 1
+  },
+  "validation/capital/canonical": {
+   "S-E": 0,
+   "S-R": 0,
+   "S-X": 0
+  },
+  "validation/capital/question": {
+   "S-E": 0,
+   "S-R": 0,
+   "S-X": 0
+  },
+  "validation/language/canonical": {
+   "S-E": 0,
+   "S-R": 0,
+   "S-X": 0
+  },
+  "validation/language/question": {
+   "S-E": 0,
+   "S-R": 0,
+   "S-X": 0
+  }
+ },
+ "arm_eligible_rows": {
+  "test/E": 42,
+  "test/P": 50,
+  "test/R": 40,
+  "test/X": 41,
+  "validation/E": 50,
+  "validation/P": 55,
+  "validation/R": 50,
+  "validation/X": 50
+ },
+ "census_manifest_sha256": "sha256:2315396d91ca2626dde68861eb0b6a16e7c069d5f8bbe55866d8a2b932316188",
+ "contrast_coverage": {
+  "test/C-E1": {
+   "eligible_rows": 29,
+   "row_fraction": 0.5178571428571429,
+   "set_rows": 56,
+   "subjects": 12,
+   "subjects_by_relation": {
+    "capital": 9,
+    "language": 11
+   },
+   "sufficient": false
+  },
+  "test/C-E2": {
+   "eligible_rows": 40,
+   "row_fraction": 0.6896551724137931,
+   "set_rows": 58,
+   "subjects": 15,
+   "subjects_by_relation": {
+    "capital": 11,
+    "language": 12
+   },
+   "sufficient": true
+  },
+  "test/C-R": {
+   "eligible_rows": 29,
+   "row_fraction": 0.5178571428571429,
+   "set_rows": 56,
+   "subjects": 12,
+   "subjects_by_relation": {
+    "capital": 9,
+    "language": 11
+   },
+   "sufficient": false
+  },
+  "test/C-X1": {
+   "eligible_rows": 29,
+   "row_fraction": 0.5178571428571429,
+   "set_rows": 56,
+   "subjects": 12,
+   "subjects_by_relation": {
+    "capital": 9,
+    "language": 11
+   },
+   "sufficient": false
+  },
+  "test/C-X2": {
+   "eligible_rows": 37,
+   "row_fraction": 0.6607142857142857,
+   "set_rows": 56,
+   "subjects": 14,
+   "subjects_by_relation": {
+    "capital": 12,
+    "language": 12
+   },
+   "sufficient": true
+  },
+  "validation/C-E1": {
+   "eligible_rows": 45,
+   "row_fraction": 0.75,
+   "set_rows": 60,
+   "subjects": 14,
+   "subjects_by_relation": {
+    "capital": 13,
+    "language": 14
+   },
+   "sufficient": true
+  },
+  "validation/C-E2": {
+   "eligible_rows": 50,
+   "row_fraction": 0.8333333333333334,
+   "set_rows": 60,
+   "subjects": 15,
+   "subjects_by_relation": {
+    "capital": 13,
+    "language": 15
+   },
+   "sufficient": true
+  },
+  "validation/C-R": {
+   "eligible_rows": 45,
+   "row_fraction": 0.75,
+   "set_rows": 60,
+   "subjects": 14,
+   "subjects_by_relation": {
+    "capital": 13,
+    "language": 14
+   },
+   "sufficient": true
+  },
+  "validation/C-X1": {
+   "eligible_rows": 45,
+   "row_fraction": 0.75,
+   "set_rows": 60,
+   "subjects": 14,
+   "subjects_by_relation": {
+    "capital": 13,
+    "language": 14
+   },
+   "sufficient": true
+  },
+  "validation/C-X2": {
+   "eligible_rows": 50,
+   "row_fraction": 0.8333333333333334,
+   "set_rows": 60,
+   "subjects": 15,
+   "subjects_by_relation": {
+    "capital": 14,
+    "language": 14
+   },
+   "sufficient": true
+  }
+ },
+ "floors": {
+  "row_fraction": 0.6,
+  "subjects": 10,
+  "subjects_per_relation": 8
+ },
+ "natural_accuracy": {
+  "test/capital/canonical": {
+   "correct": 11,
+   "rows": 15,
+   "wrong_subjects": [
+    "HRV",
+    "HUN",
+    "PRT",
+    "ROU"
+   ]
+  },
+  "test/capital/question": {
+   "correct": 12,
+   "rows": 15,
+   "wrong_subjects": [
+    "BHS",
+    "HRV",
+    "NLD"
+   ]
+  },
+  "test/language/canonical": {
+   "correct": 13,
+   "rows": 15,
+   "wrong_subjects": [
+    "CHN",
+    "IDN"
+   ]
+  },
+  "test/language/question": {
+   "correct": 14,
+   "rows": 15,
+   "wrong_subjects": [
+    "CHN"
+   ]
+  },
+  "validation/capital/canonical": {
+   "correct": 12,
+   "rows": 15,
+   "wrong_subjects": [
+    "BRA",
+    "MEX",
+    "POL"
+   ]
+  },
+  "validation/capital/question": {
+   "correct": 13,
+   "rows": 15,
+   "wrong_subjects": [
+    "BRA",
+    "FSM"
+   ]
+  },
+  "validation/language/canonical": {
+   "correct": 15,
+   "rows": 15,
+   "wrong_subjects": []
+  },
+  "validation/language/question": {
+   "correct": 15,
+   "rows": 15,
+   "wrong_subjects": []
+  }
+ },
+ "population_sha256": "sha256:bd099fc34098d6e6c6d836390651d51497abef9a6da6dc49d7ddba57365b55e2",
+ "qualifies": false
+}

@@ -1,0 +1,3365 @@
+diff -ruN a/bench/gw-element-1/confirm-01.SPENT.json b/bench/gw-element-1/confirm-01.SPENT.json
+--- a/bench/gw-element-1/confirm-01.SPENT.json	1970-01-01 01:00:00
++++ b/bench/gw-element-1/confirm-01.SPENT.json	2026-11-22 22:31:46
+@@ -0,0 +1,34 @@
++{
++ "schema": "larql.gwelem.spent-confirmation.v1",
++ "status": "SPENT",
++ "statement": "GW-ELEMENT-1 confirmation confirm-01 was executed exactly once under protocol r2 on 2026-11-22 and is spent. It must never be rerun, resumed, extended, re-analysed as a fresh confirmation, or reused as a confirmation population. Any tool that would execute a GW-ELEMENT-1 confirmation, or select a confirmation population, must refuse when this file exists and the protocol or any target below matches.",
++ "experiment": "gw-element-1",
++ "protocol": {
++  "path": "docs/gw-element-1-confirmation-protocol.md",
++  "revision": "r2",
++  "sha256": "sha256:74f1fb791c6cd24130b5991bacdb20e665102d6053bfc8dac9de20de69c85a10"
++ },
++ "registry": {
++  "run": "RUN-20261122-023716-01262",
++  "verdict_result": 6320,
++  "integration_result": 6319,
++  "artifacts": "2778-2796",
++  "writeups": [3, 4],
++  "qualification_run": "RUN-20261121-224842-01260",
++  "qualification_result": 6318
++ },
++ "verdict": "pass",
++ "claim": "A relation difference constructed from other entities can causally redirect Gemma 3 4B toward a held-out entity's corresponding symbol, with 98% success in this selected setting, without using that entity's symbol activation. C2 is behaviourally comparable to S on the tested measures (non-inferiority at margin +0.25 on B3 mean; not an equivalence test).",
++ "opened_utc": "2026-11-22T01:46:51",
++ "spent_targets": [5, 7, 22, 23, 24, 26, 27, 28, 36, 47, 49, 58, 61, 64, 68, 79, 80, 86, 87, 90, 95, 96, 97, 101, 110],
++ "sealed_split": [5, 7, 10, 21, 22, 23, 24, 26, 27, 28, 36, 47, 49, 53, 58, 61, 63, 64, 68, 71, 79, 80, 86, 87, 90, 92, 93, 95, 96, 97, 101, 102, 110, 113, 116],
++ "records_sha256": {
++  "output/gw-element-1/CONFIRMATION-OPENED.txt": "sha256:d4de2616fb568d6c221388f85fe8265ca03999e0d667075e5a6bd2f50da15749",
++  "output/gw-element-1/confirm-01/binding.json": "sha256:d29fd01626b62550f294baff858fc574daca86b6f2212cfc1ec44e34afb4a24e",
++  "output/gw-element-1/confirm-01/authorisation.json": "sha256:7bd26bc413ee587e09fbc0366364b8f906650dcc8cb3593cb186822e3d164e13",
++  "output/gw-element-1/confirm-01/integrity.json": "sha256:df3ff0e5e49413ad9228a6fe02273aee9d9689d0c14f34ddb51c0d33b540c166",
++  "output/gw-element-1/confirm-01/report.json": "sha256:4ec542cf02af310c222beea9228ac63c07de5dd021129aaab94d1994967d35b6",
++  "output/gw-element-1/confirm-01/CONFIRMATION-SPENT.txt": "sha256:67e2b6a92d970664c02a25abc64c2cd0dd4ade32e4eb4644ebe0bbe77286006a"
++ },
++ "local_records_note": "output/ is gitignored; the durable copies of these records are the registry artifacts. The local marker must not be deleted."
++}
+diff -ruN a/crates/larql-demos/examples/inference/gwbreadcrumb2_seal.rs b/crates/larql-demos/examples/inference/gwbreadcrumb2_seal.rs
+--- a/crates/larql-demos/examples/inference/gwbreadcrumb2_seal.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwbreadcrumb2_seal.rs	2026-11-22 22:31:46
+@@ -143,13 +143,17 @@
+     let (plan_json, runs) = load_plan(&args[0])?;
+     let out_path = &args[1];
+     let partial = format!("{out_path}.partial");
+-    if Path::new(out_path).exists() || Path::new(&format!("{out_path}.manifest.json")).exists()
+-        || Path::new(&partial).exists() {
++    if Path::new(out_path).exists()
++        || Path::new(&format!("{out_path}.manifest.json")).exists()
++        || Path::new(&partial).exists()
++    {
+         return refuse("output exists; a run never overwrites");
+     }
+     let container = Path::new(plan_json["container"].as_str().unwrap_or_default());
+     let inspection = inspect_container(container, true)?;
+-    let plan = plan_component_ops(&inspection, container, "target")?.plan.ok_or("plan absent")?;
++    let plan = plan_component_ops(&inspection, container, "target")?
++        .plan
++        .ok_or("plan absent")?;
+     if plan.layers.iter().any(|l| l.layer_scale.is_some()) {
+         return refuse("the plan declares a layer scale");
+     }
+@@ -157,7 +161,10 @@
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&plan, &store, &backend, ExecutionSlice::Full)?;
+     let layers = plan.layers.len();
+-    let mut out = File::options().write(true).create_new(true).open(&partial)?;
++    let mut out = File::options()
++        .write(true)
++        .create_new(true)
++        .open(&partial)?;
+     for r in &runs {
+         let mut ffn = Ffn::default();
+         let mut kv = RowKvState::default();
+@@ -174,7 +181,10 @@
+             }
+         }
+         if firings != 0 || ffn.scaled != 0 {
+-            return refuse(format!("{}: a natural run fired or carried a layer scale", r.id));
++            return refuse(format!(
++                "{}: a natural run fired or carried a layer scale",
++                r.id
++            ));
+         }
+         let (mut carriers, mut kvs) = (serde_json::Map::new(), serde_json::Map::new());
+         for layer in 0..layers {
+@@ -183,14 +193,23 @@
+             for p in r.lo..=r.hi {
+                 let c = match ffn.carriers.get(&(layer, p)) {
+                     Some((c, 1)) => c,
+-                    _ => return refuse(format!("{}: carrier at {layer}|{p} absent or written twice", r.id)),
++                    _ => {
++                        return refuse(format!(
++                            "{}: carrier at {layer}|{p} absent or written twice",
++                            r.id
++                        ))
++                    }
+                 };
+                 carriers.insert(format!("{layer}|{p}"), json!(vector_sha256(c)));
+                 kvs.insert(format!("{layer}|{p}"), json!(f32_sha(&[&k[p], &v[p]])));
+             }
+         }
+-        writeln!(out, "{}", json!({"id": r.id, "tokens": r.tokens, "positions": [r.lo, r.hi],
+-                                   "carriers": carriers, "kv_sha256": kvs, "step_logit_sha256": steps}))?;
++        writeln!(
++            out,
++            "{}",
++            json!({"id": r.id, "tokens": r.tokens, "positions": [r.lo, r.hi],
++                                   "carriers": carriers, "kv_sha256": kvs, "step_logit_sha256": steps})
++        )?;
+         eprintln!("sealed {}", r.id);
+     }
+     drop(out);
+@@ -204,6 +223,9 @@
+         "output_sha256": format!("sha256:{:x}", Sha256::digest(&bytes)),
+         "runs": runs.len(), "layers": layers,
+     });
+-    std::fs::write(format!("{out_path}.manifest.json"), serde_json::to_vec_pretty(&manifest)?)?;
++    std::fs::write(
++        format!("{out_path}.manifest.json"),
++        serde_json::to_vec_pretty(&manifest)?,
++    )?;
+     Ok(())
+ }
+diff -ruN a/crates/larql-demos/examples/inference/gwcompress_band_runner.rs b/crates/larql-demos/examples/inference/gwcompress_band_runner.rs
+--- a/crates/larql-demos/examples/inference/gwcompress_band_runner.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwcompress_band_runner.rs	2026-11-22 22:31:55
+@@ -79,8 +79,8 @@
+ /// The 28 Test 3 holdout countries, spent on 2026-11-20 (run …01238). No
+ /// plan can execute them, whatever its own holdout list says.
+ const SPENT_HOLDOUT: [&str; 28] = [
+-    "AF", "AS", "AW", "BF", "CR", "CZ", "ET", "GH", "IN", "KY", "LA", "MM", "MW", "NE",
+-    "NG", "PK", "RS", "SB", "SN", "SS", "SY", "TO", "TR", "UA", "VE", "VI", "YE", "ZA",
++    "AF", "AS", "AW", "BF", "CR", "CZ", "ET", "GH", "IN", "KY", "LA", "MM", "MW", "NE", "NG", "PK",
++    "RS", "SB", "SN", "SS", "SY", "TO", "TR", "UA", "VE", "VI", "YE", "ZA",
+ ];
+ const TOKENIZER_FILE: &str = "tokenizer.json";
+ const MAX_TOP_K: usize = 256;
+@@ -120,7 +120,9 @@
+ }
+ 
+ fn is_hex64(s: &str) -> bool {
+-    s.len() == 64 && s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
++    s.len() == 64
++        && s.bytes()
++            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+ }
+ 
+ // ── execution (as the qualified runner) ──────────────────────────────────
+@@ -174,7 +176,8 @@
+     let (mut firings, mut step_logit_sha, mut last_logits) = (0, Vec::new(), Vec::new());
+     let mut fired = Vec::new();
+     {
+-        let mut session = DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
++        let mut session =
++            DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
+         let none = HeadInterventionPlan::none();
+         for &t in tokens {
+             let out = session.step_intervened(t, &mut carriers, plan, &none)?;
+@@ -195,7 +198,15 @@
+         keys.push(k);
+         values.push(v);
+     }
+-    Ok(Run { carriers, firings, fired, step_logit_sha, last_logits, keys, values })
++    Ok(Run {
++        carriers,
++        firings,
++        fired,
++        step_logit_sha,
++        last_logits,
++        keys,
++        values,
++    })
+ }
+ 
+ fn argmax(l: &[f32]) -> Result<usize> {
+@@ -219,10 +230,12 @@
+     let mut order: Vec<usize> = (0..l.len()).collect();
+     order.sort_by(|&a, &b| l[b].partial_cmp(&l[a]).expect("finite").then(a.cmp(&b)));
+     order.truncate(top_k);
+-    Ok(json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
++    Ok(
++        json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
+               "top_k_ids": order.iter().map(|&i| i as u32).collect::<Vec<_>>(),
+               "top_k_logits": order.iter().map(|&i| l[i] as f64).collect::<Vec<_>>(),
+-              "next_logit_sha256": logits_sha(l)}))
++              "next_logit_sha256": logits_sha(l)}),
++    )
+ }
+ 
+ // ── plan ──────────────────────────────────────────────────────────────────
+@@ -273,19 +286,29 @@
+ 
+ fn u64s(v: &Value, what: &str) -> Result<Vec<u64>> {
+     match v.as_array() {
+-        Some(a) if !a.is_empty() => a.iter().map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into())).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into()))
++            .collect(),
+         _ => refuse(format!("{what}: empty or not a list")),
+     }
+ }
+ 
+ fn load_plan(path: &Path) -> Result<Plan> {
+-    let v: Value = serde_json::from_slice(&std::fs::read(path)?).or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
++    let v: Value = serde_json::from_slice(&std::fs::read(path)?)
++        .or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
+     if v["schema"] != PLAN_SCHEMA {
+         return refuse("plan schema");
+     }
+     let container = PathBuf::from(v["container"].as_str().ok_or("REFUSED: no container")?);
+-    let layers = v["layers"].as_u64().filter(|&l| l >= 1).ok_or("REFUSED: no layer count")? as usize;
+-    let top_k = v["top_k"].as_u64().filter(|&k| k >= 1 && (k as usize) <= MAX_TOP_K).ok_or("REFUSED: top_k")? as usize;
++    let layers = v["layers"]
++        .as_u64()
++        .filter(|&l| l >= 1)
++        .ok_or("REFUSED: no layer count")? as usize;
++    let top_k = v["top_k"]
++        .as_u64()
++        .filter(|&k| k >= 1 && (k as usize) <= MAX_TOP_K)
++        .ok_or("REFUSED: top_k")? as usize;
+     let kv_dump = match &v["kv_dump"] {
+         Value::Bool(b) => *b,
+         Value::Null => false,
+@@ -296,100 +319,222 @@
+         _ => return refuse("propagation_check must be declared as a boolean"),
+     };
+     let tok = container.join(TOKENIZER_FILE);
+-    if !tok.exists() || Some(sha_bytes(&std::fs::read(&tok)?).as_str()) != v["tokenizer_sha256"].as_str() {
++    if !tok.exists()
++        || Some(sha_bytes(&std::fs::read(&tok)?).as_str()) != v["tokenizer_sha256"].as_str()
++    {
+         return refuse("tokenizer hash differs from the plan's");
+     }
+     let holdout: BTreeSet<String> = match v["holdout"].as_array() {
+-        Some(a) if !a.is_empty() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .filter_map(|x| x.as_str().map(String::from))
++            .collect(),
+         _ => return refuse("plan has no holdout list"),
+     };
+     let mut sets = BTreeMap::new();
+-    for (k, s) in v["candidate_sets"].as_object().ok_or("REFUSED: no candidate_sets")? {
+-        sets.insert(k.clone(), u64s(s, "candidate set")?.into_iter().map(|x| x as u32).collect());
++    for (k, s) in v["candidate_sets"]
++        .as_object()
++        .ok_or("REFUSED: no candidate_sets")?
++    {
++        sets.insert(
++            k.clone(),
++            u64s(s, "candidate set")?
++                .into_iter()
++                .map(|x| x as u32)
++                .collect(),
++        );
+     }
+     let st = &v["vector_store"];
+     let store = PathBuf::from(st["file"].as_str().ok_or("REFUSED: no vector store file")?);
+-    let store_sha = st["sha256"].as_str().ok_or("REFUSED: no vector store sha")?.to_string();
++    let store_sha = st["sha256"]
++        .as_str()
++        .ok_or("REFUSED: no vector store sha")?
++        .to_string();
+     let hidden = st["hidden"].as_u64().ok_or("REFUSED: no hidden size")? as usize;
+     let mut index = BTreeMap::new();
+     for (vid, e) in st["index"].as_object().ok_or("REFUSED: no vector index")? {
+-        let sha = e["sha256"].as_str().filter(|s| is_hex64(s)).ok_or_else(|| format!("REFUSED: vector {vid} sha"))?;
+-        let recipe = e["recipe_sha256"].as_str().filter(|s| s.starts_with("sha256:")).ok_or_else(|| format!("REFUSED: vector {vid} recipe"))?;
+-        let offset = e["offset"].as_u64().ok_or_else(|| format!("REFUSED: vector {vid} offset"))? as usize;
+-        index.insert(vid.clone(), VEntry { offset, sha: sha.into(), recipe: recipe.into() });
++        let sha = e["sha256"]
++            .as_str()
++            .filter(|s| is_hex64(s))
++            .ok_or_else(|| format!("REFUSED: vector {vid} sha"))?;
++        let recipe = e["recipe_sha256"]
++            .as_str()
++            .filter(|s| s.starts_with("sha256:"))
++            .ok_or_else(|| format!("REFUSED: vector {vid} recipe"))?;
++        let offset = e["offset"]
++            .as_u64()
++            .ok_or_else(|| format!("REFUSED: vector {vid} offset"))? as usize;
++        index.insert(
++            vid.clone(),
++            VEntry {
++                offset,
++                sha: sha.into(),
++                recipe: recipe.into(),
++            },
++        );
+     }
+     let mut runs = BTreeMap::new();
+-    for (id, r) in v["runs"].as_object().filter(|m| !m.is_empty()).ok_or("REFUSED: no runs")? {
+-        let country = r["country"].as_str().ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
++    for (id, r) in v["runs"]
++        .as_object()
++        .filter(|m| !m.is_empty())
++        .ok_or("REFUSED: no runs")?
++    {
++        let country = r["country"]
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
+         if holdout.contains(country) {
+             return refuse(format!("run {id}: a holdout country"));
+         }
+         if SPENT_HOLDOUT.contains(&country) {
+             return refuse(format!("run {id}: a spent Test 3 holdout country"));
+         }
+-        let tokens: Vec<u32> = u64s(&r["tokens"], "tokens")?.into_iter().map(|x| x as u32).collect();
+-        let window: Vec<usize> = u64s(&r["window"], "window")?.into_iter().map(|x| x as usize).collect();
+-        if u64s(&r["window_ids"], "window_ids")? != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>() {
++        let tokens: Vec<u32> = u64s(&r["tokens"], "tokens")?
++            .into_iter()
++            .map(|x| x as u32)
++            .collect();
++        let window: Vec<usize> = u64s(&r["window"], "window")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
++        if u64s(&r["window_ids"], "window_ids")?
++            != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>()
++        {
+             return refuse(format!("run {id}: window token ids differ from the run"));
+         }
+-        if window.windows(2).any(|w| w[1] != w[0] + 1) || *window.last().unwrap() + 1 >= tokens.len() {
+-            return refuse(format!("run {id}: window not contiguous or reaches the readout"));
++        if window.windows(2).any(|w| w[1] != w[0] + 1)
++            || *window.last().unwrap() + 1 >= tokens.len()
++        {
++            return refuse(format!(
++                "run {id}: window not contiguous or reaches the readout"
++            ));
+         }
+         let steps: Vec<String> = match r["expected_step_logit_sha256"].as_array() {
+-            Some(a) if a.len() == tokens.len() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++            Some(a) if a.len() == tokens.len() => a
++                .iter()
++                .filter_map(|x| x.as_str().map(String::from))
++                .collect(),
+             _ => return refuse(format!("run {id}: step hashes")),
+         };
+-        runs.insert(id.clone(), TRun { tokens, window, steps });
++        runs.insert(
++            id.clone(),
++            TRun {
++                tokens,
++                window,
++                steps,
++            },
++        );
+     }
+     let mut targets = Vec::new();
+     let mut seen = BTreeSet::new();
+-    for t in v["targets"].as_array().filter(|a| !a.is_empty()).ok_or("REFUSED: no targets")? {
++    for t in v["targets"]
++        .as_array()
++        .filter(|a| !a.is_empty())
++        .ok_or("REFUSED: no targets")?
++    {
+         let id = t["id"].as_str().ok_or("REFUSED: target id")?.to_string();
+         if !seen.insert(id.clone()) {
+             return refuse(format!("{id}: repeated"));
+         }
+-        let run = t["run"].as_str().filter(|r| runs.contains_key(*r)).ok_or_else(|| format!("REFUSED: {id}: unknown run"))?.to_string();
+-        let set = t["candidate_set"].as_str().filter(|s| sets.contains_key(*s)).ok_or_else(|| format!("REFUSED: {id}: candidate set"))?.to_string();
++        let run = t["run"]
++            .as_str()
++            .filter(|r| runs.contains_key(*r))
++            .ok_or_else(|| format!("REFUSED: {id}: unknown run"))?
++            .to_string();
++        let set = t["candidate_set"]
++            .as_str()
++            .filter(|s| sets.contains_key(*s))
++            .ok_or_else(|| format!("REFUSED: {id}: candidate set"))?
++            .to_string();
+         let tr = &runs[&run];
+         let mut arms = Vec::new();
+         let mut names = BTreeSet::new();
+-        for a in t["arms"].as_array().filter(|a| !a.is_empty()).ok_or_else(|| format!("REFUSED: {id}: no arms"))? {
++        for a in t["arms"]
++            .as_array()
++            .filter(|a| !a.is_empty())
++            .ok_or_else(|| format!("REFUSED: {id}: no arms"))?
++        {
+             let name = a["name"].as_str().ok_or("REFUSED: arm name")?.to_string();
+             if !names.insert(name.clone()) {
+                 return refuse(format!("{id} {name}: repeated"));
+             }
+             let what = format!("{id} {name}");
+-            let from = a["from_layer"].as_u64().filter(|&f| f >= 1 && (f as usize) <= layers).ok_or_else(|| format!("REFUSED: {what}: from_layer"))? as usize;
+-            let span: Vec<usize> = u64s(&a["target_span"], "target_span")?.into_iter().map(|x| x as usize).collect();
+-            let to = a["to_layer"].as_u64().ok_or_else(|| format!("REFUSED: {what}: to_layer"))? as usize;
++            let from = a["from_layer"]
++                .as_u64()
++                .filter(|&f| f >= 1 && (f as usize) <= layers)
++                .ok_or_else(|| format!("REFUSED: {what}: from_layer"))?
++                as usize;
++            let span: Vec<usize> = u64s(&a["target_span"], "target_span")?
++                .into_iter()
++                .map(|x| x as usize)
++                .collect();
++            let to = a["to_layer"]
++                .as_u64()
++                .ok_or_else(|| format!("REFUSED: {what}: to_layer"))? as usize;
+             if to + 1 < from || to >= layers {
+-                return refuse(format!("{what}: band [{}, {to}] is not inside 0..{}", from - 1, layers - 1));
++                return refuse(format!(
++                    "{what}: band [{}, {to}] is not inside 0..{}",
++                    from - 1,
++                    layers - 1
++                ));
+             }
+-            if !span.iter().all(|p| tr.window.contains(p)) || span.windows(2).any(|w| w[1] != w[0] + 1) {
++            if !span.iter().all(|p| tr.window.contains(p))
++                || span.windows(2).any(|w| w[1] != w[0] + 1)
++            {
+                 return refuse(format!("{what}: target span outside the window"));
+             }
+             if span.iter().any(|&p| p + 1 >= tr.tokens.len()) {
+                 return refuse(format!("{what}: the span reaches the readout"));
+             }
+             let mut vectors = BTreeMap::new();
+-            for (k, vid) in a["vectors"].as_object().ok_or_else(|| format!("REFUSED: {what}: no vectors"))? {
++            for (k, vid) in a["vectors"]
++                .as_object()
++                .ok_or_else(|| format!("REFUSED: {what}: no vectors"))?
++            {
+                 let p: Vec<&str> = k.split('|').collect();
+                 let lp = match p.as_slice() {
+                     [l, q] => (l.parse::<usize>()?, q.parse::<usize>()?),
+                     _ => return refuse(format!("{what}: vector key {k}")),
+                 };
+-                let vid = vid.as_str().filter(|x| index.contains_key(*x)).ok_or_else(|| format!("REFUSED: {what}: unknown vector {k}"))?;
++                let vid = vid
++                    .as_str()
++                    .filter(|x| index.contains_key(*x))
++                    .ok_or_else(|| format!("REFUSED: {what}: unknown vector {k}"))?;
+                 vectors.insert(lp, vid.to_string());
+             }
+-            let want: BTreeSet<(usize, usize)> = (from - 1..=to).flat_map(|l| span.iter().map(move |&p| (l, p))).collect();
++            let want: BTreeSet<(usize, usize)> = (from - 1..=to)
++                .flat_map(|l| span.iter().map(move |&p| (l, p)))
++                .collect();
+             if vectors.keys().cloned().collect::<BTreeSet<_>>() != want {
+-                return refuse(format!("{what}: vectors do not cover exactly layers {}..={to} × the span", from - 1));
++                return refuse(format!(
++                    "{what}: vectors do not cover exactly layers {}..={to} × the span",
++                    from - 1
++                ));
+             }
+-            arms.push(Arm { name, from, to, span, vectors, identity: a["identity"].as_bool().unwrap_or(false) });
++            arms.push(Arm {
++                name,
++                from,
++                to,
++                span,
++                vectors,
++                identity: a["identity"].as_bool().unwrap_or(false),
++            });
+         }
+         targets.push(Target { id, run, set, arms });
+     }
+-    Ok(Plan { container, layers, top_k, kv_dump, propagation_check, hidden, store, store_sha, index, runs, sets, targets })
++    Ok(Plan {
++        container,
++        layers,
++        top_k,
++        kv_dump,
++        propagation_check,
++        hidden,
++        store,
++        store_sha,
++        index,
++        runs,
++        sets,
++        targets,
++    })
+ }
+ 
+ fn load_store(plan: &Plan) -> Result<Vec<f32>> {
+@@ -397,9 +542,14 @@
+     if sha_bytes(&bytes) != plan.store_sha {
+         return refuse("vector store differs from its declared sha");
+     }
+-    let data: Vec<f32> = bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
++    let data: Vec<f32> = bytes
++        .chunks_exact(4)
++        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
++        .collect();
+     for (vid, e) in &plan.index {
+-        let v = data.get(e.offset..e.offset + plan.hidden).ok_or_else(|| format!("REFUSED: vector {vid} out of range"))?;
++        let v = data
++            .get(e.offset..e.offset + plan.hidden)
++            .ok_or_else(|| format!("REFUSED: vector {vid} out of range"))?;
+         if vector_sha256(v) != e.sha {
+             return refuse(format!("vector {vid} differs from its index hash"));
+         }
+@@ -426,11 +576,17 @@
+     let tr = &plan.runs[&t.run];
+     let natural = execute(model, &tr.tokens, &InterventionPlan::none())?;
+     let replay = execute(model, &tr.tokens, &InterventionPlan::none())?;
+-    if natural.step_logit_sha != replay.step_logit_sha || natural.keys != replay.keys || natural.values != replay.values {
++    if natural.step_logit_sha != replay.step_logit_sha
++        || natural.keys != replay.keys
++        || natural.values != replay.values
++    {
+         return refuse(format!("{}: natural replay is not bit-identical", t.id));
+     }
+     if natural.step_logit_sha != tr.steps {
+-        return refuse(format!("{}: natural steps differ from the declared hashes", t.id));
++        return refuse(format!(
++            "{}: natural steps differ from the declared hashes",
++            t.id
++        ));
+     }
+     let cands = &plan.sets[&t.set];
+     let mut arms = serde_json::Map::new();
+@@ -442,21 +598,34 @@
+         for ((l, p), vid) in &a.vectors {
+             let e = &plan.index[vid];
+             let v = store[e.offset..e.offset + plan.hidden].to_vec();
+-            ip = ip.with(Intervention::replace(Address::new(*l, SublayerSite::Ffn, [*p])?, v,
+-                                               VectorProvenance::Literal { sha256: e.sha.clone() })?)?;
++            ip = ip.with(Intervention::replace(
++                Address::new(*l, SublayerSite::Ffn, [*p])?,
++                v,
++                VectorProvenance::Literal {
++                    sha256: e.sha.clone(),
++                },
++            )?)?;
+             injected.push(((*l, *p), e.sha.clone()));
+             *recipes.entry(e.recipe.clone()).or_insert(0usize) += 1;
+         }
+         let run = execute(model, &tr.tokens, &ip)?;
+         if run.firings != injected.len() {
+-            return refuse(format!("{what}: {} firings for {} addresses", run.firings, injected.len()));
++            return refuse(format!(
++                "{what}: {} firings for {} addresses",
++                run.firings,
++                injected.len()
++            ));
+         }
+         let fired: BTreeSet<(usize, usize)> = run.fired.iter().map(|&(l, _, p)| (l, p)).collect();
+         if fired.len() != run.fired.len()
+-            || run.fired.iter().any(|&(l, s, p)| s != SublayerSite::Ffn || l + 1 < a.from || l > a.to || !a.span.contains(&p))
++            || run.fired.iter().any(|&(l, s, p)| {
++                s != SublayerSite::Ffn || l + 1 < a.from || l > a.to || !a.span.contains(&p)
++            })
+             || fired != a.vectors.keys().cloned().collect::<BTreeSet<_>>()
+         {
+-            return refuse(format!("{what}: a firing outside the declared band × span, or repeated"));
++            return refuse(format!(
++                "{what}: a firing outside the declared band × span, or repeated"
++            ));
+         }
+         for ((l, p), sha) in &injected {
+             match run.carriers.ffn.get(&(*l, *p)) {
+@@ -477,14 +646,20 @@
+             if l < a.from {
+                 for &p in &a.span {
+                     if run.kv_sha(l, p) != natural.kv_sha(l, p) {
+-                        return refuse(format!("{what}: K/V at {l}|{p} not natural below the start layer"));
++                        return refuse(format!(
++                            "{what}: K/V at {l}|{p} not natural below the start layer"
++                        ));
+                     }
+                 }
+             }
+             if l + 1 < a.from {
+                 for &p in &a.span {
+-                    if run.carriers.ffn.get(&(l, p)).map(|c| &c.0) != natural.carriers.ffn.get(&(l, p)).map(|c| &c.0) {
+-                        return refuse(format!("{what}: carrier at {l}|{p} not natural below the band"));
++                    if run.carriers.ffn.get(&(l, p)).map(|c| &c.0)
++                        != natural.carriers.ffn.get(&(l, p)).map(|c| &c.0)
++                    {
++                        return refuse(format!(
++                            "{what}: carrier at {l}|{p} not natural below the band"
++                        ));
+                     }
+                 }
+             }
+@@ -492,13 +667,20 @@
+         let mut changed_above = Vec::new();
+         for l in a.to + 1..model.layers {
+             for &p in &a.span {
+-                match (run.carriers.ffn.get(&(l, p)), natural.carriers.ffn.get(&(l, p))) {
++                match (
++                    run.carriers.ffn.get(&(l, p)),
++                    natural.carriers.ffn.get(&(l, p)),
++                ) {
+                     (Some((v, 1)), Some((n, _))) => {
+                         if v != n {
+                             changed_above.push(format!("{l}|{p}"));
+                         }
+                     }
+-                    _ => return refuse(format!("{what}: carrier at {l}|{p} above the band was not written exactly once")),
++                    _ => {
++                        return refuse(format!(
++                        "{what}: carrier at {l}|{p} above the band was not written exactly once"
++                    ))
++                    }
+                 }
+             }
+         }
+@@ -510,21 +692,37 @@
+                 for &p in &a.span {
+                     let v = run.carriers.ffn[&(l, p)].0.clone();
+                     let sha = vector_sha256(&v);
+-                    ip2 = ip2.with(Intervention::replace(Address::new(l, SublayerSite::Ffn, [p])?, v,
+-                                                         VectorProvenance::Literal { sha256: sha })?)?;
++                    ip2 = ip2.with(Intervention::replace(
++                        Address::new(l, SublayerSite::Ffn, [p])?,
++                        v,
++                        VectorProvenance::Literal { sha256: sha },
++                    )?)?;
+                     n2 += 1;
+                 }
+             }
+             let re = execute(model, &tr.tokens, &ip2)?;
+-            let same_carriers = run.carriers.ffn.iter().all(|(k, (v, _))| re.carriers.ffn.get(k).map(|c| &c.0) == Some(v));
+-            if re.firings != n2 || re.step_logit_sha != run.step_logit_sha || re.keys != run.keys || re.values != run.values || !same_carriers {
++            let same_carriers = run
++                .carriers
++                .ffn
++                .iter()
++                .all(|(k, (v, _))| re.carriers.ffn.get(k).map(|c| &c.0) == Some(v));
++            if re.firings != n2
++                || re.step_logit_sha != run.step_logit_sha
++                || re.keys != run.keys
++                || re.values != run.values
++                || !same_carriers
++            {
+                 return refuse(format!("{what}: above-band states are not a fixed point of the model's own computation"));
+             }
+             fixpoint = json!({"bit_exact": true, "replayed_addresses": n2 - injected.len()});
+         }
+-        let identical = run.step_logit_sha == natural.step_logit_sha && run.keys == natural.keys && run.values == natural.values;
++        let identical = run.step_logit_sha == natural.step_logit_sha
++            && run.keys == natural.keys
++            && run.values == natural.values;
+         if a.identity && !identical {
+-            return refuse(format!("{what}: identity is not bit-identical to the natural run"));
++            return refuse(format!(
++                "{what}: identity is not bit-identical to the natural run"
++            ));
+         }
+         let mut rec = json!({
+             "from_layer": a.from, "to_layer": a.to, "band": [a.from - 1, a.to],
+@@ -539,7 +737,10 @@
+             let mut d = serde_json::Map::new();
+             for l in a.from..=a.to.min(model.layers - 1) {
+                 for &p in &a.span {
+-                    d.insert(format!("{l}|{p}"), json!({"k": hex_f32(&run.keys[l][p]), "v": hex_f32(&run.values[l][p])}));
++                    d.insert(
++                        format!("{l}|{p}"),
++                        json!({"k": hex_f32(&run.keys[l][p]), "v": hex_f32(&run.values[l][p])}),
++                    );
+                 }
+             }
+             rec["kv_dump"] = Value::Object(d);
+@@ -558,7 +759,12 @@
+         let plan = load_plan(Path::new(&a[1]))?;
+         load_store(&plan)?;
+         let arms: usize = plan.targets.iter().map(|t| t.arms.len()).sum();
+-        println!("checked {} targets, {} arms, {} vectors", plan.targets.len(), arms, plan.index.len());
++        println!(
++            "checked {} targets, {} arms, {} vectors",
++            plan.targets.len(),
++            arms,
++            plan.index.len()
++        );
+         return Ok(());
+     }
+     if a.len() != 2 {
+@@ -573,7 +779,9 @@
+     }
+     let store = load_store(&plan)?;
+     let inspection = inspect_container(&plan.container, true)?;
+-    let cplan = plan_component_ops(&inspection, &plan.container, "target")?.plan.ok_or("plan absent")?;
++    let cplan = plan_component_ops(&inspection, &plan.container, "target")?
++        .plan
++        .ok_or("plan absent")?;
+     if cplan.layers.iter().any(|l| l.layer_scale.is_some()) || cplan.layers.len() != plan.layers {
+         return refuse("the model plan differs from the declared layers or declares a layer scale");
+     }
+@@ -581,8 +789,16 @@
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &ostore, &backend, ExecutionSlice::Full)?;
+     let layers = cplan.layers.len();
+-    let model = Model { plan: cplan, ops, backend, layers };
+-    let mut f = std::fs::File::options().write(true).create_new(true).open(&partial)?;
++    let model = Model {
++        plan: cplan,
++        ops,
++        backend,
++        layers,
++    };
++    let mut f = std::fs::File::options()
++        .write(true)
++        .create_new(true)
++        .open(&partial)?;
+     for t in &plan.targets {
+         writeln!(f, "{}", run_target(&model, &plan, &store, t)?)?;
+         eprintln!("ran {}", t.id);
+diff -ruN a/crates/larql-demos/examples/inference/gwelem_band_runner.rs b/crates/larql-demos/examples/inference/gwelem_band_runner.rs
+--- a/crates/larql-demos/examples/inference/gwelem_band_runner.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwelem_band_runner.rs	2026-11-22 22:31:55
+@@ -77,16 +77,16 @@
+ /// The 28 Test 3 holdout countries, spent on 2026-11-20 (run …01238). No
+ /// plan can execute them, whatever its own holdout list says.
+ const SPENT_HOLDOUT: [&str; 28] = [
+-    "AF", "AS", "AW", "BF", "CR", "CZ", "ET", "GH", "IN", "KY", "LA", "MM", "MW", "NE",
+-    "NG", "PK", "RS", "SB", "SN", "SS", "SY", "TO", "TR", "UA", "VE", "VI", "YE", "ZA",
++    "AF", "AS", "AW", "BF", "CR", "CZ", "ET", "GH", "IN", "KY", "LA", "MM", "MW", "NE", "NG", "PK",
++    "RS", "SB", "SN", "SS", "SY", "TO", "TR", "UA", "VE", "VI", "YE", "ZA",
+ ];
+ /// The sealed GW-ELEMENT-1 confirmation split (35 elements, entity key = atomic number).
+ const SEALED_POPULATION: &str = "gw-element-1/confirmation";
+ const AUTH_SCHEMA: &str = "larql.gwelem.confirmation-authorisation.v1";
+ const SEALED_KEYS: [&str; 35] = [
+-    "5", "7", "10", "21", "22", "23", "24", "26", "27", "28", "36", "47",
+-    "49", "53", "58", "61", "63", "64", "68", "71", "79", "80", "86", "87",
+-    "90", "92", "93", "95", "96", "97", "101", "102", "110", "113", "116",
++    "5", "7", "10", "21", "22", "23", "24", "26", "27", "28", "36", "47", "49", "53", "58", "61",
++    "63", "64", "68", "71", "79", "80", "86", "87", "90", "92", "93", "95", "96", "97", "101",
++    "102", "110", "113", "116",
+ ];
+ /// (atomic number, surface form, subject token ids) for every sealed element: lower-case and
+ /// capitalised, mid-sentence (after "For ") and sentence-initial (after BOS).
+@@ -270,7 +270,9 @@
+ }
+ 
+ fn is_hex64(s: &str) -> bool {
+-    s.len() == 64 && s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
++    s.len() == 64
++        && s.bytes()
++            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+ }
+ 
+ // ── execution (as the qualified runner) ──────────────────────────────────
+@@ -324,7 +326,8 @@
+     let (mut firings, mut step_logit_sha, mut last_logits) = (0, Vec::new(), Vec::new());
+     let mut fired = Vec::new();
+     {
+-        let mut session = DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
++        let mut session =
++            DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
+         let none = HeadInterventionPlan::none();
+         for &t in tokens {
+             let out = session.step_intervened(t, &mut carriers, plan, &none)?;
+@@ -345,7 +348,15 @@
+         keys.push(k);
+         values.push(v);
+     }
+-    Ok(Run { carriers, firings, fired, step_logit_sha, last_logits, keys, values })
++    Ok(Run {
++        carriers,
++        firings,
++        fired,
++        step_logit_sha,
++        last_logits,
++        keys,
++        values,
++    })
+ }
+ 
+ fn argmax(l: &[f32]) -> Result<usize> {
+@@ -369,10 +380,12 @@
+     let mut order: Vec<usize> = (0..l.len()).collect();
+     order.sort_by(|&a, &b| l[b].partial_cmp(&l[a]).expect("finite").then(a.cmp(&b)));
+     order.truncate(top_k);
+-    Ok(json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
++    Ok(
++        json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
+               "top_k_ids": order.iter().map(|&i| i as u32).collect::<Vec<_>>(),
+               "top_k_logits": order.iter().map(|&i| l[i] as f64).collect::<Vec<_>>(),
+-              "next_logit_sha256": logits_sha(l)}))
++              "next_logit_sha256": logits_sha(l)}),
++    )
+ }
+ 
+ // ── plan ──────────────────────────────────────────────────────────────────
+@@ -424,7 +437,10 @@
+ 
+ fn u64s(v: &Value, what: &str) -> Result<Vec<u64>> {
+     match v.as_array() {
+-        Some(a) if !a.is_empty() => a.iter().map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into())).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into()))
++            .collect(),
+         _ => refuse(format!("{what}: empty or not a list")),
+     }
+ }
+@@ -436,7 +452,9 @@
+     }
+     for (z, ph, subj) in SEALED_SUBJECTS.iter() {
+         if !subj.is_empty() && tokens.windows(subj.len()).any(|w| w == *subj) {
+-            return Some(format!("tokens contain the subject of sealed element {z} ({ph})"));
++            return Some(format!(
++                "tokens contain the subject of sealed element {z} ({ph})"
++            ));
+         }
+     }
+     None
+@@ -448,8 +466,13 @@
+     let sorted: BTreeMap<&String, &Value> = runs.iter().collect();
+     let mut d = Sha256::new();
+     for (id, r) in sorted {
+-        let country = r["country"].as_str().ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
+-        let toks: Vec<String> = u64s(&r["tokens"], "tokens")?.iter().map(|t| t.to_string()).collect();
++        let country = r["country"]
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
++        let toks: Vec<String> = u64s(&r["tokens"], "tokens")?
++            .iter()
++            .map(|t| t.to_string())
++            .collect();
+         d.update(format!("{id}|{country}|{}\n", toks.join(",")).as_bytes());
+     }
+     Ok(format!("sha256:{:x}", d.finalize()))
+@@ -466,16 +489,23 @@
+     if r["population"].as_str() != Some(SEALED_POPULATION) {
+         return refuse("sealed_release names another population");
+     }
+-    let file = r["authorisation_file"].as_str().ok_or("REFUSED: sealed_release has no authorisation_file")?;
+-    let want = r["authorisation_sha256"].as_str().ok_or("REFUSED: sealed_release has no authorisation_sha256")?;
+-    let bytes = std::fs::read(file).or_else(|e| refuse(format!("sealed_release authorisation unreadable: {e}")))?;
++    let file = r["authorisation_file"]
++        .as_str()
++        .ok_or("REFUSED: sealed_release has no authorisation_file")?;
++    let want = r["authorisation_sha256"]
++        .as_str()
++        .ok_or("REFUSED: sealed_release has no authorisation_sha256")?;
++    let bytes = std::fs::read(file)
++        .or_else(|e| refuse(format!("sealed_release authorisation unreadable: {e}")))?;
+     let got = sha_bytes(&bytes);
+     if got != want {
+         return refuse("sealed_release authorisation differs from its declared hash");
+     }
+-    let a: Value = serde_json::from_slice(&bytes).or_else(|e| refuse(format!("authorisation is not JSON: {e}")))?;
+-    if a["schema"] != AUTH_SCHEMA || a["population"].as_str() != Some(SEALED_POPULATION)
+-        || a["owner_go"].as_str().map_or(true, |g| g.trim().is_empty())
++    let a: Value = serde_json::from_slice(&bytes)
++        .or_else(|e| refuse(format!("authorisation is not JSON: {e}")))?;
++    if a["schema"] != AUTH_SCHEMA
++        || a["population"].as_str() != Some(SEALED_POPULATION)
++        || a["owner_go"].as_str().is_none_or(|g| g.trim().is_empty())
+     {
+         return refuse("authorisation schema, population or owner_go");
+     }
+@@ -486,18 +516,27 @@
+     if used_marker(file).exists() {
+         return refuse("authorisation already used: a released population is opened once");
+     }
+-    Ok(Some(json!({"population": SEALED_POPULATION, "authorisation_sha256": got,
+-                   "authorisation_file": file, "runs_digest": digest})))
++    Ok(Some(
++        json!({"population": SEALED_POPULATION, "authorisation_sha256": got,
++                   "authorisation_file": file, "runs_digest": digest}),
++    ))
+ }
+ 
+ fn load_plan(path: &Path) -> Result<Plan> {
+-    let v: Value = serde_json::from_slice(&std::fs::read(path)?).or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
++    let v: Value = serde_json::from_slice(&std::fs::read(path)?)
++        .or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
+     if v["schema"] != PLAN_SCHEMA {
+         return refuse("plan schema");
+     }
+     let container = PathBuf::from(v["container"].as_str().ok_or("REFUSED: no container")?);
+-    let layers = v["layers"].as_u64().filter(|&l| l >= 1).ok_or("REFUSED: no layer count")? as usize;
+-    let top_k = v["top_k"].as_u64().filter(|&k| k >= 1 && (k as usize) <= MAX_TOP_K).ok_or("REFUSED: top_k")? as usize;
++    let layers = v["layers"]
++        .as_u64()
++        .filter(|&l| l >= 1)
++        .ok_or("REFUSED: no layer count")? as usize;
++    let top_k = v["top_k"]
++        .as_u64()
++        .filter(|&k| k >= 1 && (k as usize) <= MAX_TOP_K)
++        .ok_or("REFUSED: top_k")? as usize;
+     let kv_dump = match &v["kv_dump"] {
+         Value::Bool(b) => *b,
+         Value::Null => false,
+@@ -508,106 +547,231 @@
+         _ => return refuse("propagation_check must be declared as a boolean"),
+     };
+     let tok = container.join(TOKENIZER_FILE);
+-    if !tok.exists() || Some(sha_bytes(&std::fs::read(&tok)?).as_str()) != v["tokenizer_sha256"].as_str() {
++    if !tok.exists()
++        || Some(sha_bytes(&std::fs::read(&tok)?).as_str()) != v["tokenizer_sha256"].as_str()
++    {
+         return refuse("tokenizer hash differs from the plan's");
+     }
+     let holdout: BTreeSet<String> = match v["holdout"].as_array() {
+-        Some(a) if !a.is_empty() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .filter_map(|x| x.as_str().map(String::from))
++            .collect(),
+         _ => return refuse("plan has no holdout list"),
+     };
+     let release = load_release(&v["sealed_release"], &v["runs"])?;
+     let mut sets = BTreeMap::new();
+-    for (k, s) in v["candidate_sets"].as_object().ok_or("REFUSED: no candidate_sets")? {
+-        sets.insert(k.clone(), u64s(s, "candidate set")?.into_iter().map(|x| x as u32).collect());
++    for (k, s) in v["candidate_sets"]
++        .as_object()
++        .ok_or("REFUSED: no candidate_sets")?
++    {
++        sets.insert(
++            k.clone(),
++            u64s(s, "candidate set")?
++                .into_iter()
++                .map(|x| x as u32)
++                .collect(),
++        );
+     }
+     let st = &v["vector_store"];
+     let store = PathBuf::from(st["file"].as_str().ok_or("REFUSED: no vector store file")?);
+-    let store_sha = st["sha256"].as_str().ok_or("REFUSED: no vector store sha")?.to_string();
++    let store_sha = st["sha256"]
++        .as_str()
++        .ok_or("REFUSED: no vector store sha")?
++        .to_string();
+     let hidden = st["hidden"].as_u64().ok_or("REFUSED: no hidden size")? as usize;
+     let mut index = BTreeMap::new();
+     for (vid, e) in st["index"].as_object().ok_or("REFUSED: no vector index")? {
+-        let sha = e["sha256"].as_str().filter(|s| is_hex64(s)).ok_or_else(|| format!("REFUSED: vector {vid} sha"))?;
+-        let recipe = e["recipe_sha256"].as_str().filter(|s| s.starts_with("sha256:")).ok_or_else(|| format!("REFUSED: vector {vid} recipe"))?;
+-        let offset = e["offset"].as_u64().ok_or_else(|| format!("REFUSED: vector {vid} offset"))? as usize;
+-        index.insert(vid.clone(), VEntry { offset, sha: sha.into(), recipe: recipe.into() });
++        let sha = e["sha256"]
++            .as_str()
++            .filter(|s| is_hex64(s))
++            .ok_or_else(|| format!("REFUSED: vector {vid} sha"))?;
++        let recipe = e["recipe_sha256"]
++            .as_str()
++            .filter(|s| s.starts_with("sha256:"))
++            .ok_or_else(|| format!("REFUSED: vector {vid} recipe"))?;
++        let offset = e["offset"]
++            .as_u64()
++            .ok_or_else(|| format!("REFUSED: vector {vid} offset"))? as usize;
++        index.insert(
++            vid.clone(),
++            VEntry {
++                offset,
++                sha: sha.into(),
++                recipe: recipe.into(),
++            },
++        );
+     }
+     let mut runs = BTreeMap::new();
+-    for (id, r) in v["runs"].as_object().filter(|m| !m.is_empty()).ok_or("REFUSED: no runs")? {
+-        let country = r["country"].as_str().ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
++    for (id, r) in v["runs"]
++        .as_object()
++        .filter(|m| !m.is_empty())
++        .ok_or("REFUSED: no runs")?
++    {
++        let country = r["country"]
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
+         if holdout.contains(country) {
+             return refuse(format!("run {id}: a holdout country"));
+         }
+         if SPENT_HOLDOUT.contains(&country) || id.split('|').any(|p| SPENT_HOLDOUT.contains(&p)) {
+             return refuse(format!("run {id}: a spent Test 3 holdout country"));
+         }
+-        let tokens: Vec<u32> = u64s(&r["tokens"], "tokens")?.into_iter().map(|x| x as u32).collect();
++        let tokens: Vec<u32> = u64s(&r["tokens"], "tokens")?
++            .into_iter()
++            .map(|x| x as u32)
++            .collect();
+         if release.is_none() {
+             if let Some(why) = sealed_hit(id, country, &tokens) {
+-                return refuse(format!("run {id}: sealed population {SEALED_POPULATION}: {why}"));
++                return refuse(format!(
++                    "run {id}: sealed population {SEALED_POPULATION}: {why}"
++                ));
+             }
+         }
+-        let window: Vec<usize> = u64s(&r["window"], "window")?.into_iter().map(|x| x as usize).collect();
+-        if u64s(&r["window_ids"], "window_ids")? != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>() {
++        let window: Vec<usize> = u64s(&r["window"], "window")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
++        if u64s(&r["window_ids"], "window_ids")?
++            != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>()
++        {
+             return refuse(format!("run {id}: window token ids differ from the run"));
+         }
+-        if window.windows(2).any(|w| w[1] != w[0] + 1) || *window.last().unwrap() + 1 >= tokens.len() {
+-            return refuse(format!("run {id}: window not contiguous or reaches the readout"));
++        if window.windows(2).any(|w| w[1] != w[0] + 1)
++            || *window.last().unwrap() + 1 >= tokens.len()
++        {
++            return refuse(format!(
++                "run {id}: window not contiguous or reaches the readout"
++            ));
+         }
+         let steps: Vec<String> = match r["expected_step_logit_sha256"].as_array() {
+-            Some(a) if a.len() == tokens.len() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++            Some(a) if a.len() == tokens.len() => a
++                .iter()
++                .filter_map(|x| x.as_str().map(String::from))
++                .collect(),
+             _ => return refuse(format!("run {id}: step hashes")),
+         };
+-        runs.insert(id.clone(), TRun { tokens, window, steps });
++        runs.insert(
++            id.clone(),
++            TRun {
++                tokens,
++                window,
++                steps,
++            },
++        );
+     }
+     let mut targets = Vec::new();
+     let mut seen = BTreeSet::new();
+-    for t in v["targets"].as_array().filter(|a| !a.is_empty()).ok_or("REFUSED: no targets")? {
++    for t in v["targets"]
++        .as_array()
++        .filter(|a| !a.is_empty())
++        .ok_or("REFUSED: no targets")?
++    {
+         let id = t["id"].as_str().ok_or("REFUSED: target id")?.to_string();
+         if !seen.insert(id.clone()) {
+             return refuse(format!("{id}: repeated"));
+         }
+-        let run = t["run"].as_str().filter(|r| runs.contains_key(*r)).ok_or_else(|| format!("REFUSED: {id}: unknown run"))?.to_string();
+-        let set = t["candidate_set"].as_str().filter(|s| sets.contains_key(*s)).ok_or_else(|| format!("REFUSED: {id}: candidate set"))?.to_string();
++        let run = t["run"]
++            .as_str()
++            .filter(|r| runs.contains_key(*r))
++            .ok_or_else(|| format!("REFUSED: {id}: unknown run"))?
++            .to_string();
++        let set = t["candidate_set"]
++            .as_str()
++            .filter(|s| sets.contains_key(*s))
++            .ok_or_else(|| format!("REFUSED: {id}: candidate set"))?
++            .to_string();
+         let tr = &runs[&run];
+         let mut arms = Vec::new();
+         let mut names = BTreeSet::new();
+-        for a in t["arms"].as_array().filter(|a| !a.is_empty()).ok_or_else(|| format!("REFUSED: {id}: no arms"))? {
++        for a in t["arms"]
++            .as_array()
++            .filter(|a| !a.is_empty())
++            .ok_or_else(|| format!("REFUSED: {id}: no arms"))?
++        {
+             let name = a["name"].as_str().ok_or("REFUSED: arm name")?.to_string();
+             if !names.insert(name.clone()) {
+                 return refuse(format!("{id} {name}: repeated"));
+             }
+             let what = format!("{id} {name}");
+-            let from = a["from_layer"].as_u64().filter(|&f| f >= 1 && (f as usize) <= layers).ok_or_else(|| format!("REFUSED: {what}: from_layer"))? as usize;
+-            let span: Vec<usize> = u64s(&a["target_span"], "target_span")?.into_iter().map(|x| x as usize).collect();
+-            let to = a["to_layer"].as_u64().ok_or_else(|| format!("REFUSED: {what}: to_layer"))? as usize;
++            let from = a["from_layer"]
++                .as_u64()
++                .filter(|&f| f >= 1 && (f as usize) <= layers)
++                .ok_or_else(|| format!("REFUSED: {what}: from_layer"))?
++                as usize;
++            let span: Vec<usize> = u64s(&a["target_span"], "target_span")?
++                .into_iter()
++                .map(|x| x as usize)
++                .collect();
++            let to = a["to_layer"]
++                .as_u64()
++                .ok_or_else(|| format!("REFUSED: {what}: to_layer"))? as usize;
+             if to + 1 < from || to >= layers {
+-                return refuse(format!("{what}: band [{}, {to}] is not inside 0..{}", from - 1, layers - 1));
++                return refuse(format!(
++                    "{what}: band [{}, {to}] is not inside 0..{}",
++                    from - 1,
++                    layers - 1
++                ));
+             }
+-            if !span.iter().all(|p| tr.window.contains(p)) || span.windows(2).any(|w| w[1] != w[0] + 1) {
++            if !span.iter().all(|p| tr.window.contains(p))
++                || span.windows(2).any(|w| w[1] != w[0] + 1)
++            {
+                 return refuse(format!("{what}: target span outside the window"));
+             }
+             if span.iter().any(|&p| p + 1 >= tr.tokens.len()) {
+                 return refuse(format!("{what}: the span reaches the readout"));
+             }
+             let mut vectors = BTreeMap::new();
+-            for (k, vid) in a["vectors"].as_object().ok_or_else(|| format!("REFUSED: {what}: no vectors"))? {
++            for (k, vid) in a["vectors"]
++                .as_object()
++                .ok_or_else(|| format!("REFUSED: {what}: no vectors"))?
++            {
+                 let p: Vec<&str> = k.split('|').collect();
+                 let lp = match p.as_slice() {
+                     [l, q] => (l.parse::<usize>()?, q.parse::<usize>()?),
+                     _ => return refuse(format!("{what}: vector key {k}")),
+                 };
+-                let vid = vid.as_str().filter(|x| index.contains_key(*x)).ok_or_else(|| format!("REFUSED: {what}: unknown vector {k}"))?;
++                let vid = vid
++                    .as_str()
++                    .filter(|x| index.contains_key(*x))
++                    .ok_or_else(|| format!("REFUSED: {what}: unknown vector {k}"))?;
+                 vectors.insert(lp, vid.to_string());
+             }
+-            let want: BTreeSet<(usize, usize)> = (from - 1..=to).flat_map(|l| span.iter().map(move |&p| (l, p))).collect();
++            let want: BTreeSet<(usize, usize)> = (from - 1..=to)
++                .flat_map(|l| span.iter().map(move |&p| (l, p)))
++                .collect();
+             if vectors.keys().cloned().collect::<BTreeSet<_>>() != want {
+-                return refuse(format!("{what}: vectors do not cover exactly layers {}..={to} × the span", from - 1));
++                return refuse(format!(
++                    "{what}: vectors do not cover exactly layers {}..={to} × the span",
++                    from - 1
++                ));
+             }
+-            arms.push(Arm { name, from, to, span, vectors, identity: a["identity"].as_bool().unwrap_or(false) });
++            arms.push(Arm {
++                name,
++                from,
++                to,
++                span,
++                vectors,
++                identity: a["identity"].as_bool().unwrap_or(false),
++            });
+         }
+         targets.push(Target { id, run, set, arms });
+     }
+-    Ok(Plan { container, layers, top_k, kv_dump, propagation_check, hidden, store, store_sha, index, runs, sets, targets, release })
++    Ok(Plan {
++        container,
++        layers,
++        top_k,
++        kv_dump,
++        propagation_check,
++        hidden,
++        store,
++        store_sha,
++        index,
++        runs,
++        sets,
++        targets,
++        release,
++    })
+ }
+ 
+ fn load_store(plan: &Plan) -> Result<Vec<f32>> {
+@@ -615,9 +779,14 @@
+     if sha_bytes(&bytes) != plan.store_sha {
+         return refuse("vector store differs from its declared sha");
+     }
+-    let data: Vec<f32> = bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
++    let data: Vec<f32> = bytes
++        .chunks_exact(4)
++        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
++        .collect();
+     for (vid, e) in &plan.index {
+-        let v = data.get(e.offset..e.offset + plan.hidden).ok_or_else(|| format!("REFUSED: vector {vid} out of range"))?;
++        let v = data
++            .get(e.offset..e.offset + plan.hidden)
++            .ok_or_else(|| format!("REFUSED: vector {vid} out of range"))?;
+         if vector_sha256(v) != e.sha {
+             return refuse(format!("vector {vid} differs from its index hash"));
+         }
+@@ -644,11 +813,17 @@
+     let tr = &plan.runs[&t.run];
+     let natural = execute(model, &tr.tokens, &InterventionPlan::none())?;
+     let replay = execute(model, &tr.tokens, &InterventionPlan::none())?;
+-    if natural.step_logit_sha != replay.step_logit_sha || natural.keys != replay.keys || natural.values != replay.values {
++    if natural.step_logit_sha != replay.step_logit_sha
++        || natural.keys != replay.keys
++        || natural.values != replay.values
++    {
+         return refuse(format!("{}: natural replay is not bit-identical", t.id));
+     }
+     if natural.step_logit_sha != tr.steps {
+-        return refuse(format!("{}: natural steps differ from the declared hashes", t.id));
++        return refuse(format!(
++            "{}: natural steps differ from the declared hashes",
++            t.id
++        ));
+     }
+     let cands = &plan.sets[&t.set];
+     let mut arms = serde_json::Map::new();
+@@ -660,21 +835,34 @@
+         for ((l, p), vid) in &a.vectors {
+             let e = &plan.index[vid];
+             let v = store[e.offset..e.offset + plan.hidden].to_vec();
+-            ip = ip.with(Intervention::replace(Address::new(*l, SublayerSite::Ffn, [*p])?, v,
+-                                               VectorProvenance::Literal { sha256: e.sha.clone() })?)?;
++            ip = ip.with(Intervention::replace(
++                Address::new(*l, SublayerSite::Ffn, [*p])?,
++                v,
++                VectorProvenance::Literal {
++                    sha256: e.sha.clone(),
++                },
++            )?)?;
+             injected.push(((*l, *p), e.sha.clone()));
+             *recipes.entry(e.recipe.clone()).or_insert(0usize) += 1;
+         }
+         let run = execute(model, &tr.tokens, &ip)?;
+         if run.firings != injected.len() {
+-            return refuse(format!("{what}: {} firings for {} addresses", run.firings, injected.len()));
++            return refuse(format!(
++                "{what}: {} firings for {} addresses",
++                run.firings,
++                injected.len()
++            ));
+         }
+         let fired: BTreeSet<(usize, usize)> = run.fired.iter().map(|&(l, _, p)| (l, p)).collect();
+         if fired.len() != run.fired.len()
+-            || run.fired.iter().any(|&(l, s, p)| s != SublayerSite::Ffn || l + 1 < a.from || l > a.to || !a.span.contains(&p))
++            || run.fired.iter().any(|&(l, s, p)| {
++                s != SublayerSite::Ffn || l + 1 < a.from || l > a.to || !a.span.contains(&p)
++            })
+             || fired != a.vectors.keys().cloned().collect::<BTreeSet<_>>()
+         {
+-            return refuse(format!("{what}: a firing outside the declared band × span, or repeated"));
++            return refuse(format!(
++                "{what}: a firing outside the declared band × span, or repeated"
++            ));
+         }
+         for ((l, p), sha) in &injected {
+             match run.carriers.ffn.get(&(*l, *p)) {
+@@ -695,14 +883,20 @@
+             if l < a.from {
+                 for &p in &a.span {
+                     if run.kv_sha(l, p) != natural.kv_sha(l, p) {
+-                        return refuse(format!("{what}: K/V at {l}|{p} not natural below the start layer"));
++                        return refuse(format!(
++                            "{what}: K/V at {l}|{p} not natural below the start layer"
++                        ));
+                     }
+                 }
+             }
+             if l + 1 < a.from {
+                 for &p in &a.span {
+-                    if run.carriers.ffn.get(&(l, p)).map(|c| &c.0) != natural.carriers.ffn.get(&(l, p)).map(|c| &c.0) {
+-                        return refuse(format!("{what}: carrier at {l}|{p} not natural below the band"));
++                    if run.carriers.ffn.get(&(l, p)).map(|c| &c.0)
++                        != natural.carriers.ffn.get(&(l, p)).map(|c| &c.0)
++                    {
++                        return refuse(format!(
++                            "{what}: carrier at {l}|{p} not natural below the band"
++                        ));
+                     }
+                 }
+             }
+@@ -710,13 +904,20 @@
+         let mut changed_above = Vec::new();
+         for l in a.to + 1..model.layers {
+             for &p in &a.span {
+-                match (run.carriers.ffn.get(&(l, p)), natural.carriers.ffn.get(&(l, p))) {
++                match (
++                    run.carriers.ffn.get(&(l, p)),
++                    natural.carriers.ffn.get(&(l, p)),
++                ) {
+                     (Some((v, 1)), Some((n, _))) => {
+                         if v != n {
+                             changed_above.push(format!("{l}|{p}"));
+                         }
+                     }
+-                    _ => return refuse(format!("{what}: carrier at {l}|{p} above the band was not written exactly once")),
++                    _ => {
++                        return refuse(format!(
++                        "{what}: carrier at {l}|{p} above the band was not written exactly once"
++                    ))
++                    }
+                 }
+             }
+         }
+@@ -728,21 +929,37 @@
+                 for &p in &a.span {
+                     let v = run.carriers.ffn[&(l, p)].0.clone();
+                     let sha = vector_sha256(&v);
+-                    ip2 = ip2.with(Intervention::replace(Address::new(l, SublayerSite::Ffn, [p])?, v,
+-                                                         VectorProvenance::Literal { sha256: sha })?)?;
++                    ip2 = ip2.with(Intervention::replace(
++                        Address::new(l, SublayerSite::Ffn, [p])?,
++                        v,
++                        VectorProvenance::Literal { sha256: sha },
++                    )?)?;
+                     n2 += 1;
+                 }
+             }
+             let re = execute(model, &tr.tokens, &ip2)?;
+-            let same_carriers = run.carriers.ffn.iter().all(|(k, (v, _))| re.carriers.ffn.get(k).map(|c| &c.0) == Some(v));
+-            if re.firings != n2 || re.step_logit_sha != run.step_logit_sha || re.keys != run.keys || re.values != run.values || !same_carriers {
++            let same_carriers = run
++                .carriers
++                .ffn
++                .iter()
++                .all(|(k, (v, _))| re.carriers.ffn.get(k).map(|c| &c.0) == Some(v));
++            if re.firings != n2
++                || re.step_logit_sha != run.step_logit_sha
++                || re.keys != run.keys
++                || re.values != run.values
++                || !same_carriers
++            {
+                 return refuse(format!("{what}: above-band states are not a fixed point of the model's own computation"));
+             }
+             fixpoint = json!({"bit_exact": true, "replayed_addresses": n2 - injected.len()});
+         }
+-        let identical = run.step_logit_sha == natural.step_logit_sha && run.keys == natural.keys && run.values == natural.values;
++        let identical = run.step_logit_sha == natural.step_logit_sha
++            && run.keys == natural.keys
++            && run.values == natural.values;
+         if a.identity && !identical {
+-            return refuse(format!("{what}: identity is not bit-identical to the natural run"));
++            return refuse(format!(
++                "{what}: identity is not bit-identical to the natural run"
++            ));
+         }
+         let mut rec = json!({
+             "from_layer": a.from, "to_layer": a.to, "band": [a.from - 1, a.to],
+@@ -757,7 +974,10 @@
+             let mut d = serde_json::Map::new();
+             for l in a.from..=a.to.min(model.layers - 1) {
+                 for &p in &a.span {
+-                    d.insert(format!("{l}|{p}"), json!({"k": hex_f32(&run.keys[l][p]), "v": hex_f32(&run.values[l][p])}));
++                    d.insert(
++                        format!("{l}|{p}"),
++                        json!({"k": hex_f32(&run.keys[l][p]), "v": hex_f32(&run.values[l][p])}),
++                    );
+                 }
+             }
+             rec["kv_dump"] = Value::Object(d);
+@@ -773,21 +993,36 @@
+ fn main() -> Result<()> {
+     let a: Vec<String> = std::env::args().skip(1).collect();
+     if a.len() == 1 && a[0] == "--sealed" {
+-        let subj: Vec<Value> = SEALED_SUBJECTS.iter().map(|(z, ph, t)| json!({"z": z, "form": ph, "tokens": t})).collect();
+-        println!("{}", json!({"population": SEALED_POPULATION, "keys": SEALED_KEYS.to_vec(), "subjects": subj,
+-                              "spent_holdout": SPENT_HOLDOUT.to_vec()}));
++        let subj: Vec<Value> = SEALED_SUBJECTS
++            .iter()
++            .map(|(z, ph, t)| json!({"z": z, "form": ph, "tokens": t}))
++            .collect();
++        println!(
++            "{}",
++            json!({"population": SEALED_POPULATION, "keys": SEALED_KEYS.to_vec(), "subjects": subj,
++                              "spent_holdout": SPENT_HOLDOUT.to_vec()})
++        );
+         return Ok(());
+     }
+     if a.len() == 2 && a[0] == "--check" {
+         let plan = load_plan(Path::new(&a[1]))?;
+         load_store(&plan)?;
+         let arms: usize = plan.targets.iter().map(|t| t.arms.len()).sum();
+-        println!("checked {} targets, {} arms, {} vectors; sealed release: {}", plan.targets.len(), arms, plan.index.len(),
+-                 plan.release.as_ref().map_or("none".to_string(), |r| r.to_string()));
++        println!(
++            "checked {} targets, {} arms, {} vectors; sealed release: {}",
++            plan.targets.len(),
++            arms,
++            plan.index.len(),
++            plan.release
++                .as_ref()
++                .map_or("none".to_string(), |r| r.to_string())
++        );
+         return Ok(());
+     }
+     if a.len() != 2 {
+-        return Err("Usage: gwelem_band_runner --sealed | --check PLAN.json | PLAN.json OUT.jsonl".into());
++        return Err(
++            "Usage: gwelem_band_runner --sealed | --check PLAN.json | PLAN.json OUT.jsonl".into(),
++        );
+     }
+     let plan = load_plan(Path::new(&a[0]))?;
+     let out = Path::new(&a[1]);
+@@ -798,14 +1033,25 @@
+     }
+     let store = load_store(&plan)?;
+     if let Some(r) = &plan.release {
+-        let f = r["authorisation_file"].as_str().ok_or("REFUSED: release file")?;
+-        std::fs::File::options().write(true).create_new(true).open(used_marker(f))
+-            .or_else(|e| refuse(format!("authorisation already used or marker not creatable: {e}")))?
++        let f = r["authorisation_file"]
++            .as_str()
++            .ok_or("REFUSED: release file")?;
++        std::fs::File::options()
++            .write(true)
++            .create_new(true)
++            .open(used_marker(f))
++            .or_else(|e| {
++                refuse(format!(
++                    "authorisation already used or marker not creatable: {e}"
++                ))
++            })?
+             .write_all(sha_bytes(&std::fs::read(&a[0])?).as_bytes())?;
+         eprintln!("sealed release in use: {r}");
+     }
+     let inspection = inspect_container(&plan.container, true)?;
+-    let cplan = plan_component_ops(&inspection, &plan.container, "target")?.plan.ok_or("plan absent")?;
++    let cplan = plan_component_ops(&inspection, &plan.container, "target")?
++        .plan
++        .ok_or("plan absent")?;
+     if cplan.layers.iter().any(|l| l.layer_scale.is_some()) || cplan.layers.len() != plan.layers {
+         return refuse("the model plan differs from the declared layers or declares a layer scale");
+     }
+@@ -813,8 +1059,16 @@
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &ostore, &backend, ExecutionSlice::Full)?;
+     let layers = cplan.layers.len();
+-    let model = Model { plan: cplan, ops, backend, layers };
+-    let mut f = std::fs::File::options().write(true).create_new(true).open(&partial)?;
++    let model = Model {
++        plan: cplan,
++        ops,
++        backend,
++        layers,
++    };
++    let mut f = std::fs::File::options()
++        .write(true)
++        .create_new(true)
++        .open(&partial)?;
+     for t in &plan.targets {
+         writeln!(f, "{}", run_target(&model, &plan, &store, t)?)?;
+         eprintln!("ran {}", t.id);
+diff -ruN a/crates/larql-demos/examples/inference/gwtemplate_baseline.rs b/crates/larql-demos/examples/inference/gwtemplate_baseline.rs
+--- a/crates/larql-demos/examples/inference/gwtemplate_baseline.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwtemplate_baseline.rs	2026-11-22 22:31:46
+@@ -126,7 +126,11 @@
+     let lse = max + l.iter().map(|v| (*v as f64 - max).exp()).sum::<f64>().ln();
+     let cand: Vec<f64> = candidates
+         .iter()
+-        .map(|&c| l.get(c as usize).map(|v| *v as f64).ok_or("candidate id out of vocabulary"))
++        .map(|&c| {
++            l.get(c as usize)
++                .map(|v| *v as f64)
++                .ok_or("candidate id out of vocabulary")
++        })
+         .collect::<std::result::Result<_, _>>()?;
+     let mut order: Vec<usize> = (0..l.len()).collect();
+     order.sort_by(|&a, &b| l[b].partial_cmp(&l[a]).expect("finite").then(a.cmp(&b)));
+@@ -136,9 +140,11 @@
+     }
+     let top_ids: Vec<u32> = order.iter().map(|&i| i as u32).collect();
+     let top_logits: Vec<f64> = order.iter().map(|&i| l[i] as f64).collect();
+-    Ok(json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
++    Ok(
++        json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
+               "top_k_ids": top_ids, "top_k_logits": top_logits,
+-              "next_logit_sha256": logits_sha(l)}))
++              "next_logit_sha256": logits_sha(l)}),
++    )
+ }
+ 
+ struct Span {
+@@ -193,9 +199,15 @@
+ }
+ 
+ fn char_span(v: &Value, what: &str) -> Result<(usize, usize)> {
+-    match (v.get(0).and_then(Value::as_u64), v.get(1).and_then(Value::as_u64), v.as_array().map(Vec::len)) {
++    match (
++        v.get(0).and_then(Value::as_u64),
++        v.get(1).and_then(Value::as_u64),
++        v.as_array().map(Vec::len),
++    ) {
+         (Some(a), Some(b), Some(2)) if a < b => Ok((a as usize, b as usize)),
+-        _ => refuse(format!("{what}: character span is not [start, end) with start < end")),
++        _ => refuse(format!(
++            "{what}: character span is not [start, end) with start < end"
++        )),
+     }
+ }
+ 
+@@ -204,7 +216,13 @@
+ /// only if that character is a space (the tokenizer's leading-space marker),
+ /// and no token may extend past s1 or begin before s0 - 1. The span must
+ /// cover [s0, s1) exactly.
+-fn locate(offsets: &[(usize, usize)], chars: &[char], s0: usize, s1: usize, what: &str) -> Result<Vec<usize>> {
++fn locate(
++    offsets: &[(usize, usize)],
++    chars: &[char],
++    s0: usize,
++    s1: usize,
++    what: &str,
++) -> Result<Vec<usize>> {
+     let toks: Vec<usize> = offsets
+         .iter()
+         .enumerate()
+@@ -218,7 +236,9 @@
+         let (a, b) = offsets[i];
+         let early_ok = a >= s0 || (a + 1 == s0 && chars.get(a) == Some(&' '));
+         if !early_ok || b > s1 {
+-            return refuse(format!("{what}: token boundaries do not align with the span"));
++            return refuse(format!(
++                "{what}: token boundaries do not align with the span"
++            ));
+         }
+     }
+     let first = offsets[toks[0]].0;
+@@ -250,7 +270,11 @@
+     };
+     let continuation = match plan["continuation_tokens"].as_u64() {
+         Some(c) if (1..=MAX_CONTINUATION).contains(&c) => c as usize,
+-        _ => return refuse(format!("continuation_tokens must be 1..={MAX_CONTINUATION}")),
++        _ => {
++            return refuse(format!(
++                "continuation_tokens must be 1..={MAX_CONTINUATION}"
++            ))
++        }
+     };
+     let top_k = match plan["top_k"].as_u64() {
+         Some(k) if (1..=MAX_TOP_K).contains(&k) => k as usize,
+@@ -264,7 +288,8 @@
+     if !tok_path.exists() || file_sha(&tok_path)? != want_tok {
+         return refuse("tokenizer hash differs from the plan's");
+     }
+-    let tokenizer = Tokenizer::from_file(&tok_path).or_else(|e| refuse(format!("tokenizer: {e}")))?;
++    let tokenizer =
++        Tokenizer::from_file(&tok_path).or_else(|e| refuse(format!("tokenizer: {e}")))?;
+     let vocab = tokenizer.get_vocab_size(true) as u32;
+ 
+     let mut sets = BTreeMap::new();
+@@ -324,12 +349,16 @@
+                 None => return refuse(format!("{id} {role}: no text")),
+             };
+             if s1 > chars.len() || chars[s0..s1].iter().collect::<String>() != want {
+-                return refuse(format!("{id} {role}: character span does not hold its text"));
++                return refuse(format!(
++                    "{id} {role}: character span does not hold its text"
++                ));
+             }
+             let declared = positions(&r["tokens"], &format!("{id} {role} tokens"))?;
+             let located = locate(offsets, &chars, s0, s1, &format!("{id} {role}"))?;
+             if declared != located {
+-                return refuse(format!("{id} {role}: declared token span differs from the located span"));
++                return refuse(format!(
++                    "{id} {role}: declared token span differs from the located span"
++                ));
+             }
+             spans.push(Span { tokens: declared });
+         }
+@@ -348,9 +377,23 @@
+         if s_last >= readout || r_last >= readout {
+             return refuse(format!("{id}: a span reaches the readout position"));
+         }
+-        cells.push(Cell { id, prompt, candidate_set: set, subject, relation, readout, text });
++        cells.push(Cell {
++            id,
++            prompt,
++            candidate_set: set,
++            subject,
++            relation,
++            readout,
++            text,
++        });
+     }
+-    Ok(Plan { json: plan, cells, sets, continuation, top_k })
++    Ok(Plan {
++        json: plan,
++        cells,
++        sets,
++        continuation,
++        top_k,
++    })
+ }
+ 
+ fn run_cell(model: &Model, plan: &Plan, c: &Cell) -> Result<Value> {
+@@ -363,7 +406,8 @@
+     let mut firings = 0usize;
+     let first;
+     {
+-        let mut session = DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
++        let mut session =
++            DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
+         let mut last = Vec::new();
+         for &t in &c.prompt {
+             let out = session.step_intervened(t, &mut watch, &nothing, &none)?;
+@@ -436,8 +480,15 @@
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &store, &backend, ExecutionSlice::Full)?;
+     let layers = cplan.layers.len();
+-    let model = Model { plan: cplan, ops, backend };
+-    let mut out = File::options().write(true).create_new(true).open(&partial)?;
++    let model = Model {
++        plan: cplan,
++        ops,
++        backend,
++    };
++    let mut out = File::options()
++        .write(true)
++        .create_new(true)
++        .open(&partial)?;
+     for c in &plan.cells {
+         let record = run_cell(&model, &plan, c)?;
+         writeln!(out, "{record}")?;
+@@ -456,6 +507,9 @@
+         "cells": plan.cells.len(), "layers": layers,
+         "continuation_tokens": plan.continuation, "top_k": plan.top_k,
+     });
+-    std::fs::write(format!("{out_path}.manifest.json"), serde_json::to_vec_pretty(&manifest)?)?;
++    std::fs::write(
++        format!("{out_path}.manifest.json"),
++        serde_json::to_vec_pretty(&manifest)?,
++    )?;
+     Ok(())
+ }
+diff -ruN a/crates/larql-demos/examples/inference/gwtemplate_test3_capture.rs b/crates/larql-demos/examples/inference/gwtemplate_test3_capture.rs
+--- a/crates/larql-demos/examples/inference/gwtemplate_test3_capture.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwtemplate_test3_capture.rs	2026-11-22 22:31:46
+@@ -136,7 +136,9 @@
+     fn carrier(&self, layer: usize, pos: usize) -> Result<&Vec<f32>> {
+         match self.carriers.ffn.get(&(layer, pos)) {
+             Some((v, 1)) => Ok(v),
+-            _ => refuse(format!("carrier {layer}|{pos} absent or written more than once")),
++            _ => refuse(format!(
++                "carrier {layer}|{pos} absent or written more than once"
++            )),
+         }
+     }
+ }
+@@ -161,7 +163,12 @@
+     let store = OperandStore::open(container, &inspection)?;
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &store, &backend, ExecutionSlice::Full)?;
+-    Ok(Model { plan: cplan, ops, backend, layers })
++    Ok(Model {
++        plan: cplan,
++        ops,
++        backend,
++        layers,
++    })
+ }
+ 
+ fn execute(model: &Model, tokens: &[u32], plan: &InterventionPlan) -> Result<Run> {
+@@ -169,7 +176,8 @@
+     let mut kv = RowKvState::default();
+     let (mut firings, mut step_logit_sha, mut last_logits) = (0, Vec::new(), Vec::new());
+     {
+-        let mut session = DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
++        let mut session =
++            DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
+         let none = HeadInterventionPlan::none();
+         for &t in tokens {
+             let out = session.step_intervened(t, &mut carriers, plan, &none)?;
+@@ -189,11 +197,21 @@
+         keys.push(k);
+         values.push(v);
+     }
+-    Ok(Run { carriers, firings, step_logit_sha, last_logits, keys, values })
++    Ok(Run {
++        carriers,
++        firings,
++        step_logit_sha,
++        last_logits,
++        keys,
++        values,
++    })
+ }
+ 
+ fn same(a: &Run, b: &Run) -> bool {
+-    a.step_logit_sha == b.step_logit_sha && a.keys == b.keys && a.values == b.values && a.last_logits == b.last_logits
++    a.step_logit_sha == b.step_logit_sha
++        && a.keys == b.keys
++        && a.values == b.values
++        && a.last_logits == b.last_logits
+ }
+ 
+ // ── plan ──────────────────────────────────────────────────────────────────
+@@ -215,19 +233,39 @@
+ 
+ fn ids(v: &Value, what: &str) -> Result<Vec<u64>> {
+     match v.as_array() {
+-        Some(a) if !a.is_empty() => a.iter().map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into())).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into()))
++            .collect(),
+         _ => refuse(format!("{what}: empty or not a list")),
+     }
+ }
+ 
+-fn keyed(v: &Value, what: &str, prefixed: bool, layers: usize, n: usize) -> Result<BTreeMap<(usize, usize), String>> {
+-    let m = v.as_object().ok_or_else(|| format!("REFUSED: {what} missing"))?;
++fn keyed(
++    v: &Value,
++    what: &str,
++    prefixed: bool,
++    layers: usize,
++    n: usize,
++) -> Result<BTreeMap<(usize, usize), String>> {
++    let m = v
++        .as_object()
++        .ok_or_else(|| format!("REFUSED: {what} missing"))?;
+     let mut out = BTreeMap::new();
+     for (k, s) in m {
+-        let s = s.as_str().ok_or_else(|| format!("REFUSED: {what} {k} not a string"))?;
+-        let body = if prefixed { s.strip_prefix("sha256:") } else { Some(s) };
++        let s = s
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: {what} {k} not a string"))?;
++        let body = if prefixed {
++            s.strip_prefix("sha256:")
++        } else {
++            Some(s)
++        };
+         match body {
+-            Some(b) if b.len() == 64 && b.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) => {}
++            Some(b)
++                if b.len() == 64
++                    && b.bytes()
++                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) => {}
+             _ => return refuse(format!("{what} {k} malformed")),
+         }
+         let p: Vec<&str> = k.split('|').collect();
+@@ -244,49 +282,111 @@
+ }
+ 
+ fn load_plan(path: &Path) -> Result<Plan> {
+-    let v: Value = serde_json::from_slice(&std::fs::read(path)?).or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
++    let v: Value = serde_json::from_slice(&std::fs::read(path)?)
++        .or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
+     if v["schema"] != PLAN_SCHEMA {
+         return refuse("plan schema");
+     }
+     let container = PathBuf::from(v["container"].as_str().ok_or("REFUSED: no container")?);
+-    let layers = v["layers"].as_u64().filter(|&l| l >= 1).ok_or("REFUSED: no layer count")? as usize;
++    let layers = v["layers"]
++        .as_u64()
++        .filter(|&l| l >= 1)
++        .ok_or("REFUSED: no layer count")? as usize;
+     let tok = container.join(TOKENIZER_FILE);
+     if !tok.exists() || Some(file_sha(&tok)?.as_str()) != v["tokenizer_sha256"].as_str() {
+         return refuse("tokenizer hash differs from the plan's");
+     }
+     let holdout: BTreeSet<String> = match v["holdout"].as_array() {
+-        Some(a) if !a.is_empty() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .filter_map(|x| x.as_str().map(String::from))
++            .collect(),
+         _ => return refuse("plan has no holdout list"),
+     };
+     let mut runs = BTreeMap::new();
+-    for (id, r) in v["runs"].as_object().filter(|m| !m.is_empty()).ok_or("REFUSED: no runs")? {
+-        let country = r["country"].as_str().ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
++    for (id, r) in v["runs"]
++        .as_object()
++        .filter(|m| !m.is_empty())
++        .ok_or("REFUSED: no runs")?
++    {
++        let country = r["country"]
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
+         if holdout.contains(country) || id.split('|').any(|p| holdout.contains(p)) {
+             return refuse(format!("run {id}: a holdout country"));
+         }
+-        let tokens: Vec<u32> = ids(&r["tokens"], &format!("run {id} tokens"))?.into_iter().map(|x| x as u32).collect();
+-        let window: Vec<usize> = ids(&r["window"], &format!("run {id} window"))?.into_iter().map(|x| x as usize).collect();
++        let tokens: Vec<u32> = ids(&r["tokens"], &format!("run {id} tokens"))?
++            .into_iter()
++            .map(|x| x as u32)
++            .collect();
++        let window: Vec<usize> = ids(&r["window"], &format!("run {id} window"))?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
+         let wids = ids(&r["window_ids"], &format!("run {id} window_ids"))?;
+         let readout = tokens.len() - 1;
+         if window.windows(2).any(|w| w[1] != w[0] + 1) || *window.last().unwrap() >= readout {
+-            return refuse(format!("run {id}: window not contiguous or reaches the readout"));
++            return refuse(format!(
++                "run {id}: window not contiguous or reaches the readout"
++            ));
+         }
+         if wids != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>() {
+-            return refuse(format!("run {id}: window token ids differ from the run at those positions"));
++            return refuse(format!(
++                "run {id}: window token ids differ from the run at those positions"
++            ));
+         }
+-        let carriers = keyed(&r["expected_carrier_sha256"], &format!("run {id} carriers"), false, layers, tokens.len())?;
+-        let kv = keyed(&r["expected_kv_sha256"], &format!("run {id} kv"), true, layers, tokens.len())?;
+-        let want: BTreeSet<(usize, usize)> = (0..layers).flat_map(|l| window.iter().map(move |&p| (l, p))).collect();
+-        if carriers.keys().cloned().collect::<BTreeSet<_>>() != want || kv.keys().cloned().collect::<BTreeSet<_>>() != want {
+-            return refuse(format!("run {id}: declared hashes do not cover exactly the window at every layer"));
++        let carriers = keyed(
++            &r["expected_carrier_sha256"],
++            &format!("run {id} carriers"),
++            false,
++            layers,
++            tokens.len(),
++        )?;
++        let kv = keyed(
++            &r["expected_kv_sha256"],
++            &format!("run {id} kv"),
++            true,
++            layers,
++            tokens.len(),
++        )?;
++        let want: BTreeSet<(usize, usize)> = (0..layers)
++            .flat_map(|l| window.iter().map(move |&p| (l, p)))
++            .collect();
++        if carriers.keys().cloned().collect::<BTreeSet<_>>() != want
++            || kv.keys().cloned().collect::<BTreeSet<_>>() != want
++        {
++            return refuse(format!(
++                "run {id}: declared hashes do not cover exactly the window at every layer"
++            ));
+         }
+         let steps: Vec<String> = match r["expected_step_logit_sha256"].as_array() {
+-            Some(a) if a.len() == tokens.len() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+-            _ => return refuse(format!("run {id}: expected step hashes do not match the run length")),
++            Some(a) if a.len() == tokens.len() => a
++                .iter()
++                .filter_map(|x| x.as_str().map(String::from))
++                .collect(),
++            _ => {
++                return refuse(format!(
++                    "run {id}: expected step hashes do not match the run length"
++                ))
++            }
+         };
+-        runs.insert(id.clone(), CRun { tokens, window, readout, carriers, kv, steps });
++        runs.insert(
++            id.clone(),
++            CRun {
++                tokens,
++                window,
++                readout,
++                carriers,
++                kv,
++                steps,
++            },
++        );
+     }
+-    Ok(Plan { container, layers, runs })
++    Ok(Plan {
++        container,
++        layers,
++        runs,
++    })
+ }
+ 
+ fn file_name(i: usize) -> String {
+@@ -314,7 +414,9 @@
+             return refuse(format!("run {id}: natural replay is not bit-identical"));
+         }
+         if a.step_logit_sha != r.steps {
+-            return refuse(format!("run {id}: step logits differ from the declared hashes"));
++            return refuse(format!(
++                "run {id}: step logits differ from the declared hashes"
++            ));
+         }
+         for ((l, p), want) in &r.carriers {
+             if vector_sha256(a.carrier(*l, *p)?) != *want {
+@@ -356,11 +458,18 @@
+         "schema": MANIFEST_SCHEMA, "status": "complete", "layout": "f32 little-endian [layer][slot][hidden]; slots = window positions then readout",
+         "executable_sha256": sha_bytes(&exe), "plan_sha256": file_sha(plan_path)?, "runs": entries,
+     });
+-    let mut f = std::fs::File::options().write(true).create_new(true).open(partial.join("manifest.json"))?;
++    let mut f = std::fs::File::options()
++        .write(true)
++        .create_new(true)
++        .open(partial.join("manifest.json"))?;
+     f.write_all(&serde_json::to_vec_pretty(&manifest)?)?;
+     drop(f);
+     std::fs::rename(&partial, out)?;
+-    println!("captured {} runs; manifest {}", plan.runs.len(), file_sha(&out.join("manifest.json"))?);
++    println!(
++        "captured {} runs; manifest {}",
++        plan.runs.len(),
++        file_sha(&out.join("manifest.json"))?
++    );
+     Ok(())
+ }
+ 
+@@ -376,12 +485,18 @@
+ 
+ impl Captured {
+     fn vector(&self, layer: usize, pos: usize) -> Result<Vec<f32>> {
+-        let slot = self.positions.iter().position(|&p| p == pos).ok_or_else(|| format!("REFUSED: position {pos} not captured"))?;
++        let slot = self
++            .positions
++            .iter()
++            .position(|&p| p == pos)
++            .ok_or_else(|| format!("REFUSED: position {pos} not captured"))?;
+         let n = self.positions.len();
+         let start = (layer * n + slot) * self.hidden;
+         let v = self.data[start..start + self.hidden].to_vec();
+         if self.hashes.get(&(layer, pos)) != Some(&vector_sha256(&v)) {
+-            return refuse(format!("captured vector {layer}|{pos} differs from the manifest"));
++            return refuse(format!(
++                "captured vector {layer}|{pos} differs from the manifest"
++            ));
+         }
+         Ok(v)
+     }
+@@ -395,20 +510,47 @@
+         return refuse("capture manifest schema or status");
+     }
+     let mut out = BTreeMap::new();
+-    for (id, e) in m["runs"].as_object().ok_or("REFUSED: manifest has no runs")? {
++    for (id, e) in m["runs"]
++        .as_object()
++        .ok_or("REFUSED: manifest has no runs")?
++    {
+         let bytes = std::fs::read(dir.join(e["file"].as_str().ok_or("REFUSED: no file")?))?;
+         if Some(sha_bytes(&bytes).as_str()) != e["file_sha256"].as_str() {
+             return refuse(format!("run {id}: capture file differs from the manifest"));
+         }
+-        let positions: Vec<usize> = ids(&e["positions"], "positions")?.into_iter().map(|x| x as usize).collect();
+-        let window: Vec<usize> = ids(&e["window"], "window")?.into_iter().map(|x| x as usize).collect();
++        let positions: Vec<usize> = ids(&e["positions"], "positions")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
++        let window: Vec<usize> = ids(&e["window"], "window")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
+         let hidden = e["hidden"].as_u64().ok_or("REFUSED: no hidden size")? as usize;
+         if bytes.len() != layers * positions.len() * hidden * 4 {
+             return refuse(format!("run {id}: capture file has the wrong size"));
+         }
+-        let data: Vec<f32> = bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+-        let hashes = keyed(&e["vector_sha256"], "manifest vectors", false, layers, usize::MAX)?;
+-        out.insert(id.clone(), Captured { positions, window, hidden, data, hashes });
++        let data: Vec<f32> = bytes
++            .chunks_exact(4)
++            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
++            .collect();
++        let hashes = keyed(
++            &e["vector_sha256"],
++            "manifest vectors",
++            false,
++            layers,
++            usize::MAX,
++        )?;
++        out.insert(
++            id.clone(),
++            Captured {
++                positions,
++                window,
++                hidden,
++                data,
++                hashes,
++            },
++        );
+     }
+     Ok((msha, out))
+ }
+@@ -426,27 +568,57 @@
+     if vp["capture_manifest_sha256"].as_str() != Some(msha.as_str()) {
+         return refuse("verify plan names a different capture manifest");
+     }
+-    let reinject: Vec<String> = vp["reinject"].as_array().ok_or("REFUSED: no reinject list")?
+-        .iter().filter_map(|x| x.as_str().map(String::from)).collect();
++    let reinject: Vec<String> = vp["reinject"]
++        .as_array()
++        .ok_or("REFUSED: no reinject list")?
++        .iter()
++        .filter_map(|x| x.as_str().map(String::from))
++        .collect();
+     let arms = vp["arms"].as_array().ok_or("REFUSED: no arms")?;
+     // static arm checks before the model loads
+     let mut parsed = Vec::new();
+     for a in arms {
+         let id = a["id"].as_str().ok_or("REFUSED: arm id")?.to_string();
+-        let (t, d) = (a["target_run"].as_str().unwrap_or_default(), a["donor_run"].as_str().unwrap_or_default());
++        let (t, d) = (
++            a["target_run"].as_str().unwrap_or_default(),
++            a["donor_run"].as_str().unwrap_or_default(),
++        );
+         let (tr, dc) = match (plan.runs.get(t), captured.get(d)) {
+             (Some(tr), Some(dc)) => (tr, dc),
+             _ => return refuse(format!("{id}: unknown target or donor run")),
+         };
+-        let src: Vec<usize> = ids(&a["source_span"], "source_span")?.into_iter().map(|x| x as usize).collect();
+-        let tgt: Vec<usize> = ids(&a["target_span"], "target_span")?.into_iter().map(|x| x as usize).collect();
+-        if src.len() != tgt.len() || !src.iter().all(|p| dc.window.contains(p)) || !tgt.iter().all(|p| tr.window.contains(p)) {
++        let src: Vec<usize> = ids(&a["source_span"], "source_span")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
++        let tgt: Vec<usize> = ids(&a["target_span"], "target_span")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
++        if src.len() != tgt.len()
++            || !src.iter().all(|p| dc.window.contains(p))
++            || !tgt.iter().all(|p| tr.window.contains(p))
++        {
+             return refuse(format!("{id}: slot map outside the captured windows"));
+         }
+-        let from = a["from_layer"].as_u64().filter(|&f| f >= 1 && (f as usize) < plan.layers)
++        let from = a["from_layer"]
++            .as_u64()
++            .filter(|&f| f >= 1 && (f as usize) < plan.layers)
+             .ok_or_else(|| format!("REFUSED: {id}: from_layer"))? as usize;
+-        let want = a["expect_last_logit_sha256"].as_str().ok_or_else(|| format!("REFUSED: {id}: no expected hash"))?.to_string();
+-        parsed.push((id, t.to_string(), d.to_string(), src, tgt, from, want, a["kv_dump"].as_bool().unwrap_or(false)));
++        let want = a["expect_last_logit_sha256"]
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: {id}: no expected hash"))?
++            .to_string();
++        parsed.push((
++            id,
++            t.to_string(),
++            d.to_string(),
++            src,
++            tgt,
++            from,
++            want,
++            a["kv_dump"].as_bool().unwrap_or(false),
++        ));
+     }
+     for id in &reinject {
+         if !plan.runs.contains_key(id) || !captured.contains_key(id) {
+@@ -463,16 +635,31 @@
+         for l in 0..plan.layers {
+             for &p in &r.window {
+                 let v = c.vector(l, p)?;
+-                let prov = VectorProvenance::Captured { run_id: id.clone(), layer: l, site: SublayerSite::Ffn, position: p, sha256: vector_sha256(&v) };
+-                ip = ip.with(Intervention::replace(Address::new(l, SublayerSite::Ffn, [p])?, v, prov)?)?;
++                let prov = VectorProvenance::Captured {
++                    run_id: id.clone(),
++                    layer: l,
++                    site: SublayerSite::Ffn,
++                    position: p,
++                    sha256: vector_sha256(&v),
++                };
++                ip = ip.with(Intervention::replace(
++                    Address::new(l, SublayerSite::Ffn, [p])?,
++                    v,
++                    prov,
++                )?)?;
+                 n += 1;
+             }
+         }
+         let run = execute(&model, &r.tokens, &ip)?;
+         if run.firings != n || !same(&run, &natural) {
+-            return refuse(format!("reinject {id}: not bit-identical to the natural run"));
++            return refuse(format!(
++                "reinject {id}: not bit-identical to the natural run"
++            ));
+         }
+-        rein.insert(id.clone(), json!({"replacements": n, "bit_identical": true}));
++        rein.insert(
++            id.clone(),
++            json!({"replacements": n, "bit_identical": true}),
++        );
+         eprintln!("reinjected {id}");
+     }
+     let mut arm_out = serde_json::Map::new();
+@@ -483,14 +670,27 @@
+         for l in from - 1..plan.layers {
+             for (&sp, &tp) in src.iter().zip(&tgt) {
+                 let v = dc.vector(l, sp)?;
+-                let prov = VectorProvenance::Captured { run_id: d.clone(), layer: l, site: SublayerSite::Ffn, position: sp, sha256: vector_sha256(&v) };
+-                ip = ip.with(Intervention::replace(Address::new(l, SublayerSite::Ffn, [tp])?, v, prov)?)?;
++                let prov = VectorProvenance::Captured {
++                    run_id: d.clone(),
++                    layer: l,
++                    site: SublayerSite::Ffn,
++                    position: sp,
++                    sha256: vector_sha256(&v),
++                };
++                ip = ip.with(Intervention::replace(
++                    Address::new(l, SublayerSite::Ffn, [tp])?,
++                    v,
++                    prov,
++                )?)?;
+                 n += 1;
+             }
+         }
+         let run = execute(&model, &tr.tokens, &ip)?;
+         if run.firings != n {
+-            return refuse(format!("{id}: {} firings for {n} replacements", run.firings));
++            return refuse(format!(
++                "{id}: {} firings for {n} replacements",
++                run.firings
++            ));
+         }
+         let got = logits_sha(&run.last_logits);
+         let mut rec = json!({"replacements": n, "last_logit_sha256": got, "expected": want, "reproduced": got == want});
+@@ -510,7 +710,10 @@
+     let exe = std::fs::read(std::env::current_exe()?)?;
+     let res = json!({"schema": RESULT_SCHEMA, "executable_sha256": sha_bytes(&exe), "capture_manifest_sha256": msha,
+                      "verify_plan_sha256": file_sha(vplan_path)?, "reinject": rein, "arms": arm_out});
+-    let mut f = std::fs::File::options().write(true).create_new(true).open(out_path)?;
++    let mut f = std::fs::File::options()
++        .write(true)
++        .create_new(true)
++        .open(out_path)?;
+     f.write_all(&serde_json::to_vec(&res)?)?;
+     Ok(())
+ }
+diff -ruN a/crates/larql-demos/examples/inference/gwtemplate_test3_derived_runner.rs b/crates/larql-demos/examples/inference/gwtemplate_test3_derived_runner.rs
+--- a/crates/larql-demos/examples/inference/gwtemplate_test3_derived_runner.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwtemplate_test3_derived_runner.rs	2026-11-22 22:31:46
+@@ -96,7 +96,9 @@
+ }
+ 
+ fn is_hex64(s: &str) -> bool {
+-    s.len() == 64 && s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
++    s.len() == 64
++        && s.bytes()
++            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+ }
+ 
+ // ── execution (as the qualified runner) ──────────────────────────────────
+@@ -148,7 +150,8 @@
+     let mut kv = RowKvState::default();
+     let (mut firings, mut step_logit_sha, mut last_logits) = (0, Vec::new(), Vec::new());
+     {
+-        let mut session = DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
++        let mut session =
++            DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
+         let none = HeadInterventionPlan::none();
+         for &t in tokens {
+             let out = session.step_intervened(t, &mut carriers, plan, &none)?;
+@@ -168,7 +171,14 @@
+         keys.push(k);
+         values.push(v);
+     }
+-    Ok(Run { carriers, firings, step_logit_sha, last_logits, keys, values })
++    Ok(Run {
++        carriers,
++        firings,
++        step_logit_sha,
++        last_logits,
++        keys,
++        values,
++    })
+ }
+ 
+ fn argmax(l: &[f32]) -> Result<usize> {
+@@ -192,10 +202,12 @@
+     let mut order: Vec<usize> = (0..l.len()).collect();
+     order.sort_by(|&a, &b| l[b].partial_cmp(&l[a]).expect("finite").then(a.cmp(&b)));
+     order.truncate(top_k);
+-    Ok(json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
++    Ok(
++        json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
+               "top_k_ids": order.iter().map(|&i| i as u32).collect::<Vec<_>>(),
+               "top_k_logits": order.iter().map(|&i| l[i] as f64).collect::<Vec<_>>(),
+-              "next_logit_sha256": logits_sha(l)}))
++              "next_logit_sha256": logits_sha(l)}),
++    )
+ }
+ 
+ // ── plan ──────────────────────────────────────────────────────────────────
+@@ -243,109 +255,234 @@
+ 
+ fn u64s(v: &Value, what: &str) -> Result<Vec<u64>> {
+     match v.as_array() {
+-        Some(a) if !a.is_empty() => a.iter().map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into())).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .map(|x| x.as_u64().ok_or_else(|| format!("REFUSED: {what}").into()))
++            .collect(),
+         _ => refuse(format!("{what}: empty or not a list")),
+     }
+ }
+ 
+ fn load_plan(path: &Path) -> Result<Plan> {
+-    let v: Value = serde_json::from_slice(&std::fs::read(path)?).or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
++    let v: Value = serde_json::from_slice(&std::fs::read(path)?)
++        .or_else(|e| refuse(format!("plan is not JSON: {e}")))?;
+     if v["schema"] != PLAN_SCHEMA {
+         return refuse("plan schema");
+     }
+     let container = PathBuf::from(v["container"].as_str().ok_or("REFUSED: no container")?);
+-    let layers = v["layers"].as_u64().filter(|&l| l >= 1).ok_or("REFUSED: no layer count")? as usize;
+-    let top_k = v["top_k"].as_u64().filter(|&k| k >= 1 && (k as usize) <= MAX_TOP_K).ok_or("REFUSED: top_k")? as usize;
++    let layers = v["layers"]
++        .as_u64()
++        .filter(|&l| l >= 1)
++        .ok_or("REFUSED: no layer count")? as usize;
++    let top_k = v["top_k"]
++        .as_u64()
++        .filter(|&k| k >= 1 && (k as usize) <= MAX_TOP_K)
++        .ok_or("REFUSED: top_k")? as usize;
+     let kv_dump = match &v["kv_dump"] {
+         Value::Bool(b) => *b,
+         Value::Null => false,
+         _ => return refuse("kv_dump must be a boolean"),
+     };
+     let tok = container.join(TOKENIZER_FILE);
+-    if !tok.exists() || Some(sha_bytes(&std::fs::read(&tok)?).as_str()) != v["tokenizer_sha256"].as_str() {
++    if !tok.exists()
++        || Some(sha_bytes(&std::fs::read(&tok)?).as_str()) != v["tokenizer_sha256"].as_str()
++    {
+         return refuse("tokenizer hash differs from the plan's");
+     }
+     let holdout: BTreeSet<String> = match v["holdout"].as_array() {
+-        Some(a) if !a.is_empty() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++        Some(a) if !a.is_empty() => a
++            .iter()
++            .filter_map(|x| x.as_str().map(String::from))
++            .collect(),
+         _ => return refuse("plan has no holdout list"),
+     };
+     let mut sets = BTreeMap::new();
+-    for (k, s) in v["candidate_sets"].as_object().ok_or("REFUSED: no candidate_sets")? {
+-        sets.insert(k.clone(), u64s(s, "candidate set")?.into_iter().map(|x| x as u32).collect());
++    for (k, s) in v["candidate_sets"]
++        .as_object()
++        .ok_or("REFUSED: no candidate_sets")?
++    {
++        sets.insert(
++            k.clone(),
++            u64s(s, "candidate set")?
++                .into_iter()
++                .map(|x| x as u32)
++                .collect(),
++        );
+     }
+     let st = &v["vector_store"];
+     let store = PathBuf::from(st["file"].as_str().ok_or("REFUSED: no vector store file")?);
+-    let store_sha = st["sha256"].as_str().ok_or("REFUSED: no vector store sha")?.to_string();
++    let store_sha = st["sha256"]
++        .as_str()
++        .ok_or("REFUSED: no vector store sha")?
++        .to_string();
+     let hidden = st["hidden"].as_u64().ok_or("REFUSED: no hidden size")? as usize;
+     let mut index = BTreeMap::new();
+     for (vid, e) in st["index"].as_object().ok_or("REFUSED: no vector index")? {
+-        let sha = e["sha256"].as_str().filter(|s| is_hex64(s)).ok_or_else(|| format!("REFUSED: vector {vid} sha"))?;
+-        let recipe = e["recipe_sha256"].as_str().filter(|s| s.starts_with("sha256:")).ok_or_else(|| format!("REFUSED: vector {vid} recipe"))?;
+-        let offset = e["offset"].as_u64().ok_or_else(|| format!("REFUSED: vector {vid} offset"))? as usize;
+-        index.insert(vid.clone(), VEntry { offset, sha: sha.into(), recipe: recipe.into() });
++        let sha = e["sha256"]
++            .as_str()
++            .filter(|s| is_hex64(s))
++            .ok_or_else(|| format!("REFUSED: vector {vid} sha"))?;
++        let recipe = e["recipe_sha256"]
++            .as_str()
++            .filter(|s| s.starts_with("sha256:"))
++            .ok_or_else(|| format!("REFUSED: vector {vid} recipe"))?;
++        let offset = e["offset"]
++            .as_u64()
++            .ok_or_else(|| format!("REFUSED: vector {vid} offset"))? as usize;
++        index.insert(
++            vid.clone(),
++            VEntry {
++                offset,
++                sha: sha.into(),
++                recipe: recipe.into(),
++            },
++        );
+     }
+     let mut runs = BTreeMap::new();
+-    for (id, r) in v["runs"].as_object().filter(|m| !m.is_empty()).ok_or("REFUSED: no runs")? {
+-        let country = r["country"].as_str().ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
++    for (id, r) in v["runs"]
++        .as_object()
++        .filter(|m| !m.is_empty())
++        .ok_or("REFUSED: no runs")?
++    {
++        let country = r["country"]
++            .as_str()
++            .ok_or_else(|| format!("REFUSED: run {id}: no country"))?;
+         if holdout.contains(country) {
+             return refuse(format!("run {id}: a holdout country"));
+         }
+-        let tokens: Vec<u32> = u64s(&r["tokens"], "tokens")?.into_iter().map(|x| x as u32).collect();
+-        let window: Vec<usize> = u64s(&r["window"], "window")?.into_iter().map(|x| x as usize).collect();
+-        if u64s(&r["window_ids"], "window_ids")? != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>() {
++        let tokens: Vec<u32> = u64s(&r["tokens"], "tokens")?
++            .into_iter()
++            .map(|x| x as u32)
++            .collect();
++        let window: Vec<usize> = u64s(&r["window"], "window")?
++            .into_iter()
++            .map(|x| x as usize)
++            .collect();
++        if u64s(&r["window_ids"], "window_ids")?
++            != window.iter().map(|&p| tokens[p] as u64).collect::<Vec<_>>()
++        {
+             return refuse(format!("run {id}: window token ids differ from the run"));
+         }
+-        if window.windows(2).any(|w| w[1] != w[0] + 1) || *window.last().unwrap() + 1 >= tokens.len() {
+-            return refuse(format!("run {id}: window not contiguous or reaches the readout"));
++        if window.windows(2).any(|w| w[1] != w[0] + 1)
++            || *window.last().unwrap() + 1 >= tokens.len()
++        {
++            return refuse(format!(
++                "run {id}: window not contiguous or reaches the readout"
++            ));
+         }
+         let steps: Vec<String> = match r["expected_step_logit_sha256"].as_array() {
+-            Some(a) if a.len() == tokens.len() => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
++            Some(a) if a.len() == tokens.len() => a
++                .iter()
++                .filter_map(|x| x.as_str().map(String::from))
++                .collect(),
+             _ => return refuse(format!("run {id}: step hashes")),
+         };
+-        runs.insert(id.clone(), TRun { tokens, window, steps });
++        runs.insert(
++            id.clone(),
++            TRun {
++                tokens,
++                window,
++                steps,
++            },
++        );
+     }
+     let mut targets = Vec::new();
+     let mut seen = BTreeSet::new();
+-    for t in v["targets"].as_array().filter(|a| !a.is_empty()).ok_or("REFUSED: no targets")? {
++    for t in v["targets"]
++        .as_array()
++        .filter(|a| !a.is_empty())
++        .ok_or("REFUSED: no targets")?
++    {
+         let id = t["id"].as_str().ok_or("REFUSED: target id")?.to_string();
+         if !seen.insert(id.clone()) {
+             return refuse(format!("{id}: repeated"));
+         }
+-        let run = t["run"].as_str().filter(|r| runs.contains_key(*r)).ok_or_else(|| format!("REFUSED: {id}: unknown run"))?.to_string();
+-        let set = t["candidate_set"].as_str().filter(|s| sets.contains_key(*s)).ok_or_else(|| format!("REFUSED: {id}: candidate set"))?.to_string();
++        let run = t["run"]
++            .as_str()
++            .filter(|r| runs.contains_key(*r))
++            .ok_or_else(|| format!("REFUSED: {id}: unknown run"))?
++            .to_string();
++        let set = t["candidate_set"]
++            .as_str()
++            .filter(|s| sets.contains_key(*s))
++            .ok_or_else(|| format!("REFUSED: {id}: candidate set"))?
++            .to_string();
+         let tr = &runs[&run];
+         let mut arms = Vec::new();
+         let mut names = BTreeSet::new();
+-        for a in t["arms"].as_array().filter(|a| !a.is_empty()).ok_or_else(|| format!("REFUSED: {id}: no arms"))? {
++        for a in t["arms"]
++            .as_array()
++            .filter(|a| !a.is_empty())
++            .ok_or_else(|| format!("REFUSED: {id}: no arms"))?
++        {
+             let name = a["name"].as_str().ok_or("REFUSED: arm name")?.to_string();
+             if !names.insert(name.clone()) {
+                 return refuse(format!("{id} {name}: repeated"));
+             }
+             let what = format!("{id} {name}");
+-            let from = a["from_layer"].as_u64().filter(|&f| f >= 1 && (f as usize) < layers).ok_or_else(|| format!("REFUSED: {what}: from_layer"))? as usize;
+-            let span: Vec<usize> = u64s(&a["target_span"], "target_span")?.into_iter().map(|x| x as usize).collect();
+-            if !span.iter().all(|p| tr.window.contains(p)) || span.windows(2).any(|w| w[1] != w[0] + 1) {
++            let from = a["from_layer"]
++                .as_u64()
++                .filter(|&f| f >= 1 && (f as usize) < layers)
++                .ok_or_else(|| format!("REFUSED: {what}: from_layer"))?
++                as usize;
++            let span: Vec<usize> = u64s(&a["target_span"], "target_span")?
++                .into_iter()
++                .map(|x| x as usize)
++                .collect();
++            if !span.iter().all(|p| tr.window.contains(p))
++                || span.windows(2).any(|w| w[1] != w[0] + 1)
++            {
+                 return refuse(format!("{what}: target span outside the window"));
+             }
+             let mut vectors = BTreeMap::new();
+-            for (k, vid) in a["vectors"].as_object().ok_or_else(|| format!("REFUSED: {what}: no vectors"))? {
++            for (k, vid) in a["vectors"]
++                .as_object()
++                .ok_or_else(|| format!("REFUSED: {what}: no vectors"))?
++            {
+                 let p: Vec<&str> = k.split('|').collect();
+                 let lp = match p.as_slice() {
+                     [l, q] => (l.parse::<usize>()?, q.parse::<usize>()?),
+                     _ => return refuse(format!("{what}: vector key {k}")),
+                 };
+-                let vid = vid.as_str().filter(|x| index.contains_key(*x)).ok_or_else(|| format!("REFUSED: {what}: unknown vector {k}"))?;
++                let vid = vid
++                    .as_str()
++                    .filter(|x| index.contains_key(*x))
++                    .ok_or_else(|| format!("REFUSED: {what}: unknown vector {k}"))?;
+                 vectors.insert(lp, vid.to_string());
+             }
+-            let want: BTreeSet<(usize, usize)> = (from - 1..layers).flat_map(|l| span.iter().map(move |&p| (l, p))).collect();
++            let want: BTreeSet<(usize, usize)> = (from - 1..layers)
++                .flat_map(|l| span.iter().map(move |&p| (l, p)))
++                .collect();
+             if vectors.keys().cloned().collect::<BTreeSet<_>>() != want {
+-                return refuse(format!("{what}: vectors do not cover exactly layers {}..{} × the span", from - 1, layers - 1));
++                return refuse(format!(
++                    "{what}: vectors do not cover exactly layers {}..{} × the span",
++                    from - 1,
++                    layers - 1
++                ));
+             }
+-            arms.push(Arm { name, from, span, vectors, identity: a["identity"].as_bool().unwrap_or(false) });
++            arms.push(Arm {
++                name,
++                from,
++                span,
++                vectors,
++                identity: a["identity"].as_bool().unwrap_or(false),
++            });
+         }
+         targets.push(Target { id, run, set, arms });
+     }
+-    Ok(Plan { container, layers, top_k, kv_dump, hidden, store, store_sha, index, runs, sets, targets })
++    Ok(Plan {
++        container,
++        layers,
++        top_k,
++        kv_dump,
++        hidden,
++        store,
++        store_sha,
++        index,
++        runs,
++        sets,
++        targets,
++    })
+ }
+ 
+ fn load_store(plan: &Plan) -> Result<Vec<f32>> {
+@@ -353,9 +490,14 @@
+     if sha_bytes(&bytes) != plan.store_sha {
+         return refuse("vector store differs from its declared sha");
+     }
+-    let data: Vec<f32> = bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
++    let data: Vec<f32> = bytes
++        .chunks_exact(4)
++        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
++        .collect();
+     for (vid, e) in &plan.index {
+-        let v = data.get(e.offset..e.offset + plan.hidden).ok_or_else(|| format!("REFUSED: vector {vid} out of range"))?;
++        let v = data
++            .get(e.offset..e.offset + plan.hidden)
++            .ok_or_else(|| format!("REFUSED: vector {vid} out of range"))?;
+         if vector_sha256(v) != e.sha {
+             return refuse(format!("vector {vid} differs from its index hash"));
+         }
+@@ -369,11 +511,17 @@
+     let tr = &plan.runs[&t.run];
+     let natural = execute(model, &tr.tokens, &InterventionPlan::none())?;
+     let replay = execute(model, &tr.tokens, &InterventionPlan::none())?;
+-    if natural.step_logit_sha != replay.step_logit_sha || natural.keys != replay.keys || natural.values != replay.values {
++    if natural.step_logit_sha != replay.step_logit_sha
++        || natural.keys != replay.keys
++        || natural.values != replay.values
++    {
+         return refuse(format!("{}: natural replay is not bit-identical", t.id));
+     }
+     if natural.step_logit_sha != tr.steps {
+-        return refuse(format!("{}: natural steps differ from the declared hashes", t.id));
++        return refuse(format!(
++            "{}: natural steps differ from the declared hashes",
++            t.id
++        ));
+     }
+     let cands = &plan.sets[&t.set];
+     let mut arms = serde_json::Map::new();
+@@ -385,14 +533,23 @@
+         for ((l, p), vid) in &a.vectors {
+             let e = &plan.index[vid];
+             let v = store[e.offset..e.offset + plan.hidden].to_vec();
+-            ip = ip.with(Intervention::replace(Address::new(*l, SublayerSite::Ffn, [*p])?, v,
+-                                               VectorProvenance::Literal { sha256: e.sha.clone() })?)?;
++            ip = ip.with(Intervention::replace(
++                Address::new(*l, SublayerSite::Ffn, [*p])?,
++                v,
++                VectorProvenance::Literal {
++                    sha256: e.sha.clone(),
++                },
++            )?)?;
+             injected.push(((*l, *p), e.sha.clone()));
+             *recipes.entry(e.recipe.clone()).or_insert(0usize) += 1;
+         }
+         let run = execute(model, &tr.tokens, &ip)?;
+         if run.firings != injected.len() {
+-            return refuse(format!("{what}: {} firings for {} addresses", run.firings, injected.len()));
++            return refuse(format!(
++                "{what}: {} firings for {} addresses",
++                run.firings,
++                injected.len()
++            ));
+         }
+         for ((l, p), sha) in &injected {
+             match run.carriers.ffn.get(&(*l, *p)) {
+@@ -413,14 +570,20 @@
+             if l < a.from {
+                 for &p in &a.span {
+                     if run.kv_sha(l, p) != natural.kv_sha(l, p) {
+-                        return refuse(format!("{what}: K/V at {l}|{p} not natural below the start layer"));
++                        return refuse(format!(
++                            "{what}: K/V at {l}|{p} not natural below the start layer"
++                        ));
+                     }
+                 }
+             }
+         }
+-        let identical = run.step_logit_sha == natural.step_logit_sha && run.keys == natural.keys && run.values == natural.values;
++        let identical = run.step_logit_sha == natural.step_logit_sha
++            && run.keys == natural.keys
++            && run.values == natural.values;
+         if a.identity && !identical {
+-            return refuse(format!("{what}: identity is not bit-identical to the natural run"));
++            return refuse(format!(
++                "{what}: identity is not bit-identical to the natural run"
++            ));
+         }
+         let mut rec = json!({
+             "from_layer": a.from, "target_span": a.span, "replacements": injected.len(), "firings": run.firings,
+@@ -432,7 +595,10 @@
+             let mut d = serde_json::Map::new();
+             for l in a.from..model.layers {
+                 for &p in &a.span {
+-                    d.insert(format!("{l}|{p}"), json!({"k": hex_f32(&run.keys[l][p]), "v": hex_f32(&run.values[l][p])}));
++                    d.insert(
++                        format!("{l}|{p}"),
++                        json!({"k": hex_f32(&run.keys[l][p]), "v": hex_f32(&run.values[l][p])}),
++                    );
+                 }
+             }
+             rec["kv_dump"] = Value::Object(d);
+@@ -450,11 +616,18 @@
+         let plan = load_plan(Path::new(&a[1]))?;
+         load_store(&plan)?;
+         let arms: usize = plan.targets.iter().map(|t| t.arms.len()).sum();
+-        println!("checked {} targets, {} arms, {} vectors", plan.targets.len(), arms, plan.index.len());
++        println!(
++            "checked {} targets, {} arms, {} vectors",
++            plan.targets.len(),
++            arms,
++            plan.index.len()
++        );
+         return Ok(());
+     }
+     if a.len() != 2 {
+-        return Err("Usage: gwtemplate_test3_derived_runner --check PLAN.json | PLAN.json OUT.jsonl".into());
++        return Err(
++            "Usage: gwtemplate_test3_derived_runner --check PLAN.json | PLAN.json OUT.jsonl".into(),
++        );
+     }
+     let plan = load_plan(Path::new(&a[0]))?;
+     let out = Path::new(&a[1]);
+@@ -465,7 +638,9 @@
+     }
+     let store = load_store(&plan)?;
+     let inspection = inspect_container(&plan.container, true)?;
+-    let cplan = plan_component_ops(&inspection, &plan.container, "target")?.plan.ok_or("plan absent")?;
++    let cplan = plan_component_ops(&inspection, &plan.container, "target")?
++        .plan
++        .ok_or("plan absent")?;
+     if cplan.layers.iter().any(|l| l.layer_scale.is_some()) || cplan.layers.len() != plan.layers {
+         return refuse("the model plan differs from the declared layers or declares a layer scale");
+     }
+@@ -473,8 +648,16 @@
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &ostore, &backend, ExecutionSlice::Full)?;
+     let layers = cplan.layers.len();
+-    let model = Model { plan: cplan, ops, backend, layers };
+-    let mut f = std::fs::File::options().write(true).create_new(true).open(&partial)?;
++    let model = Model {
++        plan: cplan,
++        ops,
++        backend,
++        layers,
++    };
++    let mut f = std::fs::File::options()
++        .write(true)
++        .create_new(true)
++        .open(&partial)?;
+     for t in &plan.targets {
+         writeln!(f, "{}", run_target(&model, &plan, &store, t)?)?;
+         eprintln!("ran {}", t.id);
+diff -ruN a/crates/larql-demos/examples/inference/gwtemplate_xpos_runner.rs b/crates/larql-demos/examples/inference/gwtemplate_xpos_runner.rs
+--- a/crates/larql-demos/examples/inference/gwtemplate_xpos_runner.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwtemplate_xpos_runner.rs	2026-11-22 22:31:46
+@@ -161,7 +161,8 @@
+     let mut kv = RowKvState::default();
+     let (mut firings, mut step_logit_sha, mut last_logits) = (0, Vec::new(), Vec::new());
+     {
+-        let mut session = DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
++        let mut session =
++            DecodeSession::over_prepared(&model.plan, &model.ops, &model.backend, &mut kv)?;
+         let none = HeadInterventionPlan::none();
+         for &t in tokens {
+             let out = session.step_intervened(t, &mut carriers, plan, &none)?;
+@@ -181,7 +182,14 @@
+         keys.push(k);
+         values.push(v);
+     }
+-    Ok(Run { carriers, firings, step_logit_sha, last_logits, keys, values })
++    Ok(Run {
++        carriers,
++        firings,
++        step_logit_sha,
++        last_logits,
++        keys,
++        values,
++    })
+ }
+ 
+ fn argmax(logits: &[f32]) -> Result<usize> {
+@@ -208,7 +216,11 @@
+     let lse = max + l.iter().map(|v| (*v as f64 - max).exp()).sum::<f64>().ln();
+     let cand: Vec<f64> = candidates
+         .iter()
+-        .map(|&c| l.get(c as usize).map(|v| *v as f64).ok_or("candidate id out of vocabulary"))
++        .map(|&c| {
++            l.get(c as usize)
++                .map(|v| *v as f64)
++                .ok_or("candidate id out of vocabulary")
++        })
+         .collect::<std::result::Result<_, _>>()?;
+     let mut order: Vec<usize> = (0..l.len()).collect();
+     order.sort_by(|&a, &b| l[b].partial_cmp(&l[a]).expect("finite").then(a.cmp(&b)));
+@@ -216,10 +228,12 @@
+     if order.first() != Some(&best) {
+         return refuse("top-k does not begin with the greedy token");
+     }
+-    Ok(json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
++    Ok(
++        json!({"next": best, "log_normalizer": lse, "candidate_logits": cand,
+               "top_k_ids": order.iter().map(|&i| i as u32).collect::<Vec<_>>(),
+               "top_k_logits": order.iter().map(|&i| l[i] as f64).collect::<Vec<_>>(),
+-              "next_logit_sha256": logits_sha(l)}))
++              "next_logit_sha256": logits_sha(l)}),
++    )
+ }
+ 
+ fn hex_f32(v: &[f32]) -> String {
+@@ -233,7 +247,10 @@
+ }
+ 
+ fn norm(v: &[f32]) -> f64 {
+-    v.iter().map(|x| (*x as f64) * (*x as f64)).sum::<f64>().sqrt()
++    v.iter()
++        .map(|x| (*x as f64) * (*x as f64))
++        .sum::<f64>()
++        .sqrt()
+ }
+ 
+ // ── plan ──────────────────────────────────────────────────────────────────
+@@ -344,7 +361,8 @@
+     if !tok_path.exists() || file_sha(&tok_path)? != want_tok {
+         return refuse("tokenizer hash differs from the plan's");
+     }
+-    let tokenizer = Tokenizer::from_file(&tok_path).or_else(|e| refuse(format!("tokenizer: {e}")))?;
++    let tokenizer =
++        Tokenizer::from_file(&tok_path).or_else(|e| refuse(format!("tokenizer: {e}")))?;
+     let vocab = tokenizer.get_vocab_size(true) as u32;
+ 
+     let mut sets = BTreeMap::new();
+@@ -352,8 +370,12 @@
+         Some(m) if !m.is_empty() => {
+             for (name, v) in m {
+                 let s = ids(v, &format!("candidate set {name}"))?;
+-                if s.iter().collect::<BTreeSet<_>>().len() != s.len() || s.iter().any(|&t| t >= vocab) {
+-                    return refuse(format!("candidate set {name}: repeated or outside the vocabulary"));
++                if s.iter().collect::<BTreeSet<_>>().len() != s.len()
++                    || s.iter().any(|&t| t >= vocab)
++                {
++                    return refuse(format!(
++                        "candidate set {name}: repeated or outside the vocabulary"
++                    ));
+                 }
+                 sets.insert(name.clone(), s);
+             }
+@@ -374,7 +396,9 @@
+                         .encode_char_offsets(text, true)
+                         .or_else(|e| refuse(format!("run {id}: tokenizer: {e}")))?;
+                     if enc.get_ids() != tokens.as_slice() {
+-                        return refuse(format!("run {id}: tokens differ from the re-tokenised text"));
++                        return refuse(format!(
++                            "run {id}: tokens differ from the re-tokenised text"
++                        ));
+                     }
+                 } else if !r["text"].is_null() {
+                     return refuse(format!("run {id}: text is not a string"));
+@@ -387,14 +411,26 @@
+                             let parts: Vec<&str> = k.split('|').collect();
+                             let lp = match (parts.as_slice(), v.as_str()) {
+                                 // vector_sha256's form: 64 lowercase hex digits, no prefix.
+-                                ([l, p], Some(s)) if s.len() == 64
+-                                    && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) => {
++                                ([l, p], Some(s))
++                                    if s.len() == 64
++                                        && s.bytes().all(|b| {
++                                            b.is_ascii_digit() || (b'a'..=b'f').contains(&b)
++                                        }) =>
++                                {
+                                     match (l.parse::<usize>(), p.parse::<usize>()) {
+                                         (Ok(l), Ok(p)) if l < layers && p < tokens.len() => (l, p),
+-                                        _ => return refuse(format!("run {id}: declared carrier key {k} out of range")),
++                                        _ => {
++                                            return refuse(format!(
++                                                "run {id}: declared carrier key {k} out of range"
++                                            ))
++                                        }
+                                     }
+                                 }
+-                                _ => return refuse(format!("run {id}: declared carrier {k} malformed")),
++                                _ => {
++                                    return refuse(format!(
++                                        "run {id}: declared carrier {k} malformed"
++                                    ))
++                                }
+                             };
+                             expected.insert(lp, v.as_str().unwrap().to_string());
+                         }
+@@ -470,13 +506,17 @@
+             let sids = ids(&a["source_span_ids"], &format!("{what} source_span_ids"))?;
+             let tids = ids(&a["target_span_ids"], &format!("{what} target_span_ids"))?;
+             if sids != source.iter().map(|&p| dtoks[p]).collect::<Vec<_>>() {
+-                return refuse(format!("{what}: source span token ids differ from the donor run at those positions"));
++                return refuse(format!(
++                    "{what}: source span token ids differ from the donor run at those positions"
++                ));
+             }
+             if tids != target.iter().map(|&p| ttoks[p]).collect::<Vec<_>>() {
+-                return refuse(format!("{what}: target span token ids differ from the target run at those positions"));
++                return refuse(format!(
++                    "{what}: target span token ids differ from the target run at those positions"
++                ));
+             }
+             let from = match a["from_layer"].as_u64() {
+-                Some(f) if f >= 1 && (f as usize) <= layers - 1 => f as usize,
++                Some(f) if f >= 1 && (f as usize) < layers => f as usize,
+                 _ => return refuse(format!("{what}: from_layer must be 1..={}", layers - 1)),
+             };
+             let mode = match a["mode"].as_str() {
+@@ -487,16 +527,40 @@
+             let identity = a["identity"].as_bool().unwrap_or(false);
+             let self_transplant = donor == run && source == target;
+             if identity != self_transplant {
+-                return refuse(format!("{what}: identity must be declared exactly for a self-transplant"));
++                return refuse(format!(
++                    "{what}: identity must be declared exactly for a self-transplant"
++                ));
+             }
+             if identity && mode != Mode::Replace {
+                 return refuse(format!("{what}: an identity arm must use replace"));
+             }
+-            arms.push(Arm { name, donor, source, target, from, mode, identity });
++            arms.push(Arm {
++                name,
++                donor,
++                source,
++                target,
++                from,
++                mode,
++                identity,
++            });
+         }
+-        targets.push(Target { id, run, set, expect_natural, arms });
++        targets.push(Target {
++            id,
++            run,
++            set,
++            expect_natural,
++            arms,
++        });
+     }
+-    Ok(Plan { json: plan, runs, targets, sets, top_k, layers, kv_dump })
++    Ok(Plan {
++        json: plan,
++        runs,
++        targets,
++        sets,
++        top_k,
++        layers,
++        kv_dump,
++    })
+ }
+ 
+ // ── one target ────────────────────────────────────────────────────────────
+@@ -505,7 +569,11 @@
+     for ((l, p), want) in &tr.expected {
+         match run.carriers.ffn.get(&(*l, *p)) {
+             Some((v, 1)) if vector_sha256(v) == *want => {}
+-            _ => return refuse(format!("run {id}: carrier {l}|{p} differs from its declared hash")),
++            _ => {
++                return refuse(format!(
++                    "run {id}: carrier {l}|{p} differs from its declared hash"
++                ))
++            }
+         }
+     }
+     Ok(())
+@@ -516,8 +584,11 @@
+     let tokens = &tr.tokens;
+     let natural = execute(model, tokens, &InterventionPlan::none())?;
+     let replay = execute(model, tokens, &InterventionPlan::none())?;
+-    if natural.step_logit_sha != replay.step_logit_sha || natural.keys != replay.keys
+-        || natural.values != replay.values || natural.last_logits != replay.last_logits {
++    if natural.step_logit_sha != replay.step_logit_sha
++        || natural.keys != replay.keys
++        || natural.values != replay.values
++        || natural.last_logits != replay.last_logits
++    {
+         return refuse(format!("{}: natural replay is not bit-identical", t.id));
+     }
+     if natural.firings != 0 {
+@@ -525,7 +596,10 @@
+     }
+     if let Some(want) = &t.expect_natural {
+         if natural.step_logit_sha.last() != Some(want) {
+-            return refuse(format!("{}: natural readout differs from the declared baseline hash", t.id));
++            return refuse(format!(
++                "{}: natural readout differs from the declared baseline hash",
++                t.id
++            ));
+         }
+     }
+     check_declared(&t.run, tr, &natural)?;
+@@ -538,7 +612,10 @@
+             let dr = &plan.runs[&arm.donor];
+             let run = execute(model, &dr.tokens, &InterventionPlan::none())?;
+             if run.firings != 0 {
+-                return refuse(format!("run {}: a donor's natural run reported a firing", arm.donor));
++                return refuse(format!(
++                    "run {}: a donor's natural run reported a firing",
++                    arm.donor
++                ));
+             }
+             check_declared(&arm.donor, dr, &run)?;
+             donors.insert(arm.donor.clone(), run);
+@@ -556,30 +633,48 @@
+                 let vector = match arm.mode {
+                     Mode::Replace => dv,
+                     Mode::NormMatch => {
+-                        let tv = &natural.carriers.ffn.get(&(layer, tp)).ok_or("target carrier absent")?.0;
++                        let tv = &natural
++                            .carriers
++                            .ffn
++                            .get(&(layer, tp))
++                            .ok_or("target carrier absent")?
++                            .0;
+                         let (nt, nd) = (norm(tv), norm(&dv));
+                         if nd == 0.0 {
+                             return refuse(format!("{what}: zero donor carrier at {layer}|{sp}"));
+                         }
+                         let s = nt / nd;
+                         let out: Vec<f32> = dv.iter().map(|x| (*x as f64 * s) as f32).collect();
+-                        norms.insert(format!("{layer}|{tp}"),
+-                                     json!({"target": nt, "donor": nd, "injected": norm(&out)}));
++                        norms.insert(
++                            format!("{layer}|{tp}"),
++                            json!({"target": nt, "donor": nd, "injected": norm(&out)}),
++                        );
+                         out
+                     }
+                 };
+                 let sha = vector_sha256(&vector);
+                 let provenance = VectorProvenance::Captured {
+-                    run_id: arm.donor.clone(), layer, site: SublayerSite::Ffn, position: sp, sha256: sha.clone(),
++                    run_id: arm.donor.clone(),
++                    layer,
++                    site: SublayerSite::Ffn,
++                    position: sp,
++                    sha256: sha.clone(),
+                 };
+                 iplan = iplan.with(Intervention::replace(
+-                    Address::new(layer, SublayerSite::Ffn, [tp])?, vector, provenance)?)?;
++                    Address::new(layer, SublayerSite::Ffn, [tp])?,
++                    vector,
++                    provenance,
++                )?)?;
+                 injected.push(((layer, tp), sha));
+             }
+         }
+         let run = execute(model, tokens, &iplan)?;
+         if run.firings != injected.len() {
+-            return refuse(format!("{what}: {} firings for {} addresses", run.firings, injected.len()));
++            return refuse(format!(
++                "{what}: {} firings for {} addresses",
++                run.firings,
++                injected.len()
++            ));
+         }
+         for ((layer, position), sha) in &injected {
+             match run.carriers.ffn.get(&(*layer, *position)) {
+@@ -594,7 +689,9 @@
+         for layer in 0..model.layers {
+             for position in 0..first {
+                 if run.kv_sha(layer, position) != natural.kv_sha(layer, position) {
+-                    return refuse(format!("{what}: earlier position {position} changed at layer {layer}"));
++                    return refuse(format!(
++                        "{what}: earlier position {position} changed at layer {layer}"
++                    ));
+                 }
+             }
+         }
+@@ -605,11 +702,15 @@
+             for layer in 0..model.layers {
+                 if layer < arm.from {
+                     if !(run.k_eq(&natural, layer, tp, tp) && run.v_eq(&natural, layer, tp, tp)) {
+-                        return refuse(format!("{what}: provenance at {layer}|{tp}: not natural below the start layer"));
++                        return refuse(format!(
++                            "{what}: provenance at {layer}|{tp}: not natural below the start layer"
++                        ));
+                     }
+                 } else if arm.mode == Mode::Replace {
+                     if !run.v_eq(donor, layer, tp, sp) {
+-                        return refuse(format!("{what}: provenance at {layer}|{tp}: V is not the donor's"));
++                        return refuse(format!(
++                            "{what}: provenance at {layer}|{tp}: V is not the donor's"
++                        ));
+                     }
+                     let keq = run.k_eq(donor, layer, tp, sp);
+                     if sp == tp && !keq {
+@@ -617,10 +718,13 @@
+                     }
+                     k_equal_donor.insert(format!("{layer}|{tp}"), json!(keq));
+                     if plan.kv_dump {
+-                        dump.insert(format!("{layer}|{sp}|{tp}"), json!({
+-                            "target_k": hex_f32(&run.keys[layer][tp]),
+-                            "donor_k": hex_f32(&donor.keys[layer][sp]),
+-                        }));
++                        dump.insert(
++                            format!("{layer}|{sp}|{tp}"),
++                            json!({
++                                "target_k": hex_f32(&run.keys[layer][tp]),
++                                "donor_k": hex_f32(&donor.keys[layer][sp]),
++                            }),
++                        );
+                     }
+                 }
+                 kv_hashes.insert(format!("{layer}|{tp}"), json!(run.kv_sha(layer, tp)));
+@@ -648,9 +752,14 @@
+             record["kv_dump"] = Value::Object(dump);
+         }
+         if arm.identity {
+-            if run.step_logit_sha != natural.step_logit_sha || run.keys != natural.keys
+-                || run.values != natural.values || run.last_logits != natural.last_logits {
+-                return refuse(format!("{what}: identity is not bit-identical to the natural run"));
++            if run.step_logit_sha != natural.step_logit_sha
++                || run.keys != natural.keys
++                || run.values != natural.values
++                || run.last_logits != natural.last_logits
++            {
++                return refuse(format!(
++                    "{what}: identity is not bit-identical to the natural run"
++                ));
+             }
+             record["identity_bit_exact"] = json!(true);
+         }
+@@ -670,7 +779,12 @@
+     if args.len() == 2 && args[0] == "--check" {
+         let plan = load_plan(&args[1])?;
+         let arms: usize = plan.targets.iter().map(|t| t.arms.len()).sum();
+-        println!("checked {} targets, {} arms, {} runs", plan.targets.len(), arms, plan.runs.len());
++        println!(
++            "checked {} targets, {} arms, {} runs",
++            plan.targets.len(),
++            arms,
++            plan.runs.len()
++        );
+         return Ok(());
+     }
+     if args.len() != 2 {
+@@ -679,7 +793,11 @@
+     let plan = load_plan(&args[0])?;
+     let out_path = &args[1];
+     let partial = format!("{out_path}.partial");
+-    for p in [out_path.clone(), partial.clone(), format!("{out_path}.manifest.json")] {
++    for p in [
++        out_path.clone(),
++        partial.clone(),
++        format!("{out_path}.manifest.json"),
++    ] {
+         if Path::new(&p).exists() {
+             return refuse("output exists; a run never overwrites");
+         }
+@@ -698,8 +816,16 @@
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &store, &backend, ExecutionSlice::Full)?;
+     let layers = cplan.layers.len();
+-    let model = Model { plan: cplan, ops, backend, layers };
+-    let mut out = File::options().write(true).create_new(true).open(&partial)?;
++    let model = Model {
++        plan: cplan,
++        ops,
++        backend,
++        layers,
++    };
++    let mut out = File::options()
++        .write(true)
++        .create_new(true)
++        .open(&partial)?;
+     for t in &plan.targets {
+         let record = run_target(&model, &plan, t)?;
+         writeln!(out, "{record}")?;
+@@ -717,6 +843,9 @@
+         "tokenizer_sha256": plan.json["tokenizer_sha256"],
+         "targets": plan.targets.len(), "layers": layers, "top_k": plan.top_k, "kv_dump": plan.kv_dump,
+     });
+-    std::fs::write(format!("{out_path}.manifest.json"), serde_json::to_vec_pretty(&manifest)?)?;
++    std::fs::write(
++        format!("{out_path}.manifest.json"),
++        serde_json::to_vec_pretty(&manifest)?,
++    )?;
+     Ok(())
+ }
+diff -ruN a/crates/larql-demos/examples/inference/gwtemplate_xpos_spotcheck.rs b/crates/larql-demos/examples/inference/gwtemplate_xpos_spotcheck.rs
+--- a/crates/larql-demos/examples/inference/gwtemplate_xpos_spotcheck.rs	2026-11-22 22:31:45
++++ b/crates/larql-demos/examples/inference/gwtemplate_xpos_spotcheck.rs	2026-11-22 22:31:46
+@@ -49,11 +49,14 @@
+     }
+ }
+ 
++/// Per-layer cached keys and values.
++type LayerKv = (Vec<Vec<f32>>, Vec<Vec<f32>>);
++
+ struct Pass {
+     seen: Seen,
+     steps: Vec<String>,
+     last: Vec<f32>,
+-    kv: Vec<(Vec<Vec<f32>>, Vec<Vec<f32>>)>,
++    kv: Vec<LayerKv>,
+ }
+ 
+ fn sha_f32(parts: &[&[f32]]) -> String {
+@@ -67,27 +70,47 @@
+ }
+ 
+ fn toks(v: &Value) -> Vec<u32> {
+-    v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|y| y as u32)).collect()).unwrap_or_default()
++    v.as_array()
++        .map(|a| {
++            a.iter()
++                .filter_map(|x| x.as_u64().map(|y| y as u32))
++                .collect()
++        })
++        .unwrap_or_default()
+ }
+ 
+ fn positions(v: &Value) -> Vec<usize> {
+-    v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|y| y as usize)).collect()).unwrap_or_default()
++    v.as_array()
++        .map(|a| {
++            a.iter()
++                .filter_map(|x| x.as_u64().map(|y| y as usize))
++                .collect()
++        })
++        .unwrap_or_default()
+ }
+ 
+ fn main() -> Result<()> {
+     let args: Vec<String> = std::env::args().skip(1).collect();
+     if args.len() < 4 {
+-        return Err("Usage: gwtemplate_xpos_spotcheck PLAN.json RUNNER_OUT.jsonl REPORT.json ID [ID ...]".into());
++        return Err(
++            "Usage: gwtemplate_xpos_spotcheck PLAN.json RUNNER_OUT.jsonl REPORT.json ID [ID ...]"
++                .into(),
++        );
+     }
+     let plan: Value = serde_json::from_slice(&std::fs::read(&args[0])?)?;
+     let records: BTreeMap<String, Value> = std::fs::read_to_string(&args[1])?
+         .lines()
+         .filter(|l| !l.trim().is_empty())
+-        .map(|l| serde_json::from_str::<Value>(l).map(|v| (v["id"].as_str().unwrap_or("").to_string(), v)))
++        .map(|l| {
++            serde_json::from_str::<Value>(l)
++                .map(|v| (v["id"].as_str().unwrap_or("").to_string(), v))
++        })
+         .collect::<std::result::Result<_, _>>()?;
+     let container = std::path::Path::new(plan["container"].as_str().ok_or("container")?);
+     let inspection = inspect_container(container, true)?;
+-    let cplan = plan_component_ops(&inspection, container, "target")?.plan.ok_or("plan absent")?;
++    let cplan = plan_component_ops(&inspection, container, "target")?
++        .plan
++        .ok_or("plan absent")?;
+     let store = OperandStore::open(container, &inspection)?;
+     let backend = ProductionBackend::new();
+     let ops = PreparedOperands::load(&cplan, &store, &backend, ExecutionSlice::Full)?;
+@@ -112,15 +135,26 @@
+             kvs.prepare_layer(l);
+             kv.push(kvs.rows(l).to_owned_rows());
+         }
+-        Ok(Pass { seen, steps, last, kv })
++        Ok(Pass {
++            seen,
++            steps,
++            last,
++            kv,
++        })
+     };
+ 
+     let mut report = serde_json::Map::new();
+     let mut total_diffs = 0usize;
+     for id in &args[3..] {
+-        let t = plan["targets"].as_array().ok_or("targets")?.iter()
+-            .find(|t| t["id"] == id.as_str()).ok_or(format!("{id}: not in the plan"))?;
+-        let rec = records.get(id).ok_or(format!("{id}: not in the runner output"))?;
++        let t = plan["targets"]
++            .as_array()
++            .ok_or("targets")?
++            .iter()
++            .find(|t| t["id"] == id.as_str())
++            .ok_or(format!("{id}: not in the plan"))?;
++        let rec = records
++            .get(id)
++            .ok_or(format!("{id}: not in the runner output"))?;
+         let ttoks = toks(&plan["runs"][t["run"].as_str().unwrap_or("")]["tokens"]);
+         let cands = toks(&plan["candidate_sets"][t["candidate_set"].as_str().unwrap_or("")]);
+         let natural = pass(&ttoks, &InterventionPlan::none())?;
+@@ -135,7 +169,10 @@
+             let got = &rec["arms"][name];
+             let drun = a["donor_run"].as_str().unwrap_or("").to_string();
+             if !donor_cache.contains_key(&drun) {
+-                let d = pass(&toks(&plan["runs"][&drun]["tokens"]), &InterventionPlan::none())?;
++                let d = pass(
++                    &toks(&plan["runs"][&drun]["tokens"]),
++                    &InterventionPlan::none(),
++                )?;
+                 donor_cache.insert(drun.clone(), d);
+             }
+             let donor = &donor_cache[&drun];
+@@ -148,15 +185,25 @@
+                 for (&sp, &tp) in src.iter().zip(&tgt) {
+                     let mut v = donor.seen.0.get(&(l, sp)).ok_or("donor carrier")?.clone();
+                     if scale {
+-                        let n = |x: &[f32]| x.iter().map(|y| (*y as f64).powi(2)).sum::<f64>().sqrt();
++                        let n =
++                            |x: &[f32]| x.iter().map(|y| (*y as f64).powi(2)).sum::<f64>().sqrt();
+                         let s = n(natural.seen.0.get(&(l, tp)).ok_or("target carrier")?) / n(&v);
+                         v = v.iter().map(|y| (*y as f64 * s) as f32).collect();
+                     }
+                     let h = vector_sha256(&v);
+                     want.insert(format!("{l}|{tp}"), h.clone());
+-                    let prov = VectorProvenance::Captured { run_id: drun.clone(), layer: l, site: SublayerSite::Ffn,
+-                                                            position: sp, sha256: h };
+-                    iv = iv.with(Intervention::replace(Address::new(l, SublayerSite::Ffn, [tp])?, v, prov)?)?;
++                    let prov = VectorProvenance::Captured {
++                        run_id: drun.clone(),
++                        layer: l,
++                        site: SublayerSite::Ffn,
++                        position: sp,
++                        sha256: h,
++                    };
++                    iv = iv.with(Intervention::replace(
++                        Address::new(l, SublayerSite::Ffn, [tp])?,
++                        v,
++                        prov,
++                    )?)?;
+                 }
+             }
+             let run = pass(&ttoks, &iv)?;
+@@ -192,7 +239,10 @@
+             checked += 1;
+         }
+         total_diffs += diffs.len();
+-        report.insert(id.clone(), json!({"arms_checked": checked, "differences": diffs}));
++        report.insert(
++            id.clone(),
++            json!({"arms_checked": checked, "differences": diffs}),
++        );
+         eprintln!("spot-checked {id}");
+     }
+     let out = json!({"schema": "larql.gwtemplate.xpos-spotcheck.v1", "targets": report,
+diff -ruN a/docs/generated/workspace-facts.json b/docs/generated/workspace-facts.json
+--- a/docs/generated/workspace-facts.json	2026-11-22 22:34:11
++++ b/docs/generated/workspace-facts.json	2026-11-22 22:34:11
+@@ -775,6 +775,38 @@
+         {
+           "name": "walker_demo",
+           "path": "examples/vindex/walker_demo.rs"
++        },
++        {
++          "name": "gwbreadcrumb2_seal",
++          "path": "examples/inference/gwbreadcrumb2_seal.rs"
++        },
++        {
++          "name": "gwtemplate_baseline",
++          "path": "examples/inference/gwtemplate_baseline.rs"
++        },
++        {
++          "name": "gwtemplate_xpos_runner",
++          "path": "examples/inference/gwtemplate_xpos_runner.rs"
++        },
++        {
++          "name": "gwtemplate_test3_capture",
++          "path": "examples/inference/gwtemplate_test3_capture.rs"
++        },
++        {
++          "name": "gwtemplate_test3_derived_runner",
++          "path": "examples/inference/gwtemplate_test3_derived_runner.rs"
++        },
++        {
++          "name": "gwcompress_band_runner",
++          "path": "examples/inference/gwcompress_band_runner.rs"
++        },
++        {
++          "name": "gwelem_band_runner",
++          "path": "examples/inference/gwelem_band_runner.rs"
++        },
++        {
++          "name": "gwtemplate_xpos_spotcheck",
++          "path": "examples/inference/gwtemplate_xpos_spotcheck.rs"
+         }
+       ]
+     },
+diff -ruN a/scripts/gwelem_confirm.py b/scripts/gwelem_confirm.py
+--- a/scripts/gwelem_confirm.py	2026-11-22 22:31:46
++++ b/scripts/gwelem_confirm.py	2026-11-22 22:31:46
+@@ -57,6 +57,7 @@
+ import gwtemplate_baseline_plan as bp  # noqa: E402
+ import gwtemplate_test3_capture_run as crun  # noqa: E402
+ import gwtemplate_test3_holdout_run as hr  # noqa: E402
++import gwelem_spent as SPENT  # noqa: E402
+ 
+ EL = ROOT / "output/gw-element-1"
+ QUAL = EL / "confirm-qual-03"
+@@ -138,6 +139,8 @@
+         raise SystemExit(f"{out} exists")
+     if Path(cfg["global_marker"]).exists():
+         raise SystemExit("FAIL CLOSED: the confirmation has already been opened")
++    if cfg["label"] == "confirmation":
++        SPENT.refuse_if_spent(ROOT / "docs/gw-element-1-confirmation-protocol.md", cfg["targets"])
+     out.mkdir(parents=True)
+     pops = D.verify_populations()
+     files = verify_identities(cfg)
+@@ -185,6 +188,8 @@
+     marker = Path(cfg["global_marker"])
+     if marker.exists():
+         raise SystemExit("FAIL CLOSED: the confirmation has already been opened; no second execution")
++    if cfg["label"] == "confirmation":
++        SPENT.refuse_if_spent(ROOT / "docs/gw-element-1-confirmation-protocol.md", cfg["targets"])
+     if (out / "integrity.json").exists() or (out / "EXECUTION-STARTED").exists():
+         raise SystemExit("FAIL CLOSED: this directory has already executed")
+     go = Path(go_file).read_text().strip()
+diff -ruN a/scripts/gwelem_confirm_preflight.py b/scripts/gwelem_confirm_preflight.py
+--- a/scripts/gwelem_confirm_preflight.py	2026-11-22 22:31:46
++++ b/scripts/gwelem_confirm_preflight.py	2026-11-22 22:31:46
+@@ -26,6 +26,7 @@
+ sys.path.insert(0, str(ROOT / "scripts"))
+ import gwelem_design as D  # noqa: E402
+ import gwelem_confirm as G  # noqa: E402
++import gwelem_spent as SPENT  # noqa: E402
+ 
+ EXPECTED_COUNT = 25
+ LITERAL = (5, 7, 22, 23, 24, 26, 27, 28, 36, 47, 49, 58, 61, 64, 68, 79, 80, 86, 87, 90, 95, 96, 97, 101, 110)
+@@ -39,6 +40,7 @@
+ 
+ 
+ def main(out: Path) -> int:
++    SPENT.refuse_if_spent(PROTOCOL, LITERAL)  # confirm-01 is spent: this preflight can never pass again
+     fails, src = [], {}
+     if sha(PROTOCOL) != PROTOCOL_SHA:
+         fails.append("protocol r2 sha differs")
+diff -ruN a/scripts/gwelem_spent.py b/scripts/gwelem_spent.py
+--- a/scripts/gwelem_spent.py	1970-01-01 01:00:00
++++ b/scripts/gwelem_spent.py	2026-11-22 22:31:46
+@@ -0,0 +1,50 @@
++"""GW-ELEMENT-1: the version-controlled guard against reusing the spent confirmation.
++
++`bench/gw-element-1/confirm-01.SPENT.json` declares that confirm-01 ran once under protocol r2 and is
++spent. The local marker `output/gw-element-1/CONFIRMATION-OPENED.txt` is gitignored, so another checkout
++would not see it; this guard works from the committed declaration alone.
++
++    refuse_if_spent(protocol_path, targets)
++
++Fails closed (SystemExit) when:
++- the declaration is missing or unreadable (the spent state cannot be established);
++- the protocol to be executed is the spent protocol (by sha256);
++- any intended confirmation target is a spent target or a member of the spent sealed split.
++
++Any tool that executes a GW-ELEMENT-1 confirmation or selects a confirmation population must call it before
++touching anything sealed. It is not a check on development or fit work, which may reuse fit/dev elements.
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parent.parent
++DECLARATION = ROOT / "bench/gw-element-1/confirm-01.SPENT.json"
++
++
++def _sha(p: Path) -> str:
++    return "sha256:" + hashlib.sha256(Path(p).read_bytes()).hexdigest()
++
++
++def declaration(path: Path = DECLARATION) -> dict:
++    try:
++        d = json.loads(Path(path).read_text())
++    except (OSError, ValueError) as e:
++        raise SystemExit(f"FAIL CLOSED: spent-confirmation declaration unreadable ({path}): {e}")
++    if d.get("schema") != "larql.gwelem.spent-confirmation.v1" or d.get("status") != "SPENT":
++        raise SystemExit(f"FAIL CLOSED: spent-confirmation declaration malformed ({path})")
++    return d
++
++
++def refuse_if_spent(protocol_path, targets, path: Path = DECLARATION) -> dict:
++    d = declaration(path)
++    if _sha(protocol_path) == d["protocol"]["sha256"]:
++        raise SystemExit(f"FAIL CLOSED: protocol {d['protocol']['revision']} is spent "
++                         f"(run {d['registry']['run']}, result {d['registry']['verdict_result']}); no second confirmation")
++    spent = {int(z) for z in d["spent_targets"]} | {int(z) for z in d["sealed_split"]}
++    hit = sorted({int(z) for z in targets} & spent)
++    if hit:
++        raise SystemExit(f"FAIL CLOSED: targets {hit} belong to the spent confirmation split of {d['registry']['run']}")
++    return {"declaration_sha256": _sha(path), "checked_targets": len(list(targets))}
+diff -ruN a/scripts/test_gwelem_spent.py b/scripts/test_gwelem_spent.py
+--- a/scripts/test_gwelem_spent.py	1970-01-01 01:00:00
++++ b/scripts/test_gwelem_spent.py	2026-11-22 22:31:46
+@@ -0,0 +1,59 @@
++"""GW-ELEMENT-1: the committed spent-confirmation declaration and its guard."""
++from __future__ import annotations
++
++import json
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import gwelem_design as D  # noqa: E402
++import gwelem_spent as SP  # noqa: E402
++
++ROOT = Path(__file__).resolve().parent.parent
++PROTOCOL = ROOT / "docs/gw-element-1-confirmation-protocol.md"
++
++
++class SpentGuard(unittest.TestCase):
++    def setUp(self):
++        self.tmp = Path(tempfile.mkdtemp())
++        self.other = self.tmp / "other-protocol.md"
++        self.other.write_text("a different protocol\n")
++
++    def test_declaration_matches_frozen_records(self):
++        d = SP.declaration()
++        self.assertEqual(d["protocol"]["sha256"], SP._sha(PROTOCOL))
++        self.assertEqual(d["spent_targets"], list(D.CONFIRMATION))
++        self.assertEqual(d["sealed_split"], sorted(D.CONFIRMATION_SPLIT))
++        self.assertEqual((d["registry"]["run"], d["registry"]["verdict_result"]), ("RUN-20261122-023716-01262", 6320))
++
++    def test_refuses_the_spent_protocol(self):
++        with self.assertRaisesRegex(SystemExit, "is spent"):
++            SP.refuse_if_spent(PROTOCOL, [200])
++
++    def test_refuses_any_spent_or_sealed_target(self):
++        for z in (5, 110, 10, "47"):
++            with self.assertRaisesRegex(SystemExit, "spent confirmation split"):
++                SP.refuse_if_spent(self.other, [z])
++
++    def test_allows_new_protocol_on_unspent_targets(self):
++        self.assertEqual(SP.refuse_if_spent(self.other, [3, 8])["checked_targets"], 2)
++
++    def test_missing_or_malformed_declaration_fails_closed(self):
++        with self.assertRaisesRegex(SystemExit, "unreadable"):
++            SP.refuse_if_spent(self.other, [3], path=self.tmp / "absent.json")
++        bad = self.tmp / "bad.json"
++        bad.write_text(json.dumps({"schema": "larql.gwelem.spent-confirmation.v1", "status": "open"}))
++        with self.assertRaisesRegex(SystemExit, "malformed"):
++            SP.refuse_if_spent(self.other, [3], path=bad)
++
++    def test_record_hashes_match_local_evidence_when_present(self):
++        for rel, h in SP.declaration()["records_sha256"].items():
++            p = ROOT / rel
++            if p.exists():
++                self.assertEqual(SP._sha(p), h, rel)
++
++
++if __name__ == "__main__":
++    unittest.main()

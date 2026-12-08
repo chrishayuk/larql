@@ -1,0 +1,128 @@
+{
+ "calibration": {
+  "path": "bench/gw-breadcrumb-2/calibration.modelfree.json",
+  "readiness": "PRIMARY_READY",
+  "sha256": "sha256:d4e259f1b28bb63ab5010fc744c359d66925b2570539a7b476023fbc21299c5e",
+  "worst_rates_at_chosen_factor": {
+   "direction": 0.0589,
+   "weakening": 0.05765
+  }
+ },
+ "code": {
+  "scripts/gwbreadcrumb1.py": "sha256:706fd66da85d41fabd015f79fd285e85d013d89f3486867dba78ce4a99d13b4e",
+  "scripts/gwbreadcrumb1_bound.py": "sha256:75281a038d0097cbd837b82996823868044b00100d273dfbd4bb77bff9fd31aa",
+  "scripts/gwbreadcrumb2_bound.py": "sha256:914d1916538bea92a59731a69496cbe4a345fc5f75789597605e9c6659f474e2",
+  "scripts/gwbreadcrumb2_calibration.py": "sha256:8b7d65025d705aa0801b9d501674f76ad057635442704e9dc21b54ca86ee3c83",
+  "scripts/gwbreadcrumb2_feasibility.py": "sha256:2b3cb24bde657b055df0810860a02f541d12729f15af1ea6bba9671ab3b5b420",
+  "scripts/gwbreadcrumb2_freeze_decision.py": "sha256:72035b220b776dd211dd6364f0645fd9a4cd9000609830b4a085e0228d0f98a6",
+  "scripts/gwbreadcrumb2_population.py": "sha256:65a85bbeda80f9e65647426944052ff11d0efd57c01ff35ec47fea68f09e9a72",
+  "scripts/gwbreadcrumb2_score.py": "sha256:356c85e319b99ec5400ac0db0cd065a31c0aca90d39aa4206e7dda3763893d4c"
+ },
+ "decision_rule": {
+  "alpha": 0.05,
+  "confirmatory": "W-in only",
+  "decision": "gwbreadcrumb2_bound.decide_primary",
+  "estimator": "gwbreadcrumb2_bound.p_value_country (one country namespace, multiple membership, role-aware df)",
+  "gate": {
+   "implementation": "gwbreadcrumb2_score.gate",
+   "k_floor": 0.7,
+   "retained_floor": 0.75
+  },
+  "inputs": "gwbreadcrumb2_bound.primary_inputs",
+  "s_in": {
+   "level": 0.0325,
+   "roles": [
+    "A",
+    "B"
+   ],
+   "statistic": "mean D_rel",
+   "threshold": 0.25
+  },
+  "s_in_dir": {
+   "level": 0.0425,
+   "read_only_if": "S-in",
+   "roles": [
+    "A",
+    "B",
+    "B2"
+   ],
+   "statistic": "mean Dir (B2 crossover), nats",
+   "threshold": 0.5
+  },
+  "sequence": [
+   "G-in",
+   "S-in",
+   "S-in-dir"
+  ]
+ },
+ "exploratory": {
+  "arms": [
+   "W-subject",
+   "W-sclamp",
+   "W-comb",
+   "L26-in"
+  ],
+  "confirmatory_statements": null,
+  "reporting": "descriptive, nominal bounds, labelled exploratory and donor-confounded"
+ },
+ "factor_record": {
+  "direction": {
+   "1.0": 0.85
+  },
+  "weakening": {
+   "1.0": 0.65
+  }
+ },
+ "fail_closed": {
+  "checked": "decide_primary raised on a missing runner, a pending runner and a missing factor record",
+  "default_factor": null,
+  "requires_factor_record": true,
+  "requires_runner_record": {
+   "runner_sha256": "sha256:<64 hex>",
+   "status": "qualified"
+  }
+ },
+ "guarantee": "simulated size <= 0.06 in the admitted calibration cases; not a proved family-wise 0.05",
+ "levels": {
+  "direction": 0.0425,
+  "weakening": 0.0325
+ },
+ "model_execution": "none",
+ "population_freeze": {
+  "path": "bench/gw-breadcrumb-2/population-freeze.json",
+  "sha256": "sha256:fe327aa4e7401fa1889bcab5b2387e4b3ebe9d5cb77910baa920109cd95d18eb"
+ },
+ "protocol": {
+  "path": "docs/gw-breadcrumb-2-protocol.md",
+  "sha256": "sha256:db2e8518bc020077b9d058c09e9d7f68daf96fb5c17a3fb6c0d55130ec0d8d83"
+ },
+ "runner": {
+  "note": "stage 0 pending; this freeze does not qualify any runner",
+  "qualified": false
+ },
+ "schema": "larql.gwbreadcrumb2.decision-freeze.v1",
+ "stage": 3,
+ "status": "frozen_decision_procedure",
+ "tests": {
+  "scripts/test_gwbreadcrumb2_bound.py": {
+   "ran_ok": 20,
+   "sha256": "sha256:81074ae257ff004ac45c53b552c36ace3ec84b8cb28553cc2afab0f7325df941"
+  },
+  "scripts/test_gwbreadcrumb2_calibration.py": {
+   "ran_ok": 5,
+   "sha256": "sha256:da0e35d021a2e908718b4f0a9c2d6b5bba5a60b6d8777bd7dfc609e752c2f567"
+  },
+  "scripts/test_gwbreadcrumb2_feasibility.py": {
+   "ran_ok": 11,
+   "sha256": "sha256:3f2087fea2b82e31f7be23c0188ad43088ae8b1ef2f57a2d6c8a15717c6f1693"
+  },
+  "scripts/test_gwbreadcrumb2_population.py": {
+   "ran_ok": 10,
+   "sha256": "sha256:bb1e39bae3e82bd2312610586090bd2bc212e7b203e1672f9e79d4d04bd4538b"
+  },
+  "scripts/test_gwbreadcrumb2_score.py": {
+   "ran_ok": 12,
+   "sha256": "sha256:6b7975914328ce58a2b8b528751ef4ce45a785da6fb133861f8aa5f4ae3061ee"
+  }
+ }
+}

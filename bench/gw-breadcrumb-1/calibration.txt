@@ -1,0 +1,33 @@
+Counter({'exposed': 795, 'pool': 432, 'fresh': 361})
+50 assignments x 12 outcome draws per row; Monte Carlo error about +-0.01 near 0.05
+sizes = median [targets, target countries, B countries, B donors]
+
+== boundary false-positive rates (spreads are on the logit scale)
+none                             sizes [99, 57, 60, 92] feasible 0.98
+    S-in {'target_only': 0.056, 'two_way': 0.043}  P {'target_only': 0.058, 'two_way': 0.051}  P' {'target_only': 0.053, 'two_way': 0.043}
+target country 0.85              sizes [97, 58, 60, 91] feasible 0.96
+    S-in {'target_only': 0.056, 'two_way': 0.05}  P {'target_only': 0.04, 'two_way': 0.038}  P' {'target_only': 0.066, 'two_way': 0.049}
+donor country 0.85               sizes [97, 58, 60, 91] feasible 0.96
+    S-in {'target_only': 0.064, 'two_way': 0.045}  P {'target_only': 0.057, 'two_way': 0.047}  P' {'target_only': 0.038, 'two_way': 0.028}
+donor 0.85                       sizes [97, 58, 60, 91] feasible 0.96
+    S-in {'target_only': 0.05, 'two_way': 0.033}  P {'target_only': 0.054, 'two_way': 0.049}  P' {'target_only': 0.057, 'two_way': 0.042}
+all three 0.7                    sizes [97, 58, 60, 91] feasible 0.96
+    S-in {'target_only': 0.059, 'two_way': 0.043}  P {'target_only': 0.059, 'two_way': 0.043}  P' {'target_only': 0.045, 'two_way': 0.03}
+donor country 1.4                sizes [97, 58, 60, 91] feasible 0.96
+    S-in {'target_only': 0.069, 'two_way': 0.043}  P {'target_only': 0.05, 'two_way': 0.038}  P' {'target_only': 0.047, 'two_way': 0.03}
+target 1.1 + donor country 1.1   sizes [97, 58, 60, 91] feasible 0.96
+    S-in {'target_only': 0.059, 'two_way': 0.042}  P {'target_only': 0.043, 'two_way': 0.035}  P' {'target_only': 0.038, 'two_way': 0.03}
+
+== power, all three 0.7 on the logit scale, two-way bound
+eligibility 0.41 T-in 0.6 T-0 0.1: sizes [97, 58, 60, 91] feasible 0.96  S-in 1.0  P 0.998  P' 0.0
+eligibility 0.41 T-in 0.5 T-0 0.1: sizes [97, 58, 60, 91] feasible 0.96  S-in 0.998  P 0.929  P' 0.0
+eligibility 0.41 T-in 0.4 T-0 0.05: sizes [97, 58, 60, 91] feasible 0.96  S-in 0.878  P 0.76  P' 0.0
+eligibility 0.41 T-in 0.35 T-0 0.05: sizes [97, 58, 60, 91] feasible 0.96  S-in 0.653  P 0.469  P' 0.0
+eligibility 0.41 T-in 0.3 T-0 0.05: sizes [97, 58, 60, 91] feasible 0.96  S-in 0.318  P 0.181  P' 0.0
+eligibility 0.41 T-in 0.5 T-0 0.3: sizes [97, 58, 60, 91] feasible 0.96  S-in 0.998  P 0.03  P' 0.0
+eligibility 0.32 T-in 0.6 T-0 0.1: sizes [71, 46, 45, 66] feasible 0.22  S-in 1.0  P 1.0  P' 0.0
+eligibility 0.32 T-in 0.5 T-0 0.1: sizes [71, 46, 45, 66] feasible 0.22  S-in 0.992  P 0.894  P' 0.0
+eligibility 0.32 T-in 0.4 T-0 0.05: sizes [71, 46, 45, 66] feasible 0.22  S-in 0.909  P 0.78  P' 0.0
+eligibility 0.32 T-in 0.35 T-0 0.05: sizes [71, 46, 45, 66] feasible 0.22  S-in 0.652  P 0.477  P' 0.0
+eligibility 0.32 T-in 0.3 T-0 0.05: sizes [71, 46, 45, 66] feasible 0.22  S-in 0.258  P 0.212  P' 0.0
+eligibility 0.32 T-in 0.5 T-0 0.3: sizes [71, 46, 45, 66] feasible 0.22  S-in 0.992  P 0.083  P' 0.0

@@ -1,0 +1,77 @@
+{
+ "attempts": {
+  "admitted": "attempt-01",
+  "incomplete": [],
+  "later_complete_not_read": []
+ },
+ "discovery_manifest_sha256": "sha256:61d2965ad38404456ece76b7140c95e3e60fa5c33d52621e1740c734ab190e8e",
+ "freeze_sha256": "sha256:a382a035a8769be021f0bf093933076b8739d4e0d32f22d5b070e89489ab3321",
+ "paths": {
+  "country|canonical": {
+   "alternative_path": null,
+   "answer_first": 0,
+   "answer_within_reach": 99,
+   "development_entities": 216,
+   "eligible": false,
+   "modal_count": 11,
+   "modal_path": [
+    5628,
+    528
+   ],
+   "modal_share": 0.05092592592592592,
+   "paths_seen": 42
+  },
+  "country|question": {
+   "alternative_count": 1,
+   "alternative_path": [
+    4844
+   ],
+   "answer_first": 9,
+   "answer_within_reach": 68,
+   "development_entities": 216,
+   "eligible": false,
+   "modal_count": 1,
+   "modal_path": [
+    669
+   ],
+   "modal_share": 0.004629629629629629,
+   "paths_seen": 59
+  },
+  "seat|canonical": {
+   "alternative_count": 1,
+   "alternative_path": [
+    506,
+    9744,
+    529
+   ],
+   "answer_first": 83,
+   "answer_within_reach": 87,
+   "development_entities": 216,
+   "eligible": false,
+   "modal_count": 1,
+   "modal_path": [
+    506,
+    3207,
+    529
+   ],
+   "modal_share": 0.004629629629629629,
+   "paths_seen": 4
+  },
+  "seat|question": {
+   "alternative_path": null,
+   "answer_first": 81,
+   "answer_within_reach": 100,
+   "development_entities": 216,
+   "eligible": false,
+   "modal_count": 3,
+   "modal_path": [
+    669,
+    5279,
+    529
+   ],
+   "modal_share": 0.013888888888888888,
+   "paths_seen": 16
+  }
+ },
+ "plan_sha256": "sha256:f8f24893c784750598660b2ff724d1fa103fefa788ca791e4f464a6f2a225ddf"
+}

@@ -1,0 +1,427 @@
+{
+ "assumptions": {
+  "absolute_bar": 0.2,
+  "confidence": 0.95,
+  "cross_X": 0.04,
+  "ent_E": 0.06,
+  "floors": {
+   "row_fraction": 0.6,
+   "subjects": 10
+  },
+  "in_S_E": 0.97,
+  "in_S_X": 0.91,
+  "intra_subject_correlation": 0.3,
+  "leak_candidate": 0.03,
+  "natural_accuracy": [
+   0.875,
+   0.93
+  ],
+  "own_E": 0.84,
+  "rel_R": 0.99,
+  "rel_X": 0.76,
+  "rows_per_subject": 4,
+  "splits": 2
+ },
+ "bootstrap_draws": 1000,
+ "contrasts": {
+  "C-R..C-X2": "GW-SG-BRIDGE-1B's five, on the copied-carrier arms",
+  "K-A": "rel(candidate) - rel(permuted), bar 0.20: the absolute-effect gate",
+  "K-L": "rel(candidate) - leak(candidate), bar 0",
+  "K-N": "rel(candidate) - rel(copied foreign carrier), bar -margin"
+ },
+ "schema": "larql.gwsgconstruct2.family.v1",
+ "seed": 20261116,
+ "simulations": 300,
+ "table": [
+  {
+   "mean_bound_distance_K-N": 0.08585028634537888,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.8433333333333334,
+    "coverage": 0.8433333333333334,
+    "equivalent_m0.1": 0.4166666666666667,
+    "equivalent_m0.15": 0.9
+   },
+   "subjects_per_split": 60,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.06822670907531546,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9466666666666667,
+    "coverage": 0.9466666666666667,
+    "equivalent_m0.1": 0.7433333333333333,
+    "equivalent_m0.15": 0.98
+   },
+   "subjects_per_split": 100,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.056560304009233314,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9966666666666667,
+    "coverage": 0.9966666666666667,
+    "equivalent_m0.1": 0.9066666666666666,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 150,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.04893173657343431,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9933333333333333,
+    "coverage": 0.9933333333333333,
+    "equivalent_m0.1": 0.9933333333333333,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 200,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.04030090813027058,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 1.0,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 300,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.09125484631377932,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.8466666666666667,
+    "coverage": 0.8466666666666667,
+    "equivalent_m0.1": 0.02,
+    "equivalent_m0.15": 0.3433333333333333
+   },
+   "subjects_per_split": 60,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.07150675632986549,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9466666666666667,
+    "coverage": 0.9466666666666667,
+    "equivalent_m0.1": 0.07666666666666666,
+    "equivalent_m0.15": 0.6833333333333333
+   },
+   "subjects_per_split": 100,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.05868456168726965,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9833333333333333,
+    "coverage": 0.9833333333333333,
+    "equivalent_m0.1": 0.17,
+    "equivalent_m0.15": 0.8433333333333334
+   },
+   "subjects_per_split": 150,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.051249787718865465,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9966666666666667,
+    "coverage": 0.9966666666666667,
+    "equivalent_m0.1": 0.25,
+    "equivalent_m0.15": 0.9733333333333334
+   },
+   "subjects_per_split": 200,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.04242313012328703,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.44333333333333336,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 300,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.09394556320304548,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.8833333333333333,
+    "coverage": 0.8833333333333333,
+    "equivalent_m0.1": 0.0033333333333333335,
+    "equivalent_m0.15": 0.013333333333333334
+   },
+   "subjects_per_split": 60,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.07411608736613683,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9366666666666666,
+    "coverage": 0.9366666666666666,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.06
+   },
+   "subjects_per_split": 100,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.06072390800564777,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9733333333333334,
+    "coverage": 0.9733333333333334,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.14
+   },
+   "subjects_per_split": 150,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.053110070488087205,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 0.9933333333333333,
+    "coverage": 0.9933333333333333,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.19
+   },
+   "subjects_per_split": 200,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.04380562131744538,
+   "natural_accuracy": 0.875,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.39666666666666667
+   },
+   "subjects_per_split": 300,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.08148714251800707,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.51,
+    "equivalent_m0.15": 0.9333333333333333
+   },
+   "subjects_per_split": 60,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.06406674040423732,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.83,
+    "equivalent_m0.15": 0.99
+   },
+   "subjects_per_split": 100,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.05310397436864266,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.94,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 150,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.04630303594194814,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.9933333333333333,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 200,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.03817004611037506,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 1.0,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 300,
+   "true_shortfall": 0.0
+  },
+  {
+   "mean_bound_distance_K-N": 0.0846246904493027,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.043333333333333335,
+    "equivalent_m0.15": 0.47
+   },
+   "subjects_per_split": 60,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.066673087802185,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.08,
+    "equivalent_m0.15": 0.75
+   },
+   "subjects_per_split": 100,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.055531713296211746,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.12666666666666668,
+    "equivalent_m0.15": 0.9466666666666667
+   },
+   "subjects_per_split": 150,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.048350035841755,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.29,
+    "equivalent_m0.15": 0.9866666666666667
+   },
+   "subjects_per_split": 200,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.03990424769917423,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.5066666666666667,
+    "equivalent_m0.15": 1.0
+   },
+   "subjects_per_split": 300,
+   "true_shortfall": 0.05
+  },
+  {
+   "mean_bound_distance_K-N": 0.0876875156279572,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.04666666666666667
+   },
+   "subjects_per_split": 60,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.06941544972424989,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.06
+   },
+   "subjects_per_split": 100,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.057425223460564064,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.18333333333333332
+   },
+   "subjects_per_split": 150,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.049983322227821605,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.25
+   },
+   "subjects_per_split": 200,
+   "true_shortfall": 0.1
+  },
+  {
+   "mean_bound_distance_K-N": 0.04126049217534249,
+   "natural_accuracy": 0.93,
+   "probability": {
+    "absolute": 1.0,
+    "bridge": 1.0,
+    "coverage": 1.0,
+    "equivalent_m0.1": 0.0,
+    "equivalent_m0.15": 0.4533333333333333
+   },
+   "subjects_per_split": 300,
+   "true_shortfall": 0.1
+  }
+ ]
+}

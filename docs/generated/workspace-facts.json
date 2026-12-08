@@ -743,6 +743,30 @@
           "path": "examples/inference/gwcar1b_record.rs"
         },
         {
+          "name": "gwsgbridge1",
+          "path": "examples/inference/gwsgbridge1.rs"
+        },
+        {
+          "name": "gwsgconstruct1_census",
+          "path": "examples/inference/gwsgconstruct1_census.rs"
+        },
+        {
+          "name": "gwsgopsite1_observe",
+          "path": "examples/inference/gwsgopsite1_observe.rs"
+        },
+        {
+          "name": "gwanswerpath1_observe",
+          "path": "examples/inference/gwanswerpath1_observe.rs"
+        },
+        {
+          "name": "gwbreadcrumb1",
+          "path": "examples/inference/gwbreadcrumb1.rs"
+        },
+        {
+          "name": "gwbreadcrumb1_spotcheck",
+          "path": "examples/inference/gwbreadcrumb1_spotcheck.rs"
+        },
+        {
           "name": "attr1d_witness",
           "path": "examples/inference/attr1d_witness.rs"
         },

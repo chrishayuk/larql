@@ -402,6 +402,40 @@ jobs:
       - name: GW-TS-1 contract tests
         run: python3 -m unittest discover -s scripts -p 'test_gwts1_*.py'
 
+  research-adjudication:
+    name: research adjudication (GW-SG-BRIDGE-1B)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # GW-SG-BRIDGE-1B's verdict is produced by Python: the donor maps and
+      # scoring sets, the bootstrap bounds and gates, the seal and the
+      # script that admits a replay as evidence. The Rust and documentation
+      # gates never executed any of it, so a regression in the code that
+      # adjudicates a sealed result would have gone unseen.
+      #
+      # numpy is pinned to the version the seal records: the bounds are
+      # drawn from numpy's generator, and `verify_seal` refuses any other.
+      #
+      # The pattern names this experiment's files and nothing else, for the
+      # reason given above for GW-TS-1: older GW tests read inputs that are
+      # not committed. These tests use synthetic fixtures in temporary
+      # directories plus two committed files, the frozen GW-V2 input and
+      # the registered 1B draft. No model, no weights, no network, nothing
+      # under `output/`.
+      #
+      # They do not re-verify the committed sealed protocol itself. That
+      # needs the model container and the raw census, which are not in the
+      # repository; `docs/gw-sg-bridge-1b-evidence-archive.md` says how.
+      - name: numpy at the sealed version
+        run: python3 -m pip install 'numpy==2.4.2'
+      - name: GW-SG-BRIDGE-1B scoring, seal and admission tests
+        run: python3 -I -B -m unittest discover -s scripts -p 'test_gwsgbridge1_*.py'
+
   proto-lint:
     name: buf lint
     runs-on: ubuntu-latest

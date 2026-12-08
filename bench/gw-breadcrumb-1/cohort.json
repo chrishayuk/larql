@@ -1,0 +1,46 @@
+{
+ "attempts": {
+  "admitted": "attempt-01",
+  "incomplete": [],
+  "later_complete_not_read": []
+ },
+ "baseline_eligibility": {
+  "exposed": {
+   "another_country_first": 39,
+   "country_is_the_immediate_token": 37,
+   "does_not_begin_with_the_prefix": 406,
+   "eligible": 265,
+   "no_country_within_the_horizon": 48
+  },
+  "fresh": {
+   "another_country_first": 22,
+   "country_is_the_immediate_token": 14,
+   "does_not_begin_with_the_prefix": 193,
+   "eligible": 113,
+   "no_country_within_the_horizon": 19
+  },
+  "pool": {
+   "another_country_first": 25,
+   "country_is_the_immediate_token": 19,
+   "does_not_begin_with_the_prefix": 193,
+   "eligible": 180,
+   "no_country_within_the_horizon": 15
+  }
+ },
+ "baseline_manifest_sha256": "sha256:4f307d9a66cf44b4de42240e15bb94734a00753974b9acc964b98f75aacd7dad",
+ "counts": {
+  "b_countries": 45,
+  "b_country_cap": 8,
+  "b_donors": 75,
+  "candidate_targets": 81,
+  "largest_b_country_rows": 5,
+  "largest_b_reuse": 2,
+  "target_countries": 50,
+  "targets": 81
+ },
+ "excluded": {
+  "no_same_country_donor": 32
+ },
+ "feasible": true,
+ "stage_b_freeze_sha256": "sha256:82c7f610745b82f475e025e84183a9aa0d6e70b5e04a06e0a0e4d18ad2009eb3"
+}

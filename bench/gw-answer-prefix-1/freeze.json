@@ -1,0 +1,24 @@
+{
+ "container": "/Users/christopherhay/chris-models/gemma3-4b-it.vindex3",
+ "container_files": {
+  "index.json": "sha256:4d0287a4e15de26cc52e355497609d30f7764c42047179486aed2b6fd774c693",
+  "system_graph.json": "sha256:912298227396219423be39a1cb98ef3e18f062fb4f51f3fa58653c87ac9f2a57"
+ },
+ "executable_sha256": "sha256:b5da1d930355340e9f780e55d5b81bf677ffc5f307de02ba969b0937f05d848c",
+ "files": {
+  "bench/gw-answer-path-1/freeze.json": "sha256:a382a035a8769be021f0bf093933076b8739d4e0d32f22d5b070e89489ab3321",
+  "bench/gw-answer-path-1/pool.json": "sha256:d5f71d3d5fe0e1487b40fde168c4432dcaad341e074e0d9c78b09ef981a64ff0",
+  "bench/gw-answer-prefix-1/protocol.json": "sha256:448937844365a17a11339d69085b0db0cb71b769dfaf07d9e50f6ed088ed04fc",
+  "crates/larql-demos/examples/inference/gwanswerpath1_observe.rs": "sha256:f3c12de16d85332126a544b904c7a17370531ea6dd5c3eec6d93eb5526fc6f0c",
+  "docs/gw-answer-prefix-1.md": "sha256:96d438811291081127656fb0bb5c7a4f5e4784b1d035a38f1a9644b00e673a1e",
+  "scripts/gwanswerpath1.py": "sha256:4b1f8f3115129bd8d31c575932f3482ae2b86a4c210ed88a5a9e73adf271a046",
+  "scripts/gwanswerprefix1.py": "sha256:0d7e012a9423180cac210a7f8151946fab4464e32de13853f4ee4c161cc1476f",
+  "scripts/gwsgconstruct2_census.py": "sha256:69495d8cea8a5a0f70d03bbe55bea6b58f25e6e8eb6a4af1e60e87e5f8f76be5",
+  "scripts/gwsgconstruct2_ontology.py": "sha256:652cac97d62cbd440499a7f903827a3ef2920d50ae065fe49b5ce7d8a2939316"
+ },
+ "git_head": "7b5334ddfae9e2e4247236a070f44ccc90e03cfe",
+ "note": "the files are not committed at this head; each is identified by its hash",
+ "schema": "larql.gwanswerprefix1.freeze.v1",
+ "status": "frozen_before_any_held_out_run",
+ "tokenizer_sha256": "sha256:4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795"
+}

@@ -1,0 +1,10 @@
+{
+  "executable_sha256": "sha256:8c154218c7c32891014fcbc3cf499b32cf78d4dca110579ea415e651b57d5760",
+  "lines_sha256": "sha256:dba10e681c14d48dec4b06e789a9f31c9192f08bb49fff16d7717237c18a845d",
+  "plan_sha256": "sha256:f8f24893c784750598660b2ff724d1fa103fefa788ca791e4f464a6f2a225ddf",
+  "protocol_sha256": "sha256:0e20927a6517df6e738c47f426279144c6bbed67617d3f32af32ea868d97bd8b",
+  "rows": 120,
+  "schema": "larql.gwsgbridge1.manifest.v1",
+  "stage": "census",
+  "status": "complete"
+}
