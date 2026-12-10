@@ -115,6 +115,25 @@ pub struct ZeroEdit {
     pub positions: Vec<usize>,
 }
 
+/// Where a fixed edge reads, at query position `p`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdgeSourceRef {
+    /// `OFFSET <k>`: position `p − k`.
+    Offset(usize),
+    /// `POSITION <n>`: an absolute position.
+    Position(usize),
+}
+
+/// `EDGE {HEAD … | HEADS (…)} {OFFSET <k> | POSITION <n> | SOURCES (<source> <weight>, …)}`: execute query
+/// heads as fixed edges (GRAPH-EDGE-1) — their mixed value is the weighted sum of their own value rows at the
+/// declared sources, and their query rows, scores and (when a whole KV group is edged) key rows are not computed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeEdit {
+    pub heads: Vec<HeadRef>,
+    /// Each source with its weight; the weights sum to one.
+    pub sources: Vec<(EdgeSourceRef, f32)>,
+}
+
 /// `RESIDUAL <capture> [LAYER <n> | LAYERS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace the residual
 /// stream at one position as it leaves one site of one layer, with a residual capture's.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,6 +155,8 @@ pub enum Edit {
     Output(OutputEdit),
     /// `ZERO`: heads' mixed values, zeroed.
     Zero(ZeroEdit),
+    /// `EDGE`: heads executed as fixed positional edges.
+    Edge(EdgeEdit),
     /// `RESIDUAL`: the residual stream at a position, from a capture.
     Residual(ResidualEdit),
     /// `SITE`: a site's input or write, zeroed, routed or replaced by a mean capture.

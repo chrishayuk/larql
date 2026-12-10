@@ -7,8 +7,8 @@
 
 use super::{ParseError, Parser};
 use crate::ast::{
-    Edit, HeadRef, OutputEdit, Prompt, PromptSource, ResidualEdit, RowEdit, RowKind, Statement,
-    Watch, ZeroEdit,
+    EdgeEdit, EdgeSourceRef, Edit, HeadRef, OutputEdit, Prompt, PromptSource, ResidualEdit,
+    RowEdit, RowKind, Statement, Watch, ZeroEdit,
 };
 use crate::lexer::{Keyword, Token};
 
@@ -160,6 +160,10 @@ impl Parser {
         if is_word(&self.peek(), "SITE") {
             return Ok(Edit::Site(self.parse_site_edit(topic)?));
         }
+        if is_word(&self.peek(), "EDGE") {
+            self.advance();
+            return Ok(Edit::Edge(self.parse_edge_edit(topic)?));
+        }
         if is_word(&self.peek(), "RESIDUAL") {
             self.advance();
             let capture = self.parse_name("RESIDUAL", topic)?;
@@ -193,7 +197,9 @@ impl Parser {
         let kind = self.parse_row_kind().ok_or_else(|| {
             self.expected_one_of(
                 "WITH",
-                &["VALUES", "KEYS", "OUTPUT", "ZERO", "RESIDUAL", "SITE"],
+                &[
+                    "VALUES", "KEYS", "OUTPUT", "ZERO", "RESIDUAL", "SITE", "EDGE",
+                ],
                 topic,
             )
         })?;
@@ -205,6 +211,69 @@ impl Parser {
             heads,
             positions,
         }))
+    }
+
+    /// `EDGE`'s body, the word consumed: the heads, then `OFFSET <k>`, `POSITION <n>` (weight one) or
+    /// `SOURCES (<source> <weight>, …)`.
+    fn parse_edge_edit(&mut self, topic: &str) -> Result<EdgeEdit, ParseError> {
+        let heads = self
+            .parse_heads(topic)?
+            .ok_or_else(|| self.expected_one_of("EDGE", &["HEAD", "HEADS"], topic))?;
+        let named: Vec<String> = heads.iter().map(HeadRef::to_string).collect();
+        let after = format!("EDGE {}", named.join(", "));
+        let sources = if is_word(&self.peek(), "SOURCES") {
+            self.advance();
+            self.expect_token(&Token::LParen)?;
+            let mut sources = vec![self.parse_edge_source_weighted("SOURCES (", topic)?];
+            while self.check_comma() {
+                self.advance();
+                sources.push(self.parse_edge_source_weighted("SOURCES (…,", topic)?);
+            }
+            self.expect_token(&Token::RParen)?;
+            sources
+        } else {
+            vec![(self.parse_edge_source(&after, true, topic)?, 1.0)]
+        };
+        Ok(EdgeEdit { heads, sources })
+    }
+
+    fn parse_edge_source_weighted(
+        &mut self,
+        after: &str,
+        topic: &str,
+    ) -> Result<(EdgeSourceRef, f32), ParseError> {
+        let source = self.parse_edge_source(after, false, topic)?;
+        let named = match source {
+            EdgeSourceRef::Offset(k) => format!("OFFSET {k}"),
+            EdgeSourceRef::Position(n) => format!("POSITION {n}"),
+        };
+        if !matches!(self.peek(), Token::NumberLit(_) | Token::IntegerLit(_)) {
+            return Err(self.expected_one_of(&named, &["a weight such as 0.5"], topic));
+        }
+        Ok((source, self.expect_f32()?))
+    }
+
+    /// `OFFSET <k>` or `POSITION <n>`; `SOURCES` is offered too where it may start the list.
+    fn parse_edge_source(
+        &mut self,
+        after: &str,
+        or_list: bool,
+        topic: &str,
+    ) -> Result<EdgeSourceRef, ParseError> {
+        if is_word(&self.peek(), "OFFSET") {
+            self.advance();
+            return Ok(EdgeSourceRef::Offset(self.expect_u32()? as usize));
+        }
+        if is_word(&self.peek(), "POSITION") {
+            self.advance();
+            return Ok(EdgeSourceRef::Position(self.expect_u32()? as usize));
+        }
+        let options: &[&str] = if or_list {
+            &["OFFSET", "POSITION", "SOURCES"]
+        } else {
+            &["OFFSET", "POSITION"]
+        };
+        Err(self.expected_one_of(after, options, topic))
     }
 
     /// `[HEAD … | HEADS (…)]` and `[AT POSITION … | AT POSITIONS (…)]`, in either order; empty when absent.

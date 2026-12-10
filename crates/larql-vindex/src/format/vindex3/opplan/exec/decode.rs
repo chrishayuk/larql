@@ -45,6 +45,7 @@ use larql_models::config::HyperConnection;
 
 use super::super::ComponentOpPlan;
 
+mod heads;
 mod points;
 mod run;
 mod steps;
@@ -181,6 +182,8 @@ pub(super) struct StepRun {
     /// Every head intervention that fired on this step, in execution
     /// order (V3-INTERVENE-2). Empty on the production step.
     pub(super) head_firings: Vec<HeadFiring>,
+    /// Every head executed as a fixed edge on this step (GRAPH-EDGE-1).
+    pub(super) edge_firings: Vec<super::fixed_edge::EdgeFiring>,
     /// Every value-row intervention that fired on this step
     /// (V3-INTERVENE-3). Empty on the production step.
     pub(super) cache_row_firings: Vec<super::intervene_rows::CacheRowFiring>,

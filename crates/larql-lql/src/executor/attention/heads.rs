@@ -16,7 +16,7 @@ use super::bound::{check_position, Bound, HeadSpace};
 use super::capture::{origin, run_id};
 use super::names::{CaptureData, NamedCapture};
 use super::runner::RunSpec;
-use crate::ast::{HeadRef, OutputEdit, Prompt, ZeroEdit};
+use crate::ast::{EdgeEdit, EdgeSourceRef, HeadRef, OutputEdit, Prompt, ZeroEdit};
 use crate::error::LqlError;
 use crate::executor::Session;
 
@@ -187,6 +187,43 @@ pub(super) fn zero_edit(
     }
     let heads: Vec<String> = edit.heads.iter().map(HeadRef::to_string).collect();
     Ok((plan, format!("with zero: {} at {at}", heads.join(" "))))
+}
+
+/// One `EDGE` edit added to `plan`: each head executed as a fixed edge at every position the run steps.
+pub(super) fn edge_edit(
+    bound: &Bound<'_>,
+    edit: &EdgeEdit,
+    mut plan: HeadInterventionPlan,
+) -> Result<(HeadInterventionPlan, String), LqlError> {
+    use larql_vindex::format::vindex3::opplan::exec::fixed_edge::{EdgeSource, FixedEdge};
+    let sources: Vec<(EdgeSource, f32)> = edit
+        .sources
+        .iter()
+        .map(|&(s, w)| {
+            let s = match s {
+                EdgeSourceRef::Offset(k) => EdgeSource::Offset(k),
+                EdgeSourceRef::Position(n) => EdgeSource::Position(n),
+            };
+            (s, w)
+        })
+        .collect();
+    for &head in &edit.heads {
+        bound.check_head(head, HeadSpace::Query)?;
+        plan = plan.with_edge(FixedEdge::new(head.layer, head.head, sources.clone())?)?;
+    }
+    let heads: Vec<String> = edit.heads.iter().map(HeadRef::to_string).collect();
+    let described: Vec<String> = edit
+        .sources
+        .iter()
+        .map(|&(s, w)| match s {
+            EdgeSourceRef::Offset(k) => format!("offset {k} ×{w}"),
+            EdgeSourceRef::Position(n) => format!("position {n} ×{w}"),
+        })
+        .collect();
+    Ok((
+        plan,
+        format!("with edge: {} ← {}", heads.join(" "), described.join(", ")),
+    ))
 }
 
 fn join(positions: &[usize]) -> String {

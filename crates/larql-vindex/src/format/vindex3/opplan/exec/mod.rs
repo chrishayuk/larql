@@ -40,6 +40,7 @@ pub mod down_input_capture;
 mod experts;
 pub mod ffn_restore;
 pub mod fidelity_carriage;
+pub mod fixed_edge;
 pub mod gated_delta;
 pub mod head_replay;
 pub mod hyper_connection;

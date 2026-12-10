@@ -224,11 +224,75 @@ pub(in super::super) fn aggregate_heads_keeping<'k>(
 ) -> Vec<f32> {
     let head_dim = call.head_dim;
     let q_rows = call.num_q_heads * head_dim;
-    let group = call.num_q_heads / call.num_kv_heads;
     let start = source_start(call, position);
     let _t = timed(OpClass::AttentionCore);
     let mut concat = vec![0.0f32; q_rows];
-    for q_head in 0..call.num_q_heads {
+    for (q_head, head_out) in concat.chunks_exact_mut(head_dim).enumerate() {
+        let scores = aggregate_head(
+            call, position, start, q_head, query, &key_of, &value_of, head_out,
+        );
+        if let Some(kept) = keep.as_deref_mut() {
+            kept.push(scores);
+        }
+    }
+    concat
+}
+
+/// GRAPH-EDGE-1: [`aggregate_heads`] with some heads executed as fixed
+/// edges — `edged[i] = (head, resolved sources)` — whose `ctx_h` is the
+/// weighted sum of their own value rows at those sources. An edged head
+/// reads no key and scores nothing; the others are aggregated exactly as
+/// [`aggregate_heads`] does.
+pub(in super::super) fn aggregate_heads_edged<'k>(
+    call: &AttentionCall<'_>,
+    position: usize,
+    query: &[f32],
+    key_of: impl Fn(usize) -> &'k [f32],
+    value_of: impl Fn(usize) -> &'k [f32],
+    edged: &[(usize, Vec<(usize, f32)>)],
+) -> Vec<f32> {
+    let head_dim = call.head_dim;
+    let group = call.num_q_heads / call.num_kv_heads;
+    let start = source_start(call, position);
+    let _t = timed(OpClass::AttentionCore);
+    let mut concat = vec![0.0f32; call.num_q_heads * head_dim];
+    for (q_head, head_out) in concat.chunks_exact_mut(head_dim).enumerate() {
+        match edged.iter().find(|(h, _)| *h == q_head) {
+            Some((_, sources)) => {
+                let kv_head = q_head / group;
+                for &(source, weight) in sources {
+                    let v_slice = &value_of(source)[kv_head * head_dim..(kv_head + 1) * head_dim];
+                    for (acc, v) in head_out.iter_mut().zip(v_slice) {
+                        *acc += weight * v;
+                    }
+                }
+            }
+            None => {
+                aggregate_head(
+                    call, position, start, q_head, query, &key_of, &value_of, head_out,
+                );
+            }
+        }
+    }
+    concat
+}
+
+/// One query head's softmax over `[start, position]` and its weighted
+/// sum of values, written into `head_out`; returns the distribution.
+#[allow(clippy::too_many_arguments)]
+fn aggregate_head<'k>(
+    call: &AttentionCall<'_>,
+    position: usize,
+    start: usize,
+    q_head: usize,
+    query: &[f32],
+    key_of: &impl Fn(usize) -> &'k [f32],
+    value_of: &impl Fn(usize) -> &'k [f32],
+    head_out: &mut [f32],
+) -> Vec<f32> {
+    let head_dim = call.head_dim;
+    let group = call.num_q_heads / call.num_kv_heads;
+    {
         let kv_head = q_head / group;
         let q_slice = &query[q_head * head_dim..(q_head + 1) * head_dim];
         let mut scores: Vec<f32> = (start..=position)
@@ -252,7 +316,6 @@ pub(in super::super) fn aggregate_heads_keeping<'k>(
             }
             None => softmax_in_place_f32(&mut scores),
         }
-        let head_out = &mut concat[q_head * head_dim..(q_head + 1) * head_dim];
         for (offset, key_position) in (start..=position).enumerate() {
             let v_slice = &value_of(key_position)[kv_head * head_dim..(kv_head + 1) * head_dim];
             let weight = scores[offset];
@@ -260,11 +323,8 @@ pub(in super::super) fn aggregate_heads_keeping<'k>(
                 *acc += weight * v;
             }
         }
-        if let Some(kept) = keep.as_deref_mut() {
-            kept.push(scores);
-        }
+        scores
     }
-    concat
 }
 
 /// One position's projections, plus the gate half when it came out of

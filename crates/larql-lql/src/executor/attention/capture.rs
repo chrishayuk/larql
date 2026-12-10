@@ -201,6 +201,11 @@ impl Session {
                     plan = next;
                     line
                 }
+                Edit::Edge(edit) => {
+                    let (next, line) = super::heads::edge_edit(bound, edit, plan)?;
+                    plan = next;
+                    line
+                }
                 Edit::Residual(edit) => {
                     let (next, line) = self.residual_edit(bound, edit, prompt_len, carriers)?;
                     carriers = next;

@@ -381,6 +381,9 @@ pub struct InterventionStepOutput {
     /// V3-INTERVENE-2: which declared head interventions applied on this
     /// step. Empty when [`super::intervene_heads::HeadInterventionPlan::none`] was threaded.
     pub head_firings: Vec<super::intervene_heads::HeadFiring>,
+    /// GRAPH-EDGE-1: each head executed as a fixed edge on this step, with
+    /// what its execution skipped.
+    pub edge_firings: Vec<super::fixed_edge::EdgeFiring>,
     /// V3-INTERVENE-3: which declared value-row interventions applied on
     /// this step, at their source position.
     pub cache_row_firings: Vec<super::intervene_rows::CacheRowFiring>,

@@ -40,6 +40,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         // run without one.
         let mut points = PointTable::wanting(interventions.route_sources());
         let mut head_firings: Vec<HeadFiring> = Vec::new();
+        let mut edge_firings: Vec<super::super::fixed_edge::EdgeFiring> = Vec::new();
         let mut cache_row_firings: Vec<super::super::intervene_rows::CacheRowFiring> = Vec::new();
         let hidden = ops.hidden();
         let topology = ops.hyper_connection();
@@ -373,63 +374,14 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     // form instead — the tap (if armed) still fires on
                     // the uninintervened `ctx_h` first (J3); declaring
                     // nothing at this layer costs nothing (J4/JF1).
-                    let out = if head_interventions.touches_layer(index) {
-                        let heads = step.op.num_q_heads;
-                        let wants_heads = observer.wants_attention_heads_at(index, position);
-                        let mut fired_heads: Vec<HeadFiring> = Vec::new();
-                        let mut head_intervene = |head: usize, ctx_h: &mut [f32]| {
-                            if let Some(intervention) = head_interventions.at(index, head, position)
-                            {
-                                intervention.apply(ctx_h);
-                                fired_heads.push(HeadFiring {
-                                    layer: index,
-                                    head,
-                                    position,
-                                    kind: intervention.kind(),
-                                });
-                            }
-                        };
-                        let out = if wants_heads {
-                            self.backend.attention_step_intervened(
-                                step,
-                                Some(&mut |record| observer.attention_head(index, record)),
-                                &mut head_intervene,
-                            )?
-                        } else {
-                            self.backend.attention_step_intervened(
-                                step,
-                                None,
-                                &mut head_intervene,
-                            )?
-                        };
-                        if wants_heads {
-                            observer.event(StepEvent::HeadsObserved {
-                                layer: index,
-                                heads,
-                            });
-                        }
-                        for fired in &fired_heads {
-                            observer.event(StepEvent::HeadIntervened {
-                                layer: fired.layer,
-                                head: fired.head,
-                                kind: fired.kind,
-                            });
-                        }
-                        head_firings.extend(fired_heads);
-                        out
-                    } else if observer.wants_attention_heads_at(index, position) {
-                        let heads = step.op.num_q_heads;
-                        let out = self.backend.attention_step_observed(step, &mut |record| {
-                            observer.attention_head(index, record)
-                        })?;
-                        observer.event(StepEvent::HeadsObserved {
-                            layer: index,
-                            heads,
-                        });
-                        out
-                    } else {
-                        self.backend.attention_step(step)?
-                    };
+                    let out = super::heads::attention_step_at(
+                        self.backend,
+                        step,
+                        (index, position),
+                        observer,
+                        head_interventions,
+                        (&mut head_firings, &mut edge_firings),
+                    )?;
                     // V3-INTERVENE-3/4: the K and V rows this position leaves
                     // behind for later readers, changed after its own read
                     // and before the cache holds them. A V change leaves Q,
@@ -786,6 +738,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             logits,
             firings,
             head_firings,
+            edge_firings,
             cache_row_firings,
             #[cfg(test)]
             exit: witness_exit,

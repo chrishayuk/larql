@@ -448,6 +448,12 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 self.backend.name()
             )));
         }
+        if !head_interventions.edges().is_none() && !self.backend.serves_fixed_edge() {
+            return Err(VindexError::Parse(format!(
+                "fixed-edge head execution is not served by the {} backend",
+                self.backend.name()
+            )));
+        }
         interventions.admit(self.plan, self.ops.get())?;
         head_interventions.admit(self.plan, self.ops.get())?;
         let run = self.run(
@@ -461,6 +467,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             logits: run.logits,
             firings: run.firings,
             head_firings: run.head_firings,
+            edge_firings: run.edge_firings,
             cache_row_firings: run.cache_row_firings,
         })
     }

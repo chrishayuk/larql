@@ -7,8 +7,8 @@ mod capture;
 mod residual;
 mod site;
 pub use attention::{
-    Edit, HeadRef, InferAnalysis, OutputEdit, Prompt, PromptSource, ResidualEdit, RowEdit, RowKind,
-    Score, Watch, ZeroEdit,
+    EdgeEdit, EdgeSourceRef, Edit, HeadRef, InferAnalysis, OutputEdit, Prompt, PromptSource,
+    ResidualEdit, RowEdit, RowKind, Score, Watch, ZeroEdit,
 };
 pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
 pub use residual::{CarrierSite, LayerSelection, ResidualSite};

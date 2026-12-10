@@ -246,7 +246,7 @@ fn a_wrong_word_says_what_would_have_been_accepted() {
         ),
         (
             "INFER snake WITH SITES v;",
-            "after WITH expected VALUES, KEYS, OUTPUT, ZERO, RESIDUAL or SITE",
+            "after WITH expected VALUES, KEYS, OUTPUT, ZERO, RESIDUAL, SITE or EDGE",
         ),
         ("INFER snake WITH VALUES;", "after VALUES expected a name"),
         ("INFER snake WATCH snake;", "expected a head such as L5H5"),

@@ -3,6 +3,7 @@
 //! GPT-2 investigation they were made for, pinned, on a real one (ignored by default).
 
 mod basis;
+mod edges;
 mod gpt2;
 mod lens_heads;
 mod names;

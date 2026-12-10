@@ -99,6 +99,36 @@ impl HeadWeights {
     }
 }
 
+/// Fixed-edge executions summed over a run: one per (edged head, position), with what each did not compute.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) struct EdgeTally {
+    pub(super) fired: usize,
+    pub(super) sources_read: usize,
+    pub(super) keys_not_scored: usize,
+    pub(super) q_rows_skipped: usize,
+    pub(super) k_rows_skipped: usize,
+}
+
+impl EdgeTally {
+    fn add(&mut self, f: &larql_vindex::format::vindex3::opplan::exec::fixed_edge::EdgeFiring) {
+        self.fired += 1;
+        self.sources_read += f.sources_read;
+        self.keys_not_scored += f.keys_not_scored;
+        self.q_rows_skipped += f.q_rows_skipped;
+        self.k_rows_skipped += f.k_rows_skipped;
+    }
+
+    pub(super) fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "fired": self.fired,
+            "sources_read": self.sources_read,
+            "keys_not_scored": self.keys_not_scored,
+            "q_rows_skipped": self.q_rows_skipped,
+            "k_rows_skipped": self.k_rows_skipped,
+        })
+    }
+}
+
 /// What a run produced.
 pub(super) struct RunOutcome {
     /// The logits at the prompt's last position.
@@ -116,6 +146,8 @@ pub(super) struct RunOutcome {
     pub(super) head_captured: HeadCapture,
     /// Head (`ctx_h`) interventions that fired.
     pub(super) head_fired: usize,
+    /// Heads executed as fixed edges, and the work they skipped (GRAPH-EDGE-1).
+    pub(super) edges: EdgeTally,
     pub(super) residual: Residuals,
     pub(super) carrier_captured: CarrierCapture,
     /// Residual replacements that fired.
@@ -289,6 +321,7 @@ impl Bound<'_> {
         let mut scores = Vec::new();
         let mut fired = 0usize;
         let mut head_fired = 0usize;
+        let mut edges = EdgeTally::default();
         let mut step = |token: u32,
                         capture: &mut CacheRowCapture,
                         heads: &mut BTreeMap<_, _>,
@@ -315,6 +348,9 @@ impl Bound<'_> {
             carrier_fired += out.firings.len();
             fired += out.cache_row_firings.len();
             head_fired += out.head_firings.len();
+            for f in &out.edge_firings {
+                edges.add(f);
+            }
             out.logits
                 .ok_or_else(|| LqlError::Execution("the component carries no output head".into()))
         };
@@ -381,6 +417,7 @@ impl Bound<'_> {
             fired,
             head_captured: head_capture,
             head_fired,
+            edges,
             residual,
             carrier_captured: carrier_capture,
             carrier_fired,
