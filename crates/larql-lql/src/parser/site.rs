@@ -133,7 +133,8 @@ impl Parser {
         self.parse_site_atom()
     }
 
-    /// `ZERO | EMBEDDING | FFN [SHARED] (<value>) | PROJECT(<value> ONTO <name>) | (<value>) | <site>.<point> LAYER <m>`.
+    /// `ZERO | EMBEDDING | FFN [SHARED] (<value>) | PROJECT(<value> ONTO <name>) | (<value>) | <site>.<point> LAYER <m>
+    /// | <name>`, the last a vector capture.
     fn parse_site_atom(&mut self) -> Result<SiteExpr, ParseError> {
         if self.peek() == Token::LParen {
             self.advance();
@@ -182,6 +183,15 @@ impl Parser {
                 arg: Box::new(arg),
                 shared,
             });
+        }
+        if let Token::Ident(name) = self.peek() {
+            let next = self.tokens.get(self.pos + 1);
+            let dotted = name.contains('.') || matches!(next, Some(Token::Dot));
+            let layered = matches!(next, Some(Token::Keyword(Keyword::Layer)));
+            if !dotted && !layered {
+                self.advance();
+                return Ok(SiteExpr::Vector(name));
+            }
         }
         Ok(SiteExpr::Point(self.parse_site_ref()?))
     }

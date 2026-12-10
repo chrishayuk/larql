@@ -18,5 +18,6 @@ mod previous;
 mod readers;
 mod runner;
 mod sites;
+mod vectors;
 
 pub(crate) use names::{NamedCapture, NamedPrompt};

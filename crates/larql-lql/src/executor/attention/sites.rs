@@ -8,7 +8,9 @@
 use larql_vindex::format::vindex3::opplan::exec::intervene::{
     vector_sha256, Address, Intervention, InterventionPlan, VectorProvenance,
 };
-use larql_vindex::format::vindex3::opplan::exec::intervene_expr::{Basis, Expr};
+use std::sync::Arc;
+
+use larql_vindex::format::vindex3::opplan::exec::intervene_expr::{Basis, Expr, Vector};
 use larql_vindex::format::vindex3::opplan::exec::intervene_points::{Point, PointAddress};
 use larql_vindex::format::vindex3::opplan::exec::observe::SublayerSite;
 use serde::{Deserialize, Serialize};
@@ -219,10 +221,7 @@ impl Session {
         };
         let (value, what) = match &edit.value {
             SiteValue::Zero => (None, "zero".to_string()),
-            SiteValue::From(expr) => (
-                Some(Err(engine_expr(bound, target, expr, &|n| self.basis(n))?)),
-                format!("from {expr}"),
-            ),
+            SiteValue::From(expr) => (Some(Err(expr)), format!("from {expr}")),
             SiteValue::Using(name) => {
                 let entry = self.site_mean(name, target)?;
                 (Some(Ok(entry)), format!("using {name}"))
@@ -233,7 +232,13 @@ impl Session {
                 .at_point(point(target.point));
             let intervention = match &value {
                 None => Intervention::zero(address),
-                Some(Err(expr)) => Intervention::computed(address, expr.clone()),
+                Some(Err(expr)) => {
+                    let names = Names {
+                        basis: &|n| self.basis(n),
+                        vector: &|n| self.vector_at(n, position),
+                    };
+                    Intervention::computed(address, engine_expr(bound, target, expr, &names)?)
+                }
                 Some(Ok(entry)) => Intervention::replace(
                     address,
                     entry.values.clone(),
@@ -279,15 +284,22 @@ impl Session {
     }
 }
 
-/// A `FROM` value in the engine's form: every point checked, `EMBEDDING` as layer 0's attention input, and `FFN`
-/// refused anywhere but an FFN write (the branch is the addressed layer's own).
+/// How a value's names resolve: a basis for `PROJECT`, and a vector capture at the edit's position.
+struct Names<'a> {
+    basis: &'a dyn Fn(&str) -> Result<Arc<Basis>, LqlError>,
+    vector: &'a dyn Fn(&str) -> Result<Arc<Vector>, LqlError>,
+}
+
+/// A `FROM` value in the engine's form at one position: every point checked, `EMBEDDING` as layer 0's attention
+/// input, a vector capture's name as its vector there, and `FFN` refused anywhere but an FFN write (the branch is
+/// the addressed layer's own).
 fn engine_expr(
     bound: &Bound<'_>,
     target: &SiteRef,
     expr: &SiteExpr,
-    basis: &dyn Fn(&str) -> Result<std::sync::Arc<Basis>, LqlError>,
+    names: &Names<'_>,
 ) -> Result<Expr, LqlError> {
-    let sub = |e: &SiteExpr| engine_expr(bound, target, e, basis);
+    let sub = |e: &SiteExpr| engine_expr(bound, target, e, names);
     Ok(match expr {
         SiteExpr::Zero => Expr::Zero,
         SiteExpr::Embedding => Expr::Point(point_address(&SiteRef {
@@ -314,8 +326,9 @@ fn engine_expr(
         SiteExpr::Scale(c, e) => Expr::Scale(*c, Box::new(sub(e)?)),
         SiteExpr::Project { arg, basis: name } => Expr::Project {
             arg: Box::new(sub(arg)?),
-            basis: basis(name)?,
+            basis: (names.basis)(name)?,
         },
+        SiteExpr::Vector(name) => Expr::Vector((names.vector)(name)?),
         SiteExpr::Sum(terms) => Expr::Sum(terms.iter().map(sub).collect::<Result<_, _>>()?),
     })
 }
