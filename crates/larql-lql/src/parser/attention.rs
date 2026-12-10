@@ -7,8 +7,8 @@
 
 use super::{ParseError, Parser};
 use crate::ast::{
-    EdgeEdit, EdgeSourceRef, Edit, HeadRef, OutputEdit, Prompt, PromptSource, ResidualEdit,
-    RowEdit, RowKind, Statement, Watch, ZeroEdit,
+    EdgeEdit, EdgeRuleRef, EdgeSourceRef, EdgeThen, Edit, HeadRef, OutputEdit, Prompt,
+    PromptSource, ResidualEdit, RowEdit, RowKind, Statement, Watch, ZeroEdit,
 };
 use crate::lexer::{Keyword, Token};
 
@@ -220,21 +220,85 @@ impl Parser {
             .parse_heads(topic)?
             .ok_or_else(|| self.expected_one_of("EDGE", &["HEAD", "HEADS"], topic))?;
         let named: Vec<String> = heads.iter().map(HeadRef::to_string).collect();
-        let after = format!("EDGE {}", named.join(", "));
-        let sources = if is_word(&self.peek(), "SOURCES") {
+        let sources = self.parse_edge_sources(&format!("EDGE {}", named.join(", ")), topic)?;
+        let mut rules = Vec::new();
+        while is_word(&self.peek(), "WHEN") {
             self.advance();
-            self.expect_token(&Token::LParen)?;
-            let mut sources = vec![self.parse_edge_source_weighted("SOURCES (", topic)?];
-            while self.check_comma() {
-                self.advance();
-                sources.push(self.parse_edge_source_weighted("SOURCES (…,", topic)?);
-            }
-            self.expect_token(&Token::RParen)?;
-            sources
+            rules.push(self.parse_edge_rule(topic)?);
+        }
+        Ok(EdgeEdit {
+            heads,
+            sources,
+            rules,
+        })
+    }
+
+    /// `OFFSET <k>` or `POSITION <n>` (weight one), or `SOURCES (<source> <weight>, …)`.
+    fn parse_edge_sources(
+        &mut self,
+        after: &str,
+        topic: &str,
+    ) -> Result<Vec<(EdgeSourceRef, f32)>, ParseError> {
+        if !is_word(&self.peek(), "SOURCES") {
+            return Ok(vec![(self.parse_edge_source(after, true, topic)?, 1.0)]);
+        }
+        self.advance();
+        self.expect_token(&Token::LParen)?;
+        let mut sources = vec![self.parse_edge_source_weighted("SOURCES (", topic)?];
+        while self.check_comma() {
+            self.advance();
+            sources.push(self.parse_edge_source_weighted("SOURCES (…,", topic)?);
+        }
+        self.expect_token(&Token::RParen)?;
+        Ok(sources)
+    }
+
+    /// A rule's body, `WHEN` consumed: `TOKEN AT OFFSET <k> IN (<id>, …) THEN {DENSE | <sources>}`.
+    fn parse_edge_rule(&mut self, topic: &str) -> Result<EdgeRuleRef, ParseError> {
+        if !is_word(&self.peek(), "TOKEN") {
+            return Err(self.expected_one_of("WHEN", &["TOKEN"], topic));
+        }
+        self.advance();
+        if !self.check_keyword(Keyword::At) {
+            return Err(self.expected_one_of("WHEN TOKEN", &["AT"], topic));
+        }
+        self.advance();
+        if !is_word(&self.peek(), "OFFSET") {
+            return Err(self.expected_one_of("WHEN TOKEN AT", &["OFFSET"], topic));
+        }
+        self.advance();
+        let offset = self.expect_u32()? as usize;
+        let after = format!("WHEN TOKEN AT OFFSET {offset}");
+        if !self.check_keyword(Keyword::In) {
+            return Err(self.expected_one_of(&after, &["IN"], topic));
+        }
+        self.advance();
+        let tokens = self.parse_id_list()?;
+        let after = format!("{after} IN (…)");
+        if !is_word(&self.peek(), "THEN") {
+            return Err(self.expected_one_of(&after, &["THEN"], topic));
+        }
+        self.advance();
+        let then = if self.check_keyword(Keyword::Dense) {
+            self.advance();
+            EdgeThen::Dense
+        } else if is_word(&self.peek(), "OFFSET")
+            || is_word(&self.peek(), "POSITION")
+            || is_word(&self.peek(), "SOURCES")
+        {
+            EdgeThen::Sources(self.parse_edge_sources("THEN", topic)?)
         } else {
-            vec![(self.parse_edge_source(&after, true, topic)?, 1.0)]
+            return Err(self.expected_one_of(
+                "THEN",
+                &["DENSE", "OFFSET", "POSITION", "SOURCES"],
+                topic,
+            ));
         };
-        Ok(EdgeEdit { heads, sources })
+        Ok(EdgeRuleRef {
+            offset,
+            tokens,
+            then,
+        })
     }
 
     fn parse_edge_source_weighted(

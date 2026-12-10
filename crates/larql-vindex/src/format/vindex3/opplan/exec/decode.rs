@@ -205,6 +205,9 @@ pub struct DecodeSession<'a, B: PlanBackend> {
     /// Set when a failed block advance could not be put back. The session
     /// then refuses every step, whether or not the provider records it.
     fault: Option<String>,
+    /// The token that entered each position this session stepped, `None`
+    /// where an external row entered instead; read by conditional edges.
+    history: Vec<Option<u32>>,
 }
 
 impl<'a, B: PlanBackend> DecodeSession<'a, B> {}

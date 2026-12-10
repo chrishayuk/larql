@@ -3,7 +3,7 @@
 //! edge, and refuses what it cannot execute.
 
 use crate::support::*;
-use larql_lql::ast::{EdgeEdit, EdgeSourceRef, Edit, HeadRef};
+use larql_lql::ast::{EdgeEdit, EdgeRuleRef, EdgeSourceRef, EdgeThen, Edit, HeadRef};
 use larql_lql::{parse, run_batch_json_in, Statement};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -33,6 +33,7 @@ fn edge_parses_one_source_or_a_weighted_list() {
         vec![Edit::Edge(EdgeEdit {
             heads: vec![HeadRef { layer: 4, head: 11 }],
             sources: vec![(EdgeSourceRef::Offset(1), 1.0)],
+            rules: vec![],
         })]
     );
     let mix = edits(
@@ -225,4 +226,82 @@ fn an_edge_refuses_what_it_cannot_execute() {
         "INFER p TOP 1 WATCH L0H1 WITH EDGE HEAD L0H0 OFFSET 1;",
     );
     assert!(err.contains("no attention distribution"), "{err}");
+}
+
+#[test]
+fn rules_parse_in_order_and_say_what_they_expected() {
+    let e = edits(
+        "INFER p TOP 1 WITH EDGE HEAD L4H11 OFFSET 1 WHEN TOKEN AT OFFSET 1 IN (198, 12) THEN DENSE \
+         WHEN TOKEN AT OFFSET 2 IN (7) THEN SOURCES (OFFSET 2 0.5, POSITION 0 0.5);",
+    );
+    let Edit::Edge(edge) = &e[0] else {
+        panic!("{e:?}")
+    };
+    assert_eq!(
+        edge.rules,
+        vec![
+            EdgeRuleRef {
+                offset: 1,
+                tokens: vec![198, 12],
+                then: EdgeThen::Dense
+            },
+            EdgeRuleRef {
+                offset: 2,
+                tokens: vec![7],
+                then: EdgeThen::Sources(vec![
+                    (EdgeSourceRef::Offset(2), 0.5),
+                    (EdgeSourceRef::Position(0), 0.5)
+                ])
+            },
+        ]
+    );
+    for (source, says) in [
+        ("WHEN WORD", "after WHEN expected TOKEN"),
+        ("WHEN TOKEN OFFSET 1", "after WHEN TOKEN expected AT"),
+        ("WHEN TOKEN AT 1", "after WHEN TOKEN AT expected OFFSET"),
+        (
+            "WHEN TOKEN AT OFFSET 1 (3)",
+            "after WHEN TOKEN AT OFFSET 1 expected IN",
+        ),
+        ("WHEN TOKEN AT OFFSET 1 IN (3) DENSE", "expected THEN"),
+        (
+            "WHEN TOKEN AT OFFSET 1 IN (3) THEN SKIP",
+            "after THEN expected DENSE, OFFSET",
+        ),
+    ] {
+        let err = parse_error(&format!("INFER p WITH EDGE HEAD L0H0 OFFSET 1 {source};"));
+        assert!(err.contains(says), "{source}: {err}");
+    }
+}
+
+#[test]
+fn a_dense_rule_on_every_token_is_the_plain_run_and_is_counted() {
+    let fixture = Fixture::new();
+    let mut s = fixture.session();
+    run(&mut s, "LET t = TOKENS (1, 2, 3, 4, 5);");
+    let base = run_json(&mut s, "INFER t TOP 3 SCORE;");
+    let all = run_json(
+        &mut s,
+        "INFER t TOP 3 SCORE WITH EDGE HEAD L0H0 OFFSET 1 WHEN TOKEN AT OFFSET 0 IN (1, 2, 3, 4, 5) THEN DENSE;",
+    );
+    for (a, b) in logprobs(&all).iter().zip(&logprobs(&base)) {
+        assert_eq!(a.to_bits(), b.to_bits());
+    }
+    let executed = &all["interventions"]["edges"]["executed"];
+    assert_eq!(executed["fired"], 0);
+    assert_eq!(executed["dense_fallbacks"], 5);
+    // One position (the token 3) falls back; the other four run the edge, and the head keeps its key rows.
+    let one = run_json(
+        &mut s,
+        "INFER t TOP 3 SCORE WITH EDGE HEAD L0H0 OFFSET 1 WHEN TOKEN AT OFFSET 0 IN (3) THEN DENSE;",
+    );
+    let executed = &one["interventions"]["edges"]["executed"];
+    assert_eq!(executed["fired"], 4);
+    assert_eq!(executed["dense_fallbacks"], 1);
+    assert_eq!(executed["k_rows_skipped"], 0);
+    let lines = run(
+        &mut s,
+        "INFER t TOP 1 WITH EDGE HEAD L0H0 OFFSET 1 WHEN TOKEN AT OFFSET 0 IN (3) THEN OFFSET 2;",
+    );
+    assert_eq!(lines[0], "with edge: L0H0 ← offset 1 ×1, 1 rule(s)");
 }

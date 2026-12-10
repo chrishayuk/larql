@@ -161,7 +161,7 @@ pub trait PlanBackend: Sync {
     fn attention_step_edged(
         &self,
         _call: AttentionStepCall<'_>,
-        _edges: &[&super::super::fixed_edge::FixedEdge],
+        _edges: &[super::super::fixed_edge::ResolvedEdge],
         _head_intervene: Option<&mut HeadIntervene<'_>>,
     ) -> Result<(AttentionStepOut, Vec<super::super::fixed_edge::EdgeFiring>), VindexError> {
         Err(VindexError::Parse(format!(

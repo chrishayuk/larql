@@ -49,6 +49,15 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         // topology.
         let block_size = ops.attention_residual_block_size();
         let position = self.kv.state().position();
+        // The token history, cut (or padded with unknowns) to the cache's
+        // own position first: a rewound session never reads a token from a
+        // discarded branch, and a restored one never reads a token it did
+        // not see.
+        self.history.resize(position, None);
+        self.history.push(match &entry {
+            Entry::Token(token) => Some(*token),
+            _ => None,
+        });
         // The form the entering carrier takes once the topology wraps it,
         // so `Enter` is addressed as batch addresses it (RESIDUAL-BUS-2 A1).
         let entering_form = match (topology, block_size) {
@@ -380,6 +389,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                         (index, position),
                         observer,
                         head_interventions,
+                        &self.history,
                         (&mut head_firings, &mut edge_firings),
                     )?;
                     // V3-INTERVENE-3/4: the K and V rows this position leaves

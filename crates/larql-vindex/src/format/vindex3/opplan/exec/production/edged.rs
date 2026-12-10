@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 
 use super::super::backend::{AttentionStepCall, AttentionStepOut, WeightSlice};
 use super::super::cpu::physical::{project_matrix, project_rows};
-use super::super::fixed_edge::{EdgeFiring, FixedEdge};
+use super::super::fixed_edge::{EdgeFiring, ResolvedEdge};
 use super::helpers::{aggregate_heads_edged, source_start};
 use crate::error::VindexError;
 
@@ -25,7 +25,7 @@ use super::*;
 impl ProductionBackend {
     pub(super) fn attention_step_edged_impl(
         step: AttentionStepCall<'_>,
-        edges: &[&FixedEdge],
+        edges: &[ResolvedEdge],
         head_intervene: Option<&mut super::super::backend::HeadIntervene<'_>>,
     ) -> Result<(AttentionStepOut, Vec<EdgeFiring>), VindexError> {
         let call = &step.op;
@@ -48,8 +48,13 @@ impl ProductionBackend {
             ));
         }
         let q_skip: BTreeSet<usize> = edges.iter().map(|e| e.head).collect();
+        let key_free: BTreeSet<usize> = edges
+            .iter()
+            .filter(|e| e.skip_keys)
+            .map(|e| e.head)
+            .collect();
         let kv_skip: BTreeSet<usize> = (0..call.num_kv_heads)
-            .filter(|kv| (kv * group..(kv + 1) * group).all(|q| q_skip.contains(&q)))
+            .filter(|kv| (kv * group..(kv + 1) * group).all(|q| key_free.contains(&q)))
             .collect();
 
         let mut q = project_skipping(
@@ -78,10 +83,8 @@ impl ProductionBackend {
         condition_qk_in_place_keeping(call, position, &mut q, &mut k, None)?;
 
         let start = source_start(call, position);
-        let resolved: Vec<(usize, Vec<(usize, f32)>)> = edges
-            .iter()
-            .map(|e| (e.head, e.resolve(position, start)))
-            .collect();
+        let resolved: Vec<(usize, Vec<(usize, f32)>)> =
+            edges.iter().map(|e| (e.head, e.sources.clone())).collect();
         let key_of = |p: usize| {
             if p == position {
                 k.as_slice()
@@ -117,6 +120,7 @@ impl ProductionBackend {
                 layer: edge.layer,
                 head: *head,
                 position,
+                dense_fallback: false,
                 sources_read: sources.len(),
                 keys_not_scored: position + 1 - start,
                 q_rows_skipped: head_dim,

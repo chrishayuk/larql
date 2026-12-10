@@ -103,6 +103,8 @@ impl HeadWeights {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct EdgeTally {
     pub(super) fired: usize,
+    /// Head-positions where a rule ran the head dense instead.
+    pub(super) dense_fallbacks: usize,
     pub(super) sources_read: usize,
     pub(super) keys_not_scored: usize,
     pub(super) q_rows_skipped: usize,
@@ -111,6 +113,10 @@ pub(super) struct EdgeTally {
 
 impl EdgeTally {
     fn add(&mut self, f: &larql_vindex::format::vindex3::opplan::exec::fixed_edge::EdgeFiring) {
+        if f.dense_fallback {
+            self.dense_fallbacks += 1;
+            return;
+        }
         self.fired += 1;
         self.sources_read += f.sources_read;
         self.keys_not_scored += f.keys_not_scored;
@@ -121,6 +127,7 @@ impl EdgeTally {
     pub(super) fn json(&self) -> serde_json::Value {
         serde_json::json!({
             "fired": self.fired,
+            "dense_fallbacks": self.dense_fallbacks,
             "sources_read": self.sources_read,
             "keys_not_scored": self.keys_not_scored,
             "q_rows_skipped": self.q_rows_skipped,

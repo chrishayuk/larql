@@ -193,7 +193,7 @@ impl PlanBackend for ProductionBackend {
     fn attention_step_edged(
         &self,
         step: AttentionStepCall<'_>,
-        edges: &[&super::super::fixed_edge::FixedEdge],
+        edges: &[super::super::fixed_edge::ResolvedEdge],
         head_intervene: Option<&mut super::super::backend::HeadIntervene<'_>>,
     ) -> Result<(AttentionStepOut, Vec<super::super::fixed_edge::EdgeFiring>), VindexError> {
         Self::attention_step_edged_impl(step, edges, head_intervene)

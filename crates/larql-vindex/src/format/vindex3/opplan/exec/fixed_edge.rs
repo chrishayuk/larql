@@ -32,6 +32,7 @@
 use sha2::{Digest, Sha256};
 
 use super::super::ComponentOpPlan;
+pub use super::edge_rule::{EdgeAction, EdgeRule};
 use super::prepared::PreparedOperands;
 use crate::error::VindexError;
 
@@ -55,7 +56,7 @@ impl EdgeSource {
         }
     }
 
-    fn hash_into(self, hasher: &mut Sha256) {
+    pub(super) fn hash_into(self, hasher: &mut Sha256) {
         match self {
             Self::Offset(k) => {
                 hasher.update(b"o");
@@ -75,6 +76,7 @@ pub struct FixedEdge {
     pub layer: usize,
     pub head: usize,
     sources: Vec<(EdgeSource, f32)>,
+    rules: Vec<EdgeRule>,
 }
 
 impl FixedEdge {
@@ -85,36 +87,33 @@ impl FixedEdge {
         head: usize,
         sources: Vec<(EdgeSource, f32)>,
     ) -> Result<Self, VindexError> {
-        let at = || format!("the edge at layer {layer} head {head}");
-        if sources.is_empty() {
-            return Err(VindexError::Parse(format!("{} names no source", at())));
-        }
-        for (i, (source, weight)) in sources.iter().enumerate() {
-            if !(weight.is_finite() && *weight > 0.0) {
-                return Err(VindexError::Parse(format!(
-                    "{} weights {source:?} by {weight}; a weight must be finite and positive",
-                    at()
-                )));
-            }
-            if sources[..i].iter().any(|(s, _)| s == source) {
-                return Err(VindexError::Parse(format!(
-                    "{} names {source:?} twice",
-                    at()
-                )));
-            }
-        }
-        let sum: f32 = sources.iter().map(|(_, w)| w).sum();
-        if (sum - 1.0).abs() > WEIGHT_SUM_TOLERANCE {
-            return Err(VindexError::Parse(format!(
-                "{}'s weights sum to {sum}, not 1",
-                at()
-            )));
-        }
+        let sources = checked_sources(&format!("the edge at layer {layer} head {head}"), sources)?;
         Ok(Self {
             layer,
             head,
             sources,
+            rules: Vec::new(),
         })
+    }
+
+    /// Add a rule, tried in declaration order before the default sources
+    /// (GRAPH-EQUIV-001: a conditional edge).
+    pub fn with_rule(mut self, rule: EdgeRule) -> Self {
+        self.rules.push(rule);
+        self
+    }
+
+    pub fn rules(&self) -> &[EdgeRule] {
+        &self.rules
+    }
+
+    /// Whether any rule can run this head dense. Such an edge keeps
+    /// computing its key rows at every position, because a dense position
+    /// reads the whole key history.
+    pub fn keeps_keys(&self) -> bool {
+        self.rules
+            .iter()
+            .any(|r| matches!(r.then(), EdgeAction::Dense))
     }
 
     /// The single edge to the previous position.
@@ -123,6 +122,7 @@ impl FixedEdge {
             layer,
             head,
             sources: vec![(EdgeSource::Offset(1), 1.0)],
+            rules: Vec::new(),
         }
     }
 
@@ -130,37 +130,99 @@ impl FixedEdge {
         &self.sources
     }
 
-    /// The positions and weights this edge reads at `position`, under the
-    /// boundary rule in the module documentation.
+    /// The positions and weights this edge's default sources read at
+    /// `position`, under the boundary rule in the module documentation.
     pub fn resolve(&self, position: usize, start: usize) -> Vec<(usize, f32)> {
-        let mut picked: Vec<(usize, f32)> = self
-            .sources
-            .iter()
-            .filter_map(|&(source, weight)| {
-                source
-                    .at(position)
-                    .filter(|&p| p >= start)
-                    .map(|p| (p, weight))
-            })
-            .collect();
-        let total: f32 = picked.iter().map(|(_, w)| w).sum();
-        if picked.is_empty() || total <= 0.0 {
-            return vec![(position, 1.0)];
+        resolve_sources(&self.sources, position, start)
+    }
+
+    /// What this edge does at `position`: the first rule whose token test
+    /// matches decides, else the default sources. `None` is dense.
+    /// `token_at(q)` is the token that entered position `q`; a rule that
+    /// asks about a position entered without one is refused by it.
+    pub fn resolve_at(
+        &self,
+        position: usize,
+        start: usize,
+        token_at: &dyn Fn(usize) -> Result<u32, VindexError>,
+    ) -> Result<Option<Vec<(usize, f32)>>, VindexError> {
+        for rule in &self.rules {
+            if rule.matches(position, token_at)? {
+                return Ok(match rule.then() {
+                    EdgeAction::Dense => None,
+                    EdgeAction::Sources(sources) => Some(resolve_sources(sources, position, start)),
+                });
+            }
         }
-        for (_, w) in picked.iter_mut() {
-            *w /= total;
-        }
-        picked
+        Ok(Some(self.resolve(position, start)))
     }
 
     fn hash_into(&self, hasher: &mut Sha256) {
         hasher.update(b"edge");
         hasher.update((self.layer as u64).to_le_bytes());
         hasher.update((self.head as u64).to_le_bytes());
-        for (source, weight) in &self.sources {
-            source.hash_into(hasher);
-            hasher.update(weight.to_le_bytes());
+        hash_sources(&self.sources, hasher);
+        for rule in &self.rules {
+            rule.hash_into(hasher);
         }
+    }
+}
+
+/// The source checks of [`FixedEdge::new`], shared with a rule's sources.
+pub(super) fn checked_sources(
+    at: &str,
+    sources: Vec<(EdgeSource, f32)>,
+) -> Result<Vec<(EdgeSource, f32)>, VindexError> {
+    if sources.is_empty() {
+        return Err(VindexError::Parse(format!("{at} names no source")));
+    }
+    for (i, (source, weight)) in sources.iter().enumerate() {
+        if !(weight.is_finite() && *weight > 0.0) {
+            return Err(VindexError::Parse(format!(
+                "{at} weights {source:?} by {weight}; a weight must be finite and positive"
+            )));
+        }
+        if sources[..i].iter().any(|(s, _)| s == source) {
+            return Err(VindexError::Parse(format!("{at} names {source:?} twice")));
+        }
+    }
+    let sum: f32 = sources.iter().map(|(_, w)| w).sum();
+    if (sum - 1.0).abs() > WEIGHT_SUM_TOLERANCE {
+        return Err(VindexError::Parse(format!(
+            "{at}'s weights sum to {sum}, not 1"
+        )));
+    }
+    Ok(sources)
+}
+
+fn resolve_sources(
+    sources: &[(EdgeSource, f32)],
+    position: usize,
+    start: usize,
+) -> Vec<(usize, f32)> {
+    let mut picked: Vec<(usize, f32)> = sources
+        .iter()
+        .filter_map(|&(source, weight)| {
+            source
+                .at(position)
+                .filter(|&p| p >= start)
+                .map(|p| (p, weight))
+        })
+        .collect();
+    let total: f32 = picked.iter().map(|(_, w)| w).sum();
+    if picked.is_empty() || total <= 0.0 {
+        return vec![(position, 1.0)];
+    }
+    for (_, w) in picked.iter_mut() {
+        *w /= total;
+    }
+    picked
+}
+
+pub(super) fn hash_sources(sources: &[(EdgeSource, f32)], hasher: &mut Sha256) {
+    for (source, weight) in sources {
+        source.hash_into(hasher);
+        hasher.update(weight.to_le_bytes());
     }
 }
 
@@ -261,12 +323,24 @@ impl FixedEdgePlan {
     }
 }
 
+/// One edged head at one position, resolved: the sources it reads there,
+/// and whether its key rows may be skipped (no rule of its can run dense).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedEdge {
+    pub layer: usize,
+    pub head: usize,
+    pub sources: Vec<(usize, f32)>,
+    pub skip_keys: bool,
+}
+
 /// One edged head at one position, and what its execution did not do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EdgeFiring {
     pub layer: usize,
     pub head: usize,
     pub position: usize,
+    /// A rule ran the head dense here: nothing below was skipped.
+    pub dense_fallback: bool,
     /// Value rows the edge read (its resolved sources).
     pub sources_read: usize,
     /// Cached keys the head did not score.

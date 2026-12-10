@@ -16,7 +16,7 @@ use super::bound::{check_position, Bound, HeadSpace};
 use super::capture::{origin, run_id};
 use super::names::{CaptureData, NamedCapture};
 use super::runner::RunSpec;
-use crate::ast::{EdgeEdit, EdgeSourceRef, HeadRef, OutputEdit, Prompt, ZeroEdit};
+use crate::ast::{EdgeEdit, EdgeSourceRef, EdgeThen, HeadRef, OutputEdit, Prompt, ZeroEdit};
 use crate::error::LqlError;
 use crate::executor::Session;
 
@@ -195,21 +195,40 @@ pub(super) fn edge_edit(
     edit: &EdgeEdit,
     mut plan: HeadInterventionPlan,
 ) -> Result<(HeadInterventionPlan, String), LqlError> {
-    use larql_vindex::format::vindex3::opplan::exec::fixed_edge::{EdgeSource, FixedEdge};
-    let sources: Vec<(EdgeSource, f32)> = edit
-        .sources
-        .iter()
-        .map(|&(s, w)| {
-            let s = match s {
-                EdgeSourceRef::Offset(k) => EdgeSource::Offset(k),
-                EdgeSourceRef::Position(n) => EdgeSource::Position(n),
-            };
-            (s, w)
-        })
-        .collect();
+    use larql_vindex::format::vindex3::opplan::exec::fixed_edge::{
+        EdgeAction, EdgeRule, EdgeSource, FixedEdge,
+    };
+    let engine = |sources: &[(EdgeSourceRef, f32)]| -> Vec<(EdgeSource, f32)> {
+        sources
+            .iter()
+            .map(|&(s, w)| {
+                let s = match s {
+                    EdgeSourceRef::Offset(k) => EdgeSource::Offset(k),
+                    EdgeSourceRef::Position(n) => EdgeSource::Position(n),
+                };
+                (s, w)
+            })
+            .collect()
+    };
+    let mut rules = Vec::new();
+    for rule in &edit.rules {
+        let then = match &rule.then {
+            EdgeThen::Dense => EdgeAction::Dense,
+            EdgeThen::Sources(sources) => EdgeAction::Sources(engine(sources)),
+        };
+        rules.push(EdgeRule::new(
+            rule.offset,
+            rule.tokens.iter().copied(),
+            then,
+        )?);
+    }
     for &head in &edit.heads {
         bound.check_head(head, HeadSpace::Query)?;
-        plan = plan.with_edge(FixedEdge::new(head.layer, head.head, sources.clone())?)?;
+        let edge = rules.iter().cloned().fold(
+            FixedEdge::new(head.layer, head.head, engine(&edit.sources))?,
+            FixedEdge::with_rule,
+        );
+        plan = plan.with_edge(edge)?;
     }
     let heads: Vec<String> = edit.heads.iter().map(HeadRef::to_string).collect();
     let described: Vec<String> = edit
@@ -220,9 +239,18 @@ pub(super) fn edge_edit(
             EdgeSourceRef::Position(n) => format!("position {n} ×{w}"),
         })
         .collect();
+    let when = if edit.rules.is_empty() {
+        String::new()
+    } else {
+        format!(", {} rule(s)", edit.rules.len())
+    };
     Ok((
         plan,
-        format!("with edge: {} ← {}", heads.join(" "), described.join(", ")),
+        format!(
+            "with edge: {} ← {}{when}",
+            heads.join(" "),
+            described.join(", ")
+        ),
     ))
 }
 

@@ -37,6 +37,7 @@ pub mod dense_rows;
 pub mod device;
 pub mod device_refusal;
 pub mod down_input_capture;
+mod edge_rule;
 mod experts;
 pub mod ffn_restore;
 pub mod fidelity_carriage;

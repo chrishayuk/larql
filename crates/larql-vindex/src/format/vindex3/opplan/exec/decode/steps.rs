@@ -111,6 +111,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             ops,
             kv,
             fault: None,
+            history: Vec::new(),
         })
     }
 
@@ -242,9 +243,14 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             ops,
             kv,
             fault,
+            history,
         } = self;
         let state = kv.state_mut();
         let base = state.position();
+        // A failed block is rolled back by `settle_block`; the next step
+        // cuts the history to the position the cache really holds.
+        history.resize(base, None);
+        history.extend(tokens.iter().map(|&t| Some(t)));
         let outcome = super::super::traverse(
             plan,
             ops.get(),
@@ -328,9 +334,14 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             ops,
             kv,
             fault,
+            history,
         } = self;
         let state = kv.state_mut();
         let base = state.position();
+        // A failed block is rolled back by `settle_block`; the next step
+        // cuts the history to the position the cache really holds.
+        history.resize(base, None);
+        history.extend(tokens.iter().map(|&t| Some(t)));
         let outcome = block_logits(plan, ops.get(), tokens, *backend, &mut *state);
         settle_block(state, base, tokens.len(), fault, outcome)
     }

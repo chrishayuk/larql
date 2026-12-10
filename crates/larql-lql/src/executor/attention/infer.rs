@@ -201,9 +201,14 @@ impl Session {
         if edges_declared > 0 {
             let e = outcome.edges;
             out.push(format!(
-                "edges: {edges_declared} declared, executed at {} head-position(s); skipped {} query rows, {} key \
-                 rows, {} key scores; read {} value rows",
-                e.fired, e.q_rows_skipped, e.k_rows_skipped, e.keys_not_scored, e.sources_read
+                "edges: {edges_declared} declared, executed at {} head-position(s), dense at {}; skipped {} query \
+                 rows, {} key rows, {} key scores; read {} value rows",
+                e.fired,
+                e.dense_fallbacks,
+                e.q_rows_skipped,
+                e.k_rows_skipped,
+                e.keys_not_scored,
+                e.sources_read
             ));
         }
         let score = analysis.score.as_ref().map(|_| {

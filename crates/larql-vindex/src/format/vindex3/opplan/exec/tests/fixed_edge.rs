@@ -24,7 +24,7 @@ use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
 use crate::format::vindex3::opplan::ComponentOpPlan;
 use std::collections::BTreeMap;
 
-const L: usize = 0;
+pub(super) const L: usize = 0;
 /// Edged logits differ from the replaced run only by the order a row
 /// subset is projected in.
 const TOLERANCE: f32 = 1e-5;
@@ -53,7 +53,10 @@ impl StepObserver for ValueTap {
     }
 }
 
-fn value_rows(plan: &ComponentOpPlan, store: &OperandStore) -> BTreeMap<(usize, usize), Vec<f32>> {
+pub(super) fn value_rows(
+    plan: &ComponentOpPlan,
+    store: &OperandStore,
+) -> BTreeMap<(usize, usize), Vec<f32>> {
     let backend = ProductionBackend::new();
     let mut session =
         DecodeSession::new(plan, store, &backend, Box::new(RowKvState::default())).unwrap();
@@ -67,7 +70,7 @@ fn value_rows(plan: &ComponentOpPlan, store: &OperandStore) -> BTreeMap<(usize, 
     tap.rows
 }
 
-fn run(
+pub(super) fn run(
     plan: &ComponentOpPlan,
     store: &OperandStore,
     heads: &HeadInterventionPlan,
@@ -87,7 +90,7 @@ fn run(
 
 /// The `ctx_h` replacement an edge must equal: at each position, the
 /// weighted value rows at the edge's resolved sources.
-fn replaced_plan(
+pub(super) fn replaced_plan(
     edges: &[FixedEdge],
     rows: &BTreeMap<(usize, usize), Vec<f32>>,
 ) -> HeadInterventionPlan {
@@ -112,7 +115,7 @@ fn replaced_plan(
     plan
 }
 
-fn assert_close(a: &[Vec<f32>], b: &[Vec<f32>]) {
+pub(super) fn assert_close(a: &[Vec<f32>], b: &[Vec<f32>]) {
     for (p, (x, y)) in a.iter().zip(b).enumerate() {
         let worst = x
             .iter()
@@ -123,7 +126,7 @@ fn assert_close(a: &[Vec<f32>], b: &[Vec<f32>]) {
     }
 }
 
-fn edged(edges: &[FixedEdge]) -> HeadInterventionPlan {
+pub(super) fn edged(edges: &[FixedEdge]) -> HeadInterventionPlan {
     edges
         .iter()
         .cloned()

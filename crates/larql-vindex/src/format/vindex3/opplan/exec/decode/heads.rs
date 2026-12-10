@@ -4,7 +4,7 @@
 //! heads executed as fixed edges (GRAPH-EDGE-1).
 
 use super::super::backend::{AttentionStepCall, AttentionStepOut, PlanBackend};
-use super::super::fixed_edge::EdgeFiring;
+use super::super::fixed_edge::{EdgeFiring, ResolvedEdge};
 use super::super::intervene_heads::{HeadFiring, HeadInterventionPlan};
 use super::super::observe::{StepEvent, StepObserver};
 use crate::error::VindexError;
@@ -21,12 +21,45 @@ pub(super) fn attention_step_at<B: PlanBackend + ?Sized>(
     (layer, position): (usize, usize),
     observer: &mut dyn StepObserver,
     head_interventions: &HeadInterventionPlan,
+    history: &[Option<u32>],
     firings: (&mut Vec<HeadFiring>, &mut Vec<EdgeFiring>),
 ) -> Result<AttentionStepOut, VindexError> {
     let (head_firings, edge_firings) = firings;
     let heads = step.op.num_q_heads;
     let wants_heads = observer.wants_attention_heads_at(layer, position);
-    let edges = head_interventions.edges().at_layer(layer);
+    let declared = head_interventions.edges().at_layer(layer);
+    // Each edge decides, at this position, between its sources and dense;
+    // a dense decision leaves the head to the ordinary aggregation.
+    let start = step.op.history().required_start(position);
+    let token_at = |q: usize| -> Result<u32, VindexError> {
+        history.get(q).copied().flatten().ok_or_else(|| {
+            VindexError::Parse(format!(
+                "an edge rule at layer {layer} tests the token at position {q}, which was entered \
+                 without one"
+            ))
+        })
+    };
+    let mut edges: Vec<ResolvedEdge> = Vec::new();
+    for edge in &declared {
+        match edge.resolve_at(position, start, &token_at)? {
+            Some(sources) => edges.push(ResolvedEdge {
+                layer,
+                head: edge.head,
+                sources,
+                skip_keys: !edge.keeps_keys(),
+            }),
+            None => edge_firings.push(EdgeFiring {
+                layer,
+                head: edge.head,
+                position,
+                dense_fallback: true,
+                sources_read: 0,
+                keys_not_scored: 0,
+                q_rows_skipped: 0,
+                k_rows_skipped: 0,
+            }),
+        }
+    }
     let intervenes = head_interventions.touches_layer(layer);
     let mut fired_heads: Vec<HeadFiring> = Vec::new();
     let mut head_intervene = |head: usize, ctx_h: &mut [f32]| {
@@ -40,6 +73,12 @@ pub(super) fn attention_step_at<B: PlanBackend + ?Sized>(
             });
         }
     };
+    if !declared.is_empty() && wants_heads {
+        return Err(VindexError::Parse(format!(
+            "per-head observation at layer {layer} is not served while a head there is \
+             executed as a fixed edge; it has no attention distribution to report"
+        )));
+    }
     let out = if !edges.is_empty() {
         if wants_heads {
             return Err(VindexError::Parse(format!(

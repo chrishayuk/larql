@@ -132,6 +132,26 @@ pub struct EdgeEdit {
     pub heads: Vec<HeadRef>,
     /// Each source with its weight; the weights sum to one.
     pub sources: Vec<(EdgeSourceRef, f32)>,
+    /// `WHEN …` rules, tried in order before `sources`.
+    pub rules: Vec<EdgeRuleRef>,
+}
+
+/// What a matching `WHEN` makes an edged head do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EdgeThen {
+    /// `THEN DENSE`: run the head's own attention at this position.
+    Dense,
+    /// `THEN OFFSET … | POSITION … | SOURCES (…)`.
+    Sources(Vec<(EdgeSourceRef, f32)>),
+}
+
+/// `WHEN TOKEN AT OFFSET <k> IN (<id>, …) THEN …`: a conditional edge's rule over the token that entered
+/// position `p − k`. The ids are data; nothing in the engine knows what they mean.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeRuleRef {
+    pub offset: usize,
+    pub tokens: Vec<u32>,
+    pub then: EdgeThen,
 }
 
 /// `RESIDUAL <capture> [LAYER <n> | LAYERS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace the residual
