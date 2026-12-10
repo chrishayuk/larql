@@ -80,6 +80,7 @@ topic_enum! {
         CaptureResidual,
         PreviousToken,
         CompareResidual,
+        Lens,
         ShowCaptures,
         ExportCapture,
         ImportCapture,

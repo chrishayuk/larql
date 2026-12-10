@@ -15,15 +15,20 @@ pub enum ResidualSite {
     AttentionWrite,
     /// What the layer's FFN added to the residual.
     FfnWrite,
+    /// One query head's share of the attention write, `c′_h`: its mixed value through its slice of `o_proj`,
+    /// and through the post-attention norm where the layer has one (V3-HEAD-OBS-1's head-sum law). One row
+    /// per head.
+    AttentionHeadWrite,
 }
 
 impl ResidualSite {
     /// Every site, in forward order within a layer.
-    pub const ALL: [ResidualSite; 5] = [
+    pub const ALL: [ResidualSite; 6] = [
         ResidualSite::Embedding,
         ResidualSite::PostAttention,
         ResidualSite::Residual,
         ResidualSite::AttentionWrite,
+        ResidualSite::AttentionHeadWrite,
         ResidualSite::FfnWrite,
     ];
 
@@ -42,6 +47,7 @@ impl ResidualSite {
             ResidualSite::Residual => "residual",
             ResidualSite::AttentionWrite => "attention.write",
             ResidualSite::FfnWrite => "ffn.write",
+            ResidualSite::AttentionHeadWrite => "attention.head_write",
         }
     }
 

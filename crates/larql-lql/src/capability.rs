@@ -160,6 +160,7 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
         | CaptureResidual { .. }
         | PreviousToken { .. }
         | CompareResidual { .. }
+        | Lens { .. }
         | ExportCapture { .. }
         | ImportCapture { .. } => Err(LqlError::Refused {
             profile: CapabilityProfile::PublicExplorer.name().into(),

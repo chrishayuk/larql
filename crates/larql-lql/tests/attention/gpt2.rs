@@ -302,3 +302,70 @@ fn gpt2_lily_residual_sweep_matches_observe() {
         ]
     );
 }
+
+/// `larql vindex3 observe --tokens <NAMED> --lens-tokens 20037 --lens-layers 0,5,11 --heads`: its `readout`
+/// records at Lily (position 4) and at the last position, and its `head_write` / `head_sum` records at Lily in
+/// layer 4. `LENS` and `attention.head_write` must give the same f64s, bit for bit.
+const OBSERVE_LENS: [(usize, usize, f64, u64); 6] = [
+    (4, 0, -0.11026938924927165, 1),
+    (4, 5, -4.984849502988428, 22),
+    (4, 11, -7.97058879270304, 300),
+    (15, 0, -17.967637866042658, 5650),
+    (15, 5, -11.73278708704938, 929),
+    (15, 11, -0.3553069239273725, 1),
+];
+const OBSERVE_L4_HEAD_NORMS: [(usize, f64); 2] = [(5, 7.582864833333796), (11, 8.782893636739246)];
+const OBSERVE_L4_HEAD_SUM_RESIDUAL: f64 = 1.7469403196068478e-07;
+
+#[test]
+#[ignore = "needs the larql/gpt2 container in LARQL_GPT2_CONTAINER"]
+fn gpt2_lily_lens_and_head_writes_match_observe() {
+    let mut s = session();
+    run(&mut s, &format!("LET named = \"{NAMED}\";"));
+    run(&mut s, &format!("LET called = \"{CALLED}\";"));
+    let record = |s: &mut Session, stmt: &str| -> serde_json::Value {
+        let outcome = larql_lql::run_batch_json_in(s, stmt);
+        let r: serde_json::Value = serde_json::from_str(&outcome.lines[0]).unwrap();
+        assert_eq!(r["ok"], true, "{r}");
+        r["data"].clone()
+    };
+    for (position, layer, logprob, rank) in OBSERVE_LENS {
+        let lens = record(
+            &mut s,
+            &format!("LENS named AT POSITION {position} LAYERS ({layer}) PROBE (\" Lily\");"),
+        );
+        let row = &lens["rows"][0];
+        assert_eq!(row["layer"], layer);
+        assert_eq!(
+            row["probes"][0]["logprob"].as_f64().unwrap().to_bits(),
+            logprob.to_bits()
+        );
+        assert_eq!(row["probes"][0]["rank"], rank);
+    }
+    let infer = record(&mut s, "INFER named PROBE (\" Lily\");");
+    let last = OBSERVE_LENS[5].2;
+    assert_eq!(
+        infer["runs"][0]["probes"][0]["logprob"]
+            .as_f64()
+            .unwrap()
+            .to_bits(),
+        last.to_bits()
+    );
+
+    let heads = record(
+        &mut s,
+        "COMPARE RESIDUAL named, called AT POSITION 4 LAYERS (4) SITES (attention.head_write) \
+         HEADS (L4H5, L4H11);",
+    );
+    for (row, (head, norm)) in heads["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(OBSERVE_L4_HEAD_NORMS)
+    {
+        assert_eq!(row["head"], head);
+        assert_eq!(row["norm_a"].as_f64().unwrap().to_bits(), norm.to_bits());
+    }
+    let law = heads["head_sum_residual"][0]["a"].as_f64().unwrap();
+    assert_eq!(law.to_bits(), OBSERVE_L4_HEAD_SUM_RESIDUAL.to_bits());
+}

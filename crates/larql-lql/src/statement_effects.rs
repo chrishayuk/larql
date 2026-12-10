@@ -83,6 +83,7 @@ impl Statement {
             | Statement::CaptureResidual { .. }
             | Statement::PreviousToken { .. }
             | Statement::CompareResidual { .. }
+            | Statement::Lens { .. }
             | Statement::ImportCapture { .. } => false,
         }
     }

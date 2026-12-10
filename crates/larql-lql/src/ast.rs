@@ -401,6 +401,18 @@ pub enum Statement {
         layers: LayerSelection,
         /// `ResidualSite::DEFAULT` when empty.
         sites: Vec<ResidualSite>,
+        /// The heads `attention.head_write` reads; every query head when empty.
+        heads: Vec<HeadRef>,
+    },
+    /// `LENS <prompt> [AT POSITION <n>] [LAYERS …] [PROBE (…)] [TOP <k>]`: the logit lens after every layer
+    /// at one position, through the model's own final norm and output head.
+    Lens {
+        prompt: Prompt,
+        /// The prompt's last position when `None`.
+        position: Option<usize>,
+        layers: LayerSelection,
+        probes: Vec<String>,
+        top: Option<u32>,
     },
     /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's capture file of the capture's kind.
     ExportCapture {
@@ -494,6 +506,7 @@ impl Statement {
             Statement::CaptureResidual { .. } => "CAPTURE RESIDUAL",
             Statement::PreviousToken { .. } => "PREVIOUS TOKEN",
             Statement::CompareResidual { .. } => "COMPARE RESIDUAL",
+            Statement::Lens { .. } => "LENS",
             Statement::ExportCapture { .. } => "EXPORT CAPTURE",
             Statement::ImportCapture { .. } => "IMPORT CAPTURE",
             Statement::Help { .. } => "HELP",

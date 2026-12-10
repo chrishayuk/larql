@@ -11,8 +11,10 @@ mod heads;
 mod induction;
 mod infer;
 mod inspect;
+mod lens;
 mod names;
 mod previous;
+mod readers;
 mod runner;
 
 pub(crate) use names::{NamedCapture, NamedPrompt};

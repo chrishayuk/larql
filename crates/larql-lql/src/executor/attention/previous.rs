@@ -103,6 +103,16 @@ impl Session {
             Prompt::Text(_) | Prompt::Tokens(_) => "the prompt",
         };
         let top = top.map_or(DEFAULT_HEADS, |t| t as usize);
+        let first = scored.iter().next().copied();
+        let last = scored.iter().next_back().copied();
+        self.reports.put(serde_json::json!({
+            "prompt": bound.prompt_json(prompt, &ids),
+            "position": position,
+            "scored_positions": [first, last],
+            "heads": scores.iter().take(top).map(|&(layer, head, score)| serde_json::json!({
+                "head": format!("L{layer}H{head}"), "layer": layer, "index": head, "score": score,
+            })).collect::<Vec<_>>(),
+        }));
         let mut out = vec![format!(
             "{name}: {} tokens; {header}, top {} of {} heads:",
             ids.len(),

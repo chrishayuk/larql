@@ -3,8 +3,10 @@
 //! GPT-2 investigation they were made for, pinned, on a real one (ignored by default).
 
 mod gpt2;
+mod lens_heads;
 mod names;
 mod parsing;
+mod records;
 mod refusals;
 mod residual;
 mod residual_parsing;
