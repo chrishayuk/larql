@@ -78,6 +78,7 @@ topic_enum! {
         CaptureRows,
         CaptureHeadOutput,
         CaptureResidual,
+        CaptureSite,
         PreviousToken,
         CompareResidual,
         Lens,

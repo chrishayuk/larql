@@ -24,9 +24,10 @@ pub(super) static INFER: StatementHelp = StatementHelp {
     group: HelpGroup::Run,
     syntax: &[
         "INFER \"<prompt>\" [TOP <n>] [GENERATE <n>] [COMPARE] [ROUTE VERIFY [FALLBACK] [TOPK <n>] [EXIT]];",
-        "INFER <prompt> [TOP <n>] [GENERATE <n>] [PROBE (\"<token>\", ...)] [WATCH <h> | WATCH (<h>, ...) [TOP <n>] [SOURCE <n>]] [WITH <edit>, ...];",
+        "INFER <prompt> [TOP <n>] [GENERATE <n>] [PROBE (\"<token>\", ...) | PROBE TOKENS (<id>, ...)] [WATCH <h> | WATCH (<h>, ...) [TOP <n>] [SOURCE <n>]] [SCORE [TARGETS (<id>, ...)]] [WITH <edit>, ...];",
         "  <prompt> := \"<text>\" | TOKENS (<id>, ...) | <name>      (HELP LET;)",
         "  <edit>   := {VALUES | KEYS} <capture> [HEAD <h> | HEADS (<h>, ...)] [AT POSITION <n> | AT POSITIONS (<n>, ...)]",
+        "            | SITE <site>.<point> LAYER <n> [AT ...] {ZERO | FROM ... | USING <mean>}   (HELP CAPTURE SITE;)",
     ],
     does: &[
         "Runs a full forward pass and prints the top next-token predictions. GENERATE <n> continues",
@@ -43,6 +44,9 @@ pub(super) static INFER: StatementHelp = StatementHelp {
         "zeroes a head's ctx_h (HELP CAPTURE HEAD OUTPUT;); INFER reports where they fired.",
         "WITH RESIDUAL replaces the residual stream at one position as it leaves one layer, recomputing",
         "everything after it (HELP CAPTURE RESIDUAL;); a capture of several layers runs once per layer.",
+        "WITH SITE changes only what a sublayer reads or only what it adds (HELP CAPTURE SITE;).",
+        "PROBE TOKENS names probes by id, for a token no text spells back to. SCORE keeps log p of each",
+        "prompt position's next token, or of TARGETS' id at that position, and prints their mean in bits.",
     ],
     examples: &[
         "INFER \"The capital of France is\" TOP 5;",
@@ -53,6 +57,12 @@ pub(super) static INFER: StatementHelp = StatementHelp {
         "INFER named PROBE (\" Lily\") WATCH L5H5 WITH ZERO HEAD L4H11 AT POSITION 4;",
         "INFER named PROBE (\" Lily\") WATCH L5H5 WITH RESIDUAL called_lily;",
         "INFER named PROBE (\" Lily\") WATCH (L5H5, L5H1, L6H9, L7H10, L7H2) SOURCE 4;",
+        "INFER TOKENS (1, 605, 4166) PROBE TOKENS (7625, 3409) SCORE WITH SITE ffn.write LAYER 0 ZERO;",
+        "INFER story WITH SITE ffn.input LAYER 0 FROM EMBEDDING;",
+        "INFER story SCORE WITH SITE ffn.input LAYER 1 FROM attention.input LAYER 1;",
+        "INFER story PROBE (\" there\") WITH SITE ffn.write LAYER 0 AT POSITION 3 USING ffn0_mean;",
+        "INFER story SCORE WITH SITE ffn.write LAYER 1 FROM FFN SHARED (attention.input LAYER 1) + FFN SHARED (attention.write LAYER 1) - FFN SHARED (ZERO);",
+        "INFER story SCORE WITH SITE ffn.input LAYER 1 FROM attention.input LAYER 1 - PROJECT(attention.input LAYER 1 - EMBEDDING ONTO c_pcs);",
     ],
     needs: &[
         Need::Backend,

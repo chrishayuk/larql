@@ -30,6 +30,10 @@ pub(crate) enum CaptureData {
     Heads(HeadCaptureFile),
     /// The residual stream as it leaves a site (`--capture-out`).
     Residuals(CarrierCaptureFile),
+    /// A site's mean input or write over a set of prompts (`CAPTURE SITE … MEAN`).
+    SiteMean(super::sites::SiteMeanFile),
+    /// Orthonormal directions for `PROJECT` (`IMPORT CAPTURE`).
+    Basis(super::basis::BasisFile),
 }
 
 impl CaptureData {
@@ -39,6 +43,8 @@ impl CaptureData {
             CaptureData::Rows(file) => file.captures.len(),
             CaptureData::Heads(file) => file.captures.len(),
             CaptureData::Residuals(file) => file.captures.len(),
+            CaptureData::SiteMean(file) => file.captures.len(),
+            CaptureData::Basis(file) => file.captures.len(),
         }
     }
 
@@ -48,6 +54,8 @@ impl CaptureData {
             CaptureData::Rows(_) => "cached rows",
             CaptureData::Heads(_) => "head outputs",
             CaptureData::Residuals(_) => "residuals",
+            CaptureData::SiteMean(_) => "a site mean",
+            CaptureData::Basis(_) => "a basis",
         }
     }
 
@@ -57,6 +65,8 @@ impl CaptureData {
             CaptureData::Rows(_) => "row(s)",
             CaptureData::Heads(_) => "output(s)",
             CaptureData::Residuals(_) => "residual(s)",
+            CaptureData::SiteMean(_) => "mean(s)",
+            CaptureData::Basis(_) => "direction(s)",
         }
     }
 }
@@ -195,10 +205,19 @@ pub(super) fn summarise(capture: &NamedCapture) -> String {
             .iter()
             .map(|e| format!("{} L{}@{}", carrier_site_word(&e.site), e.layer, e.position))
             .collect(),
+        CaptureData::SiteMean(file) => file
+            .captures
+            .iter()
+            .map(|e| format!("mean {} L{} over {} prompt(s)", e.point, e.layer, e.prompts))
+            .collect(),
+        CaptureData::Basis(file) => vec![format!(
+            "{} wide",
+            file.captures.first().map_or(0, |e| e.values.len())
+        )],
     };
     format!(
         "{} {}: {}  from {}",
-        rows.len(),
+        capture.data.len(),
         capture.data.unit(),
         rows.join(", "),
         capture.source

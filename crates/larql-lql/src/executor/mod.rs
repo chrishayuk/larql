@@ -678,6 +678,11 @@ impl Session {
                 layers,
                 name,
             } => self.exec_capture_residual(*site, prompt, positions, layers, name),
+            Statement::CaptureSite {
+                target,
+                prompts,
+                name,
+            } => self.exec_capture_site(target, prompts, name),
             Statement::PreviousToken {
                 prompt,
                 position,

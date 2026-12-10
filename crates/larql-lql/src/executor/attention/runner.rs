@@ -60,6 +60,8 @@ pub(super) struct RunSpec {
     pub(super) generate: usize,
     /// Keep the log-probability of each prompt position's actual next token.
     pub(super) next_token_logprobs: bool,
+    /// `SCORE`: keep the log-probability of `score_targets[d]` at prompt position `d`.
+    pub(super) score_targets: Vec<u32>,
     /// Read the logit lens after every layer at this position (`LENS`).
     pub(super) lens_at: Option<usize>,
     /// Positions whose attention writes are decomposed into query heads' shares (`attention.head_write`).
@@ -107,6 +109,8 @@ pub(super) struct RunOutcome {
     pub(super) captured: CacheRowCapture,
     /// `next_logprobs[d]`: log p(prompt[d + 1]) at position `d`, when asked for.
     pub(super) next_logprobs: Vec<f64>,
+    /// `scores[d]`: log p(score_targets[d]) at position `d`, when asked for.
+    pub(super) scores: Vec<f64>,
     /// Cache-row interventions that fired.
     pub(super) fired: usize,
     pub(super) head_captured: HeadCapture,
@@ -282,6 +286,7 @@ impl Bound<'_> {
         let mut carrier_capture = CarrierCapture::at(spec.carrier_capture.iter().copied());
         let mut carrier_fired = 0usize;
         let mut next_logprobs = Vec::new();
+        let mut scores = Vec::new();
         let mut fired = 0usize;
         let mut head_fired = 0usize;
         let mut step = |token: u32,
@@ -325,6 +330,9 @@ impl Bound<'_> {
                 &mut carrier_capture,
                 &mut head_buffer,
             )?;
+            if let Some(&target) = spec.score_targets.get(position) {
+                scores.push(logprob(&logits, target));
+            }
             if spec.next_token_logprobs {
                 if let Some(&next) = ids.get(position + 1) {
                     next_logprobs.push(logprob(&logits, next));
@@ -369,6 +377,7 @@ impl Bound<'_> {
             heads,
             captured: capture,
             next_logprobs,
+            scores,
             fired,
             head_captured: head_capture,
             head_fired,

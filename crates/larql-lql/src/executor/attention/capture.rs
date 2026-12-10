@@ -120,6 +120,8 @@ impl Session {
             CaptureData::Rows(file) => serde_json::to_string(file),
             CaptureData::Heads(file) => serde_json::to_string(file),
             CaptureData::Residuals(file) => serde_json::to_string(file),
+            CaptureData::SiteMean(file) => serde_json::to_string(file),
+            CaptureData::Basis(file) => serde_json::to_string(file),
         }
         .map_err(|e| LqlError::exec("serialise the capture", e))?;
         // `create_new`: an existing file is refused, never overwritten.
@@ -200,6 +202,11 @@ impl Session {
                 }
                 Edit::Residual(edit) => {
                     let (next, line) = self.residual_edit(bound, edit, prompt_len, carriers)?;
+                    carriers = next;
+                    line
+                }
+                Edit::Site(edit) => {
+                    let (next, line) = self.site_edit(bound, edit, prompt_len, steps, carriers)?;
                     carriers = next;
                     line
                 }
@@ -386,10 +393,34 @@ fn read_capture_file(text: &str, input: &str) -> Result<CaptureData, LqlError> {
             }
         }
         Ok(CaptureData::Residuals(file))
+    } else if first.get("point").is_some() {
+        let file: super::sites::SiteMeanFile =
+            serde_json::from_value(value).map_err(|e| not_a("site mean", e))?;
+        for entry in &file.captures {
+            if entry.site_ref().is_none() {
+                return Err(LqlError::Execution(format!(
+                    "{input}: unknown point `{}`: expected one of {}",
+                    entry.point,
+                    crate::ast::SiteRef::NAMES.join(", ")
+                )));
+            }
+            if !entry.hash_holds() {
+                return Err(tampered(format!(
+                    "mean {} at layer {}",
+                    entry.point, entry.layer
+                )));
+            }
+        }
+        Ok(CaptureData::SiteMean(file))
+    } else if first.get("direction").is_some() {
+        let file: super::basis::BasisFile =
+            serde_json::from_value(value).map_err(|e| not_a("basis", e))?;
+        file.basis(input)?;
+        Ok(CaptureData::Basis(file))
     } else {
         Err(LqlError::Execution(format!(
             "{input} is not a capture file this session reads: its entries name none of `kv_head` (cached \
-             rows), `head` (head outputs) or `site` (residuals)"
+             rows), `head` (head outputs), `site` (residuals), `point` (site means) or `direction` (a basis)"
         )))
     }
 }

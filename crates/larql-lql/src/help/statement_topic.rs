@@ -68,6 +68,7 @@ impl Statement {
             Statement::CaptureRows { .. } => StatementTopic::CaptureRows,
             Statement::CaptureHeadOutput { .. } => StatementTopic::CaptureHeadOutput,
             Statement::CaptureResidual { .. } => StatementTopic::CaptureResidual,
+            Statement::CaptureSite { .. } => StatementTopic::CaptureSite,
             Statement::PreviousToken { .. } => StatementTopic::PreviousToken,
             Statement::CompareResidual { .. } => StatementTopic::CompareResidual,
             Statement::Lens { .. } => StatementTopic::Lens,

@@ -46,8 +46,19 @@ impl Parser {
         }
     }
 
+    /// After `SCORE`: `[TARGETS (<id>, …)]`.
+    pub(super) fn parse_score(&mut self) -> Result<crate::ast::Score, ParseError> {
+        if !is_word(&self.peek(), "TARGETS") {
+            return Ok(crate::ast::Score::default());
+        }
+        self.advance();
+        Ok(crate::ast::Score {
+            targets: self.parse_id_list()?,
+        })
+    }
+
     /// `(<id>, …)`: token ids.
-    fn parse_id_list(&mut self) -> Result<Vec<u32>, ParseError> {
+    pub(super) fn parse_id_list(&mut self) -> Result<Vec<u32>, ParseError> {
         self.expect_token(&Token::LParen)?;
         let mut ids = vec![self.expect_u32()?];
         while self.check_comma() {
@@ -146,6 +157,9 @@ impl Parser {
             }
             return Ok(Edit::Zero(ZeroEdit { heads, positions }));
         }
+        if is_word(&self.peek(), "SITE") {
+            return Ok(Edit::Site(self.parse_site_edit(topic)?));
+        }
         if is_word(&self.peek(), "RESIDUAL") {
             self.advance();
             let capture = self.parse_name("RESIDUAL", topic)?;
@@ -179,7 +193,7 @@ impl Parser {
         let kind = self.parse_row_kind().ok_or_else(|| {
             self.expected_one_of(
                 "WITH",
-                &["VALUES", "KEYS", "OUTPUT", "ZERO", "RESIDUAL"],
+                &["VALUES", "KEYS", "OUTPUT", "ZERO", "RESIDUAL", "SITE"],
                 topic,
             )
         })?;

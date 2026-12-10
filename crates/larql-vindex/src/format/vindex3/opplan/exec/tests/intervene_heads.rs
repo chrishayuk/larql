@@ -468,6 +468,18 @@ fn j7_a_captured_head_replaces_bit_for_bit_and_names_its_run() {
             session.step_observed(t, &mut tap).unwrap();
         }
     }
+    let file = crate::format::vindex3::opplan::exec::intervene_file::HeadCaptureFile::from_capture(
+        "b",
+        &tap.captured,
+        &[(L, 0, P)],
+    )
+    .unwrap();
+    assert_eq!((file.run_id.as_str(), file.captures.len()), ("b", 1));
+    assert!(file.captures[0].hash_holds());
+    assert_eq!(
+        Some(file.captures[0].values.as_slice()),
+        tap.captured.get(L, 0, P)
+    );
     assert_eq!(tap.captured.captured(), 1);
     let captured = tap.captured.get(L, 0, P).unwrap().to_vec();
 

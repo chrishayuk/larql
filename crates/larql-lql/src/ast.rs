@@ -5,12 +5,14 @@
 mod attention;
 mod capture;
 mod residual;
+mod site;
 pub use attention::{
     Edit, HeadRef, InferAnalysis, OutputEdit, Prompt, PromptSource, ResidualEdit, RowEdit, RowKind,
-    Watch, ZeroEdit,
+    Score, Watch, ZeroEdit,
 };
 pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
 pub use residual::{CarrierSite, LayerSelection, ResidualSite};
+pub use site::{SiteEdit, SiteExpr, SitePoint, SiteRef, SiteValue, SublayerName};
 
 #[derive(Debug, Clone)]
 pub enum Statement {
@@ -385,6 +387,13 @@ pub enum Statement {
         layers: Vec<usize>,
         name: String,
     },
+    /// `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>`: the point's mean over
+    /// each prompt's positions, then over the prompts.
+    CaptureSite {
+        target: SiteRef,
+        prompts: Vec<Prompt>,
+        name: String,
+    },
     /// `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <n>]`: every head's previous-token score.
     PreviousToken {
         prompt: Prompt,
@@ -504,6 +513,7 @@ impl Statement {
             } => "CAPTURE KEYS",
             Statement::CaptureHeadOutput { .. } => "CAPTURE HEAD OUTPUT",
             Statement::CaptureResidual { .. } => "CAPTURE RESIDUAL",
+            Statement::CaptureSite { .. } => "CAPTURE SITE",
             Statement::PreviousToken { .. } => "PREVIOUS TOKEN",
             Statement::CompareResidual { .. } => "COMPARE RESIDUAL",
             Statement::Lens { .. } => "LENS",

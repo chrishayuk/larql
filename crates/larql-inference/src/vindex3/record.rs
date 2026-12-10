@@ -126,6 +126,8 @@ pub enum Kind {
     Zero,
     Add,
     Replace,
+    /// A point fed from another point of the same run (site interventions).
+    Route,
 }
 
 impl From<InterventionKind> for Kind {
@@ -134,6 +136,7 @@ impl From<InterventionKind> for Kind {
             InterventionKind::Zero => Self::Zero,
             InterventionKind::Add => Self::Add,
             InterventionKind::Replace => Self::Replace,
+            InterventionKind::Route => Self::Route,
         }
     }
 }

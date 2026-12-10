@@ -158,6 +158,7 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
         | CaptureRows { .. }
         | CaptureHeadOutput { .. }
         | CaptureResidual { .. }
+        | CaptureSite { .. }
         | PreviousToken { .. }
         | CompareResidual { .. }
         | Lens { .. }

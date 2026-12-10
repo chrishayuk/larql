@@ -81,6 +81,7 @@ impl Statement {
             | Statement::CaptureRows { .. }
             | Statement::CaptureHeadOutput { .. }
             | Statement::CaptureResidual { .. }
+            | Statement::CaptureSite { .. }
             | Statement::PreviousToken { .. }
             | Statement::CompareResidual { .. }
             | Statement::Lens { .. }

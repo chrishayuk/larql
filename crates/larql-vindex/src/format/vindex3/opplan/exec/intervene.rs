@@ -29,6 +29,8 @@ use sha2::{Digest, Sha256};
 
 use super::super::ComponentOpPlan;
 use super::backend::PlanBackend;
+use super::intervene_expr::{BranchEval, Expr};
+use super::intervene_points::{Point, PointAddress};
 use super::observe::{CarrierWriteRecord, StepEvent, StepObserver, SublayerSite};
 use super::prepared::PreparedOperands;
 use crate::error::VindexError;
@@ -42,6 +44,9 @@ pub enum InterventionKind {
     Add,
     /// The carrier becomes `v`.
     Replace,
+    /// The point becomes another point of the same run at the same
+    /// position (input and write points only).
+    Route,
 }
 
 impl InterventionKind {
@@ -51,6 +56,7 @@ impl InterventionKind {
             Self::Zero => "zero",
             Self::Add => "add",
             Self::Replace => "replace",
+            Self::Route => "route",
         }
     }
 }
@@ -124,6 +130,9 @@ pub fn vector_sha256(values: &[f32]) -> String {
 pub struct Address {
     pub layer: usize,
     pub site: SublayerSite,
+    /// Which point of the site; `Output` (the carrier after the write)
+    /// unless [`Address::at_point`] says otherwise.
+    pub point: Point,
     positions: BTreeSet<usize>,
 }
 
@@ -143,8 +152,19 @@ impl Address {
         Ok(Self {
             layer,
             site,
+            point: Point::Output,
             positions,
         })
+    }
+
+    /// The same address at another point of its site.
+    pub fn at_point(mut self, point: Point) -> Self {
+        self.point = point;
+        self
+    }
+
+    fn point_address(&self) -> PointAddress {
+        PointAddress::new(self.layer, self.site, self.point)
     }
 
     /// The positions, ascending.
@@ -160,6 +180,7 @@ impl Address {
     fn overlaps(&self, other: &Self) -> bool {
         self.layer == other.layer
             && self.site == other.site
+            && self.point == other.point
             && self.positions.iter().any(|p| other.positions.contains(p))
     }
 }
@@ -171,6 +192,8 @@ pub struct Intervention {
     kind: InterventionKind,
     vector: Option<Vec<f32>>,
     provenance: Option<VectorProvenance>,
+    /// The value a `Route` computes; `None` for every other kind.
+    expr: Option<Expr>,
 }
 
 impl Intervention {
@@ -181,6 +204,28 @@ impl Intervention {
             kind: InterventionKind::Zero,
             vector: None,
             provenance: None,
+            expr: None,
+        }
+    }
+
+    /// The point at the address becomes `source`'s value in the same run
+    /// at the same position. Admission refuses a source that has not
+    /// executed when the address does, and a route at an `Output` point.
+    pub fn route(address: Address, source: PointAddress) -> Self {
+        Self::computed(address, Expr::Point(source))
+    }
+
+    /// The point at the address becomes `expr`, computed from the same run
+    /// at the same position ([`Expr`]). Admission refuses what [`Self::route`]
+    /// refuses for every point the value reads, and a branch anywhere but an
+    /// FFN write.
+    pub fn computed(address: Address, expr: Expr) -> Self {
+        Self {
+            address,
+            kind: InterventionKind::Route,
+            vector: None,
+            provenance: None,
+            expr: Some(expr),
         }
     }
 
@@ -240,6 +285,7 @@ impl Intervention {
             kind,
             vector: Some(vector),
             provenance: Some(provenance),
+            expr: None,
         })
     }
 
@@ -256,6 +302,25 @@ impl Intervention {
         self.provenance.as_ref()
     }
 
+    /// The value a route computes; `None` for every other kind.
+    pub fn expr(&self) -> Option<&Expr> {
+        self.expr.as_ref()
+    }
+
+    /// The route's value at this position, from the points recorded so far
+    /// and the step's branch.
+    pub(super) fn routed_value(
+        &self,
+        width: usize,
+        point: &dyn Fn(&PointAddress) -> Option<Vec<f32>>,
+        branch: &mut BranchEval<'_>,
+    ) -> Result<Option<Vec<f32>>, VindexError> {
+        self.expr
+            .as_ref()
+            .map(|e| e.eval(width, point, branch))
+            .transpose()
+    }
+
     /// The vector's hash; `None` for `Zero`.
     pub fn vector_sha256(&self) -> Option<&str> {
         self.provenance.as_ref().map(VectorProvenance::sha256)
@@ -268,10 +333,27 @@ impl Intervention {
     /// The arithmetic, in the backend's residual path, on the written
     /// carrier.
     pub(super) fn apply<B: PlanBackend + ?Sized>(&self, backend: &B, carrier: &mut [f32]) {
+        self.apply_routed(backend, carrier, None);
+    }
+
+    /// [`Self::apply`], with the value a `Route` reads. A route whose
+    /// value is missing leaves the carrier alone; the caller, which owns
+    /// the point table, refuses it before calling.
+    pub(super) fn apply_routed<B: PlanBackend + ?Sized>(
+        &self,
+        backend: &B,
+        carrier: &mut [f32],
+        routed: Option<&[f32]>,
+    ) {
         match (self.kind, &self.vector) {
             (InterventionKind::Zero, _) => carrier.fill(0.0),
             (InterventionKind::Add, Some(v)) => backend.residual_add(carrier, v),
             (InterventionKind::Replace, Some(v)) => carrier.copy_from_slice(v),
+            (InterventionKind::Route, _) => {
+                if let Some(v) = routed {
+                    carrier.copy_from_slice(v);
+                }
+            }
             (InterventionKind::Add | InterventionKind::Replace, None) => {
                 unreachable!("a vector kind is constructed with its vector")
             }
@@ -284,6 +366,8 @@ impl Intervention {
 pub struct Firing {
     pub layer: usize,
     pub site: SublayerSite,
+    /// Which point of the site it changed.
+    pub point: Point,
     pub position: usize,
     pub kind: InterventionKind,
 }
@@ -401,6 +485,21 @@ impl InterventionPlan {
                     address.layer
                 )));
             }
+            if let Some(expr) = &intervention.expr {
+                for source in expr.points() {
+                    admit_route(intervention, &source, plan, &executed)?;
+                }
+                let target = &intervention.address;
+                if expr.applies_branch()
+                    && (target.site != SublayerSite::Ffn || target.point != Point::Write)
+                {
+                    return Err(VindexError::Parse(format!(
+                        "the value at {} applies the FFN branch; only an FFN write is computed \
+                         from its own branch",
+                        target.point_address().label()
+                    )));
+                }
+            }
             if let Some(width) = intervention.width() {
                 if width != hidden {
                     return Err(VindexError::Parse(format!(
@@ -423,9 +522,33 @@ impl InterventionPlan {
         site: SublayerSite,
         position: usize,
     ) -> Option<&Intervention> {
+        self.at_point(layer, site, Point::Output, position)
+    }
+
+    /// The intervention that fires at this point of a site, if any.
+    pub(super) fn at_point(
+        &self,
+        layer: usize,
+        site: SublayerSite,
+        point: Point,
+        position: usize,
+    ) -> Option<&Intervention> {
         self.interventions.iter().find(|i| {
-            i.address.layer == layer && i.address.site == site && i.address.covers(position)
+            i.address.layer == layer
+                && i.address.site == site
+                && i.address.point == point
+                && i.address.covers(position)
         })
+    }
+
+    /// Every point some route reads.
+    pub(super) fn route_sources(&self) -> impl Iterator<Item = PointAddress> + '_ {
+        self.interventions
+            .iter()
+            .filter_map(|i| i.expr.as_ref())
+            .flat_map(Expr::points)
+            .collect::<Vec<_>>()
+            .into_iter()
     }
 
     /// The declaration's hash, for the run identity: over every
@@ -449,6 +572,14 @@ impl InterventionPlan {
             }
             hasher.update(i.kind.name().as_bytes());
             hasher.update(i.vector_sha256().unwrap_or("").as_bytes());
+            // An `Output` address hashes as it did before points existed,
+            // so the identity of every earlier run is unchanged.
+            if i.address.point != Point::Output {
+                hasher.update([b'p', i.address.point.hash_byte()]);
+            }
+            if let Some(expr) = &i.expr {
+                expr.hash_into(&mut hasher);
+            }
         }
         let bytes: [u8; 32] = hasher.finalize().into();
         Some(bytes.iter().fold(String::with_capacity(64), |mut s, b| {
@@ -537,9 +668,10 @@ impl CarrierCapture {
         match kind {
             InterventionKind::Add => Intervention::add(address, vector, provenance),
             InterventionKind::Replace => Intervention::replace(address, vector, provenance),
-            InterventionKind::Zero => Err(VindexError::Parse(
-                "a captured carrier has no use in a `zero` intervention".to_string(),
-            )),
+            InterventionKind::Zero | InterventionKind::Route => Err(VindexError::Parse(format!(
+                "a captured carrier has no use in a `{}` intervention",
+                kind.name()
+            ))),
         }
     }
 }
@@ -553,4 +685,54 @@ impl StepObserver for CarrierCapture {
             self.captured.insert(key, record.after.to_vec());
         }
     }
+}
+
+/// A route reads a point of an executed layer that has already executed
+/// when its target does, never an `Output` target (that is a `Replace`
+/// from a capture), and never an FFN point of a layer without an FFN.
+fn admit_route(
+    intervention: &Intervention,
+    source: &PointAddress,
+    plan: &ComponentOpPlan,
+    executed: &std::ops::Range<usize>,
+) -> Result<(), VindexError> {
+    let target = intervention.address.point_address();
+    if target.point == Point::Output {
+        return Err(VindexError::Parse(format!(
+            "a route at {} is refused: routes feed an input or a write point; replace an \
+             output from a capture instead",
+            target.label()
+        )));
+    }
+    if source.point == Point::Output {
+        return Err(VindexError::Parse(format!(
+            "the route into {} reads {}; read the input of the site that follows it instead \
+             (an attention output is that layer's ffn.input, an FFN output the next layer's \
+             attention.input)",
+            target.label(),
+            source.label()
+        )));
+    }
+    if !executed.contains(&source.layer) {
+        return Err(VindexError::Parse(format!(
+            "the route into {} reads {}, a layer this image does not execute",
+            target.label(),
+            source.label()
+        )));
+    }
+    if source.site == SublayerSite::Ffn && plan.layers[source.layer].ffn.is_none() {
+        return Err(VindexError::Parse(format!(
+            "the route into {} reads {}, and that layer declares no FFN program",
+            target.label(),
+            source.label()
+        )));
+    }
+    if source.order() >= target.order() {
+        return Err(VindexError::Parse(format!(
+            "the route into {} reads {}, which has not executed when its target does",
+            target.label(),
+            source.label()
+        )));
+    }
+    Ok(())
 }
