@@ -18,11 +18,11 @@ pub(super) static GROUP: GroupHelp = GroupHelp {
 };
 
 /// The prompt forms every page here takes.
-const PROMPT_FORMS: &str =
+pub(super) const PROMPT_FORMS: &str =
     "A prompt is \"<text>\" (encoded as INFER encodes it), TOKENS (<id>, ...) or a name LET bound.";
 
 /// What a statement that runs the model needs; a TOKENS prompt runs without a tokenizer.
-const RUN_NEEDS: &[Need] = &[
+pub(super) const RUN_NEEDS: &[Need] = &[
     Need::Vindex3,
     Need::Other(
         "A tokenizer for a text prompt, PROBE and token text; a TOKENS prompt runs without one.",
@@ -84,7 +84,7 @@ pub(super) static ATTENTION: StatementHelp = StatementHelp {
         "Runs the prompt and prints, for each query head, the source positions it weights most from one",
         "position (default: the prompt's last), with the token at each and its attention weight: the",
         "softmax distribution the executor computed. TOP is how many sources (default 5). WITH runs it",
-        "with cached rows replaced, as in INFER (HELP INFER;).",
+        "with cached rows replaced, or heads' outputs replaced or zeroed, as in INFER (HELP INFER;).",
         PROMPT_FORMS,
     ],
     examples: &[
@@ -163,7 +163,8 @@ pub(super) static SHOW_CAPTURES: StatementHelp = StatementHelp {
     group: HelpGroup::Attention,
     syntax: &["SHOW CAPTURES;"],
     does: &[
-        "Lists the cached-row captures the session holds: name, row, heads, positions and the run.",
+        "Lists the captures the session holds, cached rows and head outputs: name, kind, heads,",
+        "positions and the run.",
     ],
     examples: &["SHOW CAPTURES;"],
     needs: &[Need::Nothing],
@@ -179,14 +180,17 @@ pub(super) static EXPORT_CAPTURE: StatementHelp = StatementHelp {
     group: HelpGroup::Attention,
     syntax: &["EXPORT CAPTURE <name> TO \"<file>.json\";"],
     does: &[
-        "Writes a capture to the file `larql vindex3 observe --capture-values-out` writes, so a",
-        "declaration for `--intervene` can reference it by file, layer, kv_head and position.",
+        "Writes a capture to the file `larql vindex3 observe` writes for its kind, so a declaration for",
+        "`--intervene` can reference it: cached rows as --capture-values-out / --capture-keys-out write",
+        "them (by file, layer, kv_head and position), head outputs as --capture-heads-out writes them",
+        "(by file, layer, head and position).",
     ],
     examples: &["EXPORT CAPTURE red_values TO \"red.json\";"],
     needs: &[Need::Nothing],
     effect: &["Writes <file>.json and changes nothing in the session."],
     operands: &[
         "{\"run_id\": \"...\", \"captures\": [{\"row\": \"value\"|\"key\", \"layer\": n, \"kv_head\": n, \"position\": n, \"sha256\": \"...\", \"values\": [...]}]}",
+        "{\"run_id\": \"...\", \"captures\": [{\"layer\": n, \"head\": n, \"position\": n, \"sha256\": \"...\", \"values\": [...]}]} (head outputs)",
     ],
     refusals: &[
         "No capture by that name; an output that does not end in .json, or already exists: nothing is overwritten.",
@@ -201,8 +205,9 @@ pub(super) static IMPORT_CAPTURE: StatementHelp = StatementHelp {
     group: HelpGroup::Attention,
     syntax: &["IMPORT CAPTURE <name> FROM \"<file>.json\";"],
     does: &[
-        "Reads a cache-row capture file (EXPORT CAPTURE's, or `vindex3 observe --capture-values-out`'s",
-        "or --capture-keys-out's) into a named capture. Every row's hash is checked against its values.",
+        "Reads a capture file (EXPORT CAPTURE's, or `vindex3 observe`'s --capture-values-out,",
+        "--capture-keys-out or --capture-heads-out) into a named capture; entries that name kv_head are",
+        "cached rows, entries that name head are head outputs. Every vector's hash is checked.",
     ],
     examples: &["IMPORT CAPTURE red_values FROM \"red.json\";"],
     needs: &[Need::Nothing],

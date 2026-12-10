@@ -6,7 +6,10 @@
 //! meaning. A head is one word, `L<layer>H<head>`.
 
 use super::{ParseError, Parser};
-use crate::ast::{HeadRef, Prompt, PromptSource, RowEdit, RowKind, Statement, Watch};
+use crate::ast::{
+    Edit, HeadRef, OutputEdit, Prompt, PromptSource, ResidualEdit, RowEdit, RowKind, Statement,
+    Watch, ZeroEdit,
+};
 use crate::lexer::{Keyword, Token};
 
 /// Whether `token` is the word `word`.
@@ -15,7 +18,9 @@ pub(super) fn is_word(token: &Token, word: &str) -> bool {
 }
 
 /// Words that begin a prompt form or a clause, so they cannot name a prompt or a capture.
-const RESERVED_NAMES: &[&str] = &["TOKENS", "HEAD", "HEADS", "AS", "PROBE", "WATCH", "KEYS"];
+const RESERVED_NAMES: &[&str] = &[
+    "TOKENS", "HEAD", "HEADS", "AS", "PROBE", "WATCH", "KEYS", "ZERO", "SITES",
+];
 
 impl Parser {
     /// A prompt: `"<text>"`, `TOKENS (<id>, …)` or a name.
@@ -54,7 +59,7 @@ impl Parser {
     }
 
     /// A name for a prompt or a capture.
-    fn parse_name(&mut self, after: &str, topic: &str) -> Result<String, ParseError> {
+    pub(super) fn parse_name(&mut self, after: &str, topic: &str) -> Result<String, ParseError> {
         match self.peek() {
             Token::Ident(name)
                 if HeadRef::parse(&name).is_none()
@@ -68,7 +73,7 @@ impl Parser {
     }
 
     /// One head, `L<layer>H<head>`.
-    fn parse_head(&mut self, topic: &str) -> Result<HeadRef, ParseError> {
+    pub(super) fn parse_head(&mut self, topic: &str) -> Result<HeadRef, ParseError> {
         let found = self.found();
         if let Token::Ident(word) = self.peek() {
             if let Some(head) = HeadRef::parse(&word) {
@@ -82,7 +87,7 @@ impl Parser {
     }
 
     /// `HEAD <h>` or `HEADS (<h>, …)`, when the next word is one of them.
-    fn parse_heads(&mut self, topic: &str) -> Result<Option<Vec<HeadRef>>, ParseError> {
+    pub(super) fn parse_heads(&mut self, topic: &str) -> Result<Option<Vec<HeadRef>>, ParseError> {
         if is_word(&self.peek(), "HEAD") {
             self.advance();
             return Ok(Some(vec![self.parse_head(topic)?]));
@@ -102,7 +107,10 @@ impl Parser {
     }
 
     /// `AT POSITION <n>` or `AT POSITIONS (<n>, …)`, when the next word is `AT`.
-    fn parse_at_positions(&mut self, topic: &str) -> Result<Option<Vec<usize>>, ParseError> {
+    pub(super) fn parse_at_positions(
+        &mut self,
+        topic: &str,
+    ) -> Result<Option<Vec<usize>>, ParseError> {
         if !self.check_keyword(Keyword::At) {
             return Ok(None);
         }
@@ -119,20 +127,77 @@ impl Parser {
     }
 
     /// `WITH <edit>, …`, the `WITH` already consumed.
-    pub(crate) fn parse_row_edits(&mut self, topic: &str) -> Result<Vec<RowEdit>, ParseError> {
-        let mut edits = vec![self.parse_row_edit(topic)?];
+    pub(crate) fn parse_edits(&mut self, topic: &str) -> Result<Vec<Edit>, ParseError> {
+        let mut edits = vec![self.parse_edit(topic)?];
         while self.check_comma() {
             self.advance();
-            edits.push(self.parse_row_edit(topic)?);
+            edits.push(self.parse_edit(topic)?);
         }
         Ok(edits)
     }
 
-    fn parse_row_edit(&mut self, topic: &str) -> Result<RowEdit, ParseError> {
-        let kind = self
-            .parse_row_kind()
-            .ok_or_else(|| self.expected_one_of("WITH", &["VALUES", "KEYS"], topic))?;
+    /// One edit: `{VALUES | KEYS | OUTPUT} <capture> …` or `ZERO {HEAD … | HEADS (…)} …`.
+    fn parse_edit(&mut self, topic: &str) -> Result<Edit, ParseError> {
+        if is_word(&self.peek(), "ZERO") {
+            self.advance();
+            let (heads, positions) = self.parse_heads_and_positions(topic)?;
+            if heads.is_empty() {
+                return Err(self.expected_one_of("ZERO", &["HEAD", "HEADS"], topic));
+            }
+            return Ok(Edit::Zero(ZeroEdit { heads, positions }));
+        }
+        if is_word(&self.peek(), "RESIDUAL") {
+            self.advance();
+            let capture = self.parse_name("RESIDUAL", topic)?;
+            let mut layers = Vec::new();
+            let mut positions = Vec::new();
+            loop {
+                if let Some(l) = self.parse_layer_list()? {
+                    layers = l;
+                } else if let Some(p) = self.parse_at_positions(topic)? {
+                    positions = p;
+                } else {
+                    break;
+                }
+            }
+            return Ok(Edit::Residual(ResidualEdit {
+                capture,
+                layers,
+                positions,
+            }));
+        }
+        if self.check_keyword(Keyword::Output) {
+            self.advance();
+            let capture = self.parse_name("OUTPUT", topic)?;
+            let (heads, positions) = self.parse_heads_and_positions(topic)?;
+            return Ok(Edit::Output(OutputEdit {
+                capture,
+                heads,
+                positions,
+            }));
+        }
+        let kind = self.parse_row_kind().ok_or_else(|| {
+            self.expected_one_of(
+                "WITH",
+                &["VALUES", "KEYS", "OUTPUT", "ZERO", "RESIDUAL"],
+                topic,
+            )
+        })?;
         let capture = self.parse_name(kind.word(), topic)?;
+        let (heads, positions) = self.parse_heads_and_positions(topic)?;
+        Ok(Edit::Rows(RowEdit {
+            kind,
+            capture,
+            heads,
+            positions,
+        }))
+    }
+
+    /// `[HEAD … | HEADS (…)]` and `[AT POSITION … | AT POSITIONS (…)]`, in either order; empty when absent.
+    fn parse_heads_and_positions(
+        &mut self,
+        topic: &str,
+    ) -> Result<(Vec<HeadRef>, Vec<usize>), ParseError> {
         let mut heads = Vec::new();
         let mut positions = Vec::new();
         loop {
@@ -144,12 +209,7 @@ impl Parser {
                 break;
             }
         }
-        Ok(RowEdit {
-            kind,
-            capture,
-            heads,
-            positions,
-        })
+        Ok((heads, positions))
     }
 
     /// `VALUES` or `KEYS`, consumed when present.
@@ -222,7 +282,7 @@ impl Parser {
                 top = Some(self.expect_u32()?);
             } else if self.check_keyword(Keyword::With) {
                 self.advance();
-                edits = self.parse_row_edits(TOPIC)?;
+                edits = self.parse_edits(TOPIC)?;
             } else {
                 break;
             }
@@ -255,22 +315,58 @@ impl Parser {
     /// `CAPTURE {VALUES | KEYS} FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`, the `CAPTURE` consumed and
     /// the row kind next.
     pub(crate) fn parse_capture_rows(&mut self) -> Result<Option<Statement>, ParseError> {
+        if is_word(&self.peek(), "HEAD") {
+            return self.parse_capture_head_output().map(Some);
+        }
         const TOPIC: &str = "CAPTURE VALUES";
         let Some(kind) = self.parse_row_kind() else {
             return Ok(None);
         };
         let after = format!("CAPTURE {}", kind.word());
-        if !self.check_keyword(Keyword::From) {
-            return Err(self.expected_one_of(&after, &["FROM"], TOPIC));
+        let (prompt, positions, heads, name) = self.parse_capture_body(&after, TOPIC)?;
+        Ok(Some(Statement::CaptureRows {
+            kind,
+            prompt,
+            positions,
+            heads,
+            name,
+        }))
+    }
+
+    /// `CAPTURE HEAD OUTPUT FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`, the `CAPTURE` consumed.
+    fn parse_capture_head_output(&mut self) -> Result<Statement, ParseError> {
+        const TOPIC: &str = "CAPTURE HEAD OUTPUT";
+        self.advance();
+        if !self.check_keyword(Keyword::Output) {
+            return Err(self.expected_one_of("CAPTURE HEAD", &["OUTPUT"], TOPIC));
         }
         self.advance();
-        let prompt = self.parse_prompt("FROM", TOPIC)?;
+        let (prompt, positions, heads, name) = self.parse_capture_body(TOPIC, TOPIC)?;
+        Ok(Statement::CaptureHeadOutput {
+            prompt,
+            positions,
+            heads,
+            name,
+        })
+    }
+
+    /// `FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`, shared by the named captures.
+    fn parse_capture_body(
+        &mut self,
+        after: &str,
+        topic: &str,
+    ) -> Result<(Prompt, Vec<usize>, Vec<HeadRef>, String), ParseError> {
+        if !self.check_keyword(Keyword::From) {
+            return Err(self.expected_one_of(after, &["FROM"], topic));
+        }
+        self.advance();
+        let prompt = self.parse_prompt("FROM", topic)?;
         let mut positions = None;
         let mut heads = None;
         loop {
-            if let Some(p) = self.parse_at_positions(TOPIC)? {
+            if let Some(p) = self.parse_at_positions(topic)? {
                 positions = Some(p);
-            } else if let Some(h) = self.parse_heads(TOPIC)? {
+            } else if let Some(h) = self.parse_heads(topic)? {
                 heads = Some(h);
             } else {
                 break;
@@ -280,22 +376,16 @@ impl Parser {
             return Err(self.expected_one_of(
                 &format!("{after} FROM <prompt>"),
                 &["AT POSITION", "HEAD", "HEADS"],
-                TOPIC,
+                topic,
             ));
         };
         if !is_word(&self.peek(), "AS") {
-            return Err(self.expected_one_of(&format!("{after} ... HEADS"), &["AS"], TOPIC));
+            return Err(self.expected_one_of(&format!("{after} ... HEADS"), &["AS"], topic));
         }
         self.advance();
-        let name = self.parse_name("AS", TOPIC)?;
+        let name = self.parse_name("AS", topic)?;
         self.eat_semicolon();
-        Ok(Some(Statement::CaptureRows {
-            kind,
-            prompt,
-            positions,
-            heads,
-            name,
-        }))
+        Ok((prompt, positions, heads, name))
     }
 
     /// `EXPORT CAPTURE <name> TO "<file>"`, the `EXPORT` consumed.
@@ -339,15 +429,33 @@ impl Parser {
         Ok(probes)
     }
 
-    /// `WATCH <h> [TOP <n>]`, the `WATCH` consumed.
+    /// `WATCH {<h> | (<h>, …)} [TOP <n>] [SOURCE <n>]`, the `WATCH` consumed.
     pub(crate) fn parse_watch(&mut self) -> Result<Watch, ParseError> {
-        let head = self.parse_head("INFER")?;
-        let top = if self.check_keyword(Keyword::Top) {
+        let heads = if self.peek() == Token::LParen {
             self.advance();
-            Some(self.expect_u32()?)
+            let mut heads = vec![self.parse_head("INFER")?];
+            while self.check_comma() {
+                self.advance();
+                heads.push(self.parse_head("INFER")?);
+            }
+            self.expect_token(&Token::RParen)?;
+            heads
         } else {
-            None
+            vec![self.parse_head("INFER")?]
         };
-        Ok(Watch { head, top })
+        let mut top = None;
+        let mut source = None;
+        loop {
+            if self.check_keyword(Keyword::Top) {
+                self.advance();
+                top = Some(self.expect_u32()?);
+            } else if is_word(&self.peek(), "SOURCE") {
+                self.advance();
+                source = Some(self.expect_u32()? as usize);
+            } else {
+                break;
+            }
+        }
+        Ok(Watch { heads, top, source })
     }
 }

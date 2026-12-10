@@ -94,13 +94,15 @@ fn attention_takes_heads_a_position_a_top_and_edits_in_any_order() {
                         capture: "k".into(),
                         heads: vec![],
                         positions: vec![],
-                    },
+                    }
+                    .into(),
                     RowEdit {
                         kind: RowKind::Values,
                         capture: "v".into(),
                         heads: vec![head(1, 2)],
                         positions: vec![4, 5],
-                    },
+                    }
+                    .into(),
                 ]
             );
         }
@@ -126,15 +128,17 @@ fn infer_takes_probes_a_watch_and_edits_beside_its_clauses() {
                 InferAnalysis {
                     probes: vec![" snake".into(), " red".into()],
                     watch: Some(Watch {
-                        head: head(5, 5),
+                        heads: vec![head(5, 5)],
                         top: Some(4),
+                        source: None,
                     }),
                     edits: vec![RowEdit {
                         kind: RowKind::Values,
                         capture: "red".into(),
                         heads: vec![],
                         positions: vec![5],
-                    }],
+                    }
+                    .into()],
                 }
             );
         }
@@ -234,10 +238,13 @@ fn a_wrong_word_says_what_would_have_been_accepted() {
             "CAPTURE KEYS FROM red AT POSITION 1 HEAD L0H0 v;",
             "expected AS",
         ),
-        ("CAPTURE nothing FOR \"x\" TO \"a.npy\";", "VALUES or KEYS"),
+        (
+            "CAPTURE nothing FOR \"x\" TO \"a.npy\";",
+            "VALUES, KEYS, HEAD OUTPUT, or RESIDUAL FROM",
+        ),
         (
             "INFER snake WITH SITES v;",
-            "after WITH expected VALUES or KEYS",
+            "after WITH expected VALUES, KEYS, OUTPUT, ZERO or RESIDUAL",
         ),
         ("INFER snake WITH VALUES;", "after VALUES expected a name"),
         ("INFER snake WATCH snake;", "expected a head such as L5H5"),

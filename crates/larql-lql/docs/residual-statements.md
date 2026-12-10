@@ -1,0 +1,154 @@
+# LQL residual-stream statements: compare, previous-token heads, head outputs
+
+**Status:** implemented (larql-lql, VINDEX3 containers): `COMPARE RESIDUAL`, `PREVIOUS TOKEN`,
+`CAPTURE HEAD OUTPUT`, `WITH OUTPUT`, `WITH ZERO`, `CAPTURE RESIDUAL` / `CAPTURE POST_ATTENTION`, `WITH RESIDUAL`.
+Not built yet: `LENS`, a centred cosine, JSON output.
+**Date:** 2026-12-09
+**Engine:** the runner the attention statements use ([attention-statements.md](attention-statements.md)): the
+decode path `larql vindex3 observe` steps (`step_intervened`). The residual stream is read at the carrier writes
+`observe --capture` reads; head outputs are the `ctx_h` `observe --capture-heads` keeps and V3-INTERVENE-2
+changes. Nothing here is a second executor.
+
+## Why
+
+The question these answer is whether a position knows what came before it. In "the girl named Lily … the girl
+named", an induction head finds "Lily" from the second "named" because an earlier head wrote "named came before
+me" into Lily's residual stream. That needs: the stream at one position in two runs, layer by layer, and which
+sublayer wrote the difference (`COMPARE RESIDUAL`); which heads attend to the previous token
+(`PREVIOUS TOKEN`); and one head's write kept, moved or removed (`CAPTURE HEAD OUTPUT`, `WITH OUTPUT`,
+`WITH ZERO`). They are general: any program the engine runs with a single-stream carrier and softmax heads.
+
+## Comparing a position across two runs
+
+```
+COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)]
+                 [LAYERS ALL | LAYERS (<n>, …)] [SITES (<site>, …)];
+```
+
+Both prompts run; position p of `<a>` is compared with position q of `<b>` (default: each prompt's last). Each
+row prints the cosine, `|a|`, `|b|` and `|a−b|`, in f64 over the f32 vectors the executor wrote.
+
+| Site | Vector | `observe` equivalent |
+|---|---|---|
+| `embedding` | what enters the first layer: the token embedding, plus the position embedding on a model that learns one (one row) | the entering carrier |
+| `post_attention` | the residual after the layer's attention wrote | `--capture <l>:attention:<pos>` |
+| `residual` | the residual after the layer, times the layer scale where the program applies one: what the next layer reads | `--capture <l>:ffn:<pos>` (no layer scale) |
+| `attention.write` | what the attention sublayer added (the write record's `delta`) | — |
+| `ffn.write` | what the FFN sublayer added | — |
+
+The default is `embedding`, `post_attention` and `residual` at every layer. A layer that performs no such write
+prints "no such write at this layer" rather than a number.
+
+Two cautions the statement carries rather than leaves to the reader:
+
+- **Positions.** When p ≠ q a warning says so: on a model with learned absolute position embeddings (GPT-2) the
+  residual carries position, so part of any difference is position. Matched experiments put the compared token
+  at the same position in both prompts.
+- **Large dimensions.** Some models' residual streams have a few dimensions far larger than the rest, so the raw
+  cosine between two residuals stays high at every layer. The write sites, and `|a−b|`, show where two runs
+  differ more plainly than the cosine of the whole stream.
+
+## Previous-token heads
+
+```
+PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <n>];
+```
+
+Every softmax head's score is its mean attention weight from each position d to d − 1, over d from 2 to the
+last. Position 1 is left out: its previous token is position 0, where attention-sink heads put their weight
+whatever the token, and including it would credit a sink head as a previous-token head. With `AT POSITION <n>`
+the score is the weight from n to n − 1 (equal, to the printed digit, to the weight `ATTENTION … HEAD <h> AT
+POSITION <n>` prints on source n − 1). `TOP` defaults to 10.
+
+The literature names these heads (Olsson et al. 2022 for the mechanism; for GPT-2 small, the IOI circuit of
+Wang et al. 2022). The statement measures them on the prompt given; run it on random tokens as well as on text.
+
+## Head outputs: capture, replace, zero
+
+```
+CAPTURE HEAD OUTPUT FROM <prompt> AT {POSITION <n> | POSITIONS (<n>, …)}
+                    {HEAD <h> | HEADS (<h>, …)} AS <name>;
+<edit> := OUTPUT <capture> [HEAD <h> | HEADS (<h>, …)] [AT POSITION <n> | AT POSITIONS (<n>, …)]
+        | ZERO {HEAD <h> | HEADS (<h>, …)} [AT POSITION <n> | AT POSITIONS (<n>, …)]
+```
+
+A head here is a query head. Its output is `ctx_h`, the attention-weighted sum of the values it read, before the
+output gate, `o_proj`, any post-attention norm and any residual scale (V3-INTERVENE-2). On a model with nothing
+after `o_proj` but the residual add — GPT-2 — replacing `ctx_h` replaces exactly what that head writes to the
+residual stream. Where a post-attention norm follows, it does not: the norm's scale depends on every head, so the
+statement changes one head's input to the model's own recombination, which is the model's counterfactual and not
+an additive patch (`docs/v3-intervene-2-head-intervention.md` measures the difference).
+
+- `CAPTURE HEAD OUTPUT` keeps the unintervened `ctx_h` of each head at each position, with its SHA-256, as
+  `observe --capture-heads` does. `EXPORT CAPTURE` writes the `--capture-heads-out` file
+  (`{run_id, captures: [{layer, head, position, sha256, values}]}`); `IMPORT CAPTURE` reads either kind of
+  capture file, telling them apart by `kv_head` (cached rows) or `head` (head outputs), and checks every hash.
+- `WITH OUTPUT` replaces each chosen head's `ctx_h` with the captured one where it was captured, or at `AT`'s
+  positions (a head output carries no position encoding, so it may move). The model's own output put back
+  changes nothing.
+- `WITH ZERO` zeroes `ctx_h` at `AT`'s positions, or at every position the run steps (prompt and `GENERATE`).
+- Two edits on one head at one position are refused: which applied first would depend on the order written.
+- `INFER` reports `head interventions: <n> declared, fired at <m> head-position(s)`.
+
+This is not `WITH VALUES` / `WITH KEYS`: those change what a source position offers every head that reads its
+cached row; `WITH OUTPUT` / `WITH ZERO` change one head's result at a query position.
+
+## Residuals: capture and replace
+
+```
+CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT {POSITION <n> | POSITIONS (<n>, …)}
+        {LAYER <n> | LAYERS (<n>, …)} AS <name>;
+<edit> := RESIDUAL <capture> [LAYER <n> | LAYERS (<n>, …)] [AT POSITION <n> | AT POSITIONS (<n>, …)]
+```
+
+`CAPTURE RESIDUAL` keeps the residual stream at each position as it leaves each layer — after the FFN wrote,
+before any layer scale — and `CAPTURE POST_ATTENTION` as it leaves the layer's attention: the carriers `observe
+--capture <layer>:ffn:<pos>` / `<layer>:attention:<pos>` keep (V3-INTERVENE-1). `EXPORT CAPTURE` writes the
+`--capture-out` file (`{run_id, captures: [{layer, site, position, sha256, values}]}`), which a declaration's
+`{file, layer, site, position}` reference reads; `IMPORT CAPTURE` tells it apart by `site`.
+
+`WITH RESIDUAL` replaces the stream with the captured one, where it was captured or at `AT`'s positions. Only the
+declared position at the declared layer and site is replaced. What that layer computed before the replaced point
+at that position — its attention, and the key and value it cached there — is the run's own; every later layer at
+that position, and every later position that reads it, is recomputed from the replaced stream; earlier positions
+are untouched. Replacing the last layer's residual at the last position therefore gives the donor's prediction
+exactly, and replacing a layer after the one a head reads from leaves that head where it was. `INFER` reports
+`residual interventions: <n> declared, <m> fired`.
+
+A capture of several layers sweeps: `INFER … WITH RESIDUAL <capture>` runs once per layer, with the residual
+replaced at that layer only, and prints each run under `layer <n>:`. `LAYER` or `LAYERS` on the edit chooses which
+layers. One edit may sweep; `ATTENTION` takes one layer.
+
+On a model with a layer scale (Gemma 4), the captured `residual` is the stream before the scale, as the CLI keeps
+it, while `COMPARE RESIDUAL`'s `residual` site is after it; on GPT-2 there is no layer scale and the two agree.
+
+## Example: Lily in GPT-2
+
+```
+USE "larql/gpt2";
+LET named  = "<|endoftext|> The girl named Lily had a red ball, and every day the girl named";
+LET called = "<|endoftext|> The girl called Lily had a red ball, and every day the girl named";
+PREVIOUS TOKEN named AT POSITION 4 TOP 3;
+COMPARE RESIDUAL named, called AT POSITION 4 SITES (attention.write, ffn.write, residual);
+CAPTURE HEAD OUTPUT FROM called AT POSITION 4 HEAD L4H11 AS called_prev;
+INFER named PROBE (" Lily") WATCH L5H5;
+INFER named PROBE (" Lily") WATCH L5H5 WITH ZERO HEAD L4H11 AT POSITION 4;
+INFER named PROBE (" Lily") WATCH L5H5 WITH OUTPUT called_prev;
+CAPTURE RESIDUAL FROM called AT POSITION 4 LAYERS (0, 1, 2, 3, 4, 5, 6) AS called_lily;
+INFER named PROBE (" Lily") WATCH L5H5 WITH RESIDUAL called_lily;
+EXPORT CAPTURE called_prev TO "called_prev.json";
+```
+
+" lily" in lower case is two GPT-2 tokens (" l", "ily"); " Lily" is one. `PROBE` refuses a probe that is not
+one token.
+
+## Pinned
+
+`tests/attention/gpt2.rs` (ignored; `LARQL_GPT2_CONTAINER`) pins these statements on GPT-2 against `larql
+vindex3 observe` on the same prompts: the `COMPARE` rows recomputed from `--capture` files, the head capture's
+hash from `--capture-heads-out`, and p(" Lily") and L5H5's sources under `--intervene` `zero` and `replace`
+declarations, and the residual sweep's capture hash and layer-4 numbers against `--capture` and a `site`
+`replace` declaration reading the exported file. `tests/attention/residual.rs` and `residual_patch.rs` hold the laws on a small container: a run compared with itself, two
+runs identical before the token that differs, a head's own output put back, a previous-token score equal to the
+weight `ATTENTION` prints, a residual put back, the last layer carrying the donor's prediction, earlier positions
+untouched.

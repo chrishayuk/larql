@@ -96,11 +96,63 @@ pub struct RowEdit {
     pub positions: Vec<usize>,
 }
 
-/// `WATCH <head> [TOP <n>]`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `OUTPUT <capture> [HEAD … | HEADS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace query heads' mixed
+/// values (`ctx_h`) with a head-output capture's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputEdit {
+    pub capture: String,
+    /// Only these query heads of the capture; every head it holds when empty.
+    pub heads: Vec<HeadRef>,
+    /// Where the outputs go; where each was captured when empty.
+    pub positions: Vec<usize>,
+}
+
+/// `ZERO {HEAD … | HEADS (…)} [AT POSITION … | AT POSITIONS (…)]`: zero query heads' mixed values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZeroEdit {
+    pub heads: Vec<HeadRef>,
+    /// Where; every position the run steps when empty.
+    pub positions: Vec<usize>,
+}
+
+/// `RESIDUAL <capture> [LAYER <n> | LAYERS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace the residual
+/// stream at one position as it leaves one site of one layer, with a residual capture's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResidualEdit {
+    pub capture: String,
+    /// Only these layers of the capture; every layer it holds when empty. More than one layer is a sweep:
+    /// one run per layer.
+    pub layers: Vec<usize>,
+    /// Where the residual goes; where it was captured when empty.
+    pub positions: Vec<usize>,
+}
+
+/// One edit of a `WITH` list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Edit {
+    /// `VALUES` / `KEYS`: cached rows.
+    Rows(RowEdit),
+    /// `OUTPUT`: heads' mixed values, from a capture.
+    Output(OutputEdit),
+    /// `ZERO`: heads' mixed values, zeroed.
+    Zero(ZeroEdit),
+    /// `RESIDUAL`: the residual stream at a position, from a capture.
+    Residual(ResidualEdit),
+}
+
+impl From<RowEdit> for Edit {
+    fn from(edit: RowEdit) -> Self {
+        Edit::Rows(edit)
+    }
+}
+
+/// `WATCH {<head> | (<head>, …)} [TOP <n>] [SOURCE <n>]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Watch {
-    pub head: HeadRef,
+    pub heads: Vec<HeadRef>,
     pub top: Option<u32>,
+    /// `SOURCE <n>`: print each head's weight on this position instead of its top sources.
+    pub source: Option<usize>,
 }
 
 /// `INFER`'s analysis clauses. Any of them makes `INFER` step the prompt through the decode session.
@@ -110,7 +162,7 @@ pub struct InferAnalysis {
     pub probes: Vec<String>,
     pub watch: Option<Watch>,
     /// `WITH <edit>, …`.
-    pub edits: Vec<RowEdit>,
+    pub edits: Vec<Edit>,
 }
 
 impl InferAnalysis {

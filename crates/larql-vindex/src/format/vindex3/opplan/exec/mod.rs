@@ -45,6 +45,7 @@ pub mod head_replay;
 pub mod hyper_connection;
 pub mod identity;
 pub mod intervene;
+pub mod intervene_file;
 pub mod intervene_heads;
 pub mod intervene_rows;
 pub mod intervene_rows_file;

@@ -33,6 +33,9 @@ use larql_vindex::format::vindex3::opplan::exec::intervene::{
     vector_sha256, Address, CarrierCapture, Intervention, InterventionKind, InterventionPlan,
     VectorProvenance,
 };
+use larql_vindex::format::vindex3::opplan::exec::intervene_file::{
+    site_named, CarrierCaptureFile as CaptureFile, HeadCaptureFile,
+};
 use larql_vindex::format::vindex3::opplan::exec::intervene_heads::{
     HeadAddress, HeadCapture, HeadIntervention, HeadInterventionKind, HeadInterventionPlan,
 };
@@ -40,7 +43,7 @@ use larql_vindex::format::vindex3::opplan::exec::intervene_rows::CacheRowCapture
 use larql_vindex::format::vindex3::opplan::exec::observe::{
     AttentionHeadRecord, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 type BoxErr = Box<dyn std::error::Error>;
 
@@ -124,51 +127,9 @@ pub struct HeadCapturedRef {
     pub position: usize,
 }
 
-/// What `--capture-out` writes.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CaptureFile {
-    pub run_id: String,
-    pub captures: Vec<CaptureEntry>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CaptureEntry {
-    pub layer: usize,
-    pub site: String,
-    pub position: usize,
-    pub sha256: String,
-    pub values: Vec<f32>,
-}
-
-/// What `--capture-heads-out` writes.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct HeadCaptureFile {
-    pub run_id: String,
-    pub captures: Vec<HeadCaptureEntry>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct HeadCaptureEntry {
-    pub layer: usize,
-    pub head: usize,
-    pub position: usize,
-    pub sha256: String,
-    pub values: Vec<f32>,
-}
-
 pub fn site(name: &str) -> Result<SublayerSite, BoxErr> {
-    match name {
-        "attention" => Ok(SublayerSite::Attention),
-        "ffn" => Ok(SublayerSite::Ffn),
-        other => Err(format!("unknown site `{other}`: expected `attention` or `ffn`").into()),
-    }
-}
-
-pub fn site_name(site: SublayerSite) -> &'static str {
-    match site {
-        SublayerSite::Attention => "attention",
-        SublayerSite::Ffn => "ffn",
-    }
+    site_named(name)
+        .ok_or_else(|| format!("unknown site `{name}`: expected `attention` or `ffn`").into())
 }
 
 fn kind(name: &str) -> Result<InterventionKind, BoxErr> {
@@ -539,31 +500,12 @@ pub fn write_capture(
     capture: &CarrierCapture,
     addresses: &[(usize, SublayerSite, usize)],
 ) -> Result<(), BoxErr> {
-    let mut captures = Vec::with_capacity(addresses.len());
-    let mut missing = Vec::new();
-    for &(layer, site, position) in addresses {
-        match capture.get(layer, site, position) {
-            Some(values) => captures.push(CaptureEntry {
-                layer,
-                site: site_name(site).to_string(),
-                position,
-                sha256: vector_sha256(values),
-                values: values.to_vec(),
-            }),
-            None => missing.push(format!("{layer}:{}:{position}", site_name(site))),
-        }
-    }
-    if !missing.is_empty() {
-        return Err(format!(
+    let file = CaptureFile::from_capture(run_id, capture, addresses).map_err(|missing| {
+        format!(
             "capture declared at {} but the run never reached it",
             missing.join(", ")
         )
-        .into());
-    }
-    let file = CaptureFile {
-        run_id: run_id.to_string(),
-        captures,
-    };
+    })?;
     std::fs::write(path, serde_json::to_string(&file)?)?;
     Ok(())
 }
@@ -576,31 +518,12 @@ pub fn write_head_capture(
     capture: &HeadCapture,
     addresses: &[(usize, usize, usize)],
 ) -> Result<(), BoxErr> {
-    let mut captures = Vec::with_capacity(addresses.len());
-    let mut missing = Vec::new();
-    for &(layer, head, position) in addresses {
-        match capture.get(layer, head, position) {
-            Some(values) => captures.push(HeadCaptureEntry {
-                layer,
-                head,
-                position,
-                sha256: vector_sha256(values),
-                values: values.to_vec(),
-            }),
-            None => missing.push(format!("{layer}:{head}:{position}")),
-        }
-    }
-    if !missing.is_empty() {
-        return Err(format!(
+    let file = HeadCaptureFile::from_capture(run_id, capture, addresses).map_err(|missing| {
+        format!(
             "head capture declared at {} but the run never reached it",
             missing.join(", ")
         )
-        .into());
-    }
-    let file = HeadCaptureFile {
-        run_id: run_id.to_string(),
-        captures,
-    };
+    })?;
     std::fs::write(path, serde_json::to_string(&file)?)?;
     Ok(())
 }
