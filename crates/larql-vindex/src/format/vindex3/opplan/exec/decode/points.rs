@@ -121,3 +121,15 @@ pub(super) fn ffn_branch<B: PlanBackend + ?Sized>(
     super::super::scale_residual_delta(residual_scale, &mut out);
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    /// Admission refuses a computed write anywhere but an FFN write, so this
+    /// guard is unreachable from a plan; it still refuses rather than
+    /// computing a value from the wrong branch.
+    #[test]
+    fn a_point_without_a_branch_refuses_to_compute_one() {
+        let err = super::no_branch(&[1.0, 2.0], true).unwrap_err().to_string();
+        assert!(err.contains("only an FFN write"), "{err}");
+    }
+}
