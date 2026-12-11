@@ -169,14 +169,26 @@ fn an_edge_is_the_head_output_replaced_by_its_own_value_rows_at_full_precision()
 
     // Five positions stepped, one value row read at each, the head's query rows skipped at each; every key it could
     // see is unscored (1 + 2 + 3 + 4 + 5).
-    let executed = &edge["interventions"]["edges"]["executed"];
+    let executed = &edge["interventions"]["edges"];
     assert_eq!(edge["interventions"]["edges"]["declared"], 1);
     assert_eq!(executed["fired"], 5);
     assert_eq!(executed["sources_read"], 5);
     assert_eq!(executed["keys_not_scored"], 15);
     let head_dim = value_at(0).len() as u64;
     assert_eq!(executed["q_rows_skipped"], 5 * head_dim);
-    assert_eq!(base["interventions"]["edges"]["executed"]["fired"], 0);
+    assert_eq!(base["interventions"]["edges"]["fired"], 0);
+    // Every intervention record has the same shape, so a consumer can check declared against fired generically.
+    for run in [&edge, &base] {
+        for (kind, rec) in run["interventions"]
+            .as_object()
+            .expect("interventions is an object")
+        {
+            assert!(
+                rec["declared"].is_u64() && rec["fired"].is_u64(),
+                "{kind}: {rec}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -201,7 +213,7 @@ fn edges_on_several_heads_and_generated_positions_all_execute() {
         &mut s,
         "INFER p TOP 1 WITH EDGE HEAD L0H0 OFFSET 1, ZERO HEAD L0H1;",
     );
-    assert_eq!(mixed["interventions"]["edges"]["executed"]["fired"], 5);
+    assert_eq!(mixed["interventions"]["edges"]["fired"], 5);
     assert_eq!(mixed["interventions"]["heads"]["fired"], 5);
 }
 
@@ -287,7 +299,7 @@ fn a_dense_rule_on_every_token_is_the_plain_run_and_is_counted() {
     for (a, b) in logprobs(&all).iter().zip(&logprobs(&base)) {
         assert_eq!(a.to_bits(), b.to_bits());
     }
-    let executed = &all["interventions"]["edges"]["executed"];
+    let executed = &all["interventions"]["edges"];
     assert_eq!(executed["fired"], 0);
     assert_eq!(executed["dense_fallbacks"], 5);
     // One position (the token 3) falls back; the other four run the edge, and the head keeps its key rows.
@@ -295,7 +307,7 @@ fn a_dense_rule_on_every_token_is_the_plain_run_and_is_counted() {
         &mut s,
         "INFER t TOP 3 SCORE WITH EDGE HEAD L0H0 OFFSET 1 WHEN TOKEN AT OFFSET 0 IN (3) THEN DENSE;",
     );
-    let executed = &one["interventions"]["edges"]["executed"];
+    let executed = &one["interventions"]["edges"];
     assert_eq!(executed["fired"], 4);
     assert_eq!(executed["dense_fallbacks"], 1);
     assert_eq!(executed["k_rows_skipped"], 0);

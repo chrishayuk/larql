@@ -124,8 +124,10 @@ impl EdgeTally {
         self.k_rows_skipped += f.k_rows_skipped;
     }
 
-    pub(super) fn json(&self) -> serde_json::Value {
+    /// The `interventions.edges` record: `declared` and `fired` like every sibling entry, then what the firings skipped.
+    pub(super) fn json(&self, declared: usize) -> serde_json::Value {
         serde_json::json!({
+            "declared": declared,
             "fired": self.fired,
             "dense_fallbacks": self.dense_fallbacks,
             "sources_read": self.sources_read,

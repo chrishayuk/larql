@@ -242,7 +242,7 @@ impl Session {
                 "cache_rows": {"declared": declared, "fired": outcome.fired},
                 "residual": {"declared": residuals_declared, "fired": outcome.carrier_fired},
                 "heads": {"declared": heads_declared, "fired": outcome.head_fired},
-                "edges": {"declared": edges_declared, "executed": outcome.edges.json()},
+                "edges": outcome.edges.json(edges_declared),
             },
             "generated": outcome.generated.iter().map(|&id| bound.token_json(id)).collect::<Vec<_>>(),
         });
