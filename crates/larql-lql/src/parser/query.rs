@@ -73,7 +73,7 @@ impl Parser {
                 }
                 Token::Keyword(Keyword::With) => {
                     self.advance();
-                    analysis.edits = self.parse_row_edits("INFER")?;
+                    analysis.edits = self.parse_edits("INFER")?;
                 }
                 Token::Keyword(Keyword::Top) => {
                     self.advance();

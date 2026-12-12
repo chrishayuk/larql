@@ -1,5 +1,8 @@
 //! `LET`, `SHOW PROMPTS`, `SHOW CAPTURES`: the names a session holds.
 
+use larql_vindex::format::vindex3::opplan::exec::intervene_file::{
+    CarrierCaptureFile, HeadCaptureFile,
+};
 use larql_vindex::format::vindex3::opplan::exec::intervene_rows_file::CacheRowCaptureFile;
 
 use crate::ast::PromptSource;
@@ -18,10 +21,50 @@ pub(crate) enum NamedPrompt {
     Tokens(Vec<u32>),
 }
 
-/// Cached rows held by name: the rows, in the capture file's form, and where they came from.
+/// What a capture holds, in the form of the CLI file of its kind.
+#[derive(Debug, Clone)]
+pub(crate) enum CaptureData {
+    /// Cached K or V rows (`--capture-values-out` / `--capture-keys-out`).
+    Rows(CacheRowCaptureFile),
+    /// Query heads' mixed values, `ctx_h` (`--capture-heads-out`).
+    Heads(HeadCaptureFile),
+    /// The residual stream as it leaves a site (`--capture-out`).
+    Residuals(CarrierCaptureFile),
+}
+
+impl CaptureData {
+    /// How many vectors the capture holds.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            CaptureData::Rows(file) => file.captures.len(),
+            CaptureData::Heads(file) => file.captures.len(),
+            CaptureData::Residuals(file) => file.captures.len(),
+        }
+    }
+
+    /// What the capture holds, as a statement names it.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self {
+            CaptureData::Rows(_) => "cached rows",
+            CaptureData::Heads(_) => "head outputs",
+            CaptureData::Residuals(_) => "residuals",
+        }
+    }
+
+    /// What one vector of the capture is called, for counts.
+    pub(crate) fn unit(&self) -> &'static str {
+        match self {
+            CaptureData::Rows(_) => "row(s)",
+            CaptureData::Heads(_) => "output(s)",
+            CaptureData::Residuals(_) => "residual(s)",
+        }
+    }
+}
+
+/// A capture held by name: the vectors, and where they came from.
 #[derive(Debug, Clone)]
 pub(crate) struct NamedCapture {
-    pub(crate) file: CacheRowCaptureFile,
+    pub(crate) data: CaptureData,
     /// `prompt <name>`, `TOKENS (…)`, `"<text>"` or `file <path>`.
     pub(crate) source: String,
 }
@@ -101,7 +144,7 @@ impl Session {
     pub(crate) fn exec_show_captures(&self) -> Result<Vec<String>, LqlError> {
         if self.captures.is_empty() {
             return Ok(vec![
-                "No captures. Take one with CAPTURE VALUES FROM <prompt> AT POSITION <n> HEAD <h> AS <name>;"
+                "No captures. Take one with CAPTURE {VALUES | KEYS | HEAD OUTPUT} FROM <prompt> AT POSITION <n> HEAD <h> AS <name>;"
                     .into(),
             ]);
         }
@@ -136,16 +179,37 @@ fn describe(prompt: &NamedPrompt) -> String {
 
 /// One line about a capture: its rows by kind, head and position, and where they came from.
 pub(super) fn summarise(capture: &NamedCapture) -> String {
-    let rows: Vec<String> = capture
-        .file
-        .captures
-        .iter()
-        .map(|e| format!("{} L{}H{}@{}", e.row, e.layer, e.kv_head, e.position))
-        .collect();
+    let rows: Vec<String> = match &capture.data {
+        CaptureData::Rows(file) => file
+            .captures
+            .iter()
+            .map(|e| format!("{} L{}H{}@{}", e.row, e.layer, e.kv_head, e.position))
+            .collect(),
+        CaptureData::Heads(file) => file
+            .captures
+            .iter()
+            .map(|e| format!("output L{}H{}@{}", e.layer, e.head, e.position))
+            .collect(),
+        CaptureData::Residuals(file) => file
+            .captures
+            .iter()
+            .map(|e| format!("{} L{}@{}", carrier_site_word(&e.site), e.layer, e.position))
+            .collect(),
+    };
     format!(
-        "{} row(s): {}  from {}",
+        "{} {}: {}  from {}",
         rows.len(),
+        capture.data.unit(),
         rows.join(", "),
         capture.source
     )
+}
+
+/// How a statement names a capture file's carrier site: `ffn` is the residual after the layer.
+pub(super) fn carrier_site_word(site: &str) -> &str {
+    match site {
+        "ffn" => "residual",
+        "attention" => "post_attention",
+        other => other,
+    }
 }

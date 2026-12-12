@@ -125,6 +125,7 @@ EXPORT CAPTURE red_values TO "red.json";
 
 ## Not covered
 
-Zeroing or scaling a row or a head (the CLI's `zero`/`scale` kinds), carrier and `ctx_h` captures
-(`--capture`, `--capture-heads`), the logit lens at intermediate layers, and remote sessions. Each would be a
-further clause on the same runner.
+Zeroing or scaling a cache row, scaling a head (the CLI's `zero`/`scale` kinds), carrier captures
+(`--capture`), the logit lens at intermediate layers, and remote sessions. Each would be a further clause on the
+same runner. Head-output (`ctx_h`) captures, `WITH OUTPUT`, `WITH ZERO`, `PREVIOUS TOKEN` and `COMPARE RESIDUAL`
+are in [residual-statements.md](residual-statements.md).

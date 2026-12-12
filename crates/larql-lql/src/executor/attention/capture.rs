@@ -1,7 +1,12 @@
 //! `CAPTURE {VALUES | KEYS} … AS`, `EXPORT CAPTURE`, `IMPORT CAPTURE`, and `WITH`'s edits built into the
-//! cache-row plan `vindex3 observe --intervene` builds from a declaration file.
+//! plan `vindex3 observe --intervene` builds from a declaration file. Head-output captures and edits are in
+//! `heads.rs`.
 
+use larql_vindex::format::vindex3::opplan::exec::intervene::InterventionPlan;
 use larql_vindex::format::vindex3::opplan::exec::intervene::VectorProvenance;
+use larql_vindex::format::vindex3::opplan::exec::intervene_file::{
+    site_named, CarrierCaptureFile, HeadCaptureFile,
+};
 use larql_vindex::format::vindex3::opplan::exec::intervene_heads::HeadInterventionPlan;
 use larql_vindex::format::vindex3::opplan::exec::intervene_rows::{
     CacheRow, CacheRowAddress, CacheRowIntervention,
@@ -11,9 +16,10 @@ use larql_vindex::format::vindex3::opplan::exec::intervene_rows_file::{
 };
 
 use super::bound::{check_position, Bound, HeadSpace};
-use super::names::{summarise, NamedCapture};
+use super::heads::zero_edit;
+use super::names::{summarise, CaptureData, NamedCapture};
 use super::runner::RunSpec;
-use crate::ast::{HeadRef, Prompt, RowEdit, RowKind};
+use crate::ast::{Edit, HeadRef, Prompt, RowEdit, RowKind};
 use crate::error::LqlError;
 use crate::executor::Session;
 
@@ -28,12 +34,12 @@ fn cache_row(kind: RowKind) -> CacheRow {
 }
 
 /// The run id a capture taken in this session carries as provenance.
-fn run_id(name: &str) -> String {
+pub(super) fn run_id(name: &str) -> String {
     format!("lql-capture-{name}")
 }
 
 /// Where a prompt came from, for `SHOW CAPTURES`.
-fn origin(prompt: &Prompt) -> String {
+pub(super) fn origin(prompt: &Prompt) -> String {
     match prompt {
         Prompt::Named(name) => format!("prompt {name}"),
         Prompt::Text(text) => format!("{text:?}"),
@@ -90,7 +96,7 @@ impl Session {
             positions.join(", ")
         );
         let capture = NamedCapture {
-            file,
+            data: CaptureData::Rows(file),
             source: origin(prompt),
         };
         self.captures.insert(name.to_string(), capture);
@@ -110,8 +116,12 @@ impl Session {
                 "EXPORT CAPTURE writes a .{CAPTURE_EXTENSION} file; {output} is not one"
             )));
         }
-        let text = serde_json::to_string(&capture.file)
-            .map_err(|e| LqlError::exec("serialise the capture", e))?;
+        let text = match &capture.data {
+            CaptureData::Rows(file) => serde_json::to_string(file),
+            CaptureData::Heads(file) => serde_json::to_string(file),
+            CaptureData::Residuals(file) => serde_json::to_string(file),
+        }
+        .map_err(|e| LqlError::exec("serialise the capture", e))?;
         // `create_new`: an existing file is refused, never overwritten.
         let mut out = std::fs::OpenOptions::new()
             .write(true)
@@ -121,8 +131,9 @@ impl Session {
         std::io::Write::write_all(&mut out, text.as_bytes())
             .map_err(|e| LqlError::exec(format!("cannot write {output}"), e))?;
         Ok(vec![format!(
-            "{name} -> {output} ({} row(s))",
-            capture.file.captures.len()
+            "{name} -> {output} ({} {})",
+            capture.data.len(),
+            capture.data.unit()
         )])
     }
 
@@ -135,23 +146,9 @@ impl Session {
         self.refuse_name_taken(name, "capture")?;
         let text = std::fs::read_to_string(input)
             .map_err(|e| LqlError::exec(format!("cannot read {input}"), e))?;
-        let file: CacheRowCaptureFile = serde_json::from_str(&text)
-            .map_err(|e| LqlError::exec(format!("{input} is not a cache-row capture file"), e))?;
-        if file.captures.is_empty() {
-            return Err(LqlError::Execution(format!("{input} holds no rows")));
-        }
-        for entry in &file.captures {
-            row_of(entry)?;
-            if !entry.hash_holds() {
-                return Err(LqlError::Execution(format!(
-                    "{input} is not what it says: the {} row at layer {} kv head {} position {} does \
-                     not hash to its sha256",
-                    entry.row, entry.layer, entry.kv_head, entry.position
-                )));
-            }
-        }
+        let data = read_capture_file(&text, input)?;
         let capture = NamedCapture {
-            file,
+            data,
             source: format!("file {input}"),
         };
         let line = format!("{name}: {}", summarise(&capture));
@@ -159,113 +156,241 @@ impl Session {
         Ok(vec![line])
     }
 
-    fn named_capture(&self, name: &str) -> Result<&NamedCapture, LqlError> {
+    pub(super) fn named_capture(&self, name: &str) -> Result<&NamedCapture, LqlError> {
         self.captures.get(name).ok_or_else(|| {
             let hint = if self.prompts.contains_key(name) {
                 format!("`{name}` is a prompt, not a capture")
             } else {
-                format!("no capture named `{name}`: take one with CAPTURE VALUES ... AS {name};")
+                format!(
+                    "no capture named `{name}`: take one with CAPTURE {{VALUES | KEYS | HEAD OUTPUT}} ... AS {name};"
+                )
             };
             LqlError::Execution(hint)
         })
     }
 
-    /// `WITH`'s edits as the cache-row plan, and one line per edit saying what it replaces.
+    /// `WITH`'s edits as one plan, and one line per edit saying what it replaces. `steps` is how many positions
+    /// the run steps, where a `ZERO` without `AT` applies.
     pub(super) fn edit_plan(
         &self,
         bound: &Bound<'_>,
-        edits: &[RowEdit],
+        edits: &[Edit],
         prompt_len: usize,
-    ) -> Result<(HeadInterventionPlan, Vec<String>), LqlError> {
+        steps: usize,
+    ) -> Result<(EditPlan, Vec<String>), LqlError> {
         let mut plan = HeadInterventionPlan::none();
+        let mut carriers = InterventionPlan::none();
         let mut lines = Vec::new();
         for edit in edits {
-            let capture = self.named_capture(&edit.capture)?;
-            let row = cache_row(edit.kind);
-            for &head in &edit.heads {
-                bound.check_head(head, HeadSpace::Kv)?;
-            }
-            for &position in &edit.positions {
-                check_position(position, prompt_len)?;
-            }
-            let chosen: Vec<&CacheRowCaptureEntry> = capture
-                .file
-                .captures
-                .iter()
-                .filter(|e| e.row == row.name())
-                .filter(|e| {
-                    edit.heads.is_empty()
-                        || edit
-                            .heads
-                            .iter()
-                            .any(|h| h.layer == e.layer && h.head == e.kv_head)
-                })
-                .collect();
-            if chosen.is_empty() {
-                return Err(LqlError::Execution(format!(
-                    "{} {}: the capture holds no {} rows{}",
-                    edit.kind.word(),
-                    edit.capture,
-                    row.name(),
-                    if edit.heads.is_empty() {
-                        String::new()
-                    } else {
-                        " at those heads".into()
-                    }
-                )));
-            }
-            let mut heads = Vec::new();
-            for entry in chosen {
-                if !edit.positions.is_empty() && edit.kind == RowKind::Values {
-                    let more = capture.file.captures.iter().filter(|e| {
-                        e.row == entry.row && e.layer == entry.layer && e.kv_head == entry.kv_head
-                    });
-                    if more.count() > 1 {
-                        return Err(LqlError::Execution(format!(
-                            "{} holds L{}H{} at more than one position, so AT cannot say which goes \
-                             where; capture one position per head",
-                            edit.capture, entry.layer, entry.kv_head
-                        )));
-                    }
+            let line = match edit {
+                Edit::Rows(edit) => {
+                    let (next, line) = self.row_edit(bound, edit, prompt_len, plan)?;
+                    plan = next;
+                    line
                 }
-                let positions: Vec<usize> = if edit.positions.is_empty() {
-                    vec![entry.position]
-                } else {
-                    edit.positions.clone()
-                };
-                let provenance = VectorProvenance::CapturedCacheRow {
-                    row,
-                    run_id: capture.file.run_id.clone(),
-                    layer: entry.layer,
-                    kv_head: entry.kv_head,
-                    position: entry.position,
-                    sha256: entry.sha256.clone(),
-                };
-                let intervention = CacheRowIntervention::replace(
-                    row,
-                    entry.layer,
-                    entry.kv_head,
-                    positions.iter().copied(),
-                    entry.values.clone(),
-                    provenance,
-                )?;
-                plan = plan.with_cache_row(intervention)?;
-                let at: Vec<String> = positions.iter().map(usize::to_string).collect();
-                heads.push(format!(
-                    "L{}H{}@{}",
-                    entry.layer,
-                    entry.kv_head,
-                    at.join(",")
-                ));
-            }
-            lines.push(format!(
-                "with {} {}: {}",
-                edit.kind.word().to_lowercase(),
+                Edit::Output(edit) => {
+                    let (next, line) = self.output_edit(bound, edit, prompt_len, plan)?;
+                    plan = next;
+                    line
+                }
+                Edit::Zero(edit) => {
+                    let (next, line) = zero_edit(bound, edit, prompt_len, steps, plan)?;
+                    plan = next;
+                    line
+                }
+                Edit::Residual(edit) => {
+                    let (next, line) = self.residual_edit(bound, edit, prompt_len, carriers)?;
+                    carriers = next;
+                    line
+                }
+            };
+            lines.push(line);
+        }
+        Ok((
+            EditPlan {
+                heads: plan,
+                carriers,
+            },
+            lines,
+        ))
+    }
+
+    /// One `VALUES` / `KEYS` edit added to `plan`.
+    fn row_edit(
+        &self,
+        bound: &Bound<'_>,
+        edit: &RowEdit,
+        prompt_len: usize,
+        mut plan: HeadInterventionPlan,
+    ) -> Result<(HeadInterventionPlan, String), LqlError> {
+        let named = self.named_capture(&edit.capture)?;
+        let CaptureData::Rows(file) = &named.data else {
+            return Err(LqlError::Execution(format!(
+                "{} {}: the capture holds {}, not cached rows; use WITH OUTPUT",
+                edit.kind.word(),
                 edit.capture,
-                heads.join(" ")
+                named.data.kind()
+            )));
+        };
+        let row = cache_row(edit.kind);
+        for &head in &edit.heads {
+            bound.check_head(head, HeadSpace::Kv)?;
+        }
+        for &position in &edit.positions {
+            check_position(position, prompt_len)?;
+        }
+        let chosen: Vec<&CacheRowCaptureEntry> = file
+            .captures
+            .iter()
+            .filter(|e| e.row == row.name())
+            .filter(|e| {
+                edit.heads.is_empty()
+                    || edit
+                        .heads
+                        .iter()
+                        .any(|h| h.layer == e.layer && h.head == e.kv_head)
+            })
+            .collect();
+        if chosen.is_empty() {
+            return Err(LqlError::Execution(format!(
+                "{} {}: the capture holds no {} rows{}",
+                edit.kind.word(),
+                edit.capture,
+                row.name(),
+                if edit.heads.is_empty() {
+                    String::new()
+                } else {
+                    " at those heads".into()
+                }
+            )));
+        }
+        let mut heads = Vec::new();
+        for entry in chosen {
+            if !edit.positions.is_empty() && edit.kind == RowKind::Values {
+                let more = file.captures.iter().filter(|e| {
+                    e.row == entry.row && e.layer == entry.layer && e.kv_head == entry.kv_head
+                });
+                if more.count() > 1 {
+                    return Err(LqlError::Execution(format!(
+                        "{} holds L{}H{} at more than one position, so AT cannot say which goes \
+                         where; capture one position per head",
+                        edit.capture, entry.layer, entry.kv_head
+                    )));
+                }
+            }
+            let positions: Vec<usize> = if edit.positions.is_empty() {
+                vec![entry.position]
+            } else {
+                edit.positions.clone()
+            };
+            let provenance = VectorProvenance::CapturedCacheRow {
+                row,
+                run_id: file.run_id.clone(),
+                layer: entry.layer,
+                kv_head: entry.kv_head,
+                position: entry.position,
+                sha256: entry.sha256.clone(),
+            };
+            let intervention = CacheRowIntervention::replace(
+                row,
+                entry.layer,
+                entry.kv_head,
+                positions.iter().copied(),
+                entry.values.clone(),
+                provenance,
+            )?;
+            plan = plan.with_cache_row(intervention)?;
+            let at: Vec<String> = positions.iter().map(usize::to_string).collect();
+            heads.push(format!(
+                "L{}H{}@{}",
+                entry.layer,
+                entry.kv_head,
+                at.join(",")
             ));
         }
-        Ok((plan, lines))
+        let line = format!(
+            "with {} {}: {}",
+            edit.kind.word().to_lowercase(),
+            edit.capture,
+            heads.join(" ")
+        );
+        Ok((plan, line))
+    }
+}
+
+/// What `WITH` declares: head and cache-row edits, and residual replacements.
+pub(super) struct EditPlan {
+    pub(super) heads: HeadInterventionPlan,
+    pub(super) carriers: InterventionPlan,
+}
+
+/// A capture file of any kind, every vector's hash checked: cached rows carry `kv_head`, head outputs `head`.
+fn read_capture_file(text: &str, input: &str) -> Result<CaptureData, LqlError> {
+    let value: serde_json::Value = serde_json::from_str(text)
+        .map_err(|e| LqlError::exec(format!("{input} is not JSON"), e))?;
+    let Some(captures) = value.get("captures").and_then(|c| c.as_array()) else {
+        return Err(LqlError::Execution(format!(
+            "{input} is not a capture file: it has no `captures` list"
+        )));
+    };
+    let Some(first) = captures.first() else {
+        return Err(LqlError::Execution(format!("{input} holds no rows")));
+    };
+    let not_a = |what: &str, e: serde_json::Error| {
+        LqlError::exec(format!("{input} is not a {what} capture file"), e)
+    };
+    let tampered = |what: String| {
+        LqlError::Execution(format!(
+            "{input} is not what it says: the {what} does not hash to its sha256"
+        ))
+    };
+    if first.get("kv_head").is_some() {
+        let file: CacheRowCaptureFile =
+            serde_json::from_value(value).map_err(|e| not_a("cache-row", e))?;
+        for entry in &file.captures {
+            row_of(entry)?;
+            if !entry.hash_holds() {
+                return Err(tampered(format!(
+                    "{} row at layer {} kv head {} position {}",
+                    entry.row, entry.layer, entry.kv_head, entry.position
+                )));
+            }
+        }
+        Ok(CaptureData::Rows(file))
+    } else if first.get("head").is_some() {
+        let file: HeadCaptureFile = serde_json::from_value(value).map_err(|e| not_a("head", e))?;
+        for entry in &file.captures {
+            if !entry.hash_holds() {
+                return Err(tampered(format!(
+                    "head output at layer {} head {} position {}",
+                    entry.layer, entry.head, entry.position
+                )));
+            }
+        }
+        Ok(CaptureData::Heads(file))
+    } else if first.get("site").is_some() {
+        let file: CarrierCaptureFile =
+            serde_json::from_value(value).map_err(|e| not_a("residual", e))?;
+        for entry in &file.captures {
+            if site_named(&entry.site).is_none() {
+                return Err(LqlError::Execution(format!(
+                    "{input}: unknown site `{}`: expected `attention` or `ffn`",
+                    entry.site
+                )));
+            }
+            if !entry.hash_holds() {
+                return Err(tampered(format!(
+                    "residual at layer {} {} position {}",
+                    entry.layer, entry.site, entry.position
+                )));
+            }
+        }
+        Ok(CaptureData::Residuals(file))
+    } else {
+        Err(LqlError::Execution(format!(
+            "{input} is not a capture file this session reads: its entries name none of `kv_head` (cached \
+             rows), `head` (head outputs) or `site` (residuals)"
+        )))
     }
 }
 

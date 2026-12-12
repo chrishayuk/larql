@@ -5,10 +5,14 @@
 
 mod bound;
 mod capture;
+mod carriers;
+mod compare;
+mod heads;
 mod induction;
 mod infer;
 mod inspect;
 mod names;
+mod previous;
 mod runner;
 
 pub(crate) use names::{NamedCapture, NamedPrompt};

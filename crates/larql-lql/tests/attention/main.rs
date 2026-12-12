@@ -6,5 +6,8 @@ mod gpt2;
 mod names;
 mod parsing;
 mod refusals;
+mod residual;
+mod residual_parsing;
+mod residual_patch;
 mod runs;
 mod support;

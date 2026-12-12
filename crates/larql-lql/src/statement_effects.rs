@@ -79,6 +79,10 @@ impl Statement {
             | Statement::Attention { .. }
             | Statement::Induction { .. }
             | Statement::CaptureRows { .. }
+            | Statement::CaptureHeadOutput { .. }
+            | Statement::CaptureResidual { .. }
+            | Statement::PreviousToken { .. }
+            | Statement::CompareResidual { .. }
             | Statement::ImportCapture { .. } => false,
         }
     }

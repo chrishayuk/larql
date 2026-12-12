@@ -660,6 +660,31 @@ impl Session {
                 heads,
                 name,
             } => self.exec_capture_rows(*kind, prompt, positions, heads, name),
+            Statement::CaptureHeadOutput {
+                prompt,
+                positions,
+                heads,
+                name,
+            } => self.exec_capture_head_output(prompt, positions, heads, name),
+            Statement::CaptureResidual {
+                site,
+                prompt,
+                positions,
+                layers,
+                name,
+            } => self.exec_capture_residual(*site, prompt, positions, layers, name),
+            Statement::PreviousToken {
+                prompt,
+                position,
+                top,
+            } => self.exec_previous_token(prompt, *position, *top),
+            Statement::CompareResidual {
+                a,
+                b,
+                positions,
+                layers,
+                sites,
+            } => self.exec_compare_residual(a, b, *positions, layers, sites),
             Statement::ExportCapture { name, output } => self.exec_export_capture(name, output),
             Statement::ImportCapture { name, input } => self.exec_import_capture(name, input),
             // ── Trace commands ──

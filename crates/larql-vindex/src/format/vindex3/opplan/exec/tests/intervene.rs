@@ -434,6 +434,17 @@ fn ip4_a_captured_carrier_replaces_bit_for_bit_and_names_its_run() {
         }
         assert_eq!(capture.captured(), 1);
         let captured = capture.get(at.0, at.1, at.2).unwrap().to_vec();
+        let file =
+            crate::format::vindex3::opplan::exec::intervene_file::CarrierCaptureFile::from_capture(
+                "b",
+                &capture,
+                &[at],
+            )
+            .unwrap();
+        assert_eq!(file.run_id, "b");
+        assert_eq!(file.captures.len(), 1);
+        assert!(file.captures[0].hash_holds());
+        assert!(bits_equal(&file.captures[0].values, &captured));
 
         // Run A: the golden prompt, with B's carrier patched in.
         let intervention = capture

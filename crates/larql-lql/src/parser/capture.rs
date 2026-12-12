@@ -24,6 +24,9 @@ impl Parser {
             return Ok(rows);
         }
         let site = self.parse_capture_site()?;
+        if self.check_keyword(Keyword::From) {
+            return self.parse_capture_residual(site);
+        }
         let layers = self.parse_capture_layers()?;
         if !self.check_keyword(Keyword::For) {
             let options: &[&str] = if layers.is_some() {
@@ -81,7 +84,7 @@ impl Parser {
     fn unknown_site(&self, found: &str) -> ParseError {
         let sites: Vec<&str> = CaptureSite::ALL.iter().map(|s| s.name()).collect();
         ParseError(format!(
-            "after CAPTURE expected a site ({}), VALUES or KEYS, got {found}. Run HELP {TOPIC}; for the syntax.",
+            "after CAPTURE expected a site ({}), VALUES, KEYS, HEAD OUTPUT, or RESIDUAL FROM, got {found}. Run HELP {TOPIC}; for the syntax.",
             sites.join(", ")
         ))
     }

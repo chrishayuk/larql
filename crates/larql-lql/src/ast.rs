@@ -4,8 +4,13 @@
 /// The executor dispatches each variant to the appropriate backend.
 mod attention;
 mod capture;
-pub use attention::{HeadRef, InferAnalysis, Prompt, PromptSource, RowEdit, RowKind, Watch};
+mod residual;
+pub use attention::{
+    Edit, HeadRef, InferAnalysis, OutputEdit, Prompt, PromptSource, ResidualEdit, RowEdit, RowKind,
+    Watch, ZeroEdit,
+};
 pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
+pub use residual::{CarrierSite, LayerSelection, ResidualSite};
 
 #[derive(Debug, Clone)]
 pub enum Statement {
@@ -347,7 +352,7 @@ pub enum Statement {
         heads: Vec<HeadRef>,
         position: Option<usize>,
         top: Option<u32>,
-        edits: Vec<RowEdit>,
+        edits: Vec<Edit>,
     },
     /// `INDUCTION <prompt> [TOP <n>]`: next-token probability on each pass of a repeated block, and every
     /// head's induction score.
@@ -363,7 +368,41 @@ pub enum Statement {
         heads: Vec<HeadRef>,
         name: String,
     },
-    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's cache-row capture file.
+    /// `CAPTURE HEAD OUTPUT FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep query heads' mixed values
+    /// (`ctx_h`) by name.
+    CaptureHeadOutput {
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT POSITION <n> {LAYER <n> | LAYERS (…)} AS <name>`:
+    /// keep the residual stream at a position as it leaves a site of each layer, by name.
+    CaptureResidual {
+        site: CarrierSite,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        layers: Vec<usize>,
+        name: String,
+    },
+    /// `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <n>]`: every head's previous-token score.
+    PreviousToken {
+        prompt: Prompt,
+        position: Option<usize>,
+        top: Option<u32>,
+    },
+    /// `COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)] [LAYERS …] [SITES (…)]`: one
+    /// position's residual stream in two runs, site by site and layer by layer.
+    CompareResidual {
+        a: Prompt,
+        b: Prompt,
+        /// `(p, q)`: the position in `a` and in `b`; each prompt's last position when `None`.
+        positions: Option<(usize, usize)>,
+        layers: LayerSelection,
+        /// `ResidualSite::DEFAULT` when empty.
+        sites: Vec<ResidualSite>,
+    },
+    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's capture file of the capture's kind.
     ExportCapture {
         name: String,
         output: String,
@@ -451,6 +490,10 @@ impl Statement {
                 kind: RowKind::Keys,
                 ..
             } => "CAPTURE KEYS",
+            Statement::CaptureHeadOutput { .. } => "CAPTURE HEAD OUTPUT",
+            Statement::CaptureResidual { .. } => "CAPTURE RESIDUAL",
+            Statement::PreviousToken { .. } => "PREVIOUS TOKEN",
+            Statement::CompareResidual { .. } => "COMPARE RESIDUAL",
             Statement::ExportCapture { .. } => "EXPORT CAPTURE",
             Statement::ImportCapture { .. } => "IMPORT CAPTURE",
             Statement::Help { .. } => "HELP",
