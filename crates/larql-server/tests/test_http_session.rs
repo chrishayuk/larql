@@ -12,7 +12,7 @@ use larql_server::session::SessionManager;
 #[tokio::test]
 async fn session_manager_list_empty_for_unknown_session() {
     let sm = SessionManager::new(3600);
-    let patches = sm.list_patches("session-xyz").await;
+    let patches = sm.list_patches("session-xyz", None).await;
     assert!(patches.is_empty());
 }
 
@@ -47,7 +47,7 @@ async fn session_manager_apply_patch_and_list() {
     assert_eq!(op_count, 1);
     assert_eq!(active, 1);
 
-    let list = sm.list_patches("sess-1").await;
+    let list = sm.list_patches("sess-1", None).await;
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["name"], "my-patch");
 }
@@ -74,7 +74,7 @@ async fn session_manager_remove_nonexistent_patch_returns_err() {
         .await
         .expect("patch applies");
 
-    let err = sm.remove_patch("sess-1", "nonexistent").await;
+    let err = sm.remove_patch("sess-1", None, "nonexistent").await;
     assert!(err.is_err());
     assert!(err.unwrap_err().contains("not found"));
 }
@@ -104,10 +104,10 @@ async fn session_manager_remove_patch_by_name() {
             .expect("patch applies");
     }
 
-    let remaining = sm.remove_patch("sess-2", "patch-a").await.unwrap();
+    let remaining = sm.remove_patch("sess-2", None, "patch-a").await.unwrap();
     assert_eq!(remaining, 1);
 
-    let list = sm.list_patches("sess-2").await;
+    let list = sm.list_patches("sess-2", None).await;
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["name"], "patch-b");
 }
@@ -115,7 +115,7 @@ async fn session_manager_remove_patch_by_name() {
 #[tokio::test]
 async fn session_manager_remove_from_unknown_session_returns_err() {
     let sm = SessionManager::new(3600);
-    let err = sm.remove_patch("no-such-session", "any-patch").await;
+    let err = sm.remove_patch("no-such-session", None, "any-patch").await;
     assert!(err.is_err());
     assert!(err.unwrap_err().contains("not found"));
 }
@@ -209,6 +209,6 @@ async fn concurrent_apply_patch_same_session_finishes() {
         .max()
         .unwrap();
     assert_eq!(final_active, 16);
-    let list = sm.list_patches("contended").await;
+    let list = sm.list_patches("contended", None).await;
     assert_eq!(list.len(), 16);
 }
