@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::bound::{check_position, Bound, HeadSpace};
 use super::runner::{HeadWeights, Keep, RunSpec};
-use crate::ast::{HeadRef, Prompt, RowEdit};
+use crate::ast::{Edit, HeadRef, Prompt};
 use crate::error::LqlError;
 use crate::executor::Session;
 
@@ -18,7 +18,7 @@ impl Session {
         heads: &[HeadRef],
         position: Option<usize>,
         top: Option<u32>,
-        edits: &[RowEdit],
+        edits: &[Edit],
     ) -> Result<Vec<String>, LqlError> {
         let bound = self.v3_bound("ATTENTION")?;
         let ids = self.prompt_ids(&bound, prompt)?;
@@ -27,11 +27,19 @@ impl Session {
         for &head in heads {
             bound.check_head(head, HeadSpace::Query)?;
         }
-        let (plan, mut out) = self.edit_plan(&bound, edits, ids.len())?;
+        if let Some((_, layers)) = self.sweep_layers(edits)? {
+            return Err(LqlError::Execution(format!(
+                "ATTENTION replaces a residual at one layer, and this capture holds {} layers; name one \
+                 with RESIDUAL <capture> LAYER <n>, or sweep with INFER",
+                layers.len()
+            )));
+        }
+        let (plan, mut out) = self.edit_plan(&bound, edits, ids.len(), ids.len())?;
         let keep: BTreeSet<(usize, usize)> = heads.iter().map(|h| (h.layer, position)).collect();
         let spec = RunSpec {
             keep: Keep::At(keep),
-            plan,
+            plan: plan.heads,
+            carriers: plan.carriers,
             ..RunSpec::default()
         };
         let outcome = bound.run(&ids, &spec)?;

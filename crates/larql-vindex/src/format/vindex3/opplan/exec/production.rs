@@ -40,6 +40,7 @@ const NO_POSITION_DIVISOR: f64 = 1.0;
 use crate::error::VindexError;
 use rayon::prelude::*;
 
+mod edged;
 mod helpers;
 mod plan_backend;
 mod select;

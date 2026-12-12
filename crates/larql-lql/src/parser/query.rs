@@ -65,7 +65,16 @@ impl Parser {
             match self.peek() {
                 ref t if super::attention::is_word(t, "PROBE") => {
                     self.advance();
-                    analysis.probes = self.parse_probes()?;
+                    if super::attention::is_word(&self.peek(), "TOKENS") {
+                        self.advance();
+                        analysis.probe_ids = self.parse_id_list()?;
+                    } else {
+                        analysis.probes = self.parse_probes()?;
+                    }
+                }
+                ref t if super::attention::is_word(t, "SCORE") => {
+                    self.advance();
+                    analysis.score = Some(self.parse_score()?);
                 }
                 ref t if super::attention::is_word(t, "WATCH") => {
                     self.advance();
@@ -73,7 +82,7 @@ impl Parser {
                 }
                 Token::Keyword(Keyword::With) => {
                     self.advance();
-                    analysis.edits = self.parse_row_edits("INFER")?;
+                    analysis.edits = self.parse_edits("INFER")?;
                 }
                 Token::Keyword(Keyword::Top) => {
                     self.advance();

@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sha2::{Digest, Sha256};
 
 use super::super::ComponentOpPlan;
+use super::fixed_edge::{FixedEdge, FixedEdgePlan};
 use super::intervene::{vector_sha256, VectorProvenance};
 use super::intervene_rows::{CacheRowIntervention, CacheRowPlan};
 use super::prepared::PreparedOperands;
@@ -257,6 +258,8 @@ pub struct HeadUnreached {
 pub struct HeadInterventionPlan {
     interventions: Vec<HeadIntervention>,
     values: CacheRowPlan,
+    /// GRAPH-EDGE-1: heads executed as fixed positional edges.
+    edges: FixedEdgePlan,
 }
 
 impl HeadInterventionPlan {
@@ -264,11 +267,23 @@ impl HeadInterventionPlan {
         Self {
             interventions: Vec::new(),
             values: CacheRowPlan::none(),
+            edges: FixedEdgePlan::none(),
         }
     }
 
     pub fn is_none(&self) -> bool {
-        self.interventions.is_empty() && self.values.is_none()
+        self.interventions.is_empty() && self.values.is_none() && self.edges.is_none()
+    }
+
+    /// Declare one more head executed as a fixed edge (GRAPH-EDGE-1).
+    pub fn with_edge(mut self, edge: FixedEdge) -> Result<Self, VindexError> {
+        self.edges = self.edges.with(edge)?;
+        Ok(self)
+    }
+
+    /// The fixed-edge family (GRAPH-EDGE-1).
+    pub fn edges(&self) -> &FixedEdgePlan {
+        &self.edges
     }
 
     /// Whether any `ctx_h` intervention is declared — the only family
@@ -386,6 +401,7 @@ impl HeadInterventionPlan {
                 }
             }
         }
+        self.edges.admit(plan, ops)?;
         self.values.admit(plan, ops)
     }
 
@@ -418,6 +434,7 @@ impl HeadInterventionPlan {
         // Adds nothing when no value row is declared, so a `ctx_h`-only
         // plan hashes exactly as it did before V3-INTERVENE-3 (V7).
         self.values.hash_into(&mut hasher);
+        self.edges.hash_into(&mut hasher);
         let bytes: [u8; 32] = hasher.finalize().into();
         Some(bytes.iter().fold(String::with_capacity(64), |mut s, b| {
             use std::fmt::Write as _;

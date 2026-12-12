@@ -104,6 +104,9 @@ jobs:
           fi
 
       - name: Build (release-dist profile)
+        # The commit the binaries declare in `larql --version` and in their evidence records.
+        env:
+          LARQL_BUILD_COMMIT: ${{ github.sha }}
         run: cargo build --profile release-dist --target ${{ matrix.target }} -p larql-cli -p larql-server ${{ matrix.features }}
 
       - name: Package (Unix)

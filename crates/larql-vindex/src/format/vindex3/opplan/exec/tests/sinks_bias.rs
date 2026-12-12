@@ -69,7 +69,9 @@ fn judge_sinks(container: &std::path::Path) {
 }
 
 /// A fixture carrying both extras, encoded and judged.
-fn full_fixture(perturb: Option<&'static str>) -> (tempfile::TempDir, tempfile::TempDir) {
+pub(super) fn full_fixture(
+    perturb: Option<&'static str>,
+) -> (tempfile::TempDir, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     miniature_glimmer_with(
         dir.path(),

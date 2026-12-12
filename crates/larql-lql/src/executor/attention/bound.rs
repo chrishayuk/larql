@@ -161,6 +161,30 @@ impl Bound<'_> {
         }
     }
 
+    /// The id's decoded text, unquoted; `None` without a tokenizer.
+    pub(super) fn decoded(&self, id: u32) -> Option<String> {
+        self.tokenizer.and_then(|t| t.decode(&[id], false).ok())
+    }
+
+    /// `{"id", "token"}` for a JSON record: the token's decoded text, or null without a tokenizer.
+    pub(super) fn token_json(&self, id: u32) -> serde_json::Value {
+        serde_json::json!({ "id": id, "token": self.decoded(id) })
+    }
+
+    /// `{"name", "ids", "tokens"}` for a JSON record.
+    pub(super) fn prompt_json(
+        &self,
+        prompt: &crate::ast::Prompt,
+        ids: &[u32],
+    ) -> serde_json::Value {
+        let name = match prompt {
+            crate::ast::Prompt::Named(name) => Some(name.as_str()),
+            _ => None,
+        };
+        let tokens: Vec<Option<String>> = ids.iter().map(|&id| self.decoded(id)).collect();
+        serde_json::json!({ "name": name, "ids": ids, "tokens": tokens })
+    }
+
     /// A sequence of ids as text, or as ids without a tokenizer.
     pub(super) fn text(&self, ids: &[u32]) -> String {
         match self.tokenizer.and_then(|t| t.decode(ids, false).ok()) {
