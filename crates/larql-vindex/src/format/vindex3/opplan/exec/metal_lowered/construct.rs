@@ -453,6 +453,7 @@ impl<'a> LoweredSession<'a> {
             device_embed,
             last_device_id: None,
             decode_chain: false,
+            first_read_position: 0,
             submissions: 0,
             scratch_widths,
             verify: None,
