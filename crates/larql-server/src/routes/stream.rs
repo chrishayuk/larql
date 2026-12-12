@@ -343,25 +343,38 @@ async fn handle_stream_infer(
 
     let start = std::time::Instant::now();
 
-    let predictions = {
-        // Re-acquire the read guard for this sync compute block; drop
-        // before re-entering the await ladder.
-        let weights_guard = model.get_or_load_weights().expect("re-acquire weights");
-        let weights: &larql_inference::ModelWeights = &weights_guard;
-        if mode == INFER_MODE_DENSE {
-            larql_inference::predict(weights, &model.tokenizer, &token_ids, top_k).predictions
-        } else {
-            let patched = model.patched.blocking_read();
-            let r = larql_inference::infer_patched(
-                weights,
-                &model.tokenizer,
-                &*patched,
-                Some(&patched.knn_store),
-                &token_ids,
-                top_k,
-                &larql_inference::KnnRouteMode::from_env(),
-            );
-            r.predictions
+    // The forward pass is synchronous and takes blocking locks, neither of
+    // which belongs on an async thread: `blocking_read` panics on one.
+    let dense = mode == INFER_MODE_DENSE;
+    let computing = Arc::clone(&model);
+    let computed = tokio::task::spawn_blocking(move || {
+        let weights = computing.get_or_load_weights()?;
+        if dense {
+            let out = larql_inference::predict(&weights, &computing.tokenizer, &token_ids, top_k);
+            return Ok(out.predictions);
+        }
+        let patched = computing.patched.blocking_read();
+        let out = larql_inference::infer_patched(
+            &weights,
+            &computing.tokenizer,
+            &*patched,
+            Some(&patched.knn_store),
+            &token_ids,
+            top_k,
+            &larql_inference::KnnRouteMode::from_env(),
+        );
+        Ok::<_, String>(out.predictions)
+    })
+    .await;
+    let predictions = match computed {
+        Ok(Ok(predictions)) => predictions,
+        Ok(Err(e)) => {
+            send_error(socket, e).await;
+            return;
+        }
+        Err(e) => {
+            send_error(socket, format!("inference failed: {e}")).await;
+            return;
         }
     };
 
