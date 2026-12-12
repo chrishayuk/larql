@@ -155,14 +155,17 @@ not count shared bytes twice. The change touches every constructor of a prepared
 
 The first three came from the review of the engine; 4 to 6 from the fixes.
 
-1. What should VINDEX3 `DELETE` mean for execution? Today it hides a stored slot from browsing and leaves `INFER`
-   unchanged; VINDEX2 treats the slot as contributing nothing. A4 is correct under either reading. *Recommendation:*
-   keep today's meaning and state it in the language reference.
+1. What should VINDEX3 `DELETE` mean for execution? An edge composed in the session now goes completely (A4). A slot
+   **stored in the container** is hidden from browsing, but `INFER` still computes it. VINDEX2 treats it as
+   contributing nothing, and the language reference says "remove edge(s)".
+   *Recommendation:* make `INFER` agree with browsing, by treating a deleted stored slot as contributing nothing. That
+   meets the complete-deletion guarantee. The cost is that an existing patch containing a `DELETE` will compute a
+   different answer than it does today, so it needs your approval and a release note. Until then, the reference should
+   say what happens now.
 2. Should the remaining VINDEX2 server defects be fixed, or the paths retired? *Recommendation:* fix B1, B2 and B4
    now, because they crash or cross a session boundary, and weigh the rest against retirement.
 3. Should every operator declare itself exact, certified approximate or empirical (C5)? *Recommendation:* yes, as
    metadata first, with no change in execution.
-
 4. Should the index carry a hash of `system_graph.json` (F1)? *Recommendation:* yes, as an optional field that new
    containers write and every verify command checks when it is there. Existing containers stay valid and read as
    "not covered".
