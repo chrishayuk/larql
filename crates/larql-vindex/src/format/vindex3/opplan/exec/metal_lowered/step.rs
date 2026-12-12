@@ -146,7 +146,7 @@ impl LoweredSession<'_> {
     /// The embedding row for `token`, scaled and (if the plan judges it)
     /// weightlessly normalised — the one host computation a token needs.
     pub(super) fn embed(&self, token: u32) -> Result<Vec<f32>, VindexError> {
-        let row = &self.embed_table[token as usize * self.hidden..][..self.hidden];
+        let row = self.embed_row(token)?;
         let embedding = self
             .plan
             .embedding
@@ -172,11 +172,40 @@ impl LoweredSession<'_> {
         Ok(h0)
     }
 
+    /// Refuse a step this session cannot run, before anything it owns moves.
+    ///
+    /// The K/V buffers hold `max_positions` rows and the kernels index them
+    /// by position with no bound of their own, so the position has to be
+    /// checked here. A token id indexes the embedding table the same way.
+    fn admit(&self, token: u32) -> Result<(), VindexError> {
+        if self.position >= self.max_positions {
+            return Err(VindexError::Parse(format!(
+                "step at position {} exceeds the session's {} positions",
+                self.position, self.max_positions
+            )));
+        }
+        self.embed_row(token).map(drop)
+    }
+
+    /// `token`'s stored embedding row.
+    fn embed_row(&self, token: u32) -> Result<&[f32], VindexError> {
+        self.embed_table
+            .chunks_exact(self.hidden)
+            .nth(token as usize)
+            .ok_or_else(|| {
+                VindexError::Parse(format!(
+                    "token {token} is outside the embedding table's {} rows",
+                    self.embed_table.len() / self.hidden
+                ))
+            })
+    }
+
     fn step_impl(
         &mut self,
         token: u32,
         capture: Option<(&mut Vec<f32>, &mut Vec<Vec<f32>>)>,
     ) -> Result<Option<u32>, VindexError> {
+        self.admit(token)?;
         let t = self.position;
         // A prepared buffer is for exactly one position; a gather-mode
         // buffer is only valid if the caller's token IS the id the device
