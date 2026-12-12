@@ -191,6 +191,25 @@ cache as V3 continuation state, `cache()` / `into_cache()` hand it back
 to the existing KV machinery, and `geometry()` exposes what the plan
 declared.
 
+### 4.1 Three identities, and what each one settles
+
+Keep these apart. Each answers a different question, and none can stand in for another.
+
+| Identity | Names | Today |
+|---|---|---|
+| **Artifact** | the stored model and its contents | `artifact_identity`: the index, with its payload digests, the graph and the plan |
+| **Execution** | the computation actually run: the artifact, the ordered edits, the representation chosen, the numerical policy and the backend | not one value yet. Within a process, `SourceStamp` names one load of the operands and its edits. It means nothing in another process |
+| **Continuation** | the execution and the input history that produced a mutable state | the provider's identity and configuration (`ContinuationAuthority`), the `SourceStamp` that wrote the state, and the ids it absorbed |
+
+State resumes only when its continuation identity matches: the provider can read it, this
+execution wrote it, and the new prompt extends what it absorbed. A model id is none of the
+three; it is a name that can point to other weights after a reload.
+
+Nothing in a continuation identity may assume that the state is attention keys and values. A
+provider decides what it holds: KV rows and recurrent state today, and possibly a working
+graph or a program's state later. Geometry is therefore the provider's to check, not part of
+the identity.
+
 ---
 
 ## 5. Serving — binding fork, `V3Model`, the OpenAI surfaces

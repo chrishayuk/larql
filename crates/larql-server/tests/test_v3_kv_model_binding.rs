@@ -12,7 +12,7 @@ use larql_inference::{EosConfig, SamplingConfig};
 use larql_server::bootstrap::{load_artifact, LoadVindexOptions, LoadedArtifact};
 use larql_server::vindex3::{generate_v3_resumable, V3Generation, V3KvHandoff, V3Model};
 use larql_vindex::format::vindex3::fixtures::{
-    encode_fixture_container, miniature_glimmer, G_VOCAB,
+    dense_f32_model, encode_fixture_container, miniature_glimmer, G_VOCAB,
 };
 
 const MODEL_NAME: &str = "same-name";
@@ -101,6 +101,19 @@ fn state_from_other_weights_under_the_same_id_is_refused() {
     let (old_root, new_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let old = bind(&container(old_root.path(), miniature_glimmer));
     let new = bind(&container(new_root.path(), glimmer_with_other_embeddings));
+    assert_eq!(old.id, new.id, "the id does not tell them apart");
+
+    let (_, state) = generate(&old, &PROMPT, None);
+    assert_refused(&new, state);
+}
+
+/// State of another shape is refused for the same reason, before anything
+/// reads its rows.
+#[test]
+fn state_of_another_geometry_under_the_same_id_is_refused() {
+    let (old_root, new_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let old = bind(&container(old_root.path(), miniature_glimmer));
+    let new = bind(&container(new_root.path(), dense_f32_model));
     assert_eq!(old.id, new.id, "the id does not tell them apart");
 
     let (_, state) = generate(&old, &PROMPT, None);
