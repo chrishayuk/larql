@@ -66,7 +66,7 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 
 | # | defect | evidence | proposed change | size |
 |---|---|---|---|---|
-| C1 | The physical optimiser opens its *reference* arm with `RepresentationSource::Auto` (`vindex3_cmd/measure.rs:454`), so the reference can itself be quantised at load | read | open references as `Stored`; re-check any result that used it | small, but may affect past results |
+| C1 | `vindex3 auto-rep` opens its *reference* arm with `RepresentationSource::Auto` (`vindex3_cmd/measure.rs:454`). On the CPU, `auto` replaces each BF16 matrix larger than the L2 cache with a Q8 copy made at load. `exec` and `measure` stopped doing this in November; `auto-rep` was missed | read; test written | `fix/auto-rep-reference-bytes`: use the same default as the other commands | small, but past results need a look (5.4) |
 | C2 | `OperandStore::open` defaults to `Auto` although it is documented as canonical (`operands/open.rs:77`) | read | make callers name the source | medium |
 | C3 | The Metal f32 buffer cache is keyed on address and length (`buffers/mod.rs:75`); a freed temporary can hand its address to a new one | read; wrong output not shown | use uncached buffers for temporaries | small |
 | C4 | The execution identity leaves out instruction set, BLAS and build, and excludes the Metal settings | reported | add them before the digest is used as a cache key | medium |
@@ -153,6 +153,8 @@ not count shared bytes twice. The change touches every constructor of a prepared
 
 ### 5.3 Decisions needed
 
+The first three came from the review of the engine; 4 to 6 from the fixes.
+
 1. What should VINDEX3 `DELETE` mean for execution? Today it hides a stored slot from browsing and leaves `INFER`
    unchanged; VINDEX2 treats the slot as contributing nothing. A4 is correct under either reading. *Recommendation:*
    keep today's meaning and state it in the language reference.
@@ -160,6 +162,31 @@ not count shared bytes twice. The change touches every constructor of a prepared
    now, because they crash or cross a session boundary, and weigh the rest against retirement.
 3. Should every operator declare itself exact, certified approximate or empirical (C5)? *Recommendation:* yes, as
    metadata first, with no change in execution.
+
+4. Should the index carry a hash of `system_graph.json` (F1)? *Recommendation:* yes, as an optional field that new
+   containers write and every verify command checks when it is there. Existing containers stay valid and read as
+   "not covered".
+5. Should execution refuse an unknown field inside the execution surface (F2)? *Recommendation:* report it in `verify`
+   first, then refuse in execution once the published containers are known to have none.
+6. `DESCRIBE` tells shared caches to keep an answer for a day, so a CDN can serve an answer from before a shared patch,
+   and it says `public` even on a server that requires an API key. The server's own cache is fixed by B3.
+   *Recommendation:* `no-cache`, so a CDN checks before reusing, and `private` when a key is set. This changes a
+   documented header.
+
+### 5.4 Past results that used a quantised reference
+
+`MEASURE-PLAN-3` and `AUTO-REP-LANDSCAPE-1` compared candidates against the CPU `production` backend under `auto`.
+Before 6 November the load step did not count Q8 copies, so the committed anchor receipt says `runtime_quantised: 0`,
+and that number cannot be trusted.
+
+- **Likely effect:** the reference was mostly Q8 rather than BF16. `AUTO-REP-PRIOR-1` measured `production` against
+  `reference` on the same model at a mean KL of 2.1e-3 and 97.6% top-1 agreement, without an explanation. This would
+  explain it.
+- **Size:** the anchor's own mean KL is 8.7e-2, about 40 times larger, so a ranking between distant candidates should
+  survive. A gate set close to the anchor, or a claim about small differences, may not.
+- **Not affected:** receipts whose reference is a lowered Metal backend or a stored pack (`head-fid-2`, `nvfp4-q8-1`,
+  `measure-plan-1`).
+- **To settle it:** repeat the anchor with the fix and compare. The Granite container has to be rebuilt first.
 
 ## 6. Order of work
 
