@@ -181,6 +181,11 @@ pub struct LoweredSession<'a> {
     /// caller's, not the argmax's, and a committed wrong-token step
     /// would execute (and burn GPU time) before being discarded.
     decode_chain: bool,
+    /// The first position whose logits the caller reads. Earlier ones are
+    /// prompt positions set by [`Self::prefill`]: their command buffers
+    /// stop after the stack, with K/V written, and encode no head or
+    /// argmax. Zero reads every position.
+    first_read_position: usize,
     /// Command buffers committed, cumulative — a look-ahead that is later
     /// discarded included, since the device ran it. Counted where `commit`
     /// is called, so a submission rate is observed, never inferred from
