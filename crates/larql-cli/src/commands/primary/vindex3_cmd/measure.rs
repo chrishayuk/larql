@@ -451,7 +451,7 @@ impl larql_vindex::format::vindex3::represent::actuate::executor::ExperimentExec
         let reference = ArmSpec {
             container: &source,
             backend: self.reference_backend,
-            source: RepresentationSource::Auto,
+            source: super::prepare::default_representation_source(self.reference_backend),
             plugins: loaded
                 .selecting(None, None)
                 .map_err(|e| refuse(e.to_string()))?,

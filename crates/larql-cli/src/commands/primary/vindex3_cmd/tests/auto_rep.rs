@@ -212,6 +212,7 @@ mod verb_executor {
     use larql_vindex::format::vindex3::represent::ingest::artifact::MeasurementArtifact;
     use larql_vindex::format::vindex3::represent::ingest::state_evidence::ArtifactStateEvidence;
     use larql_vindex::format::vindex3::represent::ingest::{ingest, IngestionSources};
+    use larql_vindex::format::vindex3::represent::measure::plan::RECEIPT_FILE;
     use larql_vindex::format::vindex3::represent::produce::{produce, ProduceInputs};
     use larql_vindex::format::vindex3::represent::reading::ReadingKind;
     use larql_vindex::format::vindex3::represent::{compile_representation, RepresentSpec};
@@ -289,6 +290,26 @@ mod verb_executor {
     fn interpreter_arms_measure_and_the_reading_is_ingested() {
         let f = fixture();
         measure_uniform(&f, ExecBackend::Production, ExecBackend::ProductionNvfp4).unwrap();
+    }
+
+    /// A reference reads the source's own bytes, as `vindex3 measure` and
+    /// `exec` do by default. Allowed to quantise at load, it would move with
+    /// the host's cache size, and every reading is a distance from it.
+    #[test]
+    fn the_reference_arm_may_not_quantise_at_load() {
+        let f = fixture();
+        measure_uniform(&f, ExecBackend::Production, ExecBackend::ProductionNvfp4).unwrap();
+        let run = std::fs::read_dir(f.root.join("runs"))
+            .unwrap()
+            .next()
+            .expect("one run")
+            .unwrap()
+            .path();
+        let receipt: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(run.join(RECEIPT_FILE)).unwrap()).unwrap();
+        for arm in ["reference", "candidate"] {
+            assert_eq!(receipt["receipt"][arm]["stored_only"], true, "{receipt}");
+        }
     }
 
     #[test]
