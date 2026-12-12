@@ -45,6 +45,7 @@ use larql_models::config::HyperConnection;
 
 use super::super::ComponentOpPlan;
 
+mod heads;
 mod points;
 mod run;
 mod steps;
@@ -181,6 +182,8 @@ pub(super) struct StepRun {
     /// Every head intervention that fired on this step, in execution
     /// order (V3-INTERVENE-2). Empty on the production step.
     pub(super) head_firings: Vec<HeadFiring>,
+    /// Every head executed as a fixed edge on this step (GRAPH-EDGE-1).
+    pub(super) edge_firings: Vec<super::fixed_edge::EdgeFiring>,
     /// Every value-row intervention that fired on this step
     /// (V3-INTERVENE-3). Empty on the production step.
     pub(super) cache_row_firings: Vec<super::intervene_rows::CacheRowFiring>,
@@ -202,6 +205,9 @@ pub struct DecodeSession<'a, B: PlanBackend> {
     /// Set when a failed block advance could not be put back. The session
     /// then refuses every step, whether or not the provider records it.
     fault: Option<String>,
+    /// The token that entered each position this session stepped, `None`
+    /// where an external row entered instead; read by conditional edges.
+    history: Vec<Option<u32>>,
 }
 
 impl<'a, B: PlanBackend> DecodeSession<'a, B> {}

@@ -107,12 +107,14 @@ pub(super) static PREVIOUS_TOKEN: StatementHelp = StatementHelp {
 
 pub(super) static CAPTURE_HEAD_OUTPUT: StatementHelp = StatementHelp {
     name: "CAPTURE HEAD OUTPUT",
-    aliases: &["HEAD OUTPUT", "WITH OUTPUT", "WITH ZERO", "ZERO HEAD", "ABLATE"],
+    aliases: &["HEAD OUTPUT", "WITH OUTPUT", "WITH ZERO", "ZERO HEAD", "ABLATE", "WITH EDGE", "EDGE"],
     group: HelpGroup::Attention,
     syntax: &[
         "CAPTURE HEAD OUTPUT FROM <prompt> AT {POSITION <n> | POSITIONS (<n>, ...)} {HEAD <h> | HEADS (<h>, ...)} AS <name>;",
         "... WITH OUTPUT <name> [HEAD <h> | HEADS (...)] [AT POSITION <n> | AT POSITIONS (...)]",
         "... WITH ZERO {HEAD <h> | HEADS (...)} [AT POSITION <n> | AT POSITIONS (...)]",
+        "... WITH EDGE {HEAD <h> | HEADS (...)} {OFFSET <k> | POSITION <n> | SOURCES (<source> <weight>, ...)}",
+        "    [WHEN TOKEN AT OFFSET <k> IN (<id>, ...) THEN {DENSE | OFFSET <k> | POSITION <n> | SOURCES (...)}] ...",
     ],
     does: &[
         "CAPTURE HEAD OUTPUT runs the prompt and keeps, by name, each query head's mixed value at each",
@@ -124,6 +126,17 @@ pub(super) static CAPTURE_HEAD_OUTPUT: StatementHelp = StatementHelp {
         "where it was captured or at AT's positions; WITH ZERO zeroes a head's ctx_h at AT's positions,",
         "or at every position the run steps (GENERATE's included). INFER reports how many head",
         "interventions were declared and at how many head-positions they fired.",
+        "WITH EDGE executes a head as a fixed edge at every position the run steps: its ctx_h is the",
+        "weighted sum of its own value rows at the sources (OFFSET k is p - k, POSITION n is n), and",
+        "its query rows, key scores and, when every head of its KV group is edged, key rows are not",
+        "computed. A source outside the visible span is dropped and the rest renormalised; with none",
+        "left the head reads its own position. INFER reports how many head-positions ran as edges and",
+        "what they skipped. WHEN rules make it conditional: tried in order at each position, a rule",
+        "matches when the token that entered position p - k is one of the ids, and then reads other",
+        "sources or runs the head dense there. An edge with a DENSE rule keeps computing its key rows,",
+        "since a dense position reads the whole key history; INFER counts its dense positions apart.",
+        "It is a different computation, declared as one, and refuses WATCH at the",
+        "edged layer, attention sinks, a query-fused gate and a backend that cannot skip the rows.",
         "This is not the cache-row replacement of WITH VALUES / WITH KEYS (HELP CAPTURE VALUES;):",
         "that changes what a source position offers every head that reads it; this changes one",
         "head's result at one query position.",

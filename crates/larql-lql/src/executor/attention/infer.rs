@@ -105,6 +105,7 @@ impl Session {
         let (plan, mut out) = self.edit_plan(&bound, &analysis.edits, ids.len(), steps)?;
         let declared = plan.heads.cache_rows().declared();
         let heads_declared = plan.heads.declared();
+        let edges_declared = plan.heads.edges().edges().len();
         let residuals_declared = plan.carriers.declared();
         let keep = match &analysis.watch {
             Some(watch) => Keep::At(watch.heads.iter().map(|h| (h.layer, last)).collect()),
@@ -197,6 +198,19 @@ impl Session {
                 outcome.head_fired
             ));
         }
+        if edges_declared > 0 {
+            let e = outcome.edges;
+            out.push(format!(
+                "edges: {edges_declared} declared, executed at {} head-position(s), dense at {}; skipped {} query \
+                 rows, {} key rows, {} key scores; read {} value rows",
+                e.fired,
+                e.dense_fallbacks,
+                e.q_rows_skipped,
+                e.k_rows_skipped,
+                e.keys_not_scored,
+                e.sources_read
+            ));
+        }
         let score = analysis.score.as_ref().map(|_| {
             let bits = mean_bits(&outcome.scores);
             out.push(format!(
@@ -228,6 +242,7 @@ impl Session {
                 "cache_rows": {"declared": declared, "fired": outcome.fired},
                 "residual": {"declared": residuals_declared, "fired": outcome.carrier_fired},
                 "heads": {"declared": heads_declared, "fired": outcome.head_fired},
+                "edges": outcome.edges.json(edges_declared),
             },
             "generated": outcome.generated.iter().map(|&id| bound.token_json(id)).collect::<Vec<_>>(),
         });

@@ -122,6 +122,7 @@ impl Session {
             CaptureData::Residuals(file) => serde_json::to_string(file),
             CaptureData::SiteMean(file) => serde_json::to_string(file),
             CaptureData::Basis(file) => serde_json::to_string(file),
+            CaptureData::Vectors(file) => serde_json::to_string(file),
         }
         .map_err(|e| LqlError::exec("serialise the capture", e))?;
         // `create_new`: an existing file is refused, never overwritten.
@@ -197,6 +198,11 @@ impl Session {
                 }
                 Edit::Zero(edit) => {
                     let (next, line) = zero_edit(bound, edit, prompt_len, steps, plan)?;
+                    plan = next;
+                    line
+                }
+                Edit::Edge(edit) => {
+                    let (next, line) = super::heads::edge_edit(bound, edit, plan)?;
                     plan = next;
                     line
                 }
@@ -417,10 +423,20 @@ fn read_capture_file(text: &str, input: &str) -> Result<CaptureData, LqlError> {
             serde_json::from_value(value).map_err(|e| not_a("basis", e))?;
         file.basis(input)?;
         Ok(CaptureData::Basis(file))
+    } else if first.as_object().is_some_and(|entry| {
+        entry.contains_key("position")
+            && entry
+                .keys()
+                .all(|k| matches!(k.as_str(), "position" | "values" | "sha256"))
+    }) {
+        let file: super::vectors::VectorsFile =
+            serde_json::from_value(value).map_err(|e| not_a("vector", e))?;
+        file.check(input)?;
+        Ok(CaptureData::Vectors(file))
     } else {
         Err(LqlError::Execution(format!(
             "{input} is not a capture file this session reads: its entries name none of `kv_head` (cached \
-             rows), `head` (head outputs), `site` (residuals), `point` (site means) or `direction` (a basis)"
+             rows), `head` (head outputs), `site` (residuals), `point` (site means), `direction` (a basis) or only `position` (vectors by position)"
         )))
     }
 }
