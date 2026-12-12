@@ -115,6 +115,45 @@ pub struct ZeroEdit {
     pub positions: Vec<usize>,
 }
 
+/// Where a fixed edge reads, at query position `p`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdgeSourceRef {
+    /// `OFFSET <k>`: position `p − k`.
+    Offset(usize),
+    /// `POSITION <n>`: an absolute position.
+    Position(usize),
+}
+
+/// `EDGE {HEAD … | HEADS (…)} {OFFSET <k> | POSITION <n> | SOURCES (<source> <weight>, …)}`: execute query
+/// heads as fixed edges (GRAPH-EDGE-1) — their mixed value is the weighted sum of their own value rows at the
+/// declared sources, and their query rows, scores and (when a whole KV group is edged) key rows are not computed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeEdit {
+    pub heads: Vec<HeadRef>,
+    /// Each source with its weight; the weights sum to one.
+    pub sources: Vec<(EdgeSourceRef, f32)>,
+    /// `WHEN …` rules, tried in order before `sources`.
+    pub rules: Vec<EdgeRuleRef>,
+}
+
+/// What a matching `WHEN` makes an edged head do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EdgeThen {
+    /// `THEN DENSE`: run the head's own attention at this position.
+    Dense,
+    /// `THEN OFFSET … | POSITION … | SOURCES (…)`.
+    Sources(Vec<(EdgeSourceRef, f32)>),
+}
+
+/// `WHEN TOKEN AT OFFSET <k> IN (<id>, …) THEN …`: a conditional edge's rule over the token that entered
+/// position `p − k`. The ids are data; nothing in the engine knows what they mean.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeRuleRef {
+    pub offset: usize,
+    pub tokens: Vec<u32>,
+    pub then: EdgeThen,
+}
+
 /// `RESIDUAL <capture> [LAYER <n> | LAYERS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace the residual
 /// stream at one position as it leaves one site of one layer, with a residual capture's.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,6 +175,8 @@ pub enum Edit {
     Output(OutputEdit),
     /// `ZERO`: heads' mixed values, zeroed.
     Zero(ZeroEdit),
+    /// `EDGE`: heads executed as fixed positional edges.
+    Edge(EdgeEdit),
     /// `RESIDUAL`: the residual stream at a position, from a capture.
     Residual(ResidualEdit),
     /// `SITE`: a site's input or write, zeroed, routed or replaced by a mean capture.
