@@ -1,0 +1,168 @@
+# Engine hardening inventory (ENGINE-HARDEN-001)
+
+**Date:** 2026-12-12. **Read at:** `c964e417b`. **Status:** for review.
+
+This lists what the engine already guarantees, where it falls short, and what to change. Section 5 holds the
+decisions that need a review before anyone writes code.
+
+## 1. Summary
+
+- The engine already has most of the parts: one traversal, immutable prepared weights, a settlement rule for failed
+  blocks, source stamps, an execution identity and fail-closed weight edits. **The main problem is that they are not
+  used everywhere.** Very little needs inventing.
+- Four defects are reproduced by failing tests and have fixes (section 3, A). Each fix routes a code path through a
+  rule that already existed.
+- The most serious open items are in the VINDEX2 server paths: a panic, one session's answers marked publicly
+  cacheable, and a session patch that can land on another model.
+- Resident LQL execution is possible with existing pieces, but not by using the source stamp as it stands
+  (section 5.1).
+
+Evidence labels: **reproduced** means a test fails without the fix. **read** means the code path was followed by
+hand. **reported** means an audit pass found it and nobody has checked it a second time.
+
+## 2. What to keep and reuse
+
+| guarantee | where | used by |
+|---|---|---|
+| One traversal for prefill, decode, capture and intervention; observing does not change results | `opplan/exec/traverse.rs`, `decode/run.rs` | all VINDEX3 callers |
+| Prepared weights are immutable; per-request state lives in the session | `PreparedOperands`, `PreparedVindex3` | the server; LQL reloads instead |
+| A failed block is put back, or its state is refused from then on | `settle_block`, `KvState::invalidate` | blocks; single steps and prefill after fix A2 |
+| A prepared image can tell whether its source changed | `SourceStamp`, `ensure_current_for` | **tests only** |
+| Every setting that can change a value is classified, and a test refuses a new unclassified one | `exec/identity.rs`, `SETTING_FATES` | the identity record |
+| Pending weight edits fail closed when the edit set and the weights disagree | `knowledge/live_weights` | LQL |
+| A run must prove it read every patched tensor | `OperandOverrides::ensure_patched_read` | LQL |
+| Applying, saving, removing and inserting are all-or-nothing | `install_snapshot.rs`, LQL patch lifecycle | LQL |
+| Load refuses to exceed a memory budget | `load_within`, `ResidencyBudget` | the CLI only |
+| Refusal kinds shared between crates | `larql-execution` | router, server, CLI |
+
+## 3. Defects
+
+### A. Reproduced, with fixes
+
+| # | defect | effect | fix |
+|---|---|---|---|
+| A1 | The lowered Metal `step` ran past the K/V capacity; an unknown token id panicked | reads and writes outside the session's rows | `fix/metal-step-admission` |
+| A2 | A failed `step` or prefill was not settled | a retried prefill attended to the failed prompt's rows; recurrent state could advance twice | `fix/settle-every-advance` |
+| A3 | A token id past the embedding table panicked in batch prefill | `vindex3 exec --tokens` could crash the process | same branch |
+| A4 | VINDEX3 `DELETE` of a composed slot removed only its gate vector | `INFER` matched neither the original model nor the edited one | `fix/v3-delete-composed` |
+
+### B. Open, serving and sessions
+
+| # | defect | evidence | proposed change | size |
+|---|---|---|---|---|
+| B1 | WebSocket `INFER` in its default mode takes a blocking lock inside async code, which Tokio answers with a panic (`routes/stream.rs:354`) | read | take the lock with `.await`, and run the compute on a blocking thread | small |
+| B2 | `DESCRIBE` sends `Cache-Control: public, max-age=86400` even when the answer came from one session's patches (`routes/describe.rs:19,298`) | read | `private, no-store` for session answers; revalidate for the rest | small |
+| B3 | The describe cache is not cleared by edits, and its key omits `verbose` | reported | add an edit generation and every parameter to the key | small |
+| B4 | On a server with several models, a session patch can be applied to the overlay of whichever model the session used first (`session/manager.rs:228`) | read | refuse when the session's model id differs | small |
+| B5 | A client that disconnects during load or unload can leave the model lifecycle stuck | reported | finish the transition in a detached task | medium |
+| B6 | Removing a server patch also drops edits made through `/v1/insert` | reported | replay both lists, as LQL does | medium |
+| B7 | VINDEX2 chat and completions ignore patches that `INFER` honours | reported | refuse, or honour them | decision |
+| B8 | Server K/V can outlive a reload under the same model id, because `ContinuationAuthority` has no weight identity | reported | include the `ModelAuthority` digest | small |
+| B9 | No cancellation inside the decode loop: an abandoned request runs to its limit | reported | check a flag between tokens | small |
+
+### C. Open, numerical authority
+
+| # | defect | evidence | proposed change | size |
+|---|---|---|---|---|
+| C1 | The physical optimiser opens its *reference* arm with `RepresentationSource::Auto` (`vindex3_cmd/measure.rs:454`), so the reference can itself be quantised at load | read | open references as `Stored`; re-check any result that used it | small, but may affect past results |
+| C2 | `OperandStore::open` defaults to `Auto` although it is documented as canonical (`operands/open.rs:77`) | read | make callers name the source | medium |
+| C3 | The Metal f32 buffer cache is keyed on address and length (`buffers/mod.rs:75`); a freed temporary can hand its address to a new one | read; wrong output not shown | use uncached buffers for temporaries | small |
+| C4 | The execution identity leaves out instruction set, BLAS and build, and excludes the Metal settings | reported | add them before the digest is used as a cache key | medium |
+| C5 | Nothing states whether an operator is exact, certified approximate or empirical | reported | a declared field on each lowering | decision |
+
+### D. Open, safety and refusals
+
+| # | defect | evidence | proposed change | size |
+|---|---|---|---|---|
+| D1 | About 221 of 391 `unsafe` sites have no nearby `SAFETY:` comment. Most are in `larql-compute` (99), `larql-compute-metal` (45) and `larql-vindex` (38) | counted by script, so approximate | write them crate by crate, then turn on `clippy::undocumented_unsafe_blocks` per crate | medium |
+| D2 | K/V state from a different model with the same layer count is accepted; other mismatches panic | reported | compare geometry and refuse | small |
+| D3 | A refused Kimi device chain leaves recurrent state advanced | reported | settle it like the CPU path | medium |
+| D4 | Unchecked arithmetic on sizes read from files (`construct.rs`, `routed.rs`) | reported | checked arithmetic and a malformed-file test | small |
+| D5 | Positions beyond a rotary model's declared maximum are accepted without notice | reported | refuse, or report | decision |
+
+### E. Qualification
+
+| # | gap | status |
+|---|---|---|
+| E1 | `larql-lql-ci`, `larql-server-ci` and `larql-cli-ci` skipped gates that CI runs | fixed on `ci/local-gate-parity`, with a check that keeps them aligned |
+| E2 | `larql-router` and `larql-router-protocol` have coverage floors that neither CI nor any per-crate gate applies | open |
+| E3 | No test drives random sequences of edits, rollbacks, resets and inference against a clean run | open; first requirement of section 5.1 |
+| E4 | The fault-injection backend lived inside one test file | now shared by A2's tests |
+| E5 | 67 open dependency alerts, mostly low-severity `filelock` and development-time npm. One is critical (`cross-spawn` in `observatory/`) | open; lockfile updates |
+
+## 4. Duplicated abstractions
+
+1. **Two settlement rules.** Blocks settled their state while steps and prefill did not. A2 leaves one rule.
+2. **Two token checks.** Decode refused an unknown id and batch traversal did not. A2 leaves one.
+3. **Two ways to hold a model.** The server uses `PreparedVindex3`; LQL reloads for each statement. Section 5.1 gives LQL the server's.
+4. **Two patch stacks.** The VINDEX2 `PatchedVindex` and the VINDEX3 `KnowledgeOverlay` carry the same contract
+   separately. A4 is a place where a copied rule did not fit its new home. They should not be merged; a shared test
+   suite should run against both.
+5. **Three caches with their own keys.** The describe cache, the Metal buffer cache and the dormant FFN cache each
+   invent an identity. New caches should take theirs from the engine.
+
+## 5. Proposals for review
+
+### 5.1 Resident execution in LQL
+
+**Goal.** A session keeps its weights between statements, and a result is always bit-identical to a fresh load.
+
+**Why the existing stamp is not enough.** LQL builds a new `OperandOverrides` for each statement, and each gets a new
+process-wide id. The stamp would therefore never match, and an edited image would be reloaded every time. The proof
+that every patched tensor was read is also recorded during loading, so a reused image would fail it.
+
+**Proposal.**
+
+1. The engine owns one `ResidentModel`: a `PreparedVindex3`, the override set it was built from, that set's digest and
+   its read proof. Callers ask for "the image for this source" and cannot supply a stale one.
+2. The key is the model authority, the set of edit digests, the weight policy and the backend identity. Any difference
+   means a new image.
+3. `USE`, patch changes, edits and policy changes need no explicit invalidation, because the key changes. Dropping old
+   images is then about memory, not correctness.
+4. Budget: reuse `ResidencyBudget`. Over budget, LQL falls back to loading per statement, and says so.
+5. Residency is chosen per session and is off by default until it is qualified.
+
+**Measured so far (Qwen3-0.6B, prototype):** 15 to 19 times faster on short repeated requests. Peak memory was 5.2 GB
+when reloading and 8.0 GB when resident with an edit pending, because two whole models were held.
+
+**Accept when:** random sequences of edit, undo, remove, rebind and infer match a clean process bit for bit, on at least
+two architectures; every key field has a test that changes it and sees a new image; peak and steady memory are reported
+separately.
+
+### 5.2 Sharing unedited layers
+
+**Proposal.** Hold each prepared layer behind a shared pointer. An edited image reuses every layer the edits do not
+touch and prepares only the rest, so a one-layer edit costs about one layer of memory.
+
+**Open questions.** Tied embeddings are one tensor used at both ends. Memory accounting counts bytes per image and must
+not count shared bytes twice. The change touches every constructor of a prepared image.
+
+**First step:** a measured prototype on one architecture. No merge without a second review.
+
+### 5.3 Decisions needed
+
+1. What should VINDEX3 `DELETE` mean for execution? Today it hides a stored slot from browsing and leaves `INFER`
+   unchanged; VINDEX2 treats the slot as contributing nothing. A4 is correct under either reading. *Recommendation:*
+   keep today's meaning and state it in the language reference.
+2. Should the remaining VINDEX2 server defects be fixed, or the paths retired? *Recommendation:* fix B1, B2 and B4
+   now, because they crash or cross a session boundary, and weigh the rest against retirement.
+3. Should every operator declare itself exact, certified approximate or empirical (C5)? *Recommendation:* yes, as
+   metadata first, with no change in execution.
+
+## 6. Order of work
+
+1. Land the fixes in A and the gate alignment in E1.
+2. B1, B2 and B4; then C1, with a check of past optimiser results.
+3. The random-sequence test harness (E3), written against today's reload path so that it is trusted before anything
+   resident depends on it.
+4. Section 5.1 after review, then the prototype in 5.2.
+5. C4 before any cache is keyed on the execution identity.
+6. D1, one crate at a time.
+
+## 7. Qualification for each change
+
+- A test that fails without the fix.
+- Comparisons of bits, not tolerances, and at least one further step after the one under test.
+- Failure injected at the latest point the operation can fail.
+- No change to the canonical numerical contract, to any coverage floor, or to existing LQL syntax.
+- `make larql-<crate>-ci` clean before the pull request opens.
