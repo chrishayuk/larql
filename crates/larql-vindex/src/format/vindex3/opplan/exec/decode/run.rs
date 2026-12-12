@@ -18,13 +18,16 @@ use std::borrow::Cow;
 use super::*;
 
 impl<'a, B: PlanBackend> DecodeSession<'a, B> {
-    pub(super) fn run(
+    /// The step itself. `started` is set once the first layer is entered: before
+    /// that a refusal has moved nothing, after it the caller settles the state.
+    pub(super) fn advance(
         &mut self,
         entry: Entry,
         observer: &mut dyn StepObserver,
         mutation: Mutation,
         interventions: &InterventionPlan,
         head_interventions: &HeadInterventionPlan,
+        started: &mut bool,
     ) -> Result<StepRun, VindexError> {
         self.usable()?;
         let mut profile = super::super::profile::Token::start(
@@ -140,6 +143,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         };
 
         let first = ops.first_layer();
+        *started = true;
         for (offset, state) in ops.layers().iter().enumerate() {
             let index = first + offset;
             profile.layer(index);
