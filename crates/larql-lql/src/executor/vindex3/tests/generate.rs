@@ -82,8 +82,7 @@ fn a_prompt_of_no_tokens_is_refused() {
         panic!("the session is bound to a VINDEX3 container with a tokenizer")
     };
     let refused = greedy_generate(runtime, overlay, tokenizer, &[], 1)
-        .err()
-        .expect("an empty prompt must be refused")
+        .expect_err("an empty prompt must be refused")
         .to_string();
     assert!(refused.contains("v3 prefill failed"), "{refused}");
 }
