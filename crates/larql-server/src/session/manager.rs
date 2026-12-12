@@ -225,7 +225,11 @@ impl SessionManager {
         {
             let mut sessions = self.sessions.write().await;
             let now = Instant::now();
+            // An expired session reads as the model, so a patch must not
+            // bring back the edits it held.
+            evict_expired_from(&mut sessions, self.ttl, now);
             if let Some(session) = sessions.get_mut(session_id) {
+                session.admit_edit_for(&model.id)?;
                 session.touch(now);
                 if let Some(overlay) = session.overlay_existing_mut() {
                     let op_count = patch.operations.len();
@@ -244,8 +248,13 @@ impl SessionManager {
         let now = Instant::now();
         let op_count = patch.operations.len();
 
-        // Another task may have given the session its overlay while the base
-        // was being read. A refusal there changes nothing, as on the fast path.
+        // Another task may have bound the session, or given it its overlay,
+        // while the base was being read. A refusal there changes nothing, as
+        // on the fast path.
+        evict_expired_from(&mut sessions, self.ttl, now);
+        if let Some(session) = sessions.get(session_id) {
+            session.admit_edit_for(&model.id)?;
+        }
         if let Some(overlay) = sessions
             .get_mut(session_id)
             .and_then(SessionState::overlay_existing_mut)
@@ -275,10 +284,20 @@ impl SessionManager {
         Ok((op_count, active))
     }
 
-    /// List patches for a session.
-    pub async fn list_patches(&self, session_id: &str) -> Vec<serde_json::Value> {
+    /// The patches a session holds on `model_id`, or on whichever model it is
+    /// bound to when none is named. None once it has expired.
+    pub async fn list_patches(
+        &self,
+        session_id: &str,
+        model_id: Option<&str>,
+    ) -> Vec<serde_json::Value> {
         let sessions = self.sessions.read().await;
-        match sessions.get(session_id) {
+        let now = Instant::now();
+        let held = sessions.get(session_id).filter(|session| {
+            session.lease().idle_at(now) <= self.ttl
+                && model_id.is_none_or(|id| id == session.lease().model_id())
+        });
+        match held {
             Some(session) => session
                 .patches()
                 .iter()
@@ -294,11 +313,19 @@ impl SessionManager {
         }
     }
 
-    /// Remove a patch from a session.
-    pub async fn remove_patch(&self, session_id: &str, name: &str) -> Result<usize, String> {
+    /// Remove a patch a session holds on `model_id`, or on whichever model it
+    /// is bound to when none is named.
+    pub async fn remove_patch(
+        &self,
+        session_id: &str,
+        model_id: Option<&str>,
+        name: &str,
+    ) -> Result<usize, String> {
         let mut sessions = self.sessions.write().await;
+        evict_expired_from(&mut sessions, self.ttl, Instant::now());
         let session = sessions
             .get_mut(session_id)
+            .filter(|session| model_id.is_none_or(|id| id == session.lease().model_id()))
             .ok_or_else(|| format!("session '{}' not found", session_id))?;
 
         let idx = session
