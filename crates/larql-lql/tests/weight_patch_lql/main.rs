@@ -16,6 +16,7 @@ mod live_support;
 mod low_rank;
 mod parsing;
 mod refusals;
+mod sequences;
 mod structured;
 mod support;
 mod v4_fixtures;
