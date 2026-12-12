@@ -470,7 +470,6 @@ pub fn load_single_vindex(
         info!("  Endpoints: POST /v1/expert/batch, /v1/experts/layer-batch, GET /v1/stats");
     }
 
-    let num_layers = config.num_layers;
     Ok(LoadedModel {
         id,
         path,

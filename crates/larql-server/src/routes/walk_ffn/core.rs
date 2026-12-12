@@ -12,8 +12,6 @@
 //! fixture. This file is excluded from per-file coverage gating in
 //! `coverage-policy.json` until a MoE-shard test fixture lands.
 
-use larql_vindex::PatchOverrides;
-
 use crate::error::ServerError;
 use crate::state::LoadedModel;
 
