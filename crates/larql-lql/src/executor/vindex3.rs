@@ -29,6 +29,8 @@ mod npy_output;
 mod overrides;
 mod session;
 mod tensors;
+#[cfg(test)]
+mod tests;
 mod weights;
 pub(crate) use capture::{AppliedPatchFile, CaptureRequest};
 pub use capture::{CaptureGeometry, CaptureSpec, Captured};
