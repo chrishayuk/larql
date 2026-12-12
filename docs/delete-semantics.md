@@ -1,7 +1,7 @@
 # `DELETE` removes the computation: proposal
 
-**Status:** proposal for owner review, 2026-12-12. No code. Follows decision 1 of the engine hardening review: `DELETE`
-must remove the computational contribution of a stored edge, and an existing patch must not silently change meaning.
+**Status:** approved by the owner on 2026-12-12. Implementation follows in separate pull requests, each qualified
+before it merges.
 
 ## 1. What happens today
 
@@ -25,15 +25,26 @@ from both reads and answers, and this proposal does not touch them.
 ## 2. Proposed meaning
 
 For a dense feed-forward layer, slot `F` adds `down[:, F] * activation(F)` to the residual. Deleting the slot sets
-the column `down[:, F]` to zero. Its contribution is then zero for every input. No other slot's weights change.
+its gate row, its up row and its down column to zero. No other slot's weights change.
 
-Zeroing that one column is enough, with or without a gate matrix and whatever the activation. The gate and up rows
-stay as stored, so the edit is one column and removing the patch restores the original exactly. The existing
-`OperandEdit::Column` expresses it, so execution, `COMPILE` and the override proofs need no new mechanism.
+The zero down column alone makes the contribution zero for every input. The gate and up rows go too so that nothing
+else still sees the slot: an observer records no activation from it, a gate scan cannot find it, and a compiled
+container holds no trace of it. The existing `OperandEdit::Row` and `OperandEdit::Column` express all three, so
+execution, `COMPILE` and the override proofs need no new mechanism. The stored container is never written, so
+removing the patch restores the original exactly.
+
+**Everything derived from the slot follows:**
+
+| derived state | after the delete |
+|---|---|
+| `SELECT`, `DESCRIBE`, `WALK`, the gate index | the slot is absent |
+| observations and captures | its activation is zero where the layer's gate makes it so, and its contribution is always zero |
+| resident images, K/V state, cached results | belong to the old weights, so they are not used: the edit is part of the execution identity |
+| `COMPILE INTO VINDEX` | the three vectors are zero in the new container |
 
 **Fidelity.** In exact arithmetic this equals removing the slot. In floating point it is not always bit-identical to
 a model built without the slot, because the sums can be grouped differently. The contract is *the model whose stored
-down column is zero*, which is exact and testable, and not *the model with one fewer slot*.
+gate row, up row and down column are zero*, which is exact and testable, and not *the model with one fewer slot*.
 
 **After the delete:**
 
@@ -42,7 +53,7 @@ down column is zero*, which is exact and testable, and not *the model with one f
 - `UPDATE` that sets only a label on a deleted slot is refused, because the slot computes nothing to label. Today it
   brings the slot back.
 - A compose `INSERT` may reuse the slot. It writes all three vectors.
-- `COMPILE INTO VINDEX` writes the zero column instead of refusing.
+- `COMPILE INTO VINDEX` writes the three zero vectors instead of refusing.
 
 **Refused, not approximated:** a routed (mixture of experts) layer. A slot there belongs to one expert, and the
 overlay cannot address it yet. The refusal comes before anything is recorded.
@@ -101,22 +112,26 @@ Each step is its own pull request.
 
 The tests that decide it:
 
-- **Against an independent model.** A container encoded from a checkpoint whose down column is zero, run clean, gives
-  the same logits bit for bit as the original plus `remove_slot`, on the reference backend. A control with the wrong
-  column must fail.
-- **On stored quantised weights.** Zeroing a column and quantising again can change the scale shared with neighbouring
+- **Against an independent model.** A container encoded from a checkpoint whose three vectors are zero, run clean,
+  gives the same logits bit for bit as the original plus `remove_slot`, on the reference backend. A control that
+  removes the wrong slot must fail.
+- **On stored quantised weights.** Zeroing a row or column and quantising again can change the scale shared with neighbouring
   values. The test states which stored representation ran. If neighbours move, the result is reported as measured and
   is not called exact.
 - **Compiled equals live:** the same comparison after `COMPILE INTO VINDEX`.
 - **Reversal:** remove the patch, and the logits are the original's bit for bit.
+- **Overlapping edits and rollback:** a delete on a slot that another patch or a stored-weight edit also changes is
+  refused or applied in a stated order, and a refused patch leaves the session as it was.
 - **Order:** delete then insert, and insert then delete, in one patch and across two. The random-sequence test gains
   the operation.
 - **Old patches:** a file holding `delete` gives the same logits as before this change.
 - **Old readers:** release 0.5.0 refuses a `remove_slot` file.
 
-## 7. Decisions needed
+## 7. Decisions
 
-1. Is a new operation, with `delete` left alone, the right form of versioning? Recommended.
-2. Should `MIGRATE PATCH` be an LQL statement, as proposed, or a `larql` command?
-3. Should a notice be enough when an old `delete` patch is applied, or should it need an explicit flag? A notice is
-   recommended: a flag would break scripts that work today.
+| question | answer |
+|---|---|
+| A new operation, with `delete` left alone? | **Yes.** Existing patches are never silently reinterpreted |
+| What must an older reader do with the new operation? | Refuse the patch, not skip the operation |
+| Is a notice enough when an old `delete` patch is applied? | Not answered separately. The proposal stands: a notice, because a required flag would break scripts |
+| `MIGRATE PATCH` as a statement or a command? | Not answered separately. The proposal stands: a statement. It comes last, so it can still change |
