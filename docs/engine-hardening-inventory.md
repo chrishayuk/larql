@@ -61,6 +61,7 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 | B7 | VINDEX2 chat and completions ignore patches that `INFER` honours | reported | refuse, or honour them | decision |
 | B8 | Server K/V can outlive a reload under the same model id, because `ContinuationAuthority` has no weight identity | reported | include the `ModelAuthority` digest | small |
 | B9 | No cancellation inside the decode loop: an abandoned request runs to its limit | reported | check a flag between tokens | small |
+| B10 | The server's cache of FFN outputs is keyed on which features fired, not on how strongly, and the output depends on both. It also ignores a layer whose only edit is a `DELETE`. **Dormant:** it needs gate vectors on the heap, and a loaded vindex maps them, so no server fills it today. Loading gates onto the heap would turn it on and return one input's output for another | read | remove the cache, or key it on the input and on an empty edit list. `docs/ffn-cache.md` and ADR-0002 describe it as running | small |
 
 ### C. Open, numerical authority
 
@@ -98,7 +99,7 @@ Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
 |---|---|---|
 | E1 | `larql-lql-ci`, `larql-server-ci` and `larql-cli-ci` skipped gates that CI runs | fixed on `ci/local-gate-parity`, with a check that keeps them aligned |
 | E2 | `larql-router` and `larql-router-protocol` have coverage floors that neither CI nor any per-crate gate applies | open |
-| E3 | No test drives random sequences of edits, rollbacks, resets and inference against a clean run | open; first requirement of section 5.1 |
+| E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits on `test/edit-sequences`, and decode calls with injected failures on `fix/settle-every-advance`. Still to add: overlapping edits, several models, weight-policy changes, concurrent sessions, Metal |
 | E4 | The fault-injection backend lived inside one test file | now shared by A2's tests |
 | E5 | 67 open dependency alerts, mostly low-severity `filelock` and development-time npm. One is critical (`cross-spawn` in `observatory/`) | open; lockfile updates |
 
@@ -195,8 +196,8 @@ and that number cannot be trusted.
 
 1. Land the fixes in A and the gate alignment in E1.
 2. B1, B2 and B4; then C1, with a check of past optimiser results.
-3. The random-sequence test harness (E3), written against today's reload path so that it is trusted before anything
-   resident depends on it.
+3. Extend the random-sequence tests (E3). They run against today's reload path, so they are trusted before anything
+   resident depends on them.
 4. Section 5.1 after review, then the prototype in 5.2.
 5. C4 before any cache is keyed on the execution identity.
 6. D1, one crate at a time.
