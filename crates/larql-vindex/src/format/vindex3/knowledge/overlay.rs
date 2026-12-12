@@ -95,9 +95,12 @@ impl KnowledgeOverlay {
         let key = (layer, feature);
         self.overrides_meta.insert(key, None);
         self.deleted.insert(key);
-        // V2's contract: deleting the slot drops its gate override
-        // (the per-layer feature set shrinks either way).
+        // A composed slot is its gate, up and down vectors together. All
+        // three go: execution reads each on its own, so an up or down left
+        // behind would run against the stored gate.
         self.overrides_gate.remove(&key);
+        self.overrides_up.remove(&key);
+        self.overrides_down.remove(&key);
     }
 
     /// Override a feature's metadata; a prior tombstone on the slot is

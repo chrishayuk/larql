@@ -566,6 +566,51 @@ fn compose_insert_alters_execution_and_reverts_bit_for_bit() {
     assert_eq!(infer_lines(&mut session, COMPOSE_PROMPT), baseline);
 }
 
+/// DELETE of a composed slot takes the whole install back, not only its
+/// gate: the injected up and down vectors must stop executing with it. The
+/// answer returns to the stored model's, live and through a saved patch.
+#[test]
+fn deleting_a_composed_slot_stops_all_of_it_executing() {
+    const PROMPT: &str = "The [7] of [3] is";
+    let container = v3_container();
+    let patch_dir = tempfile::tempdir().unwrap();
+    let patch_file = lql_path(patch_dir.path().join("deleted.vlp"));
+    let mut session = bound_session(container.path());
+    let baseline = infer_lines(&mut session, PROMPT);
+
+    run(&mut session, &format!("BEGIN PATCH \"{patch_file}\";"));
+    let out = run(
+        &mut session,
+        r#"INSERT INTO EDGES (entity, relation, target) VALUES ("[3]", "[7]", "[5]") ALPHA 5000.0 MODE COMPOSE;"#,
+    )
+    .join("\n");
+    let (layer, feature) = out
+        .split(" at L")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next()?.split_once("/F"))
+        .unwrap_or_else(|| panic!("no slot in {out}"));
+    assert_ne!(
+        infer_lines(&mut session, PROMPT),
+        baseline,
+        "the install must change execution"
+    );
+
+    run(
+        &mut session,
+        &format!("DELETE FROM EDGES WHERE layer = {layer} AND feature = {feature};"),
+    );
+    assert_eq!(
+        infer_lines(&mut session, PROMPT),
+        baseline,
+        "part of the deleted install still runs"
+    );
+
+    run(&mut session, "SAVE PATCH;");
+    let mut reopened = bound_session(container.path());
+    run(&mut reopened, &format!("APPLY PATCH \"{patch_file}\";"));
+    assert_eq!(infer_lines(&mut reopened, PROMPT), baseline);
+}
+
 /// Compose INSERT honours `AT LAYER` and refuses without a tokenizer,
 /// like the KNN arm.
 #[test]

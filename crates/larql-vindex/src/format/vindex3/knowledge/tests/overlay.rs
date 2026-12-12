@@ -428,10 +428,15 @@ fn compose_state_derives_operand_edits_from_the_plan() {
     overlay.set_down_vector(0, first, vec![2.0; G_HIDDEN]);
     assert_eq!(overlay.gate_overrides_at(0).len(), 1);
     assert_eq!(overlay.gate_overrides_at(1).len(), 0);
-    // …but deleting the composed slot itself drops its gate row.
+    // …but deleting the composed slot itself drops its gate, up and down,
+    // and installing there again does not bring the old up and down back.
     overlay.delete_feature(0, first);
-    assert!(overlay.gate_overrides_at(0).is_empty());
+    assert!(!overlay.has_vector_state());
     overlay.insert_feature(0, first, vec![9.0; G_HIDDEN], meta("[5]", 0.9));
+    assert!(overlay.up_override_at(0, first).is_none());
+    assert!(overlay.down_override_at(0, first).is_none());
+    overlay.set_up_vector(0, first, vec![1.0; G_HIDDEN]);
+    overlay.set_down_vector(0, first, vec![2.0; G_HIDDEN]);
 
     // Operand derivation: gate/up rows and the down column, addressed
     // by the plan's own FFN operands.
