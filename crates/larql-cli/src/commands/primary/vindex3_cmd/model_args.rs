@@ -61,5 +61,7 @@ pub fn model_slots(cmd: &mut Vindex3Command) -> Vec<&mut PathBuf> {
             AutoRepCommand::Init(i) => vec![&mut i.container],
             AutoRepCommand::Run(r) => vec![&mut r.source],
         },
+        // experimental: a path, and nothing looked up
+        Vindex3Command::Program(_) => Vec::new(),
     }
 }

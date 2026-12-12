@@ -17,6 +17,7 @@ pub mod le_floats;
 pub mod load;
 pub mod lyrw2;
 pub mod moe_manifest;
+pub mod program;
 pub mod quant;
 pub mod spec;
 pub mod vindex3;

@@ -2404,6 +2404,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "larql-program"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "larql-python"
 version = "0.5.0"
 dependencies = [
@@ -2549,6 +2558,7 @@ dependencies = [
  "larql-inference",
  "larql-kv",
  "larql-models",
+ "larql-program",
  "larql-vindex-spec",
  "libc",
  "memmap2",

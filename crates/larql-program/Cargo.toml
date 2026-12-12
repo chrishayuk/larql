@@ -1,0 +1,19 @@
+[package]
+name = "larql-program"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "EXPERIMENTAL: declared programs (typed operations, definitions, state regions), their admission and reference runtime. Zero larql-* deps."
+publish = false
+
+# A leaf on purpose: a declared program knows nothing about containers, layers or
+# backends, and nothing that exists depends on it yet (QLM-VINDEX-002).
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[lints]
+workspace = true

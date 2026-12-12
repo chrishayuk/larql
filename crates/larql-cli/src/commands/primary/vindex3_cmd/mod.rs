@@ -25,6 +25,7 @@ pub fn run(mut cmd: Vindex3Command) -> Result<(), Box<dyn std::error::Error>> {
         Vindex3Command::TokenBank(args) => token_bank::run(args),
         Vindex3Command::Measure(args) => measure::run(args),
         Vindex3Command::AutoRep(args) => auto_rep::run(args),
+        Vindex3Command::Program(args) => program::run(args),
     }
 }
 
@@ -48,6 +49,7 @@ mod optional_op;
 mod pending_output;
 pub(crate) mod plugins;
 mod prefill_dump;
+mod program;
 pub(crate) mod prepare;
 mod realizations;
 mod reconstruction;
