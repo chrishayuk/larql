@@ -152,6 +152,11 @@ fn every_recorded_process_setting_moves_the_digest() {
             p.cpu_workers += 1;
             p
         }),
+        ("host", {
+            let mut p = base.clone();
+            p.host.push('!');
+            p
+        }),
     ];
     for (name, variant) in variants {
         assert_ne!(digest(variant), reference, "{name} did not move the digest");

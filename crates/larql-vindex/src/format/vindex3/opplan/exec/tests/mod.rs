@@ -10,6 +10,7 @@
 //! placement, RoPE convention, residual order — not shared arithmetic.
 
 mod accounting;
+mod ambient_settings;
 mod attention_kv_parity;
 mod attested_fidelity;
 mod attn_res_2a_decode;

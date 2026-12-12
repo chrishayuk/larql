@@ -35,7 +35,8 @@ use crate::error::VindexError;
 /// change to what the identity holds is a new schema, never a silent
 /// change of meaning under the old one.
 ///
-/// 2: `overlaid` became `edits`, which names them by content and in order.
+/// 2: `overlaid` became `edits`, which names them by content and in order. `process`
+/// gained `host`.
 pub const IDENTITY_SCHEMA: u32 = 2;
 
 const NO_MODEL: &str = "no model authority was established for the container it executes";
@@ -93,6 +94,10 @@ pub struct ProcessArithmetic {
     /// are independent of it, so it is part of the identity until one
     /// does (I2: included unless proven value-preserving).
     pub cpu_workers: usize,
+    /// Platform, BLAS and CPU features. Products go through a BLAS that
+    /// rounds differently per platform, so two hosts that differ here are
+    /// different computations even with every setting equal.
+    pub host: String,
 }
 
 impl ProcessArithmetic {
@@ -107,6 +112,7 @@ impl ProcessArithmetic {
             weight_index: weight_index_enabled(),
             kquant_execution: kquant_execution(),
             cpu_workers: super::cpu::shared()?.workers(),
+            host: larql_compute::cpu::host::host_arithmetic(),
         })
     }
 }
