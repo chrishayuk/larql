@@ -34,7 +34,9 @@ fn compare_residual_takes_two_prompts_positions_layers_and_sites() {
             positions,
             layers,
             sites,
+            heads,
         } => {
+            assert!(heads.is_empty());
             assert_eq!(a, Prompt::Named("named".into()));
             assert_eq!(b, Prompt::Named("called".into()));
             assert_eq!(positions, Some((4, 3)));
@@ -59,7 +61,9 @@ fn compare_residual_takes_two_prompts_positions_layers_and_sites() {
             positions,
             layers,
             sites,
+            heads,
         } => {
+            assert!(heads.is_empty());
             assert_eq!(a, Prompt::Text("a b".into()));
             assert_eq!(b, Prompt::Tokens(vec![1, 2]));
             assert_eq!(positions, Some((1, 1)));
@@ -304,4 +308,60 @@ fn a_wrong_word_says_what_would_have_been_accepted() {
         let message = error(source);
         assert!(message.contains(says), "{source}: {message}");
     }
+}
+
+#[test]
+fn compare_residual_reads_head_writes_for_chosen_heads() {
+    match parsed("COMPARE RESIDUAL a, b SITES (attention.head_write) HEADS (L4H11, L2H2);") {
+        Statement::CompareResidual { sites, heads, .. } => {
+            assert_eq!(sites, [ResidualSite::AttentionHeadWrite]);
+            assert_eq!(heads.len(), 2);
+            assert_eq!((heads[0].layer, heads[0].head), (4, 11));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(parse("COMPARE RESIDUAL a, b HEAD L1H1;")
+        .unwrap_err()
+        .to_string()
+        .contains("add it to SITES"));
+}
+
+#[test]
+fn lens_takes_a_prompt_a_position_layers_probes_and_top() {
+    match parsed("LENS named AT POSITION 4 LAYERS (0, 5) PROBE (\" Lily\", \" Mary\") TOP 3;") {
+        Statement::Lens {
+            prompt,
+            position,
+            layers,
+            probes,
+            top,
+        } => {
+            assert_eq!(prompt, Prompt::Named("named".into()));
+            assert_eq!(position, Some(4));
+            assert_eq!(layers, LayerSelection::List(vec![0, 5]));
+            assert_eq!(probes, [" Lily", " Mary"]);
+            assert_eq!(top, Some(3));
+        }
+        other => panic!("{other:?}"),
+    }
+    match parsed("lens \"a b\" layers all") {
+        Statement::Lens {
+            position,
+            layers,
+            probes,
+            top,
+            ..
+        } => {
+            assert_eq!(
+                (position, layers, probes.len(), top),
+                (None, LayerSelection::All, 0, None)
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(parse("LENS named AT POSITIONS (1, 2);")
+        .unwrap_err()
+        .to_string()
+        .contains("reads one position"));
+    assert_eq!(parsed("LENS x;").verb(), "LENS");
 }

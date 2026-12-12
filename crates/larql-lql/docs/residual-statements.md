@@ -1,8 +1,8 @@
-# LQL residual-stream statements: compare, previous-token heads, head outputs
+# LQL residual-stream statements: compare, lens, previous-token heads, head outputs
 
 **Status:** implemented (larql-lql, VINDEX3 containers): `COMPARE RESIDUAL`, `PREVIOUS TOKEN`,
 `CAPTURE HEAD OUTPUT`, `WITH OUTPUT`, `WITH ZERO`, `CAPTURE RESIDUAL` / `CAPTURE POST_ATTENTION`, `WITH RESIDUAL`.
-Not built yet: `LENS`, a centred cosine, JSON output.
+`LENS`, the `attention.head_write` site, and `larql lql --json`.
 **Date:** 2026-12-09
 **Engine:** the runner the attention statements use ([attention-statements.md](attention-statements.md)): the
 decode path `larql vindex3 observe` steps (`step_intervened`). The residual stream is read at the carrier writes
@@ -35,6 +35,13 @@ row prints the cosine, `|a|`, `|b|` and `|a−b|`, in f64 over the f32 vectors t
 | `residual` | the residual after the layer, times the layer scale where the program applies one: what the next layer reads | `--capture <l>:ffn:<pos>` (no layer scale) |
 | `attention.write` | what the attention sublayer added (the write record's `delta`) | — |
 | `ffn.write` | what the FFN sublayer added | — |
+| `attention.head_write` | each query head's share `c′_h` of the attention write: `ctx_h` through its slice of `o_proj`, and through the post-attention norm where the layer has one; one row per head, or per `HEADS` head | `--heads`'s `head_write` rows (`norm`) and `head_sum` (`residual`) |
+
+`attention.head_write` uses `observe --heads`'s head-sum law (`head-sum-through-post-norm/v1`): the shares
+plus the output bias rebuild the write, and the relative residual of that rebuild is reported per layer
+(`head_sum_residual`). On a layer with a post-attention norm (Gemma) a share is the head's part of the normed
+write, whose scale depends on every head, so it is the model's own split, not an additive one. On GPT-2 it is
+exactly what the head adds. `HEADS` must name heads at layers `LAYERS` reads.
 
 The default is `embedding`, `post_attention` and `residual` at every layer. A layer that performs no such write
 prints "no such write at this layer" rather than a number.
@@ -111,7 +118,10 @@ before any layer scale — and `CAPTURE POST_ATTENTION` as it leaves the layer's
 declared position at the declared layer and site is replaced. What that layer computed before the replaced point
 at that position — its attention, and the key and value it cached there — is the run's own; every later layer at
 that position, and every later position that reads it, is recomputed from the replaced stream; earlier positions
-are untouched. Replacing the last layer's residual at the last position therefore gives the donor's prediction
+are untouched. `tests/attention/records.rs` and `lens_heads.rs` hold the JSON records, the lens's last layer equal to
+the run's logits, the heads' shares rebuilding the write, and captures that round-trip through `EXPORT` /
+`IMPORT` to a bit-identical log-probability. `gpt2_lily_lens_and_head_writes_match_observe` pins `LENS` and
+`attention.head_write` against observe's `readout`, `head_write` and `head_sum` records, bit for bit. Replacing the last layer's residual at the last position therefore gives the donor's prediction
 exactly, and replacing a layer after the one a head reads from leaves that head where it was. `INFER` reports
 `residual interventions: <n> declared, <m> fired`.
 
@@ -121,6 +131,38 @@ layers. One edit may sweep; `ATTENTION` takes one layer.
 
 On a model with a layer scale (Gemma 4), the captured `residual` is the stream before the scale, as the CLI keeps
 it, while `COMPARE RESIDUAL`'s `residual` site is after it; on GPT-2 there is no layer scale and the two agree.
+
+## The logit lens at a position
+
+```
+LENS <prompt> [AT POSITION <n>] [LAYERS ALL | LAYERS (<n>, …)] [PROBE ("<token>", …)] [TOP <k>];
+```
+
+The layer output at position n (the FFN write's `after`, times any layer scale) after each layer, read through the
+image's own final norm and output head, as `observe --lens-tokens` reads it (V3-LENS-1, method `head-v1`). Each
+row gives the top k tokens (default 5) and each probe's log-probability and rank: one plus the number of logits
+strictly greater. The default position is the prompt's last. The run stops at n, since attention is causal.
+The last layer's row is the run's own prediction at n, to the bit. On a model whose output head is tied to its
+embedding, early layers often show the position's own token. A low rank means the stream is not aligned with
+that token's output row at that layer, not that the token is absent from it.
+
+## JSON output
+
+`larql lql --json '<statements>'` prints one JSON object per statement (JSON lines):
+
+```
+{"statement": "<text>", "ok": true,  "kind": "<kind>", "data": {...} | null, "lines": ["..."]}
+{"statement": "<text>", "ok": false, "error": "<message>"}
+```
+
+`INFER` (kind `infer`), `COMPARE RESIDUAL` (`compare_residual`), `PREVIOUS TOKEN` (`previous_token`) and `LENS`
+(`lens`) carry `data`, built from the same values their text prints at full precision. `USE`, `LET`, the
+`CAPTURE … AS` forms, `EXPORT` / `IMPORT CAPTURE` and `SHOW PROMPTS` / `SHOW CAPTURES` carry `data: null` and
+their text. Every other statement is refused: no statement prints text where records are expected. A
+reporting session runs every `INFER` on the stepped path, so every `infer` record has one shape: `runs`, one
+per run or per swept layer, each with `top`, `probes` (`logprob`, `rank`), `watch` (each head's full row of
+weights over sources 0 … last), the declared and fired counts of each kind of intervention, and `generated`.
+A run whose fired count is below its declared count is reported, not refused; a reader checks it.
 
 ## Example: Lily in GPT-2
 
@@ -137,6 +179,8 @@ INFER named PROBE (" Lily") WATCH L5H5 WITH OUTPUT called_prev;
 CAPTURE RESIDUAL FROM called AT POSITION 4 LAYERS (0, 1, 2, 3, 4, 5, 6) AS called_lily;
 INFER named PROBE (" Lily") WATCH L5H5 WITH RESIDUAL called_lily;
 EXPORT CAPTURE called_prev TO "called_prev.json";
+LENS named AT POSITION 4 PROBE (" Lily");
+COMPARE RESIDUAL named, called AT POSITION 4 LAYERS (4) SITES (attention.head_write);
 ```
 
 " lily" in lower case is two GPT-2 tokens (" l", "ily"); " Lily" is one. `PROBE` refuses a probe that is not

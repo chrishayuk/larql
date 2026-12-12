@@ -14,8 +14,10 @@ use larql_vindex::format::vindex3::opplan::exec::intervene_rows::{
 use larql_vindex::format::vindex3::opplan::exec::observe::{
     AttentionHeadRecord, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
+use larql_vindex::format::vindex3::opplan::exec::observe_heads::HeadWrite;
 
 use super::bound::Bound;
+use super::readers::{head_writes, lens, HeadBuffer};
 use crate::error::LqlError;
 use crate::executor::vindex3::{confirm_patched_weights_ran, execution_overrides, v3_continuation};
 
@@ -58,6 +60,10 @@ pub(super) struct RunSpec {
     pub(super) generate: usize,
     /// Keep the log-probability of each prompt position's actual next token.
     pub(super) next_token_logprobs: bool,
+    /// Read the logit lens after every layer at this position (`LENS`).
+    pub(super) lens_at: Option<usize>,
+    /// Positions whose attention writes are decomposed into query heads' shares (`attention.head_write`).
+    pub(super) head_writes_at: BTreeSet<usize>,
 }
 
 /// One head's distribution at one position: `weights[i]` is the weight on source `source_start + i`.
@@ -110,6 +116,10 @@ pub(super) struct RunOutcome {
     pub(super) carrier_captured: CarrierCapture,
     /// Residual replacements that fired.
     pub(super) carrier_fired: usize,
+    /// The lens at `lens_at`: `(layer, logits)`, in layer order.
+    pub(super) lens: Vec<(usize, Vec<f32>)>,
+    /// The decomposed attention writes at `head_writes_at`, by `(layer, position)`.
+    pub(super) head_writes: BTreeMap<(usize, usize), HeadWrite>,
 }
 
 /// One sublayer write at one position, as the executor reported it.
@@ -121,6 +131,16 @@ pub(super) struct Write {
     pub(super) delta: Vec<f32>,
     /// The scale the executor applies to the whole residual after this write, where the program declares one.
     pub(super) layer_scale: Option<f32>,
+}
+
+impl Write {
+    /// What the next layer reads: `after`, times the layer scale where the program applies one.
+    pub(super) fn layer_output(&self) -> Vec<f32> {
+        match self.layer_scale {
+            Some(scale) => self.after.iter().map(|v| v * scale).collect(),
+            None => self.after.clone(),
+        }
+    }
 }
 
 /// The residual stream a run kept at its `residual_at` positions.
@@ -144,6 +164,7 @@ struct Tap<'a> {
     residual_at: &'a BTreeSet<usize>,
     residual: &'a mut Residuals,
     carrier_capture: &'a mut CarrierCapture,
+    head_buffer: &'a mut HeadBuffer,
 }
 
 impl StepObserver for Tap<'_> {
@@ -173,16 +194,19 @@ impl StepObserver for Tap<'_> {
         !matches!(self.keep, Keep::Nothing)
             || !self.capture_at.is_empty()
             || !self.head_capture_at.is_empty()
+            || !self.head_buffer.at.is_empty()
     }
 
     fn wants_attention_heads_at(&self, layer: usize, position: usize) -> bool {
         self.keep.wants(layer, position)
             || self.capture_at.contains(&(layer, position))
             || self.head_capture_at.contains(&(layer, position))
+            || self.head_buffer.at.contains(&position)
     }
 
     fn attention_head(&mut self, layer: usize, record: AttentionHeadRecord<'_>) {
         self.head_capture.observe(layer, &record);
+        self.head_buffer.keep(layer, &record);
         if self.capture_at.contains(&(layer, record.position)) {
             self.capture.observe(layer, &record);
         }
@@ -243,6 +267,18 @@ impl Bound<'_> {
         let head_capture_at: BTreeSet<(usize, usize)> =
             spec.head_capture.iter().map(|&(l, _, p)| (l, p)).collect();
         let mut residual = Residuals::default();
+        // The readers read the stream they decompose or lens: keep it at their positions too.
+        let residual_at: BTreeSet<usize> = spec
+            .residual_at
+            .iter()
+            .copied()
+            .chain(spec.lens_at)
+            .chain(spec.head_writes_at.iter().copied())
+            .collect();
+        let mut head_buffer = HeadBuffer {
+            at: spec.head_writes_at.clone(),
+            ..HeadBuffer::default()
+        };
         let mut carrier_capture = CarrierCapture::at(spec.carrier_capture.iter().copied());
         let mut carrier_fired = 0usize;
         let mut next_logprobs = Vec::new();
@@ -253,7 +289,8 @@ impl Bound<'_> {
                         heads: &mut BTreeMap<_, _>,
                         head_capture: &mut HeadCapture,
                         residual: &mut Residuals,
-                        carrier_capture: &mut CarrierCapture|
+                        carrier_capture: &mut CarrierCapture,
+                        head_buffer: &mut HeadBuffer|
          -> Result<Vec<f32>, LqlError> {
             let mut tap = Tap {
                 keep: &spec.keep,
@@ -262,9 +299,10 @@ impl Bound<'_> {
                 heads,
                 head_capture,
                 head_capture_at: &head_capture_at,
-                residual_at: &spec.residual_at,
+                residual_at: &residual_at,
                 residual,
                 carrier_capture,
+                head_buffer,
             };
             let out = session
                 .step_intervened(token, &mut tap, &spec.carriers, &spec.plan)
@@ -285,6 +323,7 @@ impl Bound<'_> {
                 &mut head_capture,
                 &mut residual,
                 &mut carrier_capture,
+                &mut head_buffer,
             )?;
             if spec.next_token_logprobs {
                 if let Some(&next) = ids.get(position + 1) {
@@ -305,9 +344,25 @@ impl Bound<'_> {
                     &mut head_capture,
                     &mut residual,
                     &mut carrier_capture,
+                    &mut head_buffer,
                 )?;
             }
         }
+        let lens = match spec.lens_at {
+            Some(position) => lens(session.operands(), session.backend(), &residual, position)?,
+            None => Vec::new(),
+        };
+        let head_writes = if head_buffer.at.is_empty() {
+            BTreeMap::new()
+        } else {
+            head_writes(
+                session.operands(),
+                self.runtime.plan(),
+                session.backend(),
+                &head_buffer,
+                &residual,
+            )?
+        };
         Ok(RunOutcome {
             prompt_logits,
             generated,
@@ -320,6 +375,8 @@ impl Bound<'_> {
             residual,
             carrier_captured: carrier_capture,
             carrier_fired,
+            lens,
+            head_writes,
         })
     }
 }

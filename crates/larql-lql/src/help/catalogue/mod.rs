@@ -52,6 +52,7 @@ pub fn statement(topic: StatementTopic) -> &'static StatementHelp {
         StatementTopic::CaptureResidual => &residual::CAPTURE_RESIDUAL,
         StatementTopic::PreviousToken => &residual::PREVIOUS_TOKEN,
         StatementTopic::CompareResidual => &residual::COMPARE_RESIDUAL,
+        StatementTopic::Lens => &residual::LENS,
         StatementTopic::ShowCaptures => &attention::SHOW_CAPTURES,
         StatementTopic::ExportCapture => &attention::EXPORT_CAPTURE,
         StatementTopic::ImportCapture => &attention::IMPORT_CAPTURE,

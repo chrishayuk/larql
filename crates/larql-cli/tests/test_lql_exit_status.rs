@@ -71,6 +71,23 @@ fn help_and_other_subcommands_keep_clap_behaviour() {
     assert_eq!(code(&lql(&["no-such-command"], None)), 2);
 }
 
+/// `larql --version` names the package version, the commit the build declared in `LARQL_BUILD_COMMIT` (or
+/// "undeclared"), and the target: the line a run that pins its binary records.
+#[test]
+fn the_version_line_names_the_declared_commit_and_the_target() {
+    let line = stdout(&lql(&["--version"], None));
+    let expected = format!(
+        "larql {} (commit {}, {})",
+        env!("CARGO_PKG_VERSION"),
+        option_env!("LARQL_BUILD_COMMIT")
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .unwrap_or("undeclared"),
+        env!("LARQL_BUILD_TARGET")
+    );
+    assert_eq!(line.trim(), expected);
+}
+
 #[cfg(unix)]
 mod contracts {
     use super::*;

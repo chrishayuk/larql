@@ -11,7 +11,7 @@ pub(super) static COMPARE_RESIDUAL: StatementHelp = StatementHelp {
     group: HelpGroup::Attention,
     syntax: &[
         "COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)]",
-        "        [LAYERS ALL | LAYERS (<n>, ...)] [SITES (<site>, ...)];",
+        "        [LAYERS ALL | LAYERS (<n>, ...)] [SITES (<site>, ...)] [HEAD <h> | HEADS (<h>, ...)];",
     ],
     does: &[
         "Runs both prompts and compares one position's residual stream in the two runs: position p of",
@@ -24,6 +24,9 @@ pub(super) static COMPARE_RESIDUAL: StatementHelp = StatementHelp {
         "  residual         the residual after the layer: what the next layer reads",
         "  attention.write  what the layer's attention added to the residual",
         "  ffn.write        what the layer's FFN added to the residual",
+        "  attention.head_write  each query head's share of the attention write: its ctx_h through its",
+        "                   slice of o_proj, and through the post-attention norm where the layer has one",
+        "                   (`observe --heads`'s head-sum law); one row per head, or per HEADS head",
         "The default is embedding, post_attention and residual at every layer. The vectors are the",
         "carrier writes `vindex3 observe --capture <layer>:{attention|ffn}:<pos>` captures. When p and q",
         "differ, a warning says so: on a model with position embeddings part of the difference is position.",
@@ -42,6 +45,36 @@ pub(super) static COMPARE_RESIDUAL: StatementHelp = StatementHelp {
         "A program whose carrier is not a single stream (hyper-connections, attention residuals).",
     ],
     related: &["PREVIOUS TOKEN", "CAPTURE", "ATTENTION"],
+};
+
+pub(super) static LENS: StatementHelp = StatementHelp {
+    name: "LENS",
+    aliases: &["LOGIT LENS"],
+    group: HelpGroup::Attention,
+    syntax: &["LENS <prompt> [AT POSITION <n>] [LAYERS ALL | LAYERS (<n>, ...)] [PROBE (\"<token>\", ...)] [TOP <k>];"],
+    does: &[
+        "Reads one position's residual stream after each layer through the model's own final norm and",
+        "output head: what the model would predict there if it stopped at that layer (the logit lens,",
+        "`vindex3 observe --lens-tokens`, method head-v1). Each row lists the TOP tokens (default 5) and",
+        "each PROBE token's probability and rank (1 + the number of tokens with a larger logit). The",
+        "default position is the prompt's last; the last layer's row is the run's own prediction.",
+        "On a model that ties its output head to its embedding, early layers at a position often show",
+        "the position's own token. A low rank means the stream is not aligned with that token's output",
+        "row at that layer, not that the token is absent from it.",
+        PROMPT_FORMS,
+    ],
+    examples: &[
+        "LENS named AT POSITION 4 PROBE (\" Lily\");",
+        "LENS named PROBE (\" Lily\", \" Mary\") LAYERS (4, 5, 6, 7, 8) TOP 3;",
+    ],
+    needs: RUN_NEEDS,
+    effect: &["Read-only."],
+    operands: &[],
+    refusals: &[
+        "A position outside the prompt; a layer the program does not have; a PROBE that is not one",
+        "token. A program whose carrier is not a single stream, or that has no output head.",
+    ],
+    related: &["INFER", "COMPARE RESIDUAL", "ATTENTION"],
 };
 
 pub(super) static PREVIOUS_TOKEN: StatementHelp = StatementHelp {

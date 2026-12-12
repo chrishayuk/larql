@@ -218,17 +218,8 @@ pub fn run_batch_outcome_in(session: &mut Session, input: &str) -> BatchOutcome 
     let mut outcome = BatchOutcome::default();
 
     // Split on semicolons, handling strings
-    for stmt_text in split_statements(input) {
-        // Strip leading comment lines so "-- comment\nSTATS;" isn't skipped
-        let trimmed: String = stmt_text
-            .lines()
-            .filter(|l| !l.trim().starts_with("--"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        let trimmed = trimmed.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
+    for trimmed in batch_statements(input) {
+        let trimmed = trimmed.as_str();
         match parser::parse(trimmed) {
             Ok(stmt) if outcome.errors > 0 && stmt.writes_artifact() => {
                 outcome.lines.push(format!(
@@ -262,7 +253,24 @@ const REFUSAL_LABEL_CHARS: usize = 60;
 
 /// The statement as written, shortened, for a refusal message. The whole
 /// text rather than its keyword, so a pipe names its writing half too.
-fn statement_label(statement: &str) -> String {
+/// A batch's statements, split on semicolons outside strings, with comment lines dropped (so
+/// "-- comment\nSTATS;" is not skipped) and empty statements left out.
+pub(crate) fn batch_statements(input: &str) -> Vec<String> {
+    split_statements(input)
+        .into_iter()
+        .map(|text| {
+            text.lines()
+                .filter(|l| !l.trim().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim()
+                .to_string()
+        })
+        .filter(|text| !text.is_empty())
+        .collect()
+}
+
+pub(crate) fn statement_label(statement: &str) -> String {
     let flat = statement
         .trim_end_matches(';')
         .split_whitespace()

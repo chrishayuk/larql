@@ -51,6 +51,7 @@ impl Parser {
         let mut positions = None;
         let mut layers = LayerSelection::All;
         let mut sites = Vec::new();
+        let mut heads = Vec::new();
         loop {
             if let Some(at) = self.parse_at_positions(TOPIC)? {
                 positions = Some(match at.as_slice() {
@@ -74,9 +75,17 @@ impl Parser {
             } else if is_word(&self.peek(), "SITES") {
                 self.advance();
                 sites = self.parse_residual_sites(TOPIC)?;
+            } else if let Some(h) = self.parse_heads(TOPIC)? {
+                heads = h;
             } else {
                 break;
             }
+        }
+        if !heads.is_empty() && !sites.contains(&ResidualSite::AttentionHeadWrite) {
+            return Err(ParseError(format!(
+                "HEADS chooses the heads attention.head_write reads; add it to SITES. Run HELP {TOPIC}; for \
+                 the syntax."
+            )));
         }
         self.eat_semicolon();
         Ok(Statement::CompareResidual {
@@ -85,6 +94,47 @@ impl Parser {
             positions,
             layers,
             sites,
+            heads,
+        })
+    }
+
+    /// `LENS <prompt> [AT POSITION <n>] [LAYERS ALL | LAYERS (…)] [PROBE (…)] [TOP <k>]`.
+    pub(crate) fn parse_lens(&mut self) -> Result<Statement, ParseError> {
+        const TOPIC: &str = "LENS";
+        self.expect_ident_eq("LENS")?;
+        let prompt = self.parse_prompt(TOPIC, TOPIC)?;
+        let mut position = None;
+        let mut layers = LayerSelection::All;
+        let mut probes = Vec::new();
+        let mut top = None;
+        loop {
+            if let Some(at) = self.parse_at_positions(TOPIC)? {
+                position = Some(self.one_position(&at, TOPIC)?);
+            } else if self.check_keyword(Keyword::Layers) {
+                self.advance();
+                layers = if self.check_keyword(Keyword::All) {
+                    self.advance();
+                    LayerSelection::All
+                } else {
+                    LayerSelection::List(self.parse_column_list()?)
+                };
+            } else if is_word(&self.peek(), "PROBE") {
+                self.advance();
+                probes = self.parse_probes()?;
+            } else if self.check_keyword(Keyword::Top) {
+                self.advance();
+                top = Some(self.expect_u32()?);
+            } else {
+                break;
+            }
+        }
+        self.eat_semicolon();
+        Ok(Statement::Lens {
+            prompt,
+            position,
+            layers,
+            probes,
+            top,
         })
     }
 

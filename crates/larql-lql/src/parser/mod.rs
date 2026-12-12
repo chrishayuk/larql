@@ -96,6 +96,7 @@ impl Parser {
                 self.parse_previous_token()
             }
             Token::Keyword(Keyword::Compare) => self.parse_compare_residual(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("LENS") => self.parse_lens(),
             Token::Ident(ref s) if s.eq_ignore_ascii_case("IMPORT") => self.parse_import_capture(),
             // `ADD` is a word in this position, not a reserved keyword.
             Token::Ident(ref s) if s.eq_ignore_ascii_case("ADD") => self.parse_add_low_rank(),

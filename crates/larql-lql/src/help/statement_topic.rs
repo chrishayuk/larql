@@ -70,6 +70,7 @@ impl Statement {
             Statement::CaptureResidual { .. } => StatementTopic::CaptureResidual,
             Statement::PreviousToken { .. } => StatementTopic::PreviousToken,
             Statement::CompareResidual { .. } => StatementTopic::CompareResidual,
+            Statement::Lens { .. } => StatementTopic::Lens,
             Statement::ExportCapture { .. } => StatementTopic::ExportCapture,
             Statement::ImportCapture { .. } => StatementTopic::ImportCapture,
             Statement::Help { .. } => StatementTopic::Help,
