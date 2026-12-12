@@ -31,14 +31,27 @@ pub(crate) fn greedy_generate(
         None => runtime.operands(),
     };
     let (plan, backend) = (runtime.plan(), runtime.backend());
-    let operands = PreparedOperands::load(plan, source, backend, ExecutionSlice::Full)
-        .map_err(|e| LqlError::exec("v3 operand load failed", e))?;
+    let loaded;
+    let resident = match &overrides {
+        None => runtime
+            .resident()
+            .map_err(|e| LqlError::exec("v3 operand load failed", e))?,
+        Some(_) => None,
+    };
+    let operands = match resident {
+        Some(ops) => ops,
+        None => {
+            loaded = PreparedOperands::load(plan, source, backend, ExecutionSlice::Full)
+                .map_err(|e| LqlError::exec("v3 operand load failed", e))?;
+            &loaded
+        }
+    };
     confirm_patched_weights_ran(overrides.as_ref())?;
-    let prefill_logits = prefill_prepared(plan, &operands, prompt_ids, backend, &mut *kv)
+    let prefill_logits = prefill_prepared(plan, operands, prompt_ids, backend, &mut *kv)
         .map_err(|e| LqlError::exec("v3 prefill failed", e))?
         .logits
         .ok_or_else(|| LqlError::Execution("v3 prefill produced no logits".into()))?;
-    let mut session = Vindex3Session::over_prepared(plan, &operands, backend, &mut *kv)
+    let mut session = Vindex3Session::over_prepared(plan, operands, backend, &mut *kv)
         .map_err(|e| LqlError::exec("v3 session failed", e))?;
     let mut detok = Detokenizer::new(tokenizer);
     detok.seed(prompt_ids);

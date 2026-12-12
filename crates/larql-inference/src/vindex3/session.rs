@@ -103,6 +103,21 @@ impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
 }
 
 impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
+    /// EXPERIMENT: [`over_prepared`](Self::over_prepared) with state the session owns.
+    pub fn over_prepared_owned(
+        plan: &'a ComponentOpPlan,
+        operands: &'a PreparedOperands,
+        backend: &'a B,
+        state: BoxedContinuation,
+    ) -> Result<Self, InferenceError> {
+        if plan.output.is_none() {
+            return Err(headless_plan_error(&plan.component));
+        }
+        Ok(Self {
+            inner: DecodeSession::over_prepared_owned(plan, operands, backend, state)?,
+        })
+    }
+
     /// Open a session over operands the caller already prepared — the
     /// resident-model path. Nothing is loaded here; the session is
     /// per-request state over a per-model image.

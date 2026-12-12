@@ -174,9 +174,28 @@ pub struct Vindex3Runtime<B: PlanBackend> {
     lowerings: Option<Arc<LoweringRegistry>>,
     model_name: String,
     family: String,
+    resident: std::sync::OnceLock<PreparedOperands>,
 }
 
 impl<B: PlanBackend> Vindex3Runtime<B> {
+    /// EXPERIMENT: the unedited program's operands, loaded on first use and kept until the runtime is dropped.
+    /// `None` when `LARQL_EXP_RESIDENT` is unset.
+    pub fn resident(&self) -> Result<Option<&PreparedOperands>, InferenceError> {
+        if std::env::var_os("LARQL_EXP_RESIDENT").is_none() {
+            return Ok(None);
+        }
+        if self.resident.get().is_none() {
+            let ops = PreparedOperands::load(
+                &self.plan,
+                &self.store,
+                &self.backend,
+                ExecutionSlice::Full,
+            )?;
+            let _ = self.resident.set(ops);
+        }
+        Ok(self.resident.get())
+    }
+
     /// Open `component` from the container as its canonical program —
     /// [`open_with`](Self::open_with) under the default [`OpenPolicy`].
     pub fn open(container: &Path, component: &str, backend: B) -> Result<Self, InferenceError> {
@@ -207,6 +226,7 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
             lowerings: None,
             model_name,
             family,
+            resident: Default::default(),
         })
     }
 
@@ -263,6 +283,14 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         &self,
         continuation: &SelectedContinuation,
     ) -> Result<Vindex3Session<'_, B>, InferenceError> {
+        if let Some(ops) = self.resident()? {
+            return Vindex3Session::over_prepared_owned(
+                &self.plan,
+                ops,
+                &self.backend,
+                continuation.build(),
+            );
+        }
         Vindex3Session::new(&self.plan, &self.store, &self.backend, continuation.build())
     }
 
@@ -327,6 +355,20 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         continuation: &SelectedContinuation,
         sink: &mut dyn FnMut(PlaneEvent) -> Result<(), larql_vindex::VindexError>,
     ) -> Result<FinalOutput, InferenceError> {
+        if let Some(ops) = self.resident()? {
+            if !requires_continuation(&self.plan) {
+                return Ok(
+                    larql_vindex::format::vindex3::opplan::exec::execute_prepared_streaming(
+                        &self.plan,
+                        ops,
+                        tokens,
+                        &self.backend,
+                        None,
+                        sink,
+                    )?,
+                );
+            }
+        }
         stream_over(
             &self.plan,
             OperandSource::from(&self.store),

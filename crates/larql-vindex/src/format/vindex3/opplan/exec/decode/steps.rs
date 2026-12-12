@@ -67,6 +67,21 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         )
     }
 
+    /// EXPERIMENT: borrowed operands, owned state.
+    pub fn over_prepared_owned(
+        plan: &'a ComponentOpPlan,
+        ops: &'a PreparedOperands,
+        backend: &'a B,
+        state: super::super::continuation_registry::BoxedContinuation,
+    ) -> Result<Self, VindexError> {
+        Self::assemble(
+            plan,
+            OperandsSlot::Borrowed(ops),
+            backend,
+            KvSlot::Owned(state),
+        )
+    }
+
     pub(super) fn build(
         plan: &'a ComponentOpPlan,
         store: OperandSource<'_>,
