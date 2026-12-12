@@ -44,18 +44,18 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 | # | defect | effect | fix |
 |---|---|---|---|
 | A1 | The lowered Metal `step` ran past the K/V capacity; an unknown token id panicked | reads and writes outside the session's rows | `fix/metal-step-admission` |
-| A2 | A failed `step` or prefill was not settled | a retried prefill attended to the failed prompt's rows; recurrent state could advance twice | `fix/settle-every-advance` |
-| A3 | A token id past the embedding table panicked in batch prefill | `vindex3 exec --tokens` could crash the process | same branch |
+| A2 | A failed `step` or prefill was not settled | a retried prefill attended to the failed prompt's rows; recurrent state could advance twice | #929 |
+| A3 | A token id past the embedding table panicked in batch prefill | `vindex3 exec --tokens` could crash the process | #929 |
 | A4 | VINDEX3 `DELETE` of a composed slot removed only its gate vector | `INFER` matched neither the original model nor the edited one | `fix/v3-delete-composed` |
 
 ### B. Open, serving and sessions
 
 | # | defect | evidence | proposed change | size |
 |---|---|---|---|---|
-| B1 | WebSocket `INFER` took a blocking lock inside async code, which Tokio answers with a panic | reproduced | `fix/ws-infer-blocking` | small |
-| B2 | `DESCRIBE` sent `Cache-Control: public, max-age=86400` even when the answer came from one session's patches, and no `Vary` | reproduced | `fix/describe-cache-identity` | small |
-| B3 | The server's describe cache ignored `verbose`, cut `min_score` to a whole number, and kept answers from before a shared patch, an insert or a model reload | see the branch's tests | same branch: the key holds every parameter and an edit count | small |
-| B4 | A session edit could reach a model other than the one the session is bound to. Apply, insert, list and remove all lacked the check, and a patch after expiry brought back the expired session's edits | reproduced for apply; see the branch's tests for the rest | `fix/session-model-binding`: one check on the session, used by every edit path | small |
+| B1 | WebSocket `INFER` took a blocking lock inside async code, which Tokio answers with a panic | reproduced | #930 | small |
+| B2 | `DESCRIBE` sent `Cache-Control: public, max-age=86400` even when the answer came from one session's patches, and no `Vary` | reproduced | #932 | small |
+| B3 | The server's describe cache ignored `verbose`, cut `min_score` to a whole number, and kept answers from before a shared patch, an insert or a model reload | reproduced: one failing test for each | #932: the key holds every parameter and an edit count | small |
+| B4 | A session edit could reach a model other than the one the session is bound to. Apply, insert, list and remove all lacked the check, and a patch after expiry brought back the expired session's edits | reproduced: one failing test for each | #931: one check on the session, used by every edit path | small |
 | B5 | A client that disconnects during load or unload can leave the model lifecycle stuck | reported | finish the transition in a detached task | medium |
 | B6 | Removing a server patch also drops edits made through `/v1/insert` | reported | replay both lists, as LQL does | medium |
 | B7 | VINDEX2 chat and completions ignore patches that `INFER` honours | reported | refuse, or honour them | decision |
@@ -99,7 +99,7 @@ Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
 |---|---|---|
 | E1 | `larql-lql-ci`, `larql-server-ci` and `larql-cli-ci` skipped gates that CI runs | fixed on `ci/local-gate-parity`, with a check that keeps them aligned |
 | E2 | `larql-router` and `larql-router-protocol` have coverage floors that neither CI nor any per-crate gate applies | open |
-| E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits on `test/edit-sequences`, and decode calls with injected failures on `fix/settle-every-advance`. Still to add: overlapping edits, several models, weight-policy changes, concurrent sessions, Metal |
+| E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits (#928), and decode calls with injected failures (#929), which was checked to fail when a failed call is left unsettled. Overlapping edits and two models are written as a follow-up to #928. Still to add: weight-policy changes, concurrent sessions, capacity limits, Metal |
 | E4 | The fault-injection backend lived inside one test file | now shared by A2's tests |
 | E5 | 67 open dependency alerts, mostly low-severity `filelock` and development-time npm. One is critical (`cross-spawn` in `observatory/`) | open; lockfile updates |
 
