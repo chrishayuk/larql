@@ -61,7 +61,7 @@ Then add tests, in test files rather than inline: parser tests in
 
 ```bash
 cargo test -p larql-lql
-make larql-lql-ci          # fmt, clippy, tests, examples, bench smoke
+make larql-lql-ci          # fmt, clippy, tests, examples, bench smoke, coverage floor
 ```
 
 ## House rules
