@@ -427,7 +427,9 @@ fn read_index(root: &Path) -> Result<Vindex3Index, WeightPatchError> {
 }
 
 fn write_index(root: &Path, index: &Vindex3Index) -> Result<(), WeightPatchError> {
-    let text = serde_json::to_string_pretty(index)
+    let mut index = index.clone();
+    index.seal_graph_in(root)?;
+    let text = serde_json::to_string_pretty(&index)
         .map_err(|e| crate::error::VindexError::Parse(format!("serialise {INDEX_JSON}: {e}")))?;
     std::fs::write(root.join(INDEX_JSON), text)?;
     Ok(())

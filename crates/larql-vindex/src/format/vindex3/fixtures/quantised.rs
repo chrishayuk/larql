@@ -124,6 +124,18 @@ pub(super) fn strip_tensor(dir: &Path, shard: &str, name: &str) {
     out.write_as(dir, shard);
 }
 
+/// Replace the graph of the container holding `graph_path` and seal it
+/// again, for a test that needs a different model rather than a damaged
+/// container.
+pub fn replace_graph(graph_path: &Path, graph: impl AsRef<[u8]>) {
+    std::fs::write(graph_path, graph.as_ref()).unwrap();
+    let index_path = graph_path.with_file_name(crate::format::filenames::INDEX_JSON);
+    let mut index: super::super::index::Vindex3Index =
+        serde_json::from_slice(&std::fs::read(&index_path).unwrap()).unwrap();
+    index.seal_graph(graph.as_ref());
+    std::fs::write(&index_path, serde_json::to_string_pretty(&index).unwrap()).unwrap();
+}
+
 pub fn encode_fixture_container(
     write_checkpoint: impl FnOnce(&Path),
     checkpoint_dir: &Path,

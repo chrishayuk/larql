@@ -295,6 +295,7 @@ second root would create competing authorities. Its schema (the struct
 | `model`, `family` | string | identity |
 | `hidden_size`, `num_layers` | u32 | headline geometry of the primary component |
 | `system_graph` | string? | relative path of the SystemGraph (`system_graph.json`) — present on graph containers |
+| `system_graph_sha256` | string? | SHA-256 of the graph file's bytes as written, lowercase hex. Integrity metadata: it changes nothing a model computes, so it needs no new `version`. A writer that writes an index for a graph container MUST record it; `compact`, which carries the index byte for byte, carries what that says. A reader that knows the field MUST refuse a graph that hashes to anything else, and MUST report a graph without a digest as not covered. Releases up to 0.5.0 ignore the field, so a container they accept has not been checked this way |
 | `moe_manifest` | string? | relative path of the MoE programme manifest — present on bank containers |
 | `representations` | map | representation id → entry (encoding, fidelity, segment refs, hashes) |
 | `segments` | map | segment file → declared schema/version |

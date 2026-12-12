@@ -308,9 +308,10 @@ pub fn encode_graph_with_sources(
     // directory that is not yet a container rather than one that lies.
     let graph_json = serde_json::to_string_pretty(graph)
         .map_err(|e| VindexError::Parse(format!("serialise system graph: {e}")))?;
-    std::fs::write(out.join(SYSTEM_GRAPH_JSON), graph_json)?;
+    std::fs::write(out.join(SYSTEM_GRAPH_JSON), &graph_json)?;
 
     let mut index = system_index(graph, named, directory, segment_keys)?;
+    index.seal_graph(graph_json.as_bytes());
     // The dependencies the container DECLARES, written before the index
     // that names the table: a reader that finds the index finds the
     // table. Absent when nothing depends on anything — absence means "no

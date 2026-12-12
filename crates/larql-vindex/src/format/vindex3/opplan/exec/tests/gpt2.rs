@@ -498,7 +498,7 @@ fn replanned(
     let mut graph: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap()).unwrap();
     edit(&mut graph);
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let inspection = inspect_container(container, false).unwrap();
     plan_component_ops(&inspection, container, COMPONENT).unwrap()
 }

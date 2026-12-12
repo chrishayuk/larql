@@ -275,7 +275,7 @@ fn execution_complete_gate_passes_then_refuses_a_stripped_graph() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let err = run(Vindex3Command::Inspect(inspect_args(&out))).unwrap_err();
     assert!(err.to_string().contains("not executable"), "{err}");
 }
@@ -353,7 +353,7 @@ fn verify_prints_semantic_failures_on_a_tampered_graph() {
     let mut graph: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap()).unwrap();
     graph["components"][0]["hidden_size"] = serde_json::json!(9999);
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let err = run(Vindex3Command::Verify(VerifyArgs {
         artifacts: vec![dir.path().to_path_buf()],
         container: out,
@@ -394,7 +394,7 @@ fn ops_refusals_and_bad_layer_exit_nonzero() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let err = run(Vindex3Command::Ops(OpsArgs {
         container: out,
         component: "target".to_string(),

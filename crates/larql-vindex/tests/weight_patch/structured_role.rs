@@ -191,7 +191,7 @@ fn a_container_that_cannot_say_what_holds_the_tensor_refuses_the_op() {
 
     // The graph does not parse.
     let unreadable = copy("unreadable.vindex3");
-    std::fs::write(graph_of(&unreadable), "not a graph").unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_of(&unreadable), "not a graph");
     let why = refusal(&unreadable);
     assert!(why.contains("parse"), "{why}");
 }
