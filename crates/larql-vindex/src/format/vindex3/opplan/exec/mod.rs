@@ -107,6 +107,7 @@ use rayon::prelude::*;
 
 mod attention_ops;
 mod batch_site;
+mod exit_demand;
 mod layer_exec;
 mod position_exits;
 pub(crate) mod position_logits;

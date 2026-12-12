@@ -3,6 +3,7 @@
 use super::super::super::ComponentOpPlan;
 use super::super::backend::PlanBackend;
 use super::super::continuation_registry::BoxedContinuation;
+use super::super::exit_demand::ExitDemand;
 use super::super::hyper_connection::Mutation;
 use super::super::intervene::{InterventionPlan, InterventionStepOutput};
 use super::super::intervene_heads::HeadInterventionPlan;
@@ -242,6 +243,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             &mut |_| Ok(()),
             Some(&mut *state),
             Mutation::None,
+            ExitDemand::LastRow,
         );
         let outcome = outcome.map(|out| StepOutput { logits: out.logits });
         settle_block(state, base, tokens.len(), fault, outcome)
@@ -564,6 +566,7 @@ fn block_logits<B: PlanBackend + ?Sized>(
         },
         Some(state),
         Mutation::None,
+        ExitDemand::EveryRow,
     )?;
     let reported = exit_rows.filter(|rows| rows.len() == tokens.len());
     let rows = reported.ok_or_else(|| VindexError::Parse(NO_EXIT_ROWS.into()))?;
