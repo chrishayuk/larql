@@ -6,9 +6,11 @@ use super::super::backend::{AttentionStepCall, PlanBackend};
 use super::super::hyper_connection::{self, Bundle, Mutation};
 use super::super::intervene::{Firing, InterventionPlan};
 use super::super::intervene_heads::{HeadFiring, HeadInterventionPlan};
+use super::super::intervene_points::{Point, PointTable};
 use super::super::observe::{
     AttnResSiteRecord, CarrierForm, CarrierTransition, HcSite, InputSite, StepEvent, StepObserver,
 };
+use super::points::{at_point, ffn_branch, no_branch};
 use crate::error::VindexError;
 use std::borrow::Cow;
 
@@ -34,6 +36,9 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         );
         let ops = self.ops.get();
         let mut firings: Vec<Firing> = Vec::new();
+        // The values routes read, for this position; never written on a
+        // run without one.
+        let mut points = PointTable::wanting(interventions.route_sources());
         let mut head_firings: Vec<HeadFiring> = Vec::new();
         let mut cache_row_firings: Vec<super::super::intervene_rows::CacheRowFiring> = Vec::new();
         let hidden = ops.hidden();
@@ -174,7 +179,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     observer,
                 );
             }
-            let attention_site = enter(
+            let mut attention_site = enter(
                 &carrier,
                 state.hyper_connection.as_ref().map(|hc| &hc.attention),
                 state.attention_residual.as_ref(),
@@ -183,6 +188,18 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 layer.declared_norm_eps,
                 index,
                 mutation,
+            )?;
+            at_point(
+                self.backend,
+                interventions,
+                &mut points,
+                &mut firings,
+                index,
+                HcSite::Attention,
+                Point::Input,
+                position,
+                &mut attention_site.branch_input,
+                &mut no_branch,
             )?;
             // Phase two: between the attention site's reduction and the
             // attention branch. **Where the reference puts it** — the
@@ -453,6 +470,18 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 None => raw_attn,
             };
             super::super::scale_residual_delta(layer.residual_scale, &mut attn_out);
+            at_point(
+                self.backend,
+                interventions,
+                &mut points,
+                &mut firings,
+                index,
+                HcSite::Attention,
+                Point::Write,
+                position,
+                &mut attn_out,
+                &mut no_branch,
+            )?;
             leave_site(
                 self.backend,
                 &mut carrier,
@@ -473,6 +502,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 firings.push(Firing {
                     layer: index,
                     site: HcSite::Attention,
+                    point: Point::Output,
                     position,
                     kind: fired.kind(),
                 });
@@ -507,7 +537,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             // fixture, because a stack missing every FFN still produces
             // fluent-looking planes.
             if let (Some(ffn), Some(ffn_op)) = (&state.ffn, &layer.ffn) {
-                let ffn_site = enter(
+                let mut ffn_site = enter(
                     &carrier,
                     state.hyper_connection.as_ref().map(|hc| &hc.ffn),
                     state.attention_residual.as_ref(),
@@ -516,6 +546,18 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     layer.declared_norm_eps,
                     index,
                     mutation,
+                )?;
+                at_point(
+                    self.backend,
+                    interventions,
+                    &mut points,
+                    &mut firings,
+                    index,
+                    HcSite::Ffn,
+                    Point::Input,
+                    position,
+                    &mut ffn_site.branch_input,
+                    &mut no_branch,
                 )?;
                 let normed = match &state.pre_ffn {
                     Some(pre_ffn) => pre_ffn.apply(self.backend, &ffn_site.branch_input),
@@ -552,6 +594,33 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     None => ffn_out,
                 };
                 super::super::scale_residual_delta(layer.residual_scale, &mut ffn_out);
+                // The layer's own FFN branch on another value (`intervene_expr`).
+                let actual = &ffn_site.branch_input;
+                let mut branch = |v: &[f32], shared: bool| {
+                    ffn_branch(
+                        self.backend,
+                        state,
+                        index,
+                        ffn_op,
+                        layer.residual_scale,
+                        hidden,
+                        actual,
+                        v,
+                        shared,
+                    )
+                };
+                at_point(
+                    self.backend,
+                    interventions,
+                    &mut points,
+                    &mut firings,
+                    index,
+                    HcSite::Ffn,
+                    Point::Write,
+                    position,
+                    &mut ffn_out,
+                    &mut branch,
+                )?;
                 leave_site(
                     self.backend,
                     &mut carrier,
@@ -572,6 +641,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     firings.push(Firing {
                         layer: index,
                         site: HcSite::Ffn,
+                        point: Point::Output,
                         position,
                         kind: fired.kind(),
                     });

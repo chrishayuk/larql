@@ -114,6 +114,18 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         })
     }
 
+    /// The prepared image this session executes: what an observer that
+    /// reads the run afterwards (a logit lens, a head decomposition) needs
+    /// in order to use the session's own exit and projections.
+    pub fn operands(&self) -> &PreparedOperands {
+        self.ops.get()
+    }
+
+    /// The arithmetic backend this session executes with.
+    pub fn backend(&self) -> &'a B {
+        self.backend
+    }
+
     /// What this session's operands actually occupy, by site and
     /// representation — see [`PreparedOperands::residency_census`].
     pub fn residency_census(&self) -> super::super::prepared::ResidencyCensus {

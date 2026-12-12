@@ -96,25 +96,94 @@ pub struct RowEdit {
     pub positions: Vec<usize>,
 }
 
-/// `WATCH <head> [TOP <n>]`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `OUTPUT <capture> [HEAD … | HEADS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace query heads' mixed
+/// values (`ctx_h`) with a head-output capture's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputEdit {
+    pub capture: String,
+    /// Only these query heads of the capture; every head it holds when empty.
+    pub heads: Vec<HeadRef>,
+    /// Where the outputs go; where each was captured when empty.
+    pub positions: Vec<usize>,
+}
+
+/// `ZERO {HEAD … | HEADS (…)} [AT POSITION … | AT POSITIONS (…)]`: zero query heads' mixed values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZeroEdit {
+    pub heads: Vec<HeadRef>,
+    /// Where; every position the run steps when empty.
+    pub positions: Vec<usize>,
+}
+
+/// `RESIDUAL <capture> [LAYER <n> | LAYERS (…)] [AT POSITION … | AT POSITIONS (…)]`: replace the residual
+/// stream at one position as it leaves one site of one layer, with a residual capture's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResidualEdit {
+    pub capture: String,
+    /// Only these layers of the capture; every layer it holds when empty. More than one layer is a sweep:
+    /// one run per layer.
+    pub layers: Vec<usize>,
+    /// Where the residual goes; where it was captured when empty.
+    pub positions: Vec<usize>,
+}
+
+/// One edit of a `WITH` list.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Edit {
+    /// `VALUES` / `KEYS`: cached rows.
+    Rows(RowEdit),
+    /// `OUTPUT`: heads' mixed values, from a capture.
+    Output(OutputEdit),
+    /// `ZERO`: heads' mixed values, zeroed.
+    Zero(ZeroEdit),
+    /// `RESIDUAL`: the residual stream at a position, from a capture.
+    Residual(ResidualEdit),
+    /// `SITE`: a site's input or write, zeroed, routed or replaced by a mean capture.
+    Site(super::site::SiteEdit),
+}
+
+impl From<RowEdit> for Edit {
+    fn from(edit: RowEdit) -> Self {
+        Edit::Rows(edit)
+    }
+}
+
+/// `WATCH {<head> | (<head>, …)} [TOP <n>] [SOURCE <n>]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Watch {
-    pub head: HeadRef,
+    pub heads: Vec<HeadRef>,
     pub top: Option<u32>,
+    /// `SOURCE <n>`: print each head's weight on this position instead of its top sources.
+    pub source: Option<usize>,
 }
 
 /// `INFER`'s analysis clauses. Any of them makes `INFER` step the prompt through the decode session.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct InferAnalysis {
     /// `PROBE ("<token>", …)`: tokens whose probability is reported.
     pub probes: Vec<String>,
+    /// `PROBE TOKENS (<id>, …)`: tokens named by id, for a token no text spells back to.
+    pub probe_ids: Vec<u32>,
     pub watch: Option<Watch>,
     /// `WITH <edit>, …`.
-    pub edits: Vec<RowEdit>,
+    pub edits: Vec<Edit>,
+    /// `SCORE [TARGETS (<id>, …)]`: score each position on a target token, teacher-forced.
+    pub score: Option<Score>,
+}
+
+/// `SCORE [TARGETS (<id>, …)]`: position `d` is scored on `targets[d]`, or on the prompt's own token `d + 1` when
+/// `targets` is empty.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Score {
+    pub targets: Vec<u32>,
 }
 
 impl InferAnalysis {
     pub fn is_empty(&self) -> bool {
-        self.probes.is_empty() && self.watch.is_none() && self.edits.is_empty()
+        self.probes.is_empty()
+            && self.probe_ids.is_empty()
+            && self.watch.is_none()
+            && self.edits.is_empty()
+            && self.score.is_none()
     }
 }
