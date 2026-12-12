@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use crate::admit::Admitted;
+use crate::admit::{Admitted, Dim};
 use crate::error::{refused, step, ProgramError, Result};
 use crate::ir::{Growth, Init, Op, Region, Stmt};
 use crate::kernel::{Kernels, Ran};
@@ -36,6 +36,8 @@ pub struct Machine<'a> {
     budget: Budget,
     regions: State,
     step: usize,
+    /// The entry being run.
+    entry: &'a str,
     left: usize,
     pub overrides: Vec<Override>,
     /// How many overrides took effect since the last reset.
@@ -79,6 +81,7 @@ impl<'a> Machine<'a> {
             budget,
             regions: State::new(),
             step: 0,
+            entry: "",
             left: 0,
             overrides: Vec::new(),
             fired: 0,
@@ -185,6 +188,7 @@ impl<'a> Machine<'a> {
         }
         let before = self.regions.clone();
         let fired = self.fired;
+        self.entry = name;
         self.left = self.budget.work_per_step;
         self.observed.clear();
         match self.block(&entry.body, &mut scope, "") {
@@ -281,7 +285,19 @@ impl<'a> Machine<'a> {
     fn named(&mut self, path: &str, mut value: Value) -> Result<Value> {
         let here = |o: &&Override| o.step == self.step && o.path == path;
         if let Some(o) = self.overrides.iter().find(here) {
-            if o.value.dtype() != value.dtype() || o.value.shape != value.shape {
+            // an extent fixed by the program stays; one that only the run
+            // decides, such as how many candidates were kept, may change
+            let declared = &self.admitted.report().values[&format!("{}:{path}", self.entry)];
+            let fits = o.value.shape.len() == declared.shape.len()
+                && declared
+                    .shape
+                    .iter()
+                    .zip(&o.value.shape)
+                    .all(|(d, n)| match d {
+                        Dim::Known(k) => k == n,
+                        Dim::AtRun(_) => true,
+                    });
+            if o.value.dtype() != declared.dtype || !fits {
                 return step(format!("the override of {path} has another type or shape"));
             }
             value = o.value.clone();

@@ -104,11 +104,18 @@ fn import(from: &str, to: &str) -> R<()> {
     Ok(())
 }
 
+/// The scores are the program's last result, whatever it calls them.
+fn scores(container: &ProgramContainer) -> &str {
+    let returns = &container.admitted().program().entries["step"].returns;
+    &returns[returns.len() - 1]
+}
+
 fn open(root: &str) -> R<ProgramModel> {
+    let container = ProgramContainer::open(Path::new(root), LIMITS)?;
     Ok(ProgramModel::open(
         Path::new(root),
         LIMITS,
-        "logp",
+        scores(&container),
         Kernels::none(),
     )?)
 }
@@ -145,11 +152,11 @@ impl Trace {
 }
 
 /// The scores the session hands out must be the runtime's, bit for bit (S1).
-fn same(session: &ProgramSession<'_>, scores: &Scores) -> R<()> {
+fn same(stage: &str, session: &ProgramSession<'_>, scores: &Scores) -> R<()> {
     let Scores::F64(v) = scores else {
         return Err("not f64".into());
     };
-    let inside = session.observed()["logp"].as_f64()?;
+    let inside = session.observed()[stage].as_f64()?;
     if v.iter()
         .map(|x| x.to_bits())
         .eq(inside.iter().map(|x| x.to_bits()))
@@ -169,15 +176,24 @@ fn run(root: &str, inputs: &str, out: &str) -> R<()> {
         index: create("index.jsonl")?,
         data: create("data.bin")?,
     };
+    // the observed name of the value the last result is
+    let name = scores(model.container());
+    let observe = &model.container().admitted().program().observe;
+    let is_it = |(_, path): &(&String, &String)| path.rsplit('/').next() == Some(name);
+    let stage = observe
+        .iter()
+        .find(is_it)
+        .ok_or("the scores are not observed")?
+        .0;
     let mut positions = 0;
     for (s, sequence) in inputs.sequences.iter().enumerate() {
         let mut session = model.session(BUDGET)?;
         for t in 0..sequence.ids.len() {
-            let scores = match t {
+            let out = match t {
                 0 => session.before_any_token().cloned().ok_or("no begin")?,
                 _ => session.step(sequence.ids[t - 1])?,
             };
-            same(&session, &scores)?;
+            same(stage, &session, &out)?;
             for (stage, value) in session.observed() {
                 trace.put(s, t, stage, value)?;
             }
@@ -290,11 +306,11 @@ fn changes(root: &str, inputs: &str, changes: &str, out: &str) -> R<()> {
 fn resume(root: &str, inputs: &str, other: Option<&str>) -> R<()> {
     let model = open(root)?;
     let inputs: Inputs = serde_json::from_value(json_file(inputs)?)?;
-    let shortest = |s: &&Sequence| s.ids.len();
+    let length = |s: &&Sequence| s.ids.len();
     let sequence = inputs
         .sequences
         .iter()
-        .min_by_key(shortest)
+        .max_by_key(length)
         .ok_or("no input")?;
     let mut whole = model.session(BUDGET)?;
     let mut saved = vec![whole.save()];
