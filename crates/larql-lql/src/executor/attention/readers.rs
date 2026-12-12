@@ -158,7 +158,9 @@ mod tests {
         let container =
             larql_vindex::format::vindex3::fixtures::bf16_container_with_q8_pack(dir.path());
         let mut s = Session::new();
-        let use_it = crate::parse(&format!("USE \"{}\";", container.display())).unwrap();
+        // A Windows path's separators are escapes inside an LQL string.
+        let path = container.display().to_string().replace('\\', "\\\\");
+        let use_it = crate::parse(&format!("USE \"{path}\";")).unwrap();
         s.execute(&use_it).unwrap();
         let bound = s.v3_bound("test").unwrap();
         let continuation = v3_continuation(bound.runtime).unwrap();
