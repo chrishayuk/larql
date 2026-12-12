@@ -1,8 +1,9 @@
 //! A value computed from the same run at the same position: what a route
 //! puts at an input or write point (see [`super::intervene_points`]).
 //!
-//! The atoms are points that have already executed, zero, and the
-//! layer's own FFN branch applied to a value. With sums and scalar
+//! The atoms are points that have already executed, zero, a vector the
+//! caller supplies for the position, and the layer's own FFN branch
+//! applied to a value. With sums and scalar
 //! multiples, these are enough to write a sublayer's write in terms of
 //! its parts. For an FFN reading `x + a`:
 //!
@@ -44,6 +45,43 @@ pub enum Expr {
     /// The value's orthogonal projection onto the span of an orthonormal
     /// basis: `Σᵢ (bᵢ · v) bᵢ`.
     Project { arg: Box<Expr>, basis: Arc<Basis> },
+    /// A vector supplied by the caller for this position, named by the
+    /// hash of its bytes: a value from outside the run (another context,
+    /// a control).
+    Vector(Arc<Vector>),
+}
+
+/// A caller's vector, checked finite and named by its sha256.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Vector {
+    values: Vec<f32>,
+    sha256: String,
+}
+
+impl Vector {
+    /// The vector, or why it is not one: empty or not finite.
+    pub fn new(values: Vec<f32>, sha256: String) -> Result<Self, VindexError> {
+        if values.is_empty() {
+            return Err(VindexError::Parse(
+                "a vector needs at least one value".into(),
+            ));
+        }
+        if let Some(i) = values.iter().position(|v| !v.is_finite()) {
+            return Err(VindexError::Parse(format!(
+                "vector value {i} is {}, not finite",
+                values[i]
+            )));
+        }
+        Ok(Self { values, sha256 })
+    }
+
+    pub fn width(&self) -> usize {
+        self.values.len()
+    }
+
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
 }
 
 /// Orthonormal directions, `width` wide, named by the hash of their bytes.
@@ -135,7 +173,7 @@ impl Expr {
 
     fn collect(&self, out: &mut Vec<PointAddress>) {
         match self {
-            Expr::Zero => {}
+            Expr::Zero | Expr::Vector(_) => {}
             Expr::Point(p) => out.push(*p),
             Expr::Scale(_, e) => e.collect(out),
             Expr::Sum(terms) => terms.iter().for_each(|t| t.collect(out)),
@@ -146,7 +184,7 @@ impl Expr {
     /// Whether the value applies the branch anywhere.
     pub fn applies_branch(&self) -> bool {
         match self {
-            Expr::Zero | Expr::Point(_) => false,
+            Expr::Zero | Expr::Point(_) | Expr::Vector(_) => false,
             Expr::Scale(_, e) | Expr::Project { arg: e, .. } => e.applies_branch(),
             Expr::Sum(terms) => terms.iter().any(Expr::applies_branch),
             Expr::Branch { .. } => true,
@@ -186,6 +224,10 @@ impl Expr {
                 hasher.update(*b"P");
                 hasher.update(basis.sha256.as_bytes());
                 arg.hash_into(hasher);
+            }
+            Expr::Vector(v) => {
+                hasher.update(*b"v");
+                hasher.update(v.sha256.as_bytes());
             }
         }
     }
@@ -232,6 +274,15 @@ impl Expr {
                     )));
                 }
                 Ok(basis.project(&arg.eval(width, point, branch)?))
+            }
+            Expr::Vector(v) => {
+                if v.width() != width {
+                    return Err(VindexError::Parse(format!(
+                        "the vector is {} wide and the value {width}",
+                        v.width()
+                    )));
+                }
+                Ok(v.values.clone())
             }
         }
     }

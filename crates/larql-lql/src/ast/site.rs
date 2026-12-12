@@ -89,6 +89,8 @@ pub enum SiteExpr {
         arg: Box<SiteExpr>,
         basis: String,
     },
+    /// `<name>`: a vector capture's vector at the position the edit applies to.
+    Vector(String),
 }
 
 impl std::fmt::Display for SiteExpr {
@@ -102,6 +104,7 @@ impl std::fmt::Display for SiteExpr {
             }
             SiteExpr::Scale(c, e) => write!(f, "{c}*{e}"),
             SiteExpr::Project { arg, basis } => write!(f, "project({arg} onto {basis})"),
+            SiteExpr::Vector(name) => write!(f, "{name}"),
             SiteExpr::Sum(terms) => {
                 let parts: Vec<String> = terms.iter().map(ToString::to_string).collect();
                 write!(f, "({})", parts.join(" + "))

@@ -34,6 +34,8 @@ pub(crate) enum CaptureData {
     SiteMean(super::sites::SiteMeanFile),
     /// Orthonormal directions for `PROJECT` (`IMPORT CAPTURE`).
     Basis(super::basis::BasisFile),
+    /// One vector per position, for a `FROM` value (`IMPORT CAPTURE`).
+    Vectors(super::vectors::VectorsFile),
 }
 
 impl CaptureData {
@@ -45,6 +47,7 @@ impl CaptureData {
             CaptureData::Residuals(file) => file.captures.len(),
             CaptureData::SiteMean(file) => file.captures.len(),
             CaptureData::Basis(file) => file.captures.len(),
+            CaptureData::Vectors(file) => file.captures.len(),
         }
     }
 
@@ -56,6 +59,7 @@ impl CaptureData {
             CaptureData::Residuals(_) => "residuals",
             CaptureData::SiteMean(_) => "a site mean",
             CaptureData::Basis(_) => "a basis",
+            CaptureData::Vectors(_) => "vectors by position",
         }
     }
 
@@ -67,6 +71,7 @@ impl CaptureData {
             CaptureData::Residuals(_) => "residual(s)",
             CaptureData::SiteMean(_) => "mean(s)",
             CaptureData::Basis(_) => "direction(s)",
+            CaptureData::Vectors(_) => "vector(s)",
         }
     }
 }
@@ -214,6 +219,11 @@ pub(super) fn summarise(capture: &NamedCapture) -> String {
             "{} wide",
             file.captures.first().map_or(0, |e| e.values.len())
         )],
+        CaptureData::Vectors(file) => vec![format!(
+            "{} wide at positions {}",
+            file.captures.first().map_or(0, |e| e.values.len()),
+            position_list(file.captures.iter().map(|e| e.position))
+        )],
     };
     format!(
         "{} {}: {}  from {}",
@@ -222,6 +232,29 @@ pub(super) fn summarise(capture: &NamedCapture) -> String {
         rows.join(", "),
         capture.source
     )
+}
+
+/// Positions as `a-b` runs: `0-255` or `3, 7-9`.
+fn position_list(positions: impl Iterator<Item = usize>) -> String {
+    let mut sorted: Vec<usize> = positions.collect();
+    sorted.sort_unstable();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for p in sorted {
+        match runs.last_mut() {
+            Some((_, end)) if *end + 1 == p => *end = p,
+            _ => runs.push((p, p)),
+        }
+    }
+    runs.iter()
+        .map(|&(a, b)| {
+            if a == b {
+                a.to_string()
+            } else {
+                format!("{a}-{b}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// How a statement names a capture file's carrier site: `ffn` is the residual after the layer.

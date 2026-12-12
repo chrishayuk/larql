@@ -14,7 +14,7 @@ use crate::format::vindex3::opplan::exec::intervene::{
     vector_sha256, Address, Firing, Intervention, InterventionKind, InterventionPlan,
     VectorProvenance,
 };
-use crate::format::vindex3::opplan::exec::intervene_expr::{Basis, Expr};
+use crate::format::vindex3::opplan::exec::intervene_expr::{Basis, Expr, Vector};
 use crate::format::vindex3::opplan::exec::intervene_heads::HeadInterventionPlan;
 use crate::format::vindex3::opplan::exec::intervene_points::{Point, PointAddress};
 use crate::format::vindex3::opplan::exec::kv::RowKvState;
@@ -529,5 +529,53 @@ fn a_basis_that_is_not_orthonormal_or_does_not_fit_is_refused() {
     })
     .unwrap_err()
     .to_string();
+    assert!(narrow.contains("3 wide and the value 4"), "{narrow}");
+}
+
+fn vector(values: Vec<f32>) -> std::sync::Arc<Vector> {
+    let sha = crate::format::vindex3::opplan::exec::intervene::vector_sha256(&values);
+    std::sync::Arc::new(Vector::new(values, sha).unwrap())
+}
+
+#[test]
+fn a_supplied_vector_equal_to_the_write_is_the_run_and_others_change_it() {
+    let (_c, plan, store) = fixture();
+    let backend = &ReferenceBackend::new();
+    let key = (1, SublayerSite::Ffn, P);
+    let (plain, writes, _) = run(&plan, &store, backend, &InterventionPlan::none());
+    let own = writes.delta[&key].clone();
+    let supply = |v: Vec<f32>| {
+        one(Intervention::computed(
+            at(1, SublayerSite::Ffn, Point::Write),
+            Expr::Vector(vector(v)),
+        ))
+    };
+    let (logits, _, firings) = run(&plan, &store, backend, &supply(own.clone()));
+    assert!(logits_equal(&plain, &logits));
+    assert_eq!(firings.len(), 1);
+    let doubled: Vec<f32> = own.iter().map(|v| 2.0 * v).collect();
+    let (logits, got, _) = run(&plan, &store, backend, &supply(doubled.clone()));
+    assert!(!logits_equal(&plain, &logits));
+    assert!(bits_equal(&got.delta[&key], &doubled));
+    let hash = |v| supply(v).declaration_sha256();
+    assert_ne!(hash(own.clone()), hash(doubled));
+    let v = Expr::Vector(vector(own));
+    assert!(v.points().is_empty() && !v.applies_branch());
+}
+
+#[test]
+fn a_vector_that_is_empty_not_finite_or_the_wrong_width_is_refused() {
+    let refused = |values: Vec<f32>| Vector::new(values, String::new()).unwrap_err().to_string();
+    assert!(refused(vec![]).contains("at least one value"));
+    assert!(refused(vec![1.0, f32::NAN]).contains("value 1"));
+    let v = vector(vec![1.0, 2.0, 3.0]);
+    assert_eq!(v.width(), 3);
+    assert!(!v.sha256().is_empty());
+    let narrow = Expr::Vector(v)
+        .eval(4, &|_| None, &mut |_, _| {
+            unreachable!("no branch is applied")
+        })
+        .unwrap_err()
+        .to_string();
     assert!(narrow.contains("3 wide and the value 4"), "{narrow}");
 }
