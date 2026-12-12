@@ -216,6 +216,53 @@ fn a_counterfactual_replaces_one_value_at_one_step_and_fires_once() {
     assert_eq!((other.steps(), other.fired), (1, 0));
 }
 
+/// How many are kept is known only at run time, so a counterfactual may keep
+/// another number. What the program fixes, it may not change.
+#[test]
+fn an_override_may_change_only_an_extent_the_run_decides() {
+    let body = vec![
+        s("row", json!({"op": "take", "axis": 0}), "@t x"),
+        s(
+            "kept",
+            json!({"op": "select", "keep": "finite", "ties": "lowest_index"}),
+            "row",
+        ),
+        s("v", json!({"op": "take", "axis": 0}), "row kept"),
+        s("y", json!({"op": "reduce", "func": "sum"}), "v"),
+    ];
+    let a = admitted(&declaration(
+        body,
+        json!({}),
+        json!({"t": {"dtype": "f64", "shape": [1, 3]}}),
+    ));
+    let t = Tensor::f64s(&[1, 3], vec![1.0, 2.0, 4.0]).unwrap();
+    let none = Kernels::none();
+    let mut m = Machine::new(&a, bound([("t", t)]), &none, BUDGET).unwrap();
+    let mut with = |path: &str, v: Tensor| {
+        m.reset().unwrap();
+        let path = path.into();
+        m.overrides = vec![Override {
+            step: 0,
+            path,
+            value: Arc::new(v),
+        }];
+        m.feed(Some(0)).map(|out| out[0].as_f64().unwrap()[0])
+    };
+    assert_eq!(
+        with("kept", Tensor::i64s(&[2], vec![0, 2]).unwrap()).unwrap(),
+        5.0
+    );
+    assert_eq!(
+        with("kept", Tensor::i64s(&[0], vec![]).unwrap()).unwrap(),
+        0.0
+    );
+    assert!(with("kept", Tensor::f64s(&[2], vec![0.0, 2.0]).unwrap()).is_err());
+    assert!(with("kept", Tensor::i64s(&[2, 1], vec![0, 2]).unwrap()).is_err());
+    assert!(with("row", Tensor::f64s(&[2], vec![1.0, 2.0]).unwrap()).is_err());
+    // an index past the row is the program's own refusal, not a crash
+    assert!(with("kept", Tensor::i64s(&[1], vec![3]).unwrap()).is_err());
+}
+
 #[test]
 fn a_continuation_resumes_bit_for_bit_and_names_its_model() {
     let (a, none) = (counter(), Kernels::none());

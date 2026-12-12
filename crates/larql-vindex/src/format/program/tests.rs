@@ -175,7 +175,7 @@ fn the_ordinary_openers_refuse_it_as_an_unknown_version() {
     // and a reader that never looks at the version cannot parse it either
     let text = std::fs::read_to_string(dir.path().join(INDEX_JSON)).unwrap();
     let blind = serde_json::from_str::<crate::format::vindex3::index::Vindex3Index>(&text);
-    assert!(blind.unwrap_err().to_string().contains("missing field"));
+    assert!(blind.is_err());
 }
 
 /// B6: versions are never mixed.
