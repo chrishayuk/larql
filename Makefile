@@ -620,7 +620,7 @@ larql-server-coverage-html:
 	$(MAKE) larql-server-coverage-policy
 	@echo "Report: coverage/larql-server/html/index.html"
 
-larql-server-ci: larql-server-fmt-check larql-server-lint larql-server-test
+larql-server-ci: larql-server-fmt-check larql-server-lint larql-server-test larql-server-coverage-summary
 
 # larql-router — self-assembling grid router + protocol crate.
 # 2026-05-14 measured baseline:
@@ -757,7 +757,7 @@ larql-lql-coverage-summary:
 	cargo llvm-cov report --package larql-lql --json --summary-only --output-path $(LARQL_LQL_COVERAGE_REPORT)
 	$(MAKE) larql-lql-coverage-policy
 
-larql-lql-ci: larql-lql-fmt-check larql-lql-lint larql-lql-test larql-lql-examples larql-lql-bench-test
+larql-lql-ci: larql-lql-fmt-check larql-lql-lint larql-lql-test larql-lql-examples larql-lql-bench-test larql-lql-coverage-summary
 
 # larql-cli — top-level `larql` binary. Default features are `gpu` (Metal
 # on every member crate) + `research`; the CPU-only matrix keeps `research`
@@ -770,12 +770,11 @@ larql-cli-test:
 larql-cli-fmt-check:
 	cargo fmt -p larql-cli -- --check
 
-# Lint disabled: 2026-05-10 `larql-cli` carries ~82 pre-existing clippy
-# errors under default features and ~112 under `--no-default-features`
-# (mostly `large_enum_variant` and `dead_code` on metal-only paths).
-# Re-enable `-- -D warnings` after that backlog is cleared.
+# Both shapes CI lints on every platform: `research` on, as developers build,
+# and off, as the release binaries ship.
 larql-cli-lint:
-	cargo clippy -p larql-cli --bins --tests $(LARQL_CLI_DEFAULT_FEATURES) --no-deps
+	cargo clippy -p larql-cli --bins --tests $(LARQL_CLI_DEFAULT_FEATURES) --no-deps -- -D warnings
+	cargo clippy -p larql-cli --bins --tests --no-default-features --no-deps -- -D warnings
 
 LARQL_CLI_COVERAGE_MIN ?= 7
 LARQL_CLI_COVERAGE_POLICY ?= crates/larql-cli/coverage-policy.json
@@ -820,7 +819,7 @@ larql-cli-coverage-html:
 	$(MAKE) larql-cli-coverage-policy
 	@echo "Report: coverage/larql-cli/html/index.html"
 
-larql-cli-ci: larql-cli-fmt-check larql-cli-test
+larql-cli-ci: larql-cli-fmt-check larql-cli-lint larql-cli-test larql-cli-coverage-summary
 
 # larql-inference — transformer inference engine. Tests requiring real
 # model weights are gated `#[ignore]` (test_arch_golden, test_logits_goldens,

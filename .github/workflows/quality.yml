@@ -267,6 +267,14 @@ jobs:
           python3 -m unittest discover -s scripts -p test_workspace_facts.py
           python3 scripts/workspace_facts.py --check
 
+      # A local `make larql-<crate>-ci` that skips a step CI runs reports a pass
+      # CI will contradict. Three targets skipped the coverage floor until
+      # 2026-12-12, and #926 was pushed on the strength of one of them.
+      - name: Check local crate gates cover what CI runs
+        run: |
+          python3 -m unittest discover -s scripts -p test_ci_parity.py
+          python3 scripts/check_ci_parity.py
+
       - name: Export checkout facts with provenance
         run: python3 scripts/current_facts.py --export /tmp/vindex3-facts.json
 
