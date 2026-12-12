@@ -286,3 +286,27 @@ fn prefill_with_demand<B: PlanBackend + ?Sized>(
     kv.set_position(base + tokens.len());
     Ok(out)
 }
+
+/// EXPERIMENT (REUSE-001, not for merge): continue `kv` from its position with `tokens`, entering at `resume` instead of
+/// the embedding. The state must hold the earlier rows of every layer from `resume.next_layer` on; what it holds for the
+/// skipped layers is not read, and the state is spent afterwards.
+pub fn prefill_resumed<B: PlanBackend + ?Sized>(
+    plan: &ComponentOpPlan,
+    ops: &PreparedOperands,
+    tokens: &[u32],
+    backend: &B,
+    kv: &mut dyn KvState,
+    resume: ResumePoint,
+) -> Result<FinalOutput, VindexError> {
+    traverse(
+        plan,
+        ops,
+        tokens,
+        backend,
+        Some(resume),
+        &mut |_| Ok(()),
+        Some(&mut *kv),
+        Mutation::None,
+        ExitDemand::LastRow,
+    )
+}
