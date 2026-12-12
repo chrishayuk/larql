@@ -307,6 +307,24 @@ fn only_the_final_layers_unread_rows_are_skipped() {
     assert_eq!(seen, vec![length; layers]);
 }
 
+/// A runtime owns its backend behind an `Arc`. The handle must pass the
+/// last-row request on: its trait default computes every row and drops the
+/// unread ones, which is the same answer without the saving.
+#[test]
+fn a_shared_handle_passes_the_last_row_request_on() {
+    let _turn = ROUTING_CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+    let (_container, plan, store) = encoded(dense_f32_model);
+    let backend = std::sync::Arc::new(Counting::default());
+    let ops = PreparedOperands::load(&plan, &store, &backend, ExecutionSlice::Full).unwrap();
+    let mut kv = RowKvState::default();
+    prefill_prepared(&plan, &ops, &PROMPT, &backend, &mut kv).unwrap();
+    assert_eq!(backend.last_row_only.load(Ordering::Relaxed), 1);
+    assert_eq!(
+        backend.batched.load(Ordering::Relaxed),
+        plan.layers.len() - 1
+    );
+}
+
 #[test]
 fn only_a_final_single_stream_plane_stops_at_its_last_row() {
     let _turn = ROUTING_CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
