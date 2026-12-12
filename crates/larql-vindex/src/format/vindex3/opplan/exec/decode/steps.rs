@@ -3,6 +3,7 @@
 use super::super::super::ComponentOpPlan;
 use super::super::backend::PlanBackend;
 use super::super::continuation_registry::BoxedContinuation;
+use super::super::exit_demand::ExitDemand;
 use super::super::hyper_connection::Mutation;
 use super::super::intervene::{InterventionPlan, InterventionStepOutput};
 use super::super::intervene_heads::HeadInterventionPlan;
@@ -260,9 +261,37 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             &mut |_| Ok(()),
             Some(&mut *state),
             Mutation::None,
+            ExitDemand::LastRow,
         );
         let outcome = outcome.map(|out| StepOutput { logits: out.logits });
         settle_block(state, base, tokens.len(), fault, outcome)
+    }
+
+    /// Run one position and settle what it left. A step changes the continuation
+    /// layer by layer, so one that fails part way is put back or its state is
+    /// declared unusable: the boundary [`Self::step_many`] keeps for a block.
+    fn run(
+        &mut self,
+        entry: Entry,
+        observer: &mut dyn StepObserver,
+        mutation: Mutation,
+        interventions: &InterventionPlan,
+        head_interventions: &HeadInterventionPlan,
+    ) -> Result<StepRun, VindexError> {
+        let base = self.kv.state().position();
+        let mut started = false;
+        let outcome = self.advance(
+            entry,
+            observer,
+            mutation,
+            interventions,
+            head_interventions,
+            &mut started,
+        );
+        if !started {
+            return outcome;
+        }
+        settle_block(self.kv.state_mut(), base, 1, &mut self.fault, outcome)
     }
 
     /// What every block step checks before any state moves: the session is
@@ -277,19 +306,9 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                  an empty advance is a caller bug, not a no-op"
             )));
         }
-        let ops = self.ops.get();
-        let embed_table = ops
-            .embed_table()
-            .ok_or_else(|| VindexError::Parse(NO_EMBED_TABLE.into()))?;
-        let bad = tokens
-            .iter()
-            .find(|token| (**token as usize + 1) * ops.hidden() > embed_table.len());
-        if let Some(token) = bad {
-            return Err(VindexError::Parse(format!(
-                "token id {token} is outside the embedding table",
-            )));
-        }
-        Ok(())
+        self.ops
+            .get()
+            .admit_tokens(tokens, self.kv.state().position())
     }
 
     /// [`step_many`](Self::step_many), returning the logits of EVERY
@@ -556,9 +575,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
     }
 }
 
-/// Refusals of [`DecodeSession::step_many_logits`].
-const NO_EMBED_TABLE: &str = "this prepared image carries no embedding table — a layer-range \
-     slice consumes hidden states, not token ids";
+/// A refusal of [`DecodeSession::step_many_logits`].
 const NO_EXIT_ROWS: &str = "the traversal did not report one final residual per position";
 
 /// One traversal over `tokens` on top of `state`, and the exit applied to
@@ -594,6 +611,7 @@ fn block_logits<B: PlanBackend + ?Sized>(
         },
         Some(state),
         Mutation::None,
+        ExitDemand::EveryRow,
     )?;
     let reported = exit_rows.filter(|rows| rows.len() == tokens.len());
     let rows = reported.ok_or_else(|| VindexError::Parse(NO_EXIT_ROWS.into()))?;

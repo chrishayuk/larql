@@ -53,6 +53,7 @@ mod device_gate_refusal;
 mod down_input_capture;
 mod draft_slice;
 mod execution_identity;
+mod exit_last_row;
 mod external_embedding;
 mod f32_planes_execution;
 mod ffn_down_input_admission;
@@ -140,6 +141,8 @@ mod wave19_hc_decode;
 mod wave19_hc_substrate;
 #[rustfmt::skip]
 mod qw2_tiny_fixture;
+mod advance_settlement;
+mod decode_sequences;
 mod gated_delta_refusal;
 mod gated_delta_repeat_one;
 mod gemma4;

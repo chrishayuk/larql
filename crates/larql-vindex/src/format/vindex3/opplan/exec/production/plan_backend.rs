@@ -106,55 +106,12 @@ impl PlanBackend for ProductionBackend {
     }
 
     fn attention(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError> {
-        // Positions are independent, so projection runs in parallel with
-        // each position's arithmetic untouched — bit-identical to the
-        // serial order.
-        let projected: Vec<ProjectedAttention> = call
-            .inputs
-            .par_iter()
-            .enumerate()
-            .map(|(position, pre)| Self::project_position(&call, position, pre))
-            .collect::<Result<_, VindexError>>()?;
-        let mut queries = Vec::with_capacity(projected.len());
-        let mut keys = Vec::with_capacity(projected.len());
-        let mut values = Vec::with_capacity(projected.len());
-        // The gate halves travel with their positions: the batched path
-        // shares the projection exactly as the step path does, so the two
-        // do not differ in how many times they read `w_q`.
-        let mut gates: Vec<Option<Vec<f32>>> = Vec::with_capacity(projected.len());
-        for ProjectedAttention {
-            qkv: (q, k, v),
-            gate,
-        } in projected
-        {
-            queries.push(q);
-            keys.push(k);
-            values.push(v);
-            gates.push(gate);
-        }
+        Self::attention_rows_from(call, 0)
+    }
 
-        // Each query position reads every position's K/V but writes only
-        // its own output row — parallel over queries, arithmetic intact.
-        let outputs: Vec<Vec<f32>> = queries
-            .par_iter()
-            .enumerate()
-            .map(|(position, query)| {
-                Self::attend_position(
-                    &call,
-                    position,
-                    query,
-                    |p| keys[p].as_slice(),
-                    |p| values[p].as_slice(),
-                    &call.inputs[position],
-                    gates[position].as_deref(),
-                )
-            })
-            .collect::<Result<_, VindexError>>()?;
-        Ok(AttentionOut {
-            outputs,
-            keys,
-            values,
-        })
+    fn attention_last_row(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError> {
+        let last = call.inputs.len().saturating_sub(1);
+        Self::attention_rows_from(call, last)
     }
 
     fn attention_step(&self, step: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError> {
