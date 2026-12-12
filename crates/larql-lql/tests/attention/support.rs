@@ -18,6 +18,8 @@ pub const LAYERS: usize = 2;
 pub const Q_HEADS: usize = 8;
 pub const KV_HEADS: usize = 2;
 pub const HEAD_DIM: usize = 8;
+/// The residual width: the query heads side by side.
+pub const HIDDEN: usize = Q_HEADS * HEAD_DIM;
 
 fn token(i: usize) -> String {
     match i.checked_sub(FIRST_WORD_ID) {

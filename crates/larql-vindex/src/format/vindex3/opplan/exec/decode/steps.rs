@@ -112,7 +112,20 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             ops,
             kv,
             fault: None,
+            history: Vec::new(),
         })
+    }
+
+    /// The prepared image this session executes: what an observer that
+    /// reads the run afterwards (a logit lens, a head decomposition) needs
+    /// in order to use the session's own exit and projections.
+    pub fn operands(&self) -> &PreparedOperands {
+        self.ops.get()
+    }
+
+    /// The arithmetic backend this session executes with.
+    pub fn backend(&self) -> &'a B {
+        self.backend
     }
 
     /// What this session's operands actually occupy, by site and
@@ -231,9 +244,14 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             ops,
             kv,
             fault,
+            history,
         } = self;
         let state = kv.state_mut();
         let base = state.position();
+        // A failed block is rolled back by `settle_block`; the next step
+        // cuts the history to the position the cache really holds.
+        history.resize(base, None);
+        history.extend(tokens.iter().map(|&t| Some(t)));
         let outcome = super::super::traverse(
             plan,
             ops.get(),
@@ -318,9 +336,14 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             ops,
             kv,
             fault,
+            history,
         } = self;
         let state = kv.state_mut();
         let base = state.position();
+        // A failed block is rolled back by `settle_block`; the next step
+        // cuts the history to the position the cache really holds.
+        history.resize(base, None);
+        history.extend(tokens.iter().map(|&t| Some(t)));
         let outcome = block_logits(plan, ops.get(), tokens, *backend, &mut *state);
         settle_block(state, base, tokens.len(), fault, outcome)
     }
@@ -438,6 +461,12 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 self.backend.name()
             )));
         }
+        if !head_interventions.edges().is_none() && !self.backend.serves_fixed_edge() {
+            return Err(VindexError::Parse(format!(
+                "fixed-edge head execution is not served by the {} backend",
+                self.backend.name()
+            )));
+        }
         interventions.admit(self.plan, self.ops.get())?;
         head_interventions.admit(self.plan, self.ops.get())?;
         let run = self.run(
@@ -451,6 +480,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             logits: run.logits,
             firings: run.firings,
             head_firings: run.head_firings,
+            edge_firings: run.edge_firings,
             cache_row_firings: run.cache_row_firings,
         })
     }

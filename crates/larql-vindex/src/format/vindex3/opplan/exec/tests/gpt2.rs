@@ -565,3 +565,61 @@ fn the_position_table_and_the_final_norm_bias_close_against_their_declarations()
     });
     assert!(defects_of(&narrow).contains("GeometryMismatch"));
 }
+
+/// A write computed from the FFN branch runs the branch as the step does
+/// under LayerNorm, and `SHARED`, which fixes an RMSNorm's scale, is refused
+/// on a LayerNorm with the norm named.
+#[test]
+fn a_computed_ffn_write_runs_under_layer_norm_and_refuses_a_shared_scale() {
+    use crate::format::vindex3::opplan::exec::intervene::{
+        Address, Intervention, InterventionPlan,
+    };
+    use crate::format::vindex3::opplan::exec::intervene_expr::Expr;
+    use crate::format::vindex3::opplan::exec::intervene_heads::HeadInterventionPlan;
+    use crate::format::vindex3::opplan::exec::intervene_points::{Point, PointAddress};
+    use crate::format::vindex3::opplan::exec::observe::SublayerSite;
+
+    let (_m, _c, container) = encoded(Gpt2Form::default());
+    let plan = plan_of(container.path());
+    let inspection = inspect_container(container.path(), false).unwrap();
+    let store = OperandStore::open(container.path(), &inspection).unwrap();
+    let backend = ReferenceBackend::new();
+    let own = |shared| {
+        let input = PointAddress::new(1, SublayerSite::Ffn, Point::Input);
+        let address = Address::new(1, SublayerSite::Ffn, [1])
+            .unwrap()
+            .at_point(Point::Write);
+        InterventionPlan::none()
+            .with(Intervention::computed(
+                address,
+                Expr::Branch {
+                    arg: Box::new(Expr::Point(input)),
+                    shared,
+                },
+            ))
+            .unwrap()
+    };
+    let run = |interventions: &InterventionPlan| {
+        let fresh = Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default());
+        let mut session = DecodeSession::new(&plan, &store, &backend, fresh).unwrap();
+        let mut last = Ok(Vec::new());
+        for &token in &GPT2_TOKENS[..3] {
+            last = session
+                .step_intervened(
+                    token,
+                    &mut crate::format::vindex3::opplan::exec::intervene::CarrierCapture::at([]),
+                    interventions,
+                    &HeadInterventionPlan::none(),
+                )
+                .map(|out| out.logits.unwrap());
+            if last.is_err() {
+                break;
+            }
+        }
+        last
+    };
+    let plain = run(&InterventionPlan::none()).unwrap();
+    assert_eq!(run(&own(false)).unwrap(), plain);
+    let err = run(&own(true)).unwrap_err().to_string();
+    assert!(err.contains("fixes an RMSNorm's scale"), "{err}");
+}

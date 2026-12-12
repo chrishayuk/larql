@@ -261,6 +261,19 @@ impl<T: PlanBackend + Send + ?Sized> PlanBackend for std::sync::Arc<T> {
         (**self).attention_step_intervened(call, tap, head_intervene)
     }
 
+    fn serves_fixed_edge(&self) -> bool {
+        (**self).serves_fixed_edge()
+    }
+
+    fn attention_step_edged(
+        &self,
+        call: AttentionStepCall<'_>,
+        edges: &[super::super::fixed_edge::ResolvedEdge],
+        head_intervene: Option<&mut HeadIntervene<'_>>,
+    ) -> Result<(AttentionStepOut, Vec<super::super::fixed_edge::EdgeFiring>), VindexError> {
+        (**self).attention_step_edged(call, edges, head_intervene)
+    }
+
     fn ffn(&self, call: FfnCall<'_>) -> Result<Vec<f32>, VindexError> {
         (**self).ffn(call)
     }

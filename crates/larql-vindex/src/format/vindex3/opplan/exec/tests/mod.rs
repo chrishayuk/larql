@@ -58,6 +58,8 @@ mod external_embedding;
 mod f32_planes_execution;
 mod ffn_down_input_admission;
 mod ffn_restore;
+mod fixed_edge;
+mod fixed_edge_rules;
 mod fp8_carriage;
 mod gated_delta_parity;
 mod gated_delta_tiny;
@@ -73,6 +75,7 @@ mod i5_real;
 mod i5_support;
 mod intervene;
 mod intervene_heads;
+mod intervene_points;
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 mod kda_metal;
 #[cfg(all(feature = "gpu", target_os = "macos"))]

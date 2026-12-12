@@ -14,6 +14,7 @@ use crate::format::vindex3::opplan::exec::intervene::{
     InterventionPlan, Unreached, VectorProvenance,
 };
 use crate::format::vindex3::opplan::exec::intervene_heads::HeadInterventionPlan;
+use crate::format::vindex3::opplan::exec::intervene_points::Point;
 use crate::format::vindex3::opplan::exec::observe::{
     CarrierForm, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
@@ -263,6 +264,7 @@ fn ip1_none_and_add_zero_are_the_unobserved_run_bit_for_bit() {
             vec![Firing {
                 layer: last_layer(),
                 site: SublayerSite::Ffn,
+                point: Point::Output,
                 position: P,
                 kind: InterventionKind::Add,
             }],
@@ -434,6 +436,17 @@ fn ip4_a_captured_carrier_replaces_bit_for_bit_and_names_its_run() {
         }
         assert_eq!(capture.captured(), 1);
         let captured = capture.get(at.0, at.1, at.2).unwrap().to_vec();
+        let file =
+            crate::format::vindex3::opplan::exec::intervene_file::CarrierCaptureFile::from_capture(
+                "b",
+                &capture,
+                &[at],
+            )
+            .unwrap();
+        assert_eq!(file.run_id, "b");
+        assert_eq!(file.captures.len(), 1);
+        assert!(file.captures[0].hash_holds());
+        assert!(bits_equal(&file.captures[0].values, &captured));
 
         // Run A: the golden prompt, with B's carrier patched in.
         let intervention = capture

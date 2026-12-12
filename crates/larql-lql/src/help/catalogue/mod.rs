@@ -10,7 +10,9 @@ mod inspect;
 mod knowledge;
 mod patches;
 mod process;
+mod residual;
 mod run;
+mod site;
 mod verify;
 mod weights;
 
@@ -47,6 +49,12 @@ pub fn statement(topic: StatementTopic) -> &'static StatementHelp {
         StatementTopic::Attention => &attention::ATTENTION,
         StatementTopic::Induction => &attention::INDUCTION,
         StatementTopic::CaptureRows => &attention::CAPTURE_ROWS,
+        StatementTopic::CaptureHeadOutput => &residual::CAPTURE_HEAD_OUTPUT,
+        StatementTopic::CaptureResidual => &residual::CAPTURE_RESIDUAL,
+        StatementTopic::CaptureSite => &site::CAPTURE_SITE,
+        StatementTopic::PreviousToken => &residual::PREVIOUS_TOKEN,
+        StatementTopic::CompareResidual => &residual::COMPARE_RESIDUAL,
+        StatementTopic::Lens => &residual::LENS,
         StatementTopic::ShowCaptures => &attention::SHOW_CAPTURES,
         StatementTopic::ExportCapture => &attention::EXPORT_CAPTURE,
         StatementTopic::ImportCapture => &attention::IMPORT_CAPTURE,

@@ -156,6 +156,32 @@ pub trait PlanBackend: Sync {
         )))
     }
 
+    /// GRAPH-EDGE-1: whether this backend can execute a softmax head as a
+    /// fixed edge ([`super::super::fixed_edge`]) — skipping its query (and,
+    /// when its KV head is wholly edged, key) projection rows and its
+    /// scoring. `false` by default; a plan declaring an edge against a
+    /// backend that says so is refused before the step executes.
+    fn serves_fixed_edge(&self) -> bool {
+        false
+    }
+
+    /// [`Self::attention_step`] with `edges` (all at this step's layer)
+    /// executed as fixed edges, any `ctx_h` intervention still applied
+    /// after aggregation. Returns one [`super::super::fixed_edge::EdgeFiring`]
+    /// per edged head. The default refuses, matching
+    /// [`Self::serves_fixed_edge`].
+    fn attention_step_edged(
+        &self,
+        _call: AttentionStepCall<'_>,
+        _edges: &[super::super::fixed_edge::ResolvedEdge],
+        _head_intervene: Option<&mut HeadIntervene<'_>>,
+    ) -> Result<(AttentionStepOut, Vec<super::super::fixed_edge::EdgeFiring>), VindexError> {
+        Err(VindexError::Parse(format!(
+            "fixed-edge head execution is not served by the {} backend",
+            self.name()
+        )))
+    }
+
     /// Fallible for the same reason as [`Self::attention`]: a backend
     /// with no kernel for a judged variant must say so, not borrow
     /// another backend's arithmetic to fill the gap.
