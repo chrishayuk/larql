@@ -12,8 +12,10 @@ decisions that need a review before anyone writes code.
   used everywhere.** Very little needs inventing.
 - Four defects are reproduced by failing tests and have fixes (section 3, A). Each fix routes a code path through a
   rule that already existed.
-- The most serious open items are in the VINDEX2 server paths: a panic, one session's answers marked publicly
-  cacheable, and a session patch that can land on another model.
+- The most serious server defects were in the VINDEX2 paths: a panic, one session's answers marked publicly
+  cacheable, and edits that could cross from one model to another. All three are reproduced and have fixes.
+- `verify` does not cover the model description. Changing one number in `system_graph.json` changes what the model
+  computes, and every verify command still passes (section 3, F1).
 - Resident LQL execution is possible with existing pieces, but not by using the source stamp as it stands
   (section 5.1).
 
@@ -50,10 +52,10 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 
 | # | defect | evidence | proposed change | size |
 |---|---|---|---|---|
-| B1 | WebSocket `INFER` in its default mode takes a blocking lock inside async code, which Tokio answers with a panic (`routes/stream.rs:354`) | read | take the lock with `.await`, and run the compute on a blocking thread | small |
-| B2 | `DESCRIBE` sends `Cache-Control: public, max-age=86400` even when the answer came from one session's patches (`routes/describe.rs:19,298`) | read | `private, no-store` for session answers; revalidate for the rest | small |
-| B3 | The describe cache is not cleared by edits, and its key omits `verbose` | reported | add an edit generation and every parameter to the key | small |
-| B4 | On a server with several models, a session patch can be applied to the overlay of whichever model the session used first (`session/manager.rs:228`) | read | refuse when the session's model id differs | small |
+| B1 | WebSocket `INFER` took a blocking lock inside async code, which Tokio answers with a panic | reproduced | `fix/ws-infer-blocking` | small |
+| B2 | `DESCRIBE` sent `Cache-Control: public, max-age=86400` even when the answer came from one session's patches, and no `Vary` | reproduced | `fix/describe-cache-identity` | small |
+| B3 | The server's describe cache ignored `verbose`, cut `min_score` to a whole number, and kept answers from before a shared patch, an insert or a model reload | see the branch's tests | same branch: the key holds every parameter and an edit count | small |
+| B4 | A session edit could reach a model other than the one the session is bound to. Apply, insert, list and remove all lacked the check, and a patch after expiry brought back the expired session's edits | reproduced for apply; see the branch's tests for the rest | `fix/session-model-binding`: one check on the session, used by every edit path | small |
 | B5 | A client that disconnects during load or unload can leave the model lifecycle stuck | reported | finish the transition in a detached task | medium |
 | B6 | Removing a server patch also drops edits made through `/v1/insert` | reported | replay both lists, as LQL does | medium |
 | B7 | VINDEX2 chat and completions ignore patches that `INFER` honours | reported | refuse, or honour them | decision |
@@ -79,6 +81,16 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 | D3 | A refused Kimi device chain leaves recurrent state advanced | reported | settle it like the CPU path | medium |
 | D4 | Unchecked arithmetic on sizes read from files (`construct.rs`, `routed.rs`) | reported | checked arithmetic and a malformed-file test | small |
 | D5 | Positions beyond a rotary model's declared maximum are accepted without notice | reported | refuse, or report | decision |
+
+### F. Open, container integrity
+
+Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
+
+| # | defect | evidence | proposed change | size |
+|---|---|---|---|---|
+| F1 | `index.json` hashes every segment but not `system_graph.json`. A changed attention scale changed the logits while `vindex verify` and `larql verify` both passed | reproduced on a one-layer fixture | an optional hash of the graph in the index, checked when present; existing containers stay valid | decision |
+| F2 | A field the reader does not know is ignored by inspect, verify and exec, so an older release can run a newer container without the part it does not understand | reproduced by the compatibility probe | `verify` reports unknown fields; execution refuses them inside the execution surface | decision |
+| F3 | A newer graph schema is refused with advice to re-encode an old container | reproduced by the compatibility probe | say that the container is newer than the reader | small |
 
 ### E. Qualification
 
