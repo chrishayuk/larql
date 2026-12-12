@@ -1,6 +1,10 @@
 # ADR-0002 — Three-Tier FFN Activation Cache
 
-**Status:** Implemented (Phase 1 L1, Phase 2 L2). Phase 3 (CDN) deferred.
+**Status:** Partly withdrawn (2026-12-12). L1 exists, is off by default and is approximate. L2 was removed and phase 3
+was never built. [FFN output cache](../ffn-cache.md) describes what the code does now.
+
+The premise below does not hold for exact results. The set of features that fire does not determine the output,
+because the output also depends on how strongly each fires. L1 has since moved to a key made from the rounded residual.
 
 ---
 

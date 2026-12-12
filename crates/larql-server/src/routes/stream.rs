@@ -564,7 +564,6 @@ mod tests {
     use tokio::sync::RwLock;
 
     use crate::cache::DescribeCache;
-    use crate::ffn_l2_cache::FfnL2Cache;
     use crate::session::SessionManager;
     use crate::state::LoadedModel;
 
@@ -719,7 +718,6 @@ mod tests {
             bitnet_model: std::sync::OnceLock::new(),
             bitnet_init: std::sync::Mutex::new(()),
             probe_labels: labels,
-            ffn_l2_cache: FfnL2Cache::new(1),
             layer_latency_tracker: std::sync::Arc::new(crate::metrics::LayerLatencyTracker::new()),
             requests_in_flight: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
             requests_total: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
