@@ -77,6 +77,29 @@ impl LoweredSession<'_> {
         self.step_impl(token, None)
     }
 
+    /// Step a whole prompt whose only read result is the last position's.
+    ///
+    /// Every token runs the stack and fills the K/V caches; only the last
+    /// runs the output head, because no caller can see another position's
+    /// logits through this call. The last position's command buffer is the
+    /// one [`Self::step`] encodes, so its logits and id keep their bits. A
+    /// caller that reads every position's logits steps them itself.
+    ///
+    /// A prompt that does not fit, or holds an unknown token anywhere, is
+    /// refused before its first token runs.
+    pub fn prefill(&mut self, tokens: &[u32]) -> Result<Option<u32>, VindexError> {
+        self.admit(tokens)?;
+        self.first_read_position = self.position + tokens.len().saturating_sub(1);
+        let stepped = tokens.iter().try_fold(None, |_, &token| self.step(token));
+        // Later steps, and steps replayed after `reset` or `truncate`, are
+        // read again. A failed step may leave a headless look-ahead.
+        self.first_read_position = 0;
+        if stepped.is_err() {
+            self.quiesce();
+        }
+        stepped
+    }
+
     /// Declare that every following `step` continues from the device
     /// argmax (greedy decode). Look-ahead steps then gather their
     /// embedding on the device and are committed before their
@@ -172,19 +195,22 @@ impl LoweredSession<'_> {
         Ok(h0)
     }
 
-    /// Refuse a step this session cannot run, before anything it owns moves.
+    /// Refuse steps this session cannot run, before anything it owns moves.
     ///
     /// The K/V buffers hold `max_positions` rows and the kernels index them
     /// by position with no bound of their own, so the position has to be
     /// checked here. A token id indexes the embedding table the same way.
-    fn admit(&self, token: u32) -> Result<(), VindexError> {
-        if self.position >= self.max_positions {
+    fn admit(&self, tokens: &[u32]) -> Result<(), VindexError> {
+        if tokens.len() > self.max_positions.saturating_sub(self.position) {
             return Err(VindexError::Parse(format!(
                 "step at position {} exceeds the session's {} positions",
-                self.position, self.max_positions
+                self.position.max(self.max_positions),
+                self.max_positions
             )));
         }
-        self.embed_row(token).map(drop)
+        tokens
+            .iter()
+            .try_for_each(|&token| self.embed_row(token).map(drop))
     }
 
     /// `token`'s stored embedding row.
@@ -205,7 +231,7 @@ impl LoweredSession<'_> {
         token: u32,
         capture: Option<(&mut Vec<f32>, &mut Vec<Vec<f32>>)>,
     ) -> Result<Option<u32>, VindexError> {
-        self.admit(token)?;
+        self.admit(&[token])?;
         let t = self.position;
         // A prepared buffer is for exactly one position; a gather-mode
         // buffer is only valid if the caller's token IS the id the device
@@ -443,7 +469,7 @@ impl LoweredSession<'_> {
             .encode_stack(encs, &h_in, &layers, &scratch, &checkpoints);
 
         let has_logits = match (&self.final_norm, &self.head) {
-            (Some((nw, eps, off)), Some(head)) => {
+            (Some((nw, eps, off)), Some(head)) if t >= self.first_read_position => {
                 let hs = HeadScratch {
                     normed: &s[15],
                     raw_logits: &s[17],

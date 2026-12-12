@@ -424,6 +424,7 @@ fn an_invalidated_row_state_cannot_be_reused_by_any_route() {
         &mut |_| Ok(()),
         Some(&mut kv),
         crate::format::vindex3::opplan::exec::hyper_connection::Mutation::None,
+        crate::format::vindex3::opplan::exec::exit_demand::ExitDemand::LastRow,
     );
     let refusal = batch.map(|_| ()).unwrap_err().to_string();
     assert!(

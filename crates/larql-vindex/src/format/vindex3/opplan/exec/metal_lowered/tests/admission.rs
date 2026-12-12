@@ -99,3 +99,31 @@ fn a_token_outside_the_vocabulary_is_refused_before_it_moves_anything() {
         assert_eq!(seen, control);
     });
 }
+
+/// Not only the token that breaks the rule: the ones before it must not run.
+#[test]
+fn a_prompt_that_cannot_finish_is_refused_before_its_first_token() {
+    with_session(|session| {
+        let first = step_bits(session, TOKENS[0]);
+        let submitted = session.submissions();
+        let why = refusal(session.prefill(&TOKENS));
+        assert!(why.contains("exceeds the session's 4 positions"), "{why}");
+        let why = refusal(session.prefill(&[TOKENS[1], NO_SUCH_TOKEN]));
+        assert!(why.contains("outside the embedding table"), "{why}");
+        assert_eq!(session.position(), 1);
+        assert_eq!(session.submissions(), submitted, "nothing reached the GPU");
+
+        session.prefill(&TOKENS[1..]).unwrap().unwrap();
+        let after = session.last_logits().expect("the fixture has a head");
+        session.reset();
+        assert_eq!(step_bits(session, TOKENS[0]), first);
+        let mut control = Vec::new();
+        for &t in &TOKENS[1..] {
+            control = step_bits(session, t);
+        }
+        assert_eq!(
+            after.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            control
+        );
+    });
+}
