@@ -137,7 +137,9 @@ async fn describe_answers_a_patched_session_past_the_shared_cache() {
     )
     .await;
     assert_eq!(resp.status(), StatusCode::OK);
-    let key = larql_server::cache::DescribeCache::key("test", ENTITY, BAND, LIMIT, MIN_SCORE);
+    let key = st
+        .describe_cache
+        .key("test", ENTITY, BAND, LIMIT, MIN_SCORE, false);
     st.describe_cache.put(key.clone(), seeded.clone());
 
     let in_session = get_text(&st, &path, Some(SESSION)).await;

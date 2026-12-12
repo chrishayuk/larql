@@ -115,7 +115,7 @@ async fn session_get_or_create_same_id_does_not_add_session() {
 #[tokio::test]
 async fn session_remove_patch_from_unknown_session_returns_err() {
     let sm = SessionManager::new(3600);
-    let result = sm.remove_patch("does-not-exist", "any").await;
+    let result = sm.remove_patch("does-not-exist", None, "any").await;
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("not found"));
 }
