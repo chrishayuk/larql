@@ -80,7 +80,7 @@ pub(super) static INFER: StatementHelp = StatementHelp {
     refusals: &[
         "The container carries no tokenizer.json. A prompt of token ids is refused too.",
         "GENERATE on anything but a VINDEX3 container.",
-        "Under the PUBLIC_EXPLORER profile: GENERATE above 32, and PROBE, WATCH, WITH, COMPARE, ROUTE",
+        "Under the PUBLIC_EXPLORER profile: GENERATE above 32, and PROBE, WATCH, SCORE, WITH, COMPARE, ROUTE",
         "VERIFY or a TOKENS or named prompt (the profile serves INFER \"<text>\" [TOP n] [GENERATE n]).",
         "PROBE, WATCH, WITH or a TOKENS or named token prompt on anything but a VINDEX3 container.",
         "A PROBE text that is not exactly one token; a WITH capture that holds no rows of that kind or head,",

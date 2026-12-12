@@ -167,8 +167,8 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
 }
 
 /// `INFER` under `PUBLIC_EXPLORER`: what [`PUBLIC_EXPLORER_SERVES`] advertises and nothing else — a text prompt,
-/// `TOP n` and `GENERATE` up to the bound. `PROBE`, `WATCH` and `WITH` are the attention instrument (they read
-/// per-head attention weights and change the forward pass), and `ATTENTION`, which reads the same weights, is
+/// `TOP n` and `GENERATE` up to the bound. `PROBE`, `WATCH`, `SCORE` and `WITH` are the attention instrument (they
+/// read per-head attention weights and per-token scores, and change the forward pass), and `ATTENTION`, which reads the same weights, is
 /// refused; `TOKENS (…)` and named prompts are the instrument's prompt forms; `COMPARE` and `ROUTE VERIFY` are not
 /// advertised. Destructured exhaustively, so a new analysis field does not compile until it is decided here.
 fn public_infer_check(
@@ -187,14 +187,19 @@ fn public_infer_check(
     };
     let crate::ast::InferAnalysis {
         probes,
+        probe_ids,
         watch,
+        score,
         edits,
     } = analysis;
-    if !probes.is_empty() {
+    if !probes.is_empty() || !probe_ids.is_empty() {
         return refuse("INFER ... PROBE".into());
     }
     if watch.is_some() {
         return refuse("INFER ... WATCH".into());
+    }
+    if score.is_some() {
+        return refuse("INFER ... SCORE".into());
     }
     if !edits.is_empty() {
         return refuse("INFER ... WITH".into());
@@ -320,7 +325,11 @@ mod tests {
         for (stmt, names) in [
             ("INFER \"paris\" PROBE (\" France\");", "PROBE"),
             ("INFER \"paris\" WATCH L0H0;", "WATCH"),
+            ("INFER \"paris\" PROBE TOKENS (1);", "PROBE"),
+            ("INFER \"paris\" SCORE;", "SCORE"),
             ("INFER \"paris\" WITH VALUES v;", "WITH"),
+            ("INFER \"paris\" WITH ZERO HEAD L0H0;", "WITH"),
+            ("INFER \"paris\" WITH SITE ffn.write LAYER 0 ZERO;", "WITH"),
             ("INFER TOKENS (1, 2, 3);", "TOKENS"),
             ("INFER p;", "named prompt"),
             ("INFER \"paris\" COMPARE;", "COMPARE"),

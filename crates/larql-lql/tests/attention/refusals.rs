@@ -129,7 +129,10 @@ fn the_public_profile_refuses_them() {
         // The instrument's INFER forms read per-head attention or change the forward pass (D1).
         "INFER \"x\" PROBE (\" y\");",
         "INFER \"x\" WATCH L0H0;",
+        "INFER \"x\" PROBE TOKENS (1);",
+        "INFER \"x\" SCORE;",
         "INFER \"x\" WITH VALUES v;",
+        "INFER \"x\" WITH ZERO HEAD L0H0;",
         "INFER TOKENS (1, 2);",
     ] {
         assert!(refused(&mut s, stmt).contains("PUBLIC_EXPLORER"), "{stmt}");

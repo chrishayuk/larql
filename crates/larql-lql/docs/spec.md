@@ -1750,7 +1750,7 @@ Two profiles exist:
   | `SHOW RELATIONS / LAYERS / FEATURES / ENTITIES / MODELS` | `USE / EXTRACT / COMPILE / DIFF` (filesystem paths) |
   | `DESCRIBE / WALK / SELECT / EXPLAIN / STATS` | `BEGIN / SAVE / APPLY / REMOVE PATCH`, `SHOW PATCHES` |
   | `INFER "<text>" [TOP n]`, `INFER GENERATE ≤ 32` | `COMPACT` family, `SHOW COMPACT STATUS`, `TRACE` |
-  | | `INFER` with `PROBE`, `WATCH`, `WITH`, `COMPARE`, `ROUTE VERIFY`, or a `TOKENS (…)` / named prompt |
+  | | `INFER` with `PROBE`, `WATCH`, `SCORE`, `WITH`, `COMPARE`, `ROUTE VERIFY`, or a `TOKENS (…)` / named prompt |
   | `HELP`, `HELP <topic>` (documentation: reads no session state) | `UPDATE WEIGHTS`, `REMOVE DIRECTION`, `ADD LOW RANK`, `DISCARD WEIGHT EDITS`, `VERIFY …` |
 
   The binding sequence is the embedding surface's: bind the published
