@@ -1,9 +1,10 @@
 # Engine hardening inventory (ENGINE-HARDEN-001)
 
-**Date:** 2026-12-12. **Read at:** `c964e417b`. **Status:** for review.
+**Date:** 2026-12-12. **Read at:** `c964e417b`. **Status:** reviewed 2026-12-12.
 
-This lists what the engine already guarantees, where it falls short, and what to change. Section 5 holds the
-decisions that need a review before anyone writes code. Every fix named here is open as its own pull request; none is merged.
+This lists what the engine already guarantees, where it falls short, and what to change. Section 5.3 records the
+decisions made in review, and section 6 the order of work that follows from them. Each fix named here is its own
+pull request.
 
 ## 1. Summary
 
@@ -128,18 +129,24 @@ that every patched tensor was read is also recorded during loading, so a reused 
 
 1. The engine owns one `ResidentModel`: a `PreparedVindex3`, the override set it was built from, that set's digest and
    its read proof. Callers ask for "the image for this source" and cannot supply a stale one.
-2. The key is the model authority, the set of edit digests, the weight policy and the backend identity. Any difference
-   means a new image.
+2. The key is the model authority, the edits **in the order they take effect**, the weight policy and the backend
+   identity. Any difference means a new image. Order matters because overlapping edits may not commute: an unordered
+   set of digests would give two different models the same key.
 3. `USE`, patch changes, edits and policy changes need no explicit invalidation, because the key changes. Dropping old
    images is then about memory, not correctness.
-4. Budget: reuse `ResidencyBudget`. Over budget, LQL falls back to loading per statement, and says so.
+4. Budget: reuse `ResidencyBudget`, and apply it while an image is being prepared as well as once it is held. The old
+   and new images together must stay within the session's allowed peak. Over budget, LQL falls back to loading per
+   statement, and says so.
 5. Residency is chosen per session and is off by default until it is qualified.
+
+**Depends on:** the identity work (C4, B8 and D2). An identity has to be complete before anything is reused because of it.
 
 **Measured so far (Qwen3-0.6B, prototype):** 15 to 19 times faster on short repeated requests. Peak memory was 5.2 GB
 when reloading and 8.0 GB when resident with an edit pending, because two whole models were held.
 
-**Accept when:** random sequences of edit, undo, remove, rebind and infer match a clean process bit for bit, on at least
-two architectures; every key field has a test that changes it and sees a new image; peak and steady memory are reported
+**Accept when:** random sequences of edit, failed edit, undo, remove, rebind, weight-policy change and infer match a
+clean process bit for bit, on at least two architectures and with concurrent sessions; two overlapping edits applied
+in either order get different keys; every key field has a test that changes it and sees a new image; peak and steady memory are reported
 separately.
 
 ### 5.2 Sharing unedited layers
@@ -152,30 +159,48 @@ not count shared bytes twice. The change touches every constructor of a prepared
 
 **First step:** a measured prototype on one architecture. No merge without a second review.
 
-### 5.3 Decisions needed
+### 5.3 Decisions
 
-The first three came from the review of the engine; 4 to 6 from the fixes.
+Made in review on 2026-12-12.
 
-1. What should VINDEX3 `DELETE` mean for execution? An edge composed in the session now goes completely (A4). A slot
-   **stored in the container** is hidden from browsing, but `INFER` still computes it. VINDEX2 treats it as
-   contributing nothing, and the language reference says "remove edge(s)".
-   *Recommendation:* make `INFER` agree with browsing, by treating a deleted stored slot as contributing nothing. That
-   meets the complete-deletion guarantee. The cost is that an existing patch containing a `DELETE` will compute a
-   different answer than it does today, so it needs your approval and a release note. Until then, the reference should
-   say what happens now.
-2. Should the remaining VINDEX2 server defects be fixed, or the paths retired? *Recommendation:* fix B1, B2 and B4
-   now, because they crash or cross a session boundary, and weigh the rest against retirement.
-3. Should every operator declare itself exact, certified approximate or empirical (C5)? *Recommendation:* yes, as
-   metadata first, with no change in execution.
-4. Should the index carry a hash of `system_graph.json` (F1)? *Recommendation:* yes, as an optional field that new
-   containers write and every verify command checks when it is there. Existing containers stay valid and read as
-   "not covered".
-5. Should execution refuse an unknown field inside the execution surface (F2)? *Recommendation:* report it in `verify`
-   first, then refuse in execution once the published containers are known to have none.
-6. `DESCRIBE` tells shared caches to keep an answer for a day, so a CDN can serve an answer from before a shared patch,
-   and it says `public` even on a server that requires an API key. The server's own cache is fixed by B3.
-   *Recommendation:* `no-cache`, so a CDN checks before reusing, and `private` when a key is set. This changes a
-   documented header.
+| # | question | decision |
+|---|---|---|
+| 1 | Should `DELETE` of a slot stored in the container also remove its computation? | **Yes.** Browsing and execution must agree |
+| 2 | Fix the remaining VINDEX2 server defects, or retire the paths? | **Retire in stages.** VINDEX3 is the primary engine |
+| 3 | Should every operator declare its numerical fidelity (C5)? | **Yes,** as metadata first |
+| 4 | Should the index carry a hash of `system_graph.json` (F1)? | **Yes,** required in newly encoded containers |
+| 5 | Should execution refuse an unknown field that could change a result (F2)? | **Yes,** reached in stages |
+| 6 | Should `DESCRIBE` stop telling shared caches to keep answers for a day? | **Yes** |
+
+**1. `DELETE`.** Today a slot stored in the container is hidden from browsing and `INFER` still computes it. Changing
+that changes what an existing patch computes, so it needs its own proposal before any code. An existing patch must not
+silently acquire a new meaning: the proposal has to give patches a semantics version or a migration, with a release
+note.
+
+**2. VINDEX2.** Security and correctness defects on supported paths are still fixed. New capabilities are not added
+there. The next step is a list of what still depends on VINDEX2 and whether VINDEX3 provides it, then a retirement plan.
+
+**3. Fidelity.** Declaring it changes no execution. A planner may enforce it later.
+
+| class | meaning |
+|---|---|
+| exact | bit-identical under a named numerical authority |
+| certified | a justified error bound under stated assumptions |
+| empirical | fidelity measured on a stated evaluation domain |
+| unqualified | experimental; nothing established |
+
+Skipping dead work in the last layer is exact within the contract that admits it. The fixed graph-edge operation is
+empirical.
+
+**4. Graph hash.** Every verification path checks it. A container without one stays readable, and verification says
+which part is not covered. The other metadata that execution reads is to be audited for the same gap: the tokeniser and
+vocabulary, capability definitions and continuation geometry.
+
+**5. Unknown fields.** Descriptive metadata may be unknown; execution semantics may not. `verify` reports first, and
+execution refuses once the published containers are known to have none.
+
+**6. HTTP caching.** Public data that can change is revalidated before reuse, answers to authenticated requests are
+`private`, and session answers stay `private, no-store`.
 
 ### 5.4 Past results that used a quantised reference
 
@@ -190,17 +215,27 @@ and that number cannot be trusted.
   survive. A gate set close to the anchor, or a claim about small differences, may not.
 - **Not affected:** receipts whose reference is a lowered Metal backend or a stored pack (`head-fid-2`, `nvfp4-q8-1`,
   `measure-plan-1`).
-- **To settle it:** repeat the anchor with the fix and compare. The Granite container has to be rebuilt first.
+- **Until then:** the reference provenance of both programmes is uncertain. Their results are kept and marked, not
+  withdrawn.
+- **To settle it:** repeat the anchor against explicitly selected stored weights, and report how far the candidate
+  rankings and the accept decisions move. The Granite container has to be rebuilt first.
+- **The rule this gives:** a reference run never chooses another physical representation by itself.
 
 ## 6. Order of work
 
-1. Land the fixes in A and the gate alignment in E1.
-2. B1, B2 and B4; then C1, with a check of past optimiser results.
-3. Extend the random-sequence tests (E3). They run against today's reload path, so they are trusted before anything
+Items marked *reported* are reproduced first. One that cannot be reproduced is recorded as such, not fixed.
+
+1. Land the fixes in A, B1 to B4 and C1, and the gate alignment in E1.
+2. Identity: C4, B8, D2 and the stale-address question in C3. Remove the dormant FFN cache (B10).
+3. Integrity: the graph hash (F1), then `verify` reporting unknown fields (F2).
+4. The `DESCRIBE` headers (decision 6).
+5. Extend the random-sequence tests (E3). They run against today's reload path, so they are trusted before anything
    resident depends on them.
-4. Section 5.1 after review, then the prototype in 5.2.
-5. C4 before any cache is keyed on the execution identity.
-6. D1, one crate at a time.
+6. Resident execution (5.1), opt-in, once 2 and 5 are done. Then a measured prototype of shared layers (5.2), which
+   comes back for review before it merges.
+7. Alongside: the `DELETE` proposal (decision 1), the VINDEX2 dependency list (decision 2), fidelity metadata
+   (decision 3), repeating the anchor (5.4), B5 and B9, checked size arithmetic (D4), the critical dependency alert
+   (E5), and the `unsafe` audit (D1). The audit checks that each invariant holds; adding a comment is not enough.
 
 ## 7. Qualification for each change
 
