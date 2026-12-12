@@ -3,7 +3,7 @@
 **Date:** 2026-12-12. **Read at:** `c964e417b`. **Status:** for review.
 
 This lists what the engine already guarantees, where it falls short, and what to change. Section 5 holds the
-decisions that need a review before anyone writes code.
+decisions that need a review before anyone writes code. Every fix named here is open as its own pull request; none is merged.
 
 ## 1. Summary
 
@@ -43,10 +43,10 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 
 | # | defect | effect | fix |
 |---|---|---|---|
-| A1 | The lowered Metal `step` ran past the K/V capacity; an unknown token id panicked | reads and writes outside the session's rows | `fix/metal-step-admission` |
+| A1 | The lowered Metal `step` ran past the K/V capacity; an unknown token id panicked | reads and writes outside the session's rows | #934 |
 | A2 | A failed `step` or prefill was not settled | a retried prefill attended to the failed prompt's rows; recurrent state could advance twice | #929 |
 | A3 | A token id past the embedding table panicked in batch prefill | `vindex3 exec --tokens` could crash the process | #929 |
-| A4 | VINDEX3 `DELETE` of a composed slot removed only its gate vector | `INFER` matched neither the original model nor the edited one | `fix/v3-delete-composed` |
+| A4 | VINDEX3 `DELETE` of a composed slot removed only its gate vector | `INFER` matched neither the original model nor the edited one | #935 |
 
 ### B. Open, serving and sessions
 
@@ -99,7 +99,7 @@ Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
 |---|---|---|
 | E1 | `larql-lql-ci`, `larql-server-ci` and `larql-cli-ci` skipped gates that CI runs | fixed on `ci/local-gate-parity`, with a check that keeps them aligned |
 | E2 | `larql-router` and `larql-router-protocol` have coverage floors that neither CI nor any per-crate gate applies | open |
-| E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits (#928), and decode calls with injected failures (#929), which was checked to fail when a failed call is left unsettled. Overlapping edits and two models are written as a follow-up to #928. Still to add: weight-policy changes, concurrent sessions, capacity limits, Metal |
+| E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits (#928), and decode calls with injected failures (#929), which was checked to fail when a failed call is left unsettled. Overlapping edits and two models are in #933. Still to add: weight-policy changes, concurrent sessions, capacity limits, Metal |
 | E4 | The fault-injection backend lived inside one test file | now shared by A2's tests |
 | E5 | 67 open dependency alerts, mostly low-severity `filelock` and development-time npm. One is critical (`cross-spawn` in `observatory/`) | open; lockfile updates |
 
