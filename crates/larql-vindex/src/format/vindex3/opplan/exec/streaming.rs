@@ -5,7 +5,7 @@ use crate::error::VindexError;
 use backend::PlanBackend;
 use continuation_registry::BoxedContinuation;
 use hyper_connection::Mutation;
-use kv::KvState;
+use kv::{settle_block, KvState};
 use operands::OperandSource;
 use prepared::{ExecutionSlice, PreparedOperands};
 
@@ -247,7 +247,11 @@ pub fn prefill_prepared_observed<B: PlanBackend + ?Sized>(
         &continuation::plan_continuation_geometry(plan).map_err(VindexError::Parse)?,
     )?;
     let base = kv.position();
-    let out = traverse(
+    if let Some(reason) = kv.invalidated() {
+        return Err(super::kv::unusable(reason));
+    }
+    ops.admit_tokens(tokens, base)?;
+    let outcome = traverse(
         plan,
         ops,
         tokens,
@@ -256,7 +260,8 @@ pub fn prefill_prepared_observed<B: PlanBackend + ?Sized>(
         sink,
         Some(&mut *kv),
         Mutation::None,
-    )?;
-    kv.set_position(base + tokens.len());
-    Ok(out)
+    );
+    // A failed prefill has already appended rows. Left in place, a retry would
+    // attend to them; no session holds this state yet, so the provider records it.
+    settle_block(kv, base, tokens.len(), &mut None, outcome)
 }

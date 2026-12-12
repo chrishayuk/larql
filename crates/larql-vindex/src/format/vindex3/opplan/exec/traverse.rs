@@ -221,6 +221,7 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             (point.next_layer, point.hidden)
         }
         None => {
+            ops.admit_tokens(tokens, base)?;
             let table = ops.embed_table().ok_or_else(|| {
                 VindexError::Parse(
                     "this prepared image carries no embedding table — a layer-range slice \
