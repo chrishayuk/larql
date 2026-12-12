@@ -77,6 +77,25 @@ impl LoweredSession<'_> {
         self.step_impl(token, None)
     }
 
+    /// Step a whole prompt whose only read result is the last position's.
+    ///
+    /// Every token runs the stack and fills the K/V caches; only the last
+    /// runs the output head, because no caller can see another position's
+    /// logits through this call. The last position's command buffer is the
+    /// one [`Self::step`] encodes, so its logits and id keep their bits. A
+    /// caller that reads every position's logits steps them itself.
+    pub fn prefill(&mut self, tokens: &[u32]) -> Result<Option<u32>, VindexError> {
+        self.first_read_position = self.position + tokens.len().saturating_sub(1);
+        let stepped = tokens.iter().try_fold(None, |_, &token| self.step(token));
+        // Later steps, and steps replayed after `reset` or `truncate`, are
+        // read again. A refused step may leave a headless look-ahead.
+        self.first_read_position = 0;
+        if stepped.is_err() {
+            self.quiesce();
+        }
+        stepped
+    }
+
     /// Declare that every following `step` continues from the device
     /// argmax (greedy decode). Look-ahead steps then gather their
     /// embedding on the device and are committed before their
@@ -414,7 +433,7 @@ impl LoweredSession<'_> {
             .encode_stack(encs, &h_in, &layers, &scratch, &checkpoints);
 
         let has_logits = match (&self.final_norm, &self.head) {
-            (Some((nw, eps, off)), Some(head)) => {
+            (Some((nw, eps, off)), Some(head)) if t >= self.first_read_position => {
                 let hs = HeadScratch {
                     normed: &s[15],
                     raw_logits: &s[17],
