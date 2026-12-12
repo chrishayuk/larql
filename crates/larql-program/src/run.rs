@@ -1,0 +1,425 @@
+//! The reference runtime: one statement at a time, with no knowledge of any
+//! model. It is meant to be read and trusted, not to be fast.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use crate::admit::Admitted;
+use crate::error::{refused, step, ProgramError, Result};
+use crate::ir::{Growth, Init, Op, Region, Stmt};
+use crate::kernel::{Kernels, Ran};
+use crate::tensor::{self, size, Data, Tensor, Value};
+
+/// What one step may cost. The caller chooses; there is no default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Budget {
+    /// Elements produced and products summed by interpreted operations, and
+    /// rows copied to grow a region. Counted before they are spent.
+    pub work_per_step: usize,
+}
+
+/// Replace a named value at one step (a counterfactual).
+#[derive(Clone, Debug)]
+pub struct Override {
+    pub step: usize,
+    /// A path as in `observe`: `x`, or `label/x` inside a call.
+    pub path: String,
+    pub value: Value,
+}
+
+pub type State = BTreeMap<String, Value>;
+
+pub struct Machine<'a> {
+    admitted: &'a Admitted,
+    operands: BTreeMap<String, Value>,
+    kernels: &'a Kernels,
+    budget: Budget,
+    regions: State,
+    step: usize,
+    left: usize,
+    pub overrides: Vec<Override>,
+    /// How many overrides took effect since the last reset.
+    pub fired: usize,
+    observed: BTreeMap<String, Value>,
+    /// `definition name -> how it ran -> calls`, since construction.
+    ran: BTreeMap<String, BTreeMap<Ran, usize>>,
+}
+
+type Scope = HashMap<String, Value>;
+
+impl<'a> Machine<'a> {
+    /// Bind operands to an admitted program. Every operand the program reads
+    /// must be given, in its declared type and shape.
+    pub fn new(
+        admitted: &'a Admitted,
+        operands: BTreeMap<String, Value>,
+        kernels: &'a Kernels,
+        budget: Budget,
+    ) -> Result<Self> {
+        for name in &admitted.report().operands_read {
+            let declared = &admitted.declaration().operands[name];
+            match operands.get(name) {
+                Some(v) if v.dtype() == declared.dtype && v.shape == declared.shape => {}
+                Some(v) => {
+                    return refused(format!(
+                        "operand {name} is {:?} {:?}, not the declared {:?} {:?}",
+                        v.dtype(),
+                        v.shape,
+                        declared.dtype,
+                        declared.shape
+                    ))
+                }
+                None => return refused(format!("operand {name} is missing")),
+            }
+        }
+        let mut machine = Self {
+            admitted,
+            operands,
+            kernels,
+            budget,
+            regions: State::new(),
+            step: 0,
+            left: 0,
+            overrides: Vec::new(),
+            fired: 0,
+            observed: BTreeMap::new(),
+            ran: BTreeMap::new(),
+        };
+        machine.reset()?;
+        Ok(machine)
+    }
+
+    /// Back to the start of a sequence.
+    pub fn reset(&mut self) -> Result<()> {
+        let regions = &self.admitted.program().regions;
+        self.regions = regions
+            .iter()
+            .map(|(name, r)| Ok((name.clone(), self.initial(r)?)))
+            .collect::<Result<_>>()?;
+        self.step = 0;
+        self.fired = 0;
+        self.observed.clear();
+        Ok(())
+    }
+
+    /// Predictions made since the reset.
+    pub fn steps(&self) -> usize {
+        self.step
+    }
+    /// Every region, for saving.
+    pub fn state(&self) -> &State {
+        &self.regions
+    }
+    /// Values of the last step, by the names `observe` gives them.
+    pub fn observed(&self) -> &BTreeMap<String, Value> {
+        &self.observed
+    }
+    /// Which definitions ran on which kernel, and why not.
+    pub fn ran(&self) -> &BTreeMap<String, BTreeMap<Ran, usize>> {
+        &self.ran
+    }
+    pub fn admitted(&self) -> &Admitted {
+        self.admitted
+    }
+
+    /// Continue from saved regions. They must be this program's, in type.
+    pub fn restore(&mut self, state: State, steps: usize) -> Result<()> {
+        let regions = &self.admitted.program().regions;
+        if !state.keys().eq(regions.keys()) {
+            return refused("a continuation with other regions");
+        }
+        for (name, r) in regions {
+            let v = &state[name];
+            let row = match r.growth {
+                Growth::Fixed => &v.shape[..],
+                Growth::Append => v.shape.get(1..).unwrap_or(&[]),
+            };
+            let rows = v.shape.first().copied().unwrap_or(0);
+            let grows = r.growth == Growth::Append;
+            if v.dtype() != r.dtype
+                || row != r.shape
+                || (grows && v.shape.is_empty())
+                || (grows && r.limit.is_some_and(|l| rows > l))
+            {
+                return refused(format!("region {name} holds another type, or too much"));
+            }
+        }
+        self.regions = state;
+        self.step = steps;
+        self.observed.clear();
+        Ok(())
+    }
+
+    /// The next prediction: `begin` with no input, the entry that names this
+    /// input if there is one, else `step`.
+    ///
+    /// If it fails, the regions and the step count are what they were.
+    pub fn feed(&mut self, input: Option<usize>) -> Result<Vec<Value>> {
+        let entries = &self.admitted.program().entries;
+        let (name, entry) = match input {
+            None => match entries.get_key_value("begin") {
+                Some(e) => e,
+                None => return step("this program predicts nothing before an input"),
+            },
+            Some(x) => {
+                let names = |i: &crate::ir::Input| i.only == Some(x);
+                match entries
+                    .iter()
+                    .find(|(_, e)| e.input.as_ref().is_some_and(names))
+                {
+                    Some(e) => e,
+                    None => match entries.get_key_value("step") {
+                        Some(e) => e,
+                        None => return step("no step entry"),
+                    },
+                }
+            }
+        };
+        let mut scope = Scope::new();
+        if let (Some(declared), Some(x)) = (&entry.input, input) {
+            if x >= declared.below {
+                return step(format!("input {x} is not below {}", declared.below));
+            }
+            let x = i64::try_from(x).map_err(|_| ProgramError::Step("input too large".into()))?;
+            scope.insert(declared.name.clone(), Arc::new(Tensor::i64s(&[], vec![x])?));
+        }
+        let before = self.regions.clone();
+        let fired = self.fired;
+        self.left = self.budget.work_per_step;
+        self.observed.clear();
+        match self.block(&entry.body, &mut scope, "") {
+            Ok(()) => {
+                self.step += 1;
+                Ok(entry.returns.iter().map(|r| scope[r].clone()).collect())
+            }
+            Err(e) => {
+                self.regions = before;
+                self.fired = fired;
+                self.observed.clear();
+                Err(e.at(&format!("{name}, step {}", self.step)))
+            }
+        }
+    }
+
+    fn initial(&self, r: &Region) -> Result<Value> {
+        Ok(match &r.init {
+            Init::Operand(name) => self.operands[name].clone(),
+            Init::Zeros => Arc::new(Tensor::new(
+                r.shape.clone(),
+                match r.dtype {
+                    crate::ir::DType::F64 => Data::F64(vec![0.0; size(&r.shape)]),
+                    crate::ir::DType::F32 => Data::F32(vec![0.0; size(&r.shape)]),
+                    crate::ir::DType::I64 => Data::I64(vec![0; size(&r.shape)]),
+                },
+            )?),
+            Init::Empty => {
+                let mut shape = vec![0];
+                shape.extend(&r.shape);
+                Arc::new(Tensor::new(
+                    shape,
+                    match r.dtype {
+                        crate::ir::DType::F64 => Data::F64(vec![]),
+                        crate::ir::DType::F32 => Data::F32(vec![]),
+                        crate::ir::DType::I64 => Data::I64(vec![]),
+                    },
+                )?)
+            }
+        })
+    }
+
+    fn spend(&mut self, work: usize) -> Result<()> {
+        match self.left.checked_sub(work) {
+            Some(left) => {
+                self.left = left;
+                Ok(())
+            }
+            None => Err(ProgramError::Limit(format!(
+                "the step needs more than its budget of {}",
+                self.budget.work_per_step
+            ))),
+        }
+    }
+
+    fn block(&mut self, body: &'a [Stmt], scope: &mut Scope, path: &str) -> Result<()> {
+        for stmt in body {
+            let args: Vec<Value> = stmt
+                .args
+                .iter()
+                .map(|n| match n.strip_prefix('@') {
+                    Some(operand) => self.operands[operand].clone(),
+                    None => scope[n].clone(),
+                })
+                .collect();
+            let outs = match &stmt.op {
+                Op::Call { def, label } => {
+                    let label = label.as_deref().unwrap_or(def);
+                    self.call(def, args, &format!("{path}{label}/"))?
+                }
+                Op::Read { region } => vec![self.regions[region].clone()],
+                Op::Write { .. } | Op::Append { .. } | Op::Clear { .. } => {
+                    self.change(&stmt.op, args.first())
+                        .map_err(|e| e.at(&format!("{path}{}", stmt.op.name())))?;
+                    vec![]
+                }
+                op => {
+                    let place = |e: ProgramError| e.at(&format!("{path}{}", stmt.out.join(",")));
+                    let work = work(op, &args).map_err(place)?;
+                    self.spend(work).map_err(place)?;
+                    vec![Arc::new(evaluate(op, &args).map_err(place)?)]
+                }
+            };
+            for (name, value) in stmt.out.iter().zip(outs) {
+                let value = self.named(&format!("{path}{name}"), value)?;
+                scope.insert(name.clone(), value);
+            }
+        }
+        Ok(())
+    }
+
+    /// A value gets its name: replaced if a counterfactual says so, kept if
+    /// it is observed.
+    fn named(&mut self, path: &str, mut value: Value) -> Result<Value> {
+        let here = |o: &&Override| o.step == self.step && o.path == path;
+        if let Some(o) = self.overrides.iter().find(here) {
+            if o.value.dtype() != value.dtype() || o.value.shape != value.shape {
+                return step(format!("the override of {path} has another type or shape"));
+            }
+            value = o.value.clone();
+            self.fired += 1;
+        }
+        for (stage, at) in &self.admitted.program().observe {
+            if at == path {
+                self.observed.insert(stage.clone(), value.clone());
+            }
+        }
+        Ok(value)
+    }
+
+    fn call(&mut self, name: &str, args: Vec<Value>, path: &str) -> Result<Vec<Value>> {
+        let admitted = self.admitted;
+        let definition = &admitted.program().definitions[name];
+        let (kernel, mut ran) = self.kernels.choose(&admitted.definition_ids()[name], &args);
+        // a value looked at or replaced inside the body needs the body
+        let inside = admitted
+            .program()
+            .observe
+            .values()
+            .any(|p| p.starts_with(path))
+            || self
+                .overrides
+                .iter()
+                .any(|o| o.step == self.step && o.path.starts_with(path));
+        let kernel = kernel.filter(|_| !inside);
+        if inside {
+            ran = Ran::Interpreted("a value inside it is named".into());
+        }
+        let count = self.ran.entry(name.to_string()).or_default();
+        *count.entry(ran).or_default() += 1;
+        if let Some(kernel) = kernel {
+            let out = kernel
+                .run(&args)
+                .map_err(|e| e.at(&format!("{path} on {}", kernel.name())))?;
+            if out.len() != definition.returns.len() {
+                return step(format!(
+                    "{path}: {} gave {} results",
+                    kernel.name(),
+                    out.len()
+                ));
+            }
+            return Ok(out);
+        }
+        let mut scope: Scope = definition.params.iter().cloned().zip(args).collect();
+        self.block(&definition.body, &mut scope, path)?;
+        Ok(definition
+            .returns
+            .iter()
+            .map(|r| scope[r].clone())
+            .collect())
+    }
+
+    fn change(&mut self, op: &Op, value: Option<&Value>) -> Result<()> {
+        let program = self.admitted.program();
+        match (op, value) {
+            (Op::Clear { region }, _) => {
+                let initial = self.initial(&program.regions[region])?;
+                self.regions.insert(region.clone(), initial);
+            }
+            (Op::Write { region }, Some(v)) => {
+                self.regions.insert(region.clone(), v.clone());
+            }
+            (Op::Append { region }, Some(v)) => {
+                let rows = self.regions[region].shape[0];
+                if program.regions[region].limit.is_some_and(|l| rows >= l) {
+                    return Err(ProgramError::Limit(format!(
+                        "region {region} holds its limit of {rows} rows"
+                    )));
+                }
+                // the state before the step is still held, so growing copies
+                self.spend(self.regions[region].len() + v.len())?;
+                if let Some(held) = self.regions.get_mut(region) {
+                    let grown = Arc::make_mut(held);
+                    tensor::append(grown, v)?;
+                    grown.shape[0] += 1;
+                }
+            }
+            _ => return step("a state operation without its value"),
+        }
+        Ok(())
+    }
+}
+
+/// What an operation will cost, from shapes alone.
+fn work(op: &Op, a: &[Value]) -> Result<usize> {
+    let product = |s: &[usize]| s.iter().fold(1usize, |n, &d| n.saturating_mul(d));
+    Ok(match op {
+        Op::Contract { spec } => tensor::contract_work(&a[0].shape, &a[1].shape, spec)?,
+        Op::Take { axis } => {
+            let mut shape = a[0].shape.clone();
+            match shape.get_mut(*axis) {
+                Some(d) => *d = a[1].len(),
+                None => return step("no such axis"),
+            }
+            product(&shape)
+        }
+        Op::Add {} | Op::Sub {} | Op::Mul {} | Op::Div {} | Op::Max {} | Op::Min {} => {
+            product(&tensor::broadcast(&a[0].shape, &a[1].shape)?)
+        }
+        Op::Group { size, .. } => a[0].len().saturating_add(*size),
+        Op::Range {} => usize::try_from(a[0].integer()?).unwrap_or(0),
+        Op::Const { .. } | Op::Length {} => 1,
+        _ => a.iter().fold(0usize, |n, t| n.saturating_add(t.len())),
+    })
+}
+
+fn evaluate(op: &Op, a: &[Value]) -> Result<Tensor> {
+    match op {
+        Op::Const { dtype, value } => tensor::constant(*dtype, value),
+        Op::Take { axis } => tensor::take(&a[0], &a[1], *axis),
+        Op::Slice { axis, from, to } => tensor::slice(&a[0], *axis, *from, *to),
+        Op::Reshape { shape } => Tensor::new(shape.clone(), a[0].data.clone()),
+        Op::Contract { spec } => tensor::contract(&a[0], &a[1], spec),
+        Op::Add {} | Op::Sub {} | Op::Mul {} | Op::Div {} | Op::Max {} | Op::Min {} => {
+            tensor::arithmetic(&a[0], &a[1], op)
+        }
+        Op::Map { func } => tensor::map(&a[0], *func),
+        Op::Reduce { func, keep } => tensor::reduce(&a[0], *func, *keep),
+        Op::Bucket { edges } => tensor::bucket(&a[0], edges),
+        Op::Select { count, keep, ties } => tensor::select(&a[0], *count, *keep, *ties),
+        Op::Concat {} => tensor::concat(a),
+        Op::Group { func, size } => tensor::group(&a[0], &a[1], *func, *size),
+        Op::Length {} => match a[0].shape.first() {
+            Some(&n) => Tensor::i64s(&[], vec![n as i64]),
+            None => step("a scalar has no length"),
+        },
+        Op::Range {} => {
+            let n = a[0].integer()?.max(0);
+            Tensor::i64s(&[n as usize], (0..n).collect())
+        }
+        Op::Cast { to } => tensor::cast(&a[0], *to),
+        Op::Read { .. }
+        | Op::Write { .. }
+        | Op::Append { .. }
+        | Op::Clear { .. }
+        | Op::Call { .. } => step("not a pure operation"),
+    }
+}

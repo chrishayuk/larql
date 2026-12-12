@@ -9,6 +9,8 @@ members = [
     "crates/larql-vindex",
     "crates/larql-vindex-spec",
     "crates/larql-execution",
+    # experimental leaf: declared programs (QLM-VINDEX-002)
+    "crates/larql-program",
     "crates/larql-factory",
     "crates/larql-inference",
     "crates/larql-kv",

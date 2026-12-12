@@ -75,6 +75,10 @@ pub enum Vindex3Command {
     /// AUTO-REP over a plan-v1 record: `init` produces a characterisation-only
     /// record, `run` advances one through the propose, compile, measure, cut loop.
     AutoRep(auto_rep::AutoRepArgs),
+
+    /// EXPERIMENTAL: open a container whose model is a declared program
+    /// (index version 5). No other verb reads one.
+    Program(program::ProgramArgs),
 }
 
 /// Which numerical realisation runs the plan. Both execute the *same*

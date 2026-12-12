@@ -15,6 +15,8 @@ larql-models = { path = "../larql-models" }
 larql-compute = { path = "../larql-compute" }
 larql-vindex-spec = { path = "../larql-vindex-spec" }
 larql-execution = { path = "../larql-execution" }
+# EXPERIMENTAL (QLM-VINDEX-002): the declared-program form, index version 5.
+larql-program = { path = "../larql-program" }
 serde = { workspace = true }
 # Apple-only sibling backend.  Made `optional = true` so the
 # (target-gated) cfg path on non-macOS doesn't need to fake it out;
