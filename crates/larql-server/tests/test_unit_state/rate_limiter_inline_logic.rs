@@ -120,7 +120,7 @@ fn test_cache_hit_and_miss() {
 #[test]
 fn test_cache_overwrite_updates_value() {
     let cache = DescribeCache::new(60);
-    let key = DescribeCache::key("model", "France", "knowledge", 20, 5.0);
+    let key = cache.key("model", "France", "knowledge", 20, 5.0, false);
     let v1 = serde_json::json!({"edges": []});
     let v2 = serde_json::json!({"edges": [{"target": "Paris"}]});
     cache.put(key.clone(), v1);
@@ -129,12 +129,10 @@ fn test_cache_overwrite_updates_value() {
 }
 
 #[test]
-fn test_cache_key_float_precision_truncated() {
-    // min_score is cast to u32 in the key, so 5.9 and 5.0 produce the same key.
-    let k1 = DescribeCache::key("m", "e", "b", 10, 5.0);
-    let k2 = DescribeCache::key("m", "e", "b", 10, 5.9);
-    assert_eq!(k1, k2);
-    // 6.0 differs.
-    let k3 = DescribeCache::key("m", "e", "b", 10, 6.0);
-    assert_ne!(k1, k3);
+fn test_cache_key_keeps_a_fractional_min_score() {
+    // 5.0 and 5.9 select different edges, so they are different requests.
+    let cache = DescribeCache::new(60);
+    let key = |min_score| cache.key("m", "e", "b", 10, min_score, false);
+    assert_ne!(key(5.0), key(5.9));
+    assert_eq!(key(5.9), key(5.9));
 }
