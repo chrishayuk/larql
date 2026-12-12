@@ -53,6 +53,7 @@ mod device_gate_refusal;
 mod down_input_capture;
 mod draft_slice;
 mod execution_identity;
+mod exit_last_row;
 mod external_embedding;
 mod f32_planes_execution;
 mod ffn_down_input_admission;

@@ -228,6 +228,10 @@ impl<T: PlanBackend + Send + ?Sized> PlanBackend for std::sync::Arc<T> {
         (**self).attention(call)
     }
 
+    fn attention_last_row(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError> {
+        (**self).attention_last_row(call)
+    }
+
     fn attention_step(&self, call: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError> {
         (**self).attention_step(call)
     }

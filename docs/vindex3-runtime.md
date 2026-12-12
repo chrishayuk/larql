@@ -88,6 +88,12 @@ container.
   decode over the **same** provider via `session_with_kv`. A provider
   already holding state is extended from its logical position, so a long
   prompt can prefill in chunks.
+  Its final layer computes attention outputs and the FFN for the last
+  position only: every position still stores its K/V, and nothing else in
+  that layer is read when the request is the last position's logits. Any
+  entry that reports planes, events or per-position exits computes every
+  row (`exit_demand.rs`). `--example prefill_exit_row` in `larql-vindex`
+  checks the two bit for bit on a container.
 - `Vindex3Runtime::plan()` / `Vindex3Runtime::backend()` — the
   model-meaning authority and the arithmetic it executes with.
 
