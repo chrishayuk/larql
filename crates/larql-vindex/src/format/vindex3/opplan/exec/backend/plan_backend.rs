@@ -89,6 +89,18 @@ pub trait PlanBackend: Sync {
     /// pin them together.
     fn attention(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError>;
 
+    /// [`Self::attention`] when only the last position's output is read.
+    ///
+    /// Returns every position's K/V rows and exactly one output, and both
+    /// must be bit-identical to what [`Self::attention`] returns for the
+    /// same call. The default computes every output and drops the unread
+    /// ones; a backend overrides it to skip computing them.
+    fn attention_last_row(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError> {
+        let mut out = self.attention(call)?;
+        super::super::exit_demand::keep_last(&mut out.outputs);
+        Ok(out)
+    }
+
     /// One position's attention against cached K/V — the decode step.
     ///
     /// Must realise exactly the arithmetic its own [`Self::attention`]
