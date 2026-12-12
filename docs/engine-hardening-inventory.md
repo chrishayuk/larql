@@ -67,7 +67,7 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 
 | # | defect | evidence | proposed change | size |
 |---|---|---|---|---|
-| C1 | `vindex3 auto-rep` opens its *reference* arm with `RepresentationSource::Auto` (`vindex3_cmd/measure.rs:454`). On the CPU, `auto` replaces each BF16 matrix larger than the L2 cache with a Q8 copy made at load. `exec` and `measure` stopped doing this in November; `auto-rep` was missed | read; test written | `fix/auto-rep-reference-bytes`: use the same default as the other commands | small, but past results need a look (5.4) |
+| C1 | `vindex3 auto-rep` opens its *reference* arm with `RepresentationSource::Auto` (`vindex3_cmd/measure.rs:454`). On the CPU, `auto` replaces each BF16 matrix larger than the L2 cache with a Q8 copy made at load. `exec` and `measure` stopped doing this in November; `auto-rep` was missed | reproduced | #936: use the same default as the other commands | small, but past results need a look (5.4) |
 | C2 | `OperandStore::open` defaults to `Auto` although it is documented as canonical (`operands/open.rs:77`) | read | make callers name the source | medium |
 | C3 | The Metal f32 buffer cache is keyed on address and length (`buffers/mod.rs:75`); a freed temporary can hand its address to a new one | read; wrong output not shown | use uncached buffers for temporaries | small |
 | C4 | The execution identity leaves out instruction set, BLAS and build, and excludes the Metal settings | reported | add them before the digest is used as a cache key | medium |
