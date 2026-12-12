@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::header::{CACHE_CONTROL, ETAG, IF_NONE_MATCH};
-use axum::http::HeaderMap;
+use axum::http::header::{CACHE_CONTROL, ETAG, IF_NONE_MATCH, VARY};
+use axum::http::{HeaderMap, HeaderName, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
@@ -17,6 +17,23 @@ use crate::error::ServerError;
 use crate::state::{elapsed_ms, AppState, LoadedModel};
 
 const DESCRIBE_CACHE_CONTROL: &str = "public, max-age=86400";
+/// An answer read from one session's overlay is that client's alone.
+const SESSION_DESCRIBE_CACHE_CONTROL: &str = "private, no-store";
+
+/// The caching headers of a describe answer. It depends on the session
+/// header, so a shared cache must key on that too.
+fn caching_headers(etag: String, from_session: bool) -> [(HeaderName, String); 3] {
+    let cache_control = if from_session {
+        SESSION_DESCRIBE_CACHE_CONTROL
+    } else {
+        DESCRIBE_CACHE_CONTROL
+    };
+    [
+        (ETAG, etag),
+        (CACHE_CONTROL, cache_control.into()),
+        (VARY, crate::session::HEADER_SESSION_ID.into()),
+    ]
+}
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -250,24 +267,22 @@ async fn describe_with_cache(
 
     // Check cache.
     let cache_key = if state.describe_cache.is_enabled() && !reads_a_session {
-        let key = crate::cache::DescribeCache::key(
+        let key = state.describe_cache.key(
             &model.id,
             &params.entity,
             &params.band,
             params.limit,
             params.min_score,
+            params.verbose,
         );
         if let Some(cached) = state.describe_cache.get(&key) {
             let etag = crate::etag::compute_etag(&cached);
             let if_none_match = headers.get(IF_NONE_MATCH).and_then(|v| v.to_str().ok());
             if crate::etag::matches_etag(if_none_match, &etag) {
-                return Ok((axum::http::StatusCode::NOT_MODIFIED, [(ETAG, etag)]).into_response());
+                let headers = caching_headers(etag, false);
+                return Ok((StatusCode::NOT_MODIFIED, headers).into_response());
             }
-            return Ok((
-                [(ETAG, etag), (CACHE_CONTROL, DESCRIBE_CACHE_CONTROL.into())],
-                Json(cached),
-            )
-                .into_response());
+            return Ok((caching_headers(etag, false), Json(cached)).into_response());
         }
         Some(key)
     } else {
@@ -294,11 +309,7 @@ async fn describe_with_cache(
     }
 
     let etag = crate::etag::compute_etag(&result);
-    Ok((
-        [(ETAG, etag), (CACHE_CONTROL, DESCRIBE_CACHE_CONTROL.into())],
-        Json(result),
-    )
-        .into_response())
+    Ok((caching_headers(etag, from_session), Json(result)).into_response())
 }
 
 #[utoipa::path(

@@ -148,7 +148,7 @@ async fn a_refused_patch_leaves_a_sessions_existing_patches() {
         StatusCode::BAD_REQUEST
     );
 
-    let listed = st.sessions.list_patches("stacked").await;
+    let listed = st.sessions.list_patches("stacked", None).await;
     assert_eq!(listed.len(), 1, "{listed:?}");
     assert_eq!(listed[0]["name"], "first");
 }

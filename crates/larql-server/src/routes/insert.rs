@@ -219,6 +219,9 @@ fn run_insert(
         let session = state
             .sessions
             .bind_in_guard(&mut sessions, sid, &model.id, now);
+        session
+            .admit_edit_for(&model.id)
+            .map_err(|e| ServerError::BadRequest(e.to_string()))?;
         // Inserting writes to the overlay, so materialise it here if this
         // is the session's first mutation.
         let patched = session.overlay_mut(|| model.patched.blocking_read().base().clone());
@@ -233,7 +236,9 @@ fn run_insert(
         };
 
         let mut patched = model.patched.blocking_write();
-        apply_insert(model, &mut patched, req, &insert_layers, &residuals)
+        let outcome = apply_insert(model, &mut patched, req, &insert_layers, &residuals);
+        state.describe_cache.invalidate();
+        outcome
     };
 
     Ok(serde_json::json!({
