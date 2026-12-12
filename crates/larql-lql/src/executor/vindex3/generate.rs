@@ -9,6 +9,7 @@ use larql_vindex::format::vindex3::opplan::exec::operands::OperandSource;
 use larql_vindex::format::vindex3::opplan::exec::prefill_prepared;
 use larql_vindex::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 use larql_vindex::tokenizers::Tokenizer;
+use larql_vindex::VindexError;
 
 use super::{confirm_patched_weights_ran, execution_overrides, v3_continuation, V3Runtime};
 use crate::error::LqlError;
@@ -32,10 +33,10 @@ pub(crate) fn greedy_generate(
     };
     let (plan, backend) = (runtime.plan(), runtime.backend());
     let operands = PreparedOperands::load(plan, source, backend, ExecutionSlice::Full)
-        .map_err(|e| LqlError::exec("v3 operand load failed", e))?;
+        .map_err(prefill_failed)?;
     confirm_patched_weights_ran(overrides.as_ref())?;
     let prefill_logits = prefill_prepared(plan, &operands, prompt_ids, backend, &mut *kv)
-        .map_err(|e| LqlError::exec("v3 prefill failed", e))?
+        .map_err(prefill_failed)?
         .logits
         .ok_or_else(|| LqlError::Execution("v3 prefill produced no logits".into()))?;
     let mut session = Vindex3Session::over_prepared(plan, &operands, backend, &mut *kv)
@@ -53,4 +54,9 @@ pub(crate) fn greedy_generate(
     )
     .map_err(|e| LqlError::exec("v3 decode failed", e))?;
     Ok((result, text))
+}
+
+/// Loading the operands is the prompt pass's first step, so a failure in either is the prompt pass failing.
+fn prefill_failed(e: VindexError) -> LqlError {
+    LqlError::exec("v3 prefill failed", e)
 }

@@ -483,7 +483,6 @@ mod diff_into_patch;
 mod fact_internals;
 mod full_fixture_real_modelweights_safetenso;
 mod full_fixture_tests_real_modelweights_on;
-mod generate_loads_once;
 mod infer_trace_explain_infer_mode_variants;
 mod inferenceweights_format_dispatch;
 mod memit_fact_collection;

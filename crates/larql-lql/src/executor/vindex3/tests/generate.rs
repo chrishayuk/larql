@@ -8,6 +8,7 @@ use larql_vindex::format::vindex3::fixtures::{
     encode_fixture_container, miniature_glimmer, G_VOCAB,
 };
 
+use super::super::generate::greedy_generate;
 use crate::executor::{Backend, Session};
 use crate::parser::parse;
 
@@ -64,4 +65,25 @@ fn an_edited_generation_loads_the_model_once() {
     let one_pass = loads(&mut session, INFER);
     assert!(one_pass > 0);
     assert_eq!(loads(&mut session, GENERATE), one_pass);
+}
+
+/// An empty prompt has no last position to continue from.
+#[test]
+fn a_prompt_of_no_tokens_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let session = bound(dir.path());
+    let Backend::Vindex3 {
+        runtime,
+        tokenizer: Some(tokenizer),
+        overlay,
+        ..
+    } = &session.backend
+    else {
+        panic!("the session is bound to a VINDEX3 container with a tokenizer")
+    };
+    let refused = greedy_generate(runtime, overlay, tokenizer, &[], 1)
+        .err()
+        .expect("an empty prompt must be refused")
+        .to_string();
+    assert!(refused.contains("v3 prefill failed"), "{refused}");
 }
