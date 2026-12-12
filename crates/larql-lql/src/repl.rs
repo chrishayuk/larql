@@ -381,11 +381,17 @@ fn split_statements(input: &str) -> Vec<String> {
     let mut current = String::new();
     let mut in_string = false;
     let mut string_char = '"';
+    // The lexer decodes `\"` inside a string as a quote, so the split must not end the string there.
+    let mut escaped = false;
 
     for ch in input.chars() {
         if in_string {
             current.push(ch);
-            if ch == string_char {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == string_char {
                 in_string = false;
             }
         } else if ch == '"' || ch == '\'' {

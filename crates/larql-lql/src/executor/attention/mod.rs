@@ -3,6 +3,7 @@
 //! clauses share. The run is the decode path `larql vindex3 observe` steps (`step_intervened`), with the head
 //! records, cache-row capture and cache-row interventions it arms; nothing here computes attention itself.
 
+mod basis;
 mod bound;
 mod capture;
 mod carriers;
@@ -16,5 +17,6 @@ mod names;
 mod previous;
 mod readers;
 mod runner;
+mod sites;
 
 pub(crate) use names::{NamedCapture, NamedPrompt};

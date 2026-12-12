@@ -12,6 +12,7 @@ mod patches;
 mod process;
 mod residual;
 mod run;
+mod site;
 mod verify;
 mod weights;
 
@@ -50,6 +51,7 @@ pub fn statement(topic: StatementTopic) -> &'static StatementHelp {
         StatementTopic::CaptureRows => &attention::CAPTURE_ROWS,
         StatementTopic::CaptureHeadOutput => &residual::CAPTURE_HEAD_OUTPUT,
         StatementTopic::CaptureResidual => &residual::CAPTURE_RESIDUAL,
+        StatementTopic::CaptureSite => &site::CAPTURE_SITE,
         StatementTopic::PreviousToken => &residual::PREVIOUS_TOKEN,
         StatementTopic::CompareResidual => &residual::COMPARE_RESIDUAL,
         StatementTopic::Lens => &residual::LENS,

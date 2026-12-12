@@ -300,7 +300,8 @@ fn resolve(entry: &Declared, base: &Path) -> Result<Intervention, BoxErr> {
     Ok(match kind {
         InterventionKind::Add => Intervention::add(address, vector, provenance)?,
         InterventionKind::Replace => Intervention::replace(address, vector, provenance)?,
-        InterventionKind::Zero => unreachable!("handled above"),
+        // The CLI's kind parser spells only zero, add and replace; zero is handled above.
+        InterventionKind::Zero | InterventionKind::Route => unreachable!("handled above"),
     })
 }
 

@@ -12,6 +12,7 @@ mod mutation;
 mod patch;
 mod query;
 mod residual;
+mod site;
 mod trace;
 
 #[cfg(test)]

@@ -127,6 +127,7 @@ fn infer_takes_probes_a_watch_and_edits_beside_its_clauses() {
                 analysis,
                 InferAnalysis {
                     probes: vec![" snake".into(), " red".into()],
+                    probe_ids: vec![],
                     watch: Some(Watch {
                         heads: vec![head(5, 5)],
                         top: Some(4),
@@ -139,6 +140,7 @@ fn infer_takes_probes_a_watch_and_edits_beside_its_clauses() {
                         positions: vec![5],
                     }
                     .into()],
+                    score: None,
                 }
             );
         }
@@ -240,11 +242,11 @@ fn a_wrong_word_says_what_would_have_been_accepted() {
         ),
         (
             "CAPTURE nothing FOR \"x\" TO \"a.npy\";",
-            "VALUES, KEYS, HEAD OUTPUT, or RESIDUAL FROM",
+            "VALUES, KEYS, HEAD OUTPUT, RESIDUAL FROM, or SITE",
         ),
         (
             "INFER snake WITH SITES v;",
-            "after WITH expected VALUES, KEYS, OUTPUT, ZERO or RESIDUAL",
+            "after WITH expected VALUES, KEYS, OUTPUT, ZERO, RESIDUAL or SITE",
         ),
         ("INFER snake WITH VALUES;", "after VALUES expected a name"),
         ("INFER snake WATCH snake;", "expected a head such as L5H5"),

@@ -128,7 +128,7 @@ pub struct ResidualEdit {
 }
 
 /// One edit of a `WITH` list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Edit {
     /// `VALUES` / `KEYS`: cached rows.
     Rows(RowEdit),
@@ -138,6 +138,8 @@ pub enum Edit {
     Zero(ZeroEdit),
     /// `RESIDUAL`: the residual stream at a position, from a capture.
     Residual(ResidualEdit),
+    /// `SITE`: a site's input or write, zeroed, routed or replaced by a mean capture.
+    Site(super::site::SiteEdit),
 }
 
 impl From<RowEdit> for Edit {
@@ -156,17 +158,32 @@ pub struct Watch {
 }
 
 /// `INFER`'s analysis clauses. Any of them makes `INFER` step the prompt through the decode session.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct InferAnalysis {
     /// `PROBE ("<token>", …)`: tokens whose probability is reported.
     pub probes: Vec<String>,
+    /// `PROBE TOKENS (<id>, …)`: tokens named by id, for a token no text spells back to.
+    pub probe_ids: Vec<u32>,
     pub watch: Option<Watch>,
     /// `WITH <edit>, …`.
     pub edits: Vec<Edit>,
+    /// `SCORE [TARGETS (<id>, …)]`: score each position on a target token, teacher-forced.
+    pub score: Option<Score>,
+}
+
+/// `SCORE [TARGETS (<id>, …)]`: position `d` is scored on `targets[d]`, or on the prompt's own token `d + 1` when
+/// `targets` is empty.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Score {
+    pub targets: Vec<u32>,
 }
 
 impl InferAnalysis {
     pub fn is_empty(&self) -> bool {
-        self.probes.is_empty() && self.watch.is_none() && self.edits.is_empty()
+        self.probes.is_empty()
+            && self.probe_ids.is_empty()
+            && self.watch.is_none()
+            && self.edits.is_empty()
+            && self.score.is_none()
     }
 }

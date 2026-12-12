@@ -23,6 +23,9 @@ impl Parser {
         if let Some(rows) = self.parse_capture_rows()? {
             return Ok(rows);
         }
+        if super::attention::is_word(&self.peek(), "SITE") {
+            return self.parse_capture_site_mean();
+        }
         let site = self.parse_capture_site()?;
         if self.check_keyword(Keyword::From) {
             return self.parse_capture_residual(site);
@@ -84,7 +87,7 @@ impl Parser {
     fn unknown_site(&self, found: &str) -> ParseError {
         let sites: Vec<&str> = CaptureSite::ALL.iter().map(|s| s.name()).collect();
         ParseError(format!(
-            "after CAPTURE expected a site ({}), VALUES, KEYS, HEAD OUTPUT, or RESIDUAL FROM, got {found}. Run HELP {TOPIC}; for the syntax.",
+            "after CAPTURE expected a site ({}), VALUES, KEYS, HEAD OUTPUT, RESIDUAL FROM, or SITE, got {found}. Run HELP {TOPIC}; for the syntax.",
             sites.join(", ")
         ))
     }

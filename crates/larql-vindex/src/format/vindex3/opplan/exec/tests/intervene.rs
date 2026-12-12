@@ -14,6 +14,7 @@ use crate::format::vindex3::opplan::exec::intervene::{
     InterventionPlan, Unreached, VectorProvenance,
 };
 use crate::format::vindex3::opplan::exec::intervene_heads::HeadInterventionPlan;
+use crate::format::vindex3::opplan::exec::intervene_points::Point;
 use crate::format::vindex3::opplan::exec::observe::{
     CarrierForm, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
@@ -263,6 +264,7 @@ fn ip1_none_and_add_zero_are_the_unobserved_run_bit_for_bit() {
             vec![Firing {
                 layer: last_layer(),
                 site: SublayerSite::Ffn,
+                point: Point::Output,
                 position: P,
                 kind: InterventionKind::Add,
             }],

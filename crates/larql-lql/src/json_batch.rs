@@ -29,7 +29,8 @@ fn json_form(stmt: &Statement) -> Option<(&'static str, bool)> {
         Statement::Let { .. } => ("let", false),
         Statement::CaptureRows { .. }
         | Statement::CaptureHeadOutput { .. }
-        | Statement::CaptureResidual { .. } => ("capture", false),
+        | Statement::CaptureResidual { .. }
+        | Statement::CaptureSite { .. } => ("capture", false),
         Statement::ExportCapture { .. } => ("export_capture", false),
         Statement::ImportCapture { .. } => ("import_capture", false),
         Statement::ShowPrompts | Statement::ShowCaptures => ("show", false),

@@ -77,11 +77,20 @@ impl Session {
         let bound: Bound<'_> = self.v3_bound("INFER with PROBE, WATCH, WITH or a token prompt")?;
         let ids = self.prompt_ids(&bound, prompt)?;
         let last = ids.len() - 1;
-        let probes = analysis
+        let mut probes = analysis
             .probes
             .iter()
-            .map(|text| Ok((text, bound.single_token(text)?)))
+            .map(|text| Ok((text.clone(), bound.single_token(text)?)))
             .collect::<Result<Vec<_>, LqlError>>()?;
+        for &id in &analysis.probe_ids {
+            if bound.vocab().is_some_and(|vocab| id as usize >= vocab) {
+                return Err(LqlError::Execution(format!(
+                    "PROBE TOKENS names token {id}, outside the vocabulary of {}",
+                    bound.vocab().unwrap_or_default()
+                )));
+            }
+            probes.push((bound.decoded(id).unwrap_or_else(|| format!("#{id}")), id));
+        }
         if let Some(watch) = &analysis.watch {
             for &head in &watch.heads {
                 bound.check_head(head, HeadSpace::Query)?;
@@ -101,8 +110,10 @@ impl Session {
             Some(watch) => Keep::At(watch.heads.iter().map(|h| (h.layer, last)).collect()),
             None => Keep::Nothing,
         };
+        let score_targets = score_targets(&bound, analysis, &ids)?;
         let spec = RunSpec {
             keep,
+            score_targets: score_targets.clone(),
             plan: plan.heads,
             carriers: plan.carriers,
             generate,
@@ -186,6 +197,14 @@ impl Session {
                 outcome.head_fired
             ));
         }
+        let score = analysis.score.as_ref().map(|_| {
+            let bits = mean_bits(&outcome.scores);
+            out.push(format!(
+                "score: {} position(s), mean {bits:.4} bits",
+                outcome.scores.len()
+            ));
+            json!({"targets": score_targets, "logprobs": outcome.scores, "bits": bits})
+        });
         if !outcome.generated.is_empty() {
             out.push(format!("generated: {}", bound.text(&outcome.generated)));
         }
@@ -204,6 +223,7 @@ impl Session {
                 t
             }).collect::<Vec<_>>(),
             "watch": watched,
+            "score": score,
             "interventions": {
                 "cache_rows": {"declared": declared, "fired": outcome.fired},
                 "residual": {"declared": residuals_declared, "fired": outcome.carrier_fired},
@@ -213,4 +233,41 @@ impl Session {
         });
         Ok((out, run, (bound.prompt_json(prompt, &ids), json!(last))))
     }
+}
+
+/// What `SCORE` scores position `d` on: `TARGETS`' `d`-th id, or the prompt's own token `d + 1`.
+fn score_targets(
+    bound: &Bound<'_>,
+    analysis: &InferAnalysis,
+    ids: &[u32],
+) -> Result<Vec<u32>, LqlError> {
+    let Some(score) = &analysis.score else {
+        return Ok(Vec::new());
+    };
+    if score.targets.is_empty() {
+        return Ok(ids[1..].to_vec());
+    }
+    if score.targets.len() > ids.len() {
+        return Err(LqlError::Execution(format!(
+            "SCORE TARGETS names {} targets for a prompt of {} positions; one target per position at most",
+            score.targets.len(),
+            ids.len()
+        )));
+    }
+    if let Some(vocab) = bound.vocab() {
+        if let Some(bad) = score.targets.iter().find(|&&t| t as usize >= vocab) {
+            return Err(LqlError::Execution(format!(
+                "SCORE TARGETS names token {bad}, outside the vocabulary of {vocab}"
+            )));
+        }
+    }
+    Ok(score.targets.clone())
+}
+
+/// The mean of `-log2 p` over the scored positions; zero when none was scored.
+fn mean_bits(logprobs: &[f64]) -> f64 {
+    if logprobs.is_empty() {
+        return 0.0;
+    }
+    -logprobs.iter().sum::<f64>() / (logprobs.len() as f64 * std::f64::consts::LN_2)
 }

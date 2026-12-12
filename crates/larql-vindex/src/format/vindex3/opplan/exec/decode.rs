@@ -45,6 +45,7 @@ use larql_models::config::HyperConnection;
 
 use super::super::ComponentOpPlan;
 
+mod points;
 mod run;
 mod steps;
 
