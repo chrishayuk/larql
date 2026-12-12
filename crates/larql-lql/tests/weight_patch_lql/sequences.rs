@@ -5,34 +5,51 @@
 //! kept anything of an undone edit, or lost part of a live one, disagrees. Whatever a session holds on to
 //! between statements has to pass this.
 //!
-//! Some steps are statements that must fail: they must change nothing.
+//! Sequences move between two models with the same shapes and different weights. Some steps are statements that
+//! must be refused or fail, such as an edit to an element another edit holds, or one made for the other model:
+//! they must change nothing.
 //!
 //! A failure prints its seed and the statements that led to it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 use larql_lql::Session;
 
 use crate::live_support::*;
 use crate::support::*;
 
-const SEEDS: std::ops::Range<u64> = 0..6;
-const STEPS: usize = 16;
-/// Patches over disjoint columns. The first two may be in effect together; the third is another form of edit
-/// to the same tensor, which a session refuses to mix with them.
-const PATCHES: [(Kind, std::ops::Range<usize>, &str); 3] = [
+const SEEDS: std::ops::Range<u64> = 0..8;
+const STEPS: usize = 18;
+/// Patches for [`EDITABLE`]. The first two may be in effect together. The third is another form of edit to the
+/// same tensor, and the fourth shares columns with the first: a session refuses both combinations.
+const PATCHES: [(Kind, std::ops::Range<usize>, &str); 4] = [
     (Kind::UpdateWeights, 0..16, "update"),
     (Kind::UpdateWeights, 100..116, "update-b"),
     (Kind::AddLowRank, 40..56, "low-rank"),
+    (Kind::UpdateWeights, 8..24, "update-over"),
 ];
+/// The model the patches were made for, as an index into the bound containers.
+const EDITABLE: usize = 0;
+/// The same model with [`OTHER_COLUMNS`] edited and compiled in. No edit of this test applies to it.
+const OTHER: usize = 1;
+const OTHER_COLUMNS: std::ops::Range<usize> = 150..166;
 /// What a session says when an edit would give one tensor two forms.
 const MIXED: &str = "one tensor takes one form";
+/// … when another edit holds an element.
+const OVERLAPPING: &str = "edits to one element are not composed";
+/// … when a patch was made for another model.
+const ELSEWHERE: &str = "this edit was written against another artifact";
+/// … when the model was itself compiled from an edit.
+const PATCHED_SOURCE: &str = "patching a patched container is not supported";
 /// The columns a directly staged edit uses, as an `UPDATE WEIGHTS`.
 const STAGED: std::ops::Range<usize> = 200..216;
 
+const FAILING: usize = 3;
+
 /// Statements that fail, each at a different point: while binding, while reading a patch, and in the forward
 /// pass, where the third token is outside the model's vocabulary.
-fn failing(fx: &Fixture) -> [String; 3] {
+fn failing(fx: &Fixture) -> [String; FAILING] {
     let missing = fx.container.join("no-such-file");
     [
         format!("USE \"{}\";", q(&missing)),
@@ -41,30 +58,50 @@ fn failing(fx: &Fixture) -> [String; 3] {
     ]
 }
 
-/// What should be in effect: indices into [`PATCHES`] in application order, and whether an edit is staged.
+/// What should be in effect: the bound model, indices into [`PATCHES`] in application order, and whether an edit
+/// is staged.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 struct Effect {
+    model: usize,
     applied: Vec<usize>,
     staged: bool,
 }
 
+fn overlap(a: &std::ops::Range<usize>, b: &std::ops::Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
+}
+
 impl Effect {
-    /// Whether adding an edit of `kind` would mix two forms.
-    fn refuses(&self, kind: Kind) -> bool {
-        let delta = kind == Kind::UpdateWeights;
-        (self.staged && !delta)
-            || self
-                .applied
-                .iter()
-                .any(|p| (PATCHES[*p].0 == Kind::UpdateWeights) != delta)
+    /// Why an edit has to be refused now, if it has to be: one patch, or with `None` the staged edit.
+    fn refuses(&self, patch: Option<usize>) -> Option<&'static str> {
+        if self.model == OTHER {
+            return Some(patch.map_or(PATCHED_SOURCE, |_| ELSEWHERE));
+        }
+        let (kind, columns) = patch.map_or((Kind::UpdateWeights, STAGED), |p| {
+            (PATCHES[p].0, PATCHES[p].1.clone())
+        });
+        let live = self
+            .applied
+            .iter()
+            .map(|p| (PATCHES[*p].0, PATCHES[*p].1.clone()))
+            .chain(self.staged.then_some((Kind::UpdateWeights, STAGED)));
+        for (other, held) in live {
+            if (other == Kind::UpdateWeights) != (kind == Kind::UpdateWeights) {
+                return Some(MIXED);
+            }
+            if overlap(&held, &columns) {
+                return Some(OVERLAPPING);
+            }
+        }
+        None
     }
 }
 
-/// Run an edit that the session must refuse exactly when it would mix forms; whether it took effect.
-fn edit(s: &mut Session, effect: &Effect, kind: Kind, stmt: &str) -> bool {
-    match (try_run(s, stmt), effect.refuses(kind)) {
-        (Ok(_), false) => true,
-        (Err(refusal), true) if refusal.contains(MIXED) => false,
+/// Run an edit that the session must refuse for `refusal`, or accept; whether it took effect.
+fn edit(s: &mut Session, effect: &Effect, refusal: Option<&str>, stmt: &str) -> bool {
+    match (try_run(s, stmt), refusal) {
+        (Ok(_), None) => true,
+        (Err(said), Some(reason)) if said.contains(reason) => false,
         (outcome, _) => panic!("{stmt} with {effect:?} in effect: {outcome:?}"),
     }
 }
@@ -75,7 +112,8 @@ enum Step {
     Remove(usize),
     Stage,
     Discard,
-    Rebind,
+    /// Bind this model, the same one included.
+    Rebind(usize),
     Fail(usize),
     Infer,
 }
@@ -99,8 +137,9 @@ impl Draw {
         }
         let patch = self.below(PATCHES.len());
         match self.below(9) {
-            0 => Step::Rebind,
-            8 => Step::Fail(patch),
+            // Most rebinds return to the model that takes edits.
+            0 => Step::Rebind(if self.below(3) == 0 { OTHER } else { EDITABLE }),
+            8 => Step::Fail(self.below(FAILING)),
             1 | 2 if !now.staged => Step::Stage,
             1 | 2 => Step::Discard,
             _ if now.applied.contains(&patch) => Step::Remove(patch),
@@ -138,8 +177,13 @@ fn computed(s: &mut Session) -> Computed {
 }
 
 /// The same edits in a session that has never seen any other.
-fn from_scratch(fx: &Fixture, vlps: &[std::path::PathBuf], effect: &Effect) -> Computed {
-    let mut s = session_on(&fx.container);
+fn from_scratch(
+    fx: &Fixture,
+    models: &[PathBuf; 2],
+    vlps: &[PathBuf],
+    effect: &Effect,
+) -> Computed {
+    let mut s = session_on(&models[effect.model]);
     for &patch in &effect.applied {
         apply(&mut s, &vlps[patch]);
     }
@@ -149,6 +193,21 @@ fn from_scratch(fx: &Fixture, vlps: &[std::path::PathBuf], effect: &Effect) -> C
     computed(&mut s)
 }
 
+/// [`EDITABLE`] and [`OTHER`].
+fn models(fx: &Fixture) -> [PathBuf; 2] {
+    let other = fx.path("other.vindex3");
+    let mut s = session_on(&fx.container);
+    run(
+        &mut s,
+        &statement(fx, Kind::UpdateWeights, OTHER_COLUMNS, ""),
+    );
+    run(
+        &mut s,
+        &format!("COMPILE CURRENT INTO VINDEX \"{}\";", q(&other)),
+    );
+    [fx.container.clone(), other]
+}
+
 #[test]
 fn random_sequences_compute_what_a_clean_session_computes() {
     let fx = inferable();
@@ -156,15 +215,16 @@ fn random_sequences_compute_what_a_clean_session_computes() {
         .iter()
         .map(|(kind, columns, name)| save_vlp(&fx, *kind, columns.clone(), name))
         .collect();
+    let models = models(&fx);
     let mut clean: HashMap<Effect, Computed> = HashMap::new();
     let failing = failing(&fx);
-    let mut failed = [0; 3];
-    let mut refused = 0;
+    let mut failed = [0; FAILING];
+    let mut refused = HashSet::new();
     for seed in SEEDS {
         let mut draw = Draw(seed);
         let mut effect = Effect::default();
         let mut taken = Vec::new();
-        let mut s = session_on(&fx.container);
+        let mut s = session_on(&models[EDITABLE]);
         for at in 0..STEPS {
             let step = if at + 1 == STEPS {
                 Step::Infer
@@ -175,31 +235,32 @@ fn random_sequences_compute_what_a_clean_session_computes() {
             match step {
                 Step::Apply(patch) => {
                     let stmt = format!("APPLY PATCH \"{}\";", q(&vlps[patch]));
-                    if edit(&mut s, &effect, PATCHES[patch].0, &stmt) {
+                    let refusal = effect.refuses(Some(patch));
+                    if edit(&mut s, &effect, refusal, &stmt) {
                         effect.applied.push(patch);
-                    } else {
-                        refused += 1;
                     }
+                    refused.extend(refusal);
                 }
                 Step::Remove(patch) => {
                     remove(&mut s, &vlps[patch]);
                     effect.applied.retain(|p| *p != patch);
                 }
                 Step::Stage => {
-                    let kind = Kind::UpdateWeights;
-                    if edit(&mut s, &effect, kind, &statement(&fx, kind, STAGED, "")) {
-                        effect.staged = true;
-                    } else {
-                        refused += 1;
-                    }
+                    let stmt = statement(&fx, Kind::UpdateWeights, STAGED, "");
+                    let refusal = effect.refuses(None);
+                    effect.staged = edit(&mut s, &effect, refusal, &stmt);
+                    refused.extend(refusal);
                 }
                 Step::Discard => {
                     run(&mut s, "DISCARD WEIGHT EDITS;");
                     effect.staged = false;
                 }
-                Step::Rebind => {
-                    run(&mut s, &format!("USE \"{}\";", q(&fx.container)));
-                    effect = Effect::default();
+                Step::Rebind(model) => {
+                    run(&mut s, &format!("USE \"{}\";", q(&models[model])));
+                    effect = Effect {
+                        model,
+                        ..Effect::default()
+                    };
                 }
                 Step::Fail(statement) => {
                     let stmt = &failing[statement];
@@ -210,7 +271,7 @@ fn random_sequences_compute_what_a_clean_session_computes() {
                     let got = computed(&mut s);
                     let want = clean
                         .entry(effect.clone())
-                        .or_insert_with(|| from_scratch(&fx, &vlps, &effect));
+                        .or_insert_with(|| from_scratch(&fx, &models, &vlps, &effect));
                     assert_eq!(&got, want, "seed {seed}, after {taken:?}");
                 }
             }
@@ -218,7 +279,13 @@ fn random_sequences_compute_what_a_clean_session_computes() {
     }
     // The sequences have to reach states worth comparing, and those states have to differ.
     assert!(clean.len() >= 8, "only {} states reached", clean.len());
-    assert!(refused > 0, "no sequence met a refusal");
+    for reason in [MIXED, OVERLAPPING, ELSEWHERE, PATCHED_SOURCE] {
+        assert!(
+            refused.contains(reason),
+            "no edit was refused for: {reason}"
+        );
+    }
+    assert!(clean.keys().any(|e| e.model == OTHER));
     assert!(failed.iter().all(|n| *n > 0), "{failed:?}");
     assert!(clean.keys().any(|e| e.applied.len() > 1));
     assert!(clean.keys().any(|e| e.staged && !e.applied.is_empty()));
