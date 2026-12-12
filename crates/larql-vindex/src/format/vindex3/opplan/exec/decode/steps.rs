@@ -575,9 +575,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
     }
 }
 
-/// Refusals of [`DecodeSession::step_many_logits`].
-const NO_EMBED_TABLE: &str = "this prepared image carries no embedding table — a layer-range \
-     slice consumes hidden states, not token ids";
+/// A refusal of [`DecodeSession::step_many_logits`].
 const NO_EXIT_ROWS: &str = "the traversal did not report one final residual per position";
 
 /// One traversal over `tokens` on top of `state`, and the exit applied to
