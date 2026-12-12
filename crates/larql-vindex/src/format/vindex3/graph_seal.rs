@@ -7,7 +7,10 @@
 //! Every writer that writes an index seals the graph it ships, including a
 //! copy of one that was never sealed: the digest says the file is the one this
 //! container was written with, and nothing about the source it came from.
-//! `compact` carries the index byte for byte, so it carries what that says.
+//! Two carry what their source says instead, and add nothing. `compact` copies
+//! the index byte for byte. A container with a weight-patch ledger is judged
+//! against the base it edits, by a verifier whose contract names every index
+//! field that may differ, and this is not one of them.
 //! Readers go through [`read_graph`], so none can run a graph that the index
 //! does not describe.
 
@@ -24,11 +27,14 @@ impl Vindex3Index {
     }
 
     /// [`Self::seal_graph`] for the graph already copied into `root`. A digest
-    /// the source carried is checked against the copy, not replaced.
+    /// the source carried is checked against the copy, not replaced, and a
+    /// container with a weight-patch ledger gains none.
     pub(crate) fn seal_graph_in(&mut self, root: &Path) -> Result<(), VindexError> {
         if let Some(name) = self.system_graph.clone() {
             let graph = read_graph(root, &name, self.system_graph_sha256.as_deref())?;
-            self.seal_graph(graph.as_bytes());
+            if self.weight_patches.is_none() {
+                self.seal_graph(graph.as_bytes());
+            }
         }
         Ok(())
     }

@@ -12,7 +12,9 @@ pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 says what a model computes, and until now nothing checked it: an edited graph
 passed verification and ran as a different model.
 
-- Every newly encoded, compiled, represented or patched container carries it.
+- Every newly encoded, compiled or represented container carries it. A container
+  with a weight edit carries what the one it edits says: the released verifier
+  allows an edit to change only the weights' digests and the ledger pointer.
 - A graph that does not match is refused by inspection, verification and
   execution.
 - A container written before this stays readable and unchanged. `larql verify`,

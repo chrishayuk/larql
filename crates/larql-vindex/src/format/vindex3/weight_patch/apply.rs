@@ -224,6 +224,12 @@ pub fn apply_declared_patches(
     )?;
     let mut final_index = read_index(&assembled)?;
     final_index.weight_patches = Some(WEIGHT_PATCHES_JSON.to_string());
+    // Re-deriving seals the graph. An edit may change nothing in the index but
+    // the weights' digests and the ledger pointer, so a source that never
+    // recorded a graph digest gets none here.
+    if index.system_graph_sha256.is_none() {
+        final_index.system_graph_sha256 = None;
+    }
     write_index(&assembled, &final_index)?;
 
     let inspected = inspect_container(&assembled, false)?;
@@ -427,9 +433,7 @@ fn read_index(root: &Path) -> Result<Vindex3Index, WeightPatchError> {
 }
 
 fn write_index(root: &Path, index: &Vindex3Index) -> Result<(), WeightPatchError> {
-    let mut index = index.clone();
-    index.seal_graph_in(root)?;
-    let text = serde_json::to_string_pretty(&index)
+    let text = serde_json::to_string_pretty(index)
         .map_err(|e| crate::error::VindexError::Parse(format!("serialise {INDEX_JSON}: {e}")))?;
     std::fs::write(root.join(INDEX_JSON), text)?;
     Ok(())
