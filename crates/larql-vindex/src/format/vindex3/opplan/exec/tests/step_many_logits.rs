@@ -32,11 +32,11 @@ const PREFIX_MAX: usize = 3 * G_WINDOW;
 const FOLLOW_ON: usize = G_WINDOW + 2;
 
 /// A deterministic token stream longer than the golden one, inside the vocabulary.
-fn token(index: usize) -> u32 {
+pub(super) fn token(index: usize) -> u32 {
     (G_TOKENS[index % G_TOKENS.len()] as usize * (index / G_TOKENS.len() + 1) % G_VOCAB) as u32
 }
 
-fn bits(values: &[f32]) -> Vec<u32> {
+pub(super) fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|v| v.to_bits()).collect()
 }
 
@@ -158,29 +158,29 @@ fn a_headless_image_is_refused_before_any_state_moves() {
 
 /// Tokens of a block that fails: not the tokens the continuation then
 /// uses, so a row left behind would change the result.
-fn failed_token(index: usize) -> u32 {
+pub(super) fn failed_token(index: usize) -> u32 {
     ((token(index) as usize + 7) % G_VOCAB) as u32
 }
 
-const HEAD_FAILURE: &str = "the output head failed";
+pub(super) const HEAD_FAILURE: &str = "the output head failed";
 
 /// Production arithmetic, with an output head that fails while armed. The
 /// head runs at the traversal's exit, after every layer of every position
 /// has changed the continuation: the latest a block step can fail.
-struct FailingHead {
+pub(super) struct FailingHead {
     inner: ProductionBackend,
     armed: AtomicBool,
 }
 
 impl FailingHead {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             inner: ProductionBackend::new(),
             armed: AtomicBool::new(false),
         }
     }
 
-    fn arm(&self, armed: bool) {
+    pub(super) fn arm(&self, armed: bool) {
         self.armed.store(armed, Ordering::SeqCst);
     }
 }
@@ -305,7 +305,7 @@ fn a_block_that_fails_after_its_traversal_leaves_the_state_unchanged() {
 /// A provider that states no rollback: it forwards everything the trait
 /// requires to real rows, and inherits the default refusal to rewind.
 #[derive(Default)]
-struct NoRollback(RowKvState);
+pub(super) struct NoRollback(RowKvState);
 
 impl KvState for NoRollback {
     fn prepare(&mut self, layers: &[LayerKvGeometry]) {
