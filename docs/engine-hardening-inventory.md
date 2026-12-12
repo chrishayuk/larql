@@ -83,16 +83,6 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 | D4 | Unchecked arithmetic on sizes read from files (`construct.rs`, `routed.rs`) | reported | checked arithmetic and a malformed-file test | small |
 | D5 | Positions beyond a rotary model's declared maximum are accepted without notice | reported | refuse, or report | decision |
 
-### F. Open, container integrity
-
-Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
-
-| # | defect | evidence | proposed change | size |
-|---|---|---|---|---|
-| F1 | `index.json` hashes every segment but not `system_graph.json`. A changed attention scale changed the logits while `vindex verify` and `larql verify` both passed | reproduced on a one-layer fixture | an optional hash of the graph in the index, checked when present; existing containers stay valid | decision |
-| F2 | A field the reader does not know is ignored by inspect, verify and exec, so an older release can run a newer container without the part it does not understand | reproduced by the compatibility probe | `verify` reports unknown fields; execution refuses them inside the execution surface | decision |
-| F3 | A newer graph schema is refused with advice to re-encode an old container | reproduced by the compatibility probe | say that the container is newer than the reader | small |
-
 ### E. Qualification
 
 | # | gap | status |
@@ -102,6 +92,16 @@ Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
 | E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits (#928), and decode calls with injected failures (#929), which was checked to fail when a failed call is left unsettled. Overlapping edits and two models are in #933. Still to add: weight-policy changes, concurrent sessions, capacity limits, Metal |
 | E4 | The fault-injection backend lived inside one test file | now shared by A2's tests |
 | E5 | 67 open dependency alerts, mostly low-severity `filelock` and development-time npm. One is critical (`cross-spawn` in `observatory/`) | open; lockfile updates |
+
+### F. Open, container integrity
+
+Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
+
+| # | defect | evidence | proposed change | size |
+|---|---|---|---|---|
+| F1 | `index.json` hashes every segment but not `system_graph.json`. A changed attention scale changed the logits while `vindex verify` and `larql verify` both passed | reproduced on a one-layer fixture | an optional hash of the graph in the index, checked when present; existing containers stay valid | decision |
+| F2 | A field the reader does not know is ignored by inspect, verify and exec, so an older release can run a newer container without the part it does not understand | reproduced by the compatibility probe | `verify` reports unknown fields; execution refuses them inside the execution surface | decision |
+| F3 | A newer graph schema is refused with advice to re-encode an old container | reproduced by the compatibility probe | say that the container is newer than the reader | small |
 
 ## 4. Duplicated abstractions
 
