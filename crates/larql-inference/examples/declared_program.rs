@@ -5,7 +5,7 @@
 //! ```text
 //! declared_program import ARTIFACT OUT
 //! declared_program inspect|verify CONTAINER
-//! declared_program run CONTAINER INPUTS OUT
+//! declared_program run CONTAINER INPUTS OUT [--kernels]
 //! declared_program changes CONTAINER INPUTS CHANGES OUT
 //! declared_program resume CONTAINER INPUTS [OTHER_CONTAINER]
 //! ```
@@ -15,11 +15,15 @@ use std::error::Error;
 use std::fs;
 use std::io::{BufWriter, Write};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use larql_inference::program::{ProgramModel, ProgramSession, Scores};
 use larql_vindex::format::program::runtime::{
-    identity::sha256, kernel::Kernels, run::Override, Budget, Data, Limits, Machine, Tensor, Value,
+    identity::sha256,
+    ir::Class,
+    kernel::{Kernel, Kernels},
+    run::Override,
+    Budget, Data, Limits, Machine, ProgramError, Tensor, Value,
 };
 use larql_vindex::format::program::{
     write_program_container, ProgramContainer, ProgramSource, Vocabulary,
@@ -110,13 +114,67 @@ fn scores(container: &ProgramContainer) -> &str {
     &returns[returns.len() - 1]
 }
 
+/// The exact memory's lookup on two binary searches. Its definition compares
+/// every key and holds for keys in any order; this needs them sorted. The
+/// definition also subtracts, and refuses an overflow: with no negative key
+/// there is none, so that is asked for too.
+#[derive(Default)]
+struct SortedLookup {
+    /// Tables already checked. Held, so that the address cannot be reused.
+    checked: Mutex<Vec<Value>>,
+}
+
+impl Kernel for SortedLookup {
+    fn name(&self) -> &str {
+        "sorted-lookup"
+    }
+    fn revision(&self) -> u32 {
+        1
+    }
+    fn definition(&self) -> &str {
+        "974eadcef3d90ff9f91edc90835a3d3b42704dc55ade525640c254ed5058b7e0"
+    }
+    fn class(&self) -> Class {
+        Class::Exact
+    }
+    fn applies(&self, inputs: &[Value]) -> Result<(), String> {
+        let [table, key] = inputs else {
+            return Err("not two inputs".into());
+        };
+        if key.integer().map_err(|e| e.to_string())? < 0 {
+            return Err("a negative key".into());
+        }
+        let mut checked = self.checked.lock().map_err(|e| e.to_string())?;
+        if checked.iter().any(|t| Arc::ptr_eq(t, table)) {
+            return Ok(());
+        }
+        let keys = table.as_i64().map_err(|e| e.to_string())?;
+        if keys.first().is_some_and(|&k| k < 0) || !keys.is_sorted() {
+            return Err("its keys are not sorted from 0 up".into());
+        }
+        checked.push(table.clone());
+        Ok(())
+    }
+    fn run(&self, inputs: &[Value]) -> Result<Vec<Value>, ProgramError> {
+        let (keys, key) = (inputs[0].as_i64()?, inputs[1].integer()?);
+        let from = keys.partition_point(|&k| k < key);
+        let to = from + keys[from..].partition_point(|&k| k == key);
+        let found: Vec<i64> = (from as i64..to as i64).collect();
+        Ok(vec![Arc::new(Tensor::i64s(&[found.len()], found)?)])
+    }
+}
+
 fn open(root: &str) -> R<ProgramModel> {
+    open_with(root, Kernels::none())
+}
+
+fn open_with(root: &str, kernels: Kernels) -> R<ProgramModel> {
     let container = ProgramContainer::open(Path::new(root), LIMITS)?;
     Ok(ProgramModel::open(
         Path::new(root),
         LIMITS,
         scores(&container),
-        Kernels::none(),
+        kernels,
     )?)
 }
 
@@ -167,8 +225,13 @@ fn same(stage: &str, session: &ProgramSession<'_>, scores: &Scores) -> R<()> {
     }
 }
 
-fn run(root: &str, inputs: &str, out: &str) -> R<()> {
-    let model = open(root)?;
+fn run(root: &str, inputs: &str, out: &str, with_kernels: bool) -> R<()> {
+    let mut kernels = Kernels::none();
+    if with_kernels {
+        kernels.add(Box::new(SortedLookup::default()))?;
+    }
+    let model = open_with(root, kernels)?;
+    let mut ran: BTreeMap<String, usize> = BTreeMap::new();
     let inputs: Inputs = serde_json::from_value(json_file(inputs)?)?;
     fs::create_dir_all(out)?;
     let create = |name: &str| fs::File::create(Path::new(out).join(name)).map(BufWriter::new);
@@ -199,8 +262,16 @@ fn run(root: &str, inputs: &str, out: &str) -> R<()> {
             }
             positions += 1;
         }
+        for (definition, ways) in session.ran() {
+            for (way, calls) in ways {
+                *ran.entry(format!("{definition}: {way:?}")).or_default() += calls;
+            }
+        }
     }
     println!("{positions} positions; every distribution left the session with its own bits");
+    for (way, calls) in ran {
+        println!("  {calls:7} {way}");
+    }
     Ok(())
 }
 
@@ -364,7 +435,8 @@ fn main() -> R<()> {
             println!("verified {}", container.model_id());
             Ok(())
         }
-        ["run", root, inputs, out] => run(root, inputs, out),
+        ["run", root, inputs, out] => run(root, inputs, out, false),
+        ["run", root, inputs, out, "--kernels"] => run(root, inputs, out, true),
         ["changes", root, inputs, list, out] => changes(root, inputs, list, out),
         ["resume", root, inputs] => resume(root, inputs, None),
         ["resume", root, inputs, other] => resume(root, inputs, Some(other)),
