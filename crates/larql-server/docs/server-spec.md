@@ -789,6 +789,11 @@ Three further contracts:
   and does **not** consume the entry: a KV state under other weights
   would be garbage even when a shared tokenizer makes the id prefix
   coincide, and the rightful chain must still be able to claim it.
+- **Bound to one load of the model.** An id can name different weights
+  after an unload and a load, so the retained state also records the
+  prepared model that wrote it. Under any other, including a second load
+  of the same container, it is refused as `model_changed` and recovered
+  as below.
 - **Session-owned when the client asks.** A request carrying
   `X-Session-Id` binds a session that owns the retained state, so
   `DELETE /v1/sessions/{id}` frees it (§4.5).
