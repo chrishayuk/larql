@@ -181,7 +181,8 @@ fn random_sequences_leave_what_recomputation_gives() {
                     want = bits(&session.step(*t).unwrap().logits.expect("logits"));
                 }
             }
-            assert_eq!(got.unwrap(), want, "logits: {}", context());
+            let got = got.unwrap_or_else(|e| panic!("refused: {e}, {}", context()));
+            assert_eq!(got, want, "logits: {}", context());
             assert_eq!(kv.position(), accepted.len(), "{}", context());
             assert!(
                 held(&kv, layers) == held(&fresh, layers),
