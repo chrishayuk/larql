@@ -275,10 +275,13 @@ the command line, or every line of chat mode — starts from a fresh
 continuation state; in chat mode the conversation so far is re-rendered
 through the template every turn, so earlier turns reach the model as
 text (a VINDEX2 chat loop answers each line on its own). Flags that describe the dense VINDEX2 engine
-(`--top`, `--kv-cache`, `--engine`, `--ffn`, `--routed-from`,
+(`--top`, `--ffn`, `--routed-from`,
 `--moe-shards`, `--moe-units-manifest`, `--experts`, `--experts-dir`,
-`--ops`, `--constrained`, `--image`, `--mm-weights`) are refused by name
-rather than ignored. A container encoded from a checkpoint that had no
+`--ops`, `--constrained`, and the `--kv-cache` and `--engine` values
+VINDEX3 does not provide) are refused by name
+rather than ignored. `--image` runs on CPU with `--mm-weights` naming a
+vision checkpoint of the container's own family; other combinations are
+refused. A container encoded from a checkpoint that had no
 `tokenizer.json` cannot tokenise text and is refused; run it from ids
 with `larql vindex3 exec --tokens`.
 
