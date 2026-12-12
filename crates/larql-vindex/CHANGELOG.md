@@ -21,6 +21,9 @@ passed verification and ran as a different model.
 - The index version is still 4, because the field changes nothing that is
   computed. Release 0.5.0 and earlier ignore it, so opening a container there has
   not checked its graph.
+- **Mixing releases:** `represent` in 0.5.0, run on a container that carries the
+  digest, rewrites the graph and keeps the old digest. This release refuses the
+  result. Run `represent` again with this release, from the original container.
 - A container keeps the same identity with or without the field, so evidence
   recorded against it still applies.
 

@@ -56,12 +56,12 @@ pub(crate) fn read_graph(
         .map_err(|e| VindexError::Parse(format!("read {name}: {e}")))?;
     let actual = hash_bytes(graph.as_bytes());
     match declared {
-        Some(declared) if declared != actual => {
-            Err(VindexError::Parse(format!(
-                "`{name}` hashes {actual}, the index says {declared}: this graph is not the one \
-                 the container was written with, so what it would compute is unknown"
-            )))
-        }
+        Some(declared) if declared != actual => Err(VindexError::Parse(format!(
+            "`{name}` hashes {actual}, the index says {declared}: this graph is not the one \
+                 the container was written with, so what it would compute is unknown. Either the \
+                 file changed, or larql 0.5.0 or earlier rewrote this container with `represent` \
+                 or a weight patch; repeat that step from the original container with this release"
+        ))),
         _ => Ok(graph),
     }
 }
