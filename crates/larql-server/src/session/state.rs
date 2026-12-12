@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use larql_vindex::{PatchedVindex, VectorIndex, VindexPatch};
+use larql_vindex::{PatchedVindex, VectorIndex, VindexError, VindexPatch};
 
 use super::lease::SessionLease;
 
@@ -33,6 +33,22 @@ impl SessionState {
     /// The shared identity record.
     pub fn lease(&self) -> &Arc<SessionLease> {
         &self.lease
+    }
+
+    /// Refuse an edit for any model but the one this session is bound to.
+    ///
+    /// The overlay is built from that model. An edit for another, applied to
+    /// it, would change the wrong model, and installed beside it would never
+    /// be read.
+    pub fn admit_edit_for(&self, model_id: &str) -> Result<(), VindexError> {
+        let bound = self.lease.model_id();
+        if bound == model_id {
+            return Ok(());
+        }
+        Err(VindexError::Parse(format!(
+            "this session is bound to model '{bound}', and the edit is for '{model_id}'; use \
+             another session for that model"
+        )))
     }
 
     /// Refresh the idle clock. Call from any code path that mutates the

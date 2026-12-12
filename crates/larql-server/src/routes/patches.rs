@@ -328,10 +328,10 @@ async fn list_patches_for_model(
     model_id: Option<&str>,
     headers: &HeaderMap,
 ) -> Result<Json<serde_json::Value>, ServerError> {
-    let _model = state.model_or_err(model_id)?;
+    let model = state.model_or_err(model_id)?;
 
     if let Some(sid) = extract_session_id(headers) {
-        let patches = state.sessions.list_patches(&sid).await;
+        let patches = state.sessions.list_patches(&sid, Some(&model.id)).await;
         return Ok(Json(serde_json::json!({
             "patches": patches,
             "session": sid,
@@ -399,9 +399,13 @@ async fn remove_patch_from_model(
     name: &str,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     if let Some(sid) = extract_session_id(headers) {
+        // A route that names a model removes only that model's patches.
+        let model = model_id
+            .map(|id| state.model_or_err(Some(id)))
+            .transpose()?;
         let remaining = state
             .sessions
-            .remove_patch(&sid, name)
+            .remove_patch(&sid, model.as_ref().map(|model| model.id.as_str()), name)
             .await
             .map_err(ServerError::NotFound)?;
         return Ok(Json(serde_json::json!({
