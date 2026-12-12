@@ -189,9 +189,7 @@ fn import_refuses_a_file_that_is_not_what_it_says() {
         &write("none.json", r#"{"run_id":"r","captures":[]}"#)
     )
     .contains("holds no rows"));
-    assert!(
-        refused(&mut s, &write("junk.json", "[1, 2]")).contains("is not a cache-row capture file")
-    );
+    assert!(refused(&mut s, &write("junk.json", "[1, 2]")).contains("is not a capture file"));
     assert!(
         refused(&mut s, "IMPORT CAPTURE x FROM \"no-such-file.json\";").contains("cannot read")
     );

@@ -21,6 +21,7 @@ pub(crate) mod query;
 mod relation_resolver;
 mod remote;
 mod remove_refusal;
+mod report;
 mod trace;
 pub(crate) mod tuning;
 mod verify;
@@ -134,6 +135,8 @@ pub struct Session {
     pub(crate) prompts: std::collections::BTreeMap<String, attention::NamedPrompt>,
     /// Cached-row captures by name. Dropped by `USE`: rows belong to the model they came from.
     pub(crate) captures: std::collections::BTreeMap<String, attention::NamedCapture>,
+    /// The statement's structured record, for `larql lql --json`. See [`report`].
+    pub(crate) reports: report::Reports,
 }
 
 /// Where a VINDEX3 execution representation may come from, as the session's binding policy.
@@ -173,6 +176,7 @@ impl Session {
             representation_source: DEFAULT_REPRESENTATION_SOURCE,
             prompts: std::collections::BTreeMap::new(),
             captures: std::collections::BTreeMap::new(),
+            reports: report::Reports::default(),
         }
     }
 
@@ -237,6 +241,7 @@ impl Session {
             model_resolver: _,
             representation_source: _,
             prompts: _,
+            reports: _,
             // Reset: everything the previous binding's statements built.
             captures,
             patch_recording,
@@ -568,7 +573,7 @@ impl Session {
                 generate,
                 analysis,
             } => match self.prompt_text(prompt)? {
-                Some(text) if analysis.is_empty() => {
+                Some(text) if analysis.is_empty() && !self.reports.enabled() => {
                     self.exec_infer(&text, *top, *compare, route.as_ref(), *generate)
                 }
                 // A token prompt alone prints INFER's default top 5.
@@ -660,6 +665,44 @@ impl Session {
                 heads,
                 name,
             } => self.exec_capture_rows(*kind, prompt, positions, heads, name),
+            Statement::CaptureHeadOutput {
+                prompt,
+                positions,
+                heads,
+                name,
+            } => self.exec_capture_head_output(prompt, positions, heads, name),
+            Statement::CaptureResidual {
+                site,
+                prompt,
+                positions,
+                layers,
+                name,
+            } => self.exec_capture_residual(*site, prompt, positions, layers, name),
+            Statement::CaptureSite {
+                target,
+                prompts,
+                name,
+            } => self.exec_capture_site(target, prompts, name),
+            Statement::PreviousToken {
+                prompt,
+                position,
+                top,
+            } => self.exec_previous_token(prompt, *position, *top),
+            Statement::CompareResidual {
+                a,
+                b,
+                positions,
+                layers,
+                sites,
+                heads,
+            } => self.exec_compare_residual(a, b, *positions, layers, sites, heads),
+            Statement::Lens {
+                prompt,
+                position,
+                layers,
+                probes,
+                top,
+            } => self.exec_lens(prompt, *position, layers, probes, *top),
             Statement::ExportCapture { name, output } => self.exec_export_capture(name, output),
             Statement::ImportCapture { name, input } => self.exec_import_capture(name, input),
             // ── Trace commands ──

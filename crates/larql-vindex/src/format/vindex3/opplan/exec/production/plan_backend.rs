@@ -186,6 +186,19 @@ impl PlanBackend for ProductionBackend {
         Self::attention_step_tapped(step, tap, Some(head_intervene))
     }
 
+    fn serves_fixed_edge(&self) -> bool {
+        true
+    }
+
+    fn attention_step_edged(
+        &self,
+        step: AttentionStepCall<'_>,
+        edges: &[super::super::fixed_edge::ResolvedEdge],
+        head_intervene: Option<&mut super::super::backend::HeadIntervene<'_>>,
+    ) -> Result<(AttentionStepOut, Vec<super::super::fixed_edge::EdgeFiring>), VindexError> {
+        Self::attention_step_edged_impl(step, edges, head_intervene)
+    }
+
     fn ffn(&self, call: FfnCall<'_>) -> Result<Vec<f32>, VindexError> {
         self.ffn_observed(call, &mut |_| {})
     }

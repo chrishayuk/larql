@@ -4,8 +4,15 @@
 /// The executor dispatches each variant to the appropriate backend.
 mod attention;
 mod capture;
-pub use attention::{HeadRef, InferAnalysis, Prompt, PromptSource, RowEdit, RowKind, Watch};
+mod residual;
+mod site;
+pub use attention::{
+    EdgeEdit, EdgeRuleRef, EdgeSourceRef, EdgeThen, Edit, HeadRef, InferAnalysis, OutputEdit,
+    Prompt, PromptSource, ResidualEdit, RowEdit, RowKind, Score, Watch, ZeroEdit,
+};
 pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
+pub use residual::{CarrierSite, LayerSelection, ResidualSite};
+pub use site::{SiteEdit, SiteExpr, SitePoint, SiteRef, SiteValue, SublayerName};
 
 #[derive(Debug, Clone)]
 pub enum Statement {
@@ -347,7 +354,7 @@ pub enum Statement {
         heads: Vec<HeadRef>,
         position: Option<usize>,
         top: Option<u32>,
-        edits: Vec<RowEdit>,
+        edits: Vec<Edit>,
     },
     /// `INDUCTION <prompt> [TOP <n>]`: next-token probability on each pass of a repeated block, and every
     /// head's induction score.
@@ -363,7 +370,60 @@ pub enum Statement {
         heads: Vec<HeadRef>,
         name: String,
     },
-    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's cache-row capture file.
+    /// `CAPTURE HEAD OUTPUT FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep query heads' mixed values
+    /// (`ctx_h`) by name.
+    CaptureHeadOutput {
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT POSITION <n> {LAYER <n> | LAYERS (…)} AS <name>`:
+    /// keep the residual stream at a position as it leaves a site of each layer, by name.
+    CaptureResidual {
+        site: CarrierSite,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        layers: Vec<usize>,
+        name: String,
+    },
+    /// `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>`: the point's mean over
+    /// each prompt's positions, then over the prompts.
+    CaptureSite {
+        target: SiteRef,
+        prompts: Vec<Prompt>,
+        name: String,
+    },
+    /// `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <n>]`: every head's previous-token score.
+    PreviousToken {
+        prompt: Prompt,
+        position: Option<usize>,
+        top: Option<u32>,
+    },
+    /// `COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)] [LAYERS …] [SITES (…)]`: one
+    /// position's residual stream in two runs, site by site and layer by layer.
+    CompareResidual {
+        a: Prompt,
+        b: Prompt,
+        /// `(p, q)`: the position in `a` and in `b`; each prompt's last position when `None`.
+        positions: Option<(usize, usize)>,
+        layers: LayerSelection,
+        /// `ResidualSite::DEFAULT` when empty.
+        sites: Vec<ResidualSite>,
+        /// The heads `attention.head_write` reads; every query head when empty.
+        heads: Vec<HeadRef>,
+    },
+    /// `LENS <prompt> [AT POSITION <n>] [LAYERS …] [PROBE (…)] [TOP <k>]`: the logit lens after every layer
+    /// at one position, through the model's own final norm and output head.
+    Lens {
+        prompt: Prompt,
+        /// The prompt's last position when `None`.
+        position: Option<usize>,
+        layers: LayerSelection,
+        probes: Vec<String>,
+        top: Option<u32>,
+    },
+    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's capture file of the capture's kind.
     ExportCapture {
         name: String,
         output: String,
@@ -451,6 +511,12 @@ impl Statement {
                 kind: RowKind::Keys,
                 ..
             } => "CAPTURE KEYS",
+            Statement::CaptureHeadOutput { .. } => "CAPTURE HEAD OUTPUT",
+            Statement::CaptureResidual { .. } => "CAPTURE RESIDUAL",
+            Statement::CaptureSite { .. } => "CAPTURE SITE",
+            Statement::PreviousToken { .. } => "PREVIOUS TOKEN",
+            Statement::CompareResidual { .. } => "COMPARE RESIDUAL",
+            Statement::Lens { .. } => "LENS",
             Statement::ExportCapture { .. } => "EXPORT CAPTURE",
             Statement::ImportCapture { .. } => "IMPORT CAPTURE",
             Statement::Help { .. } => "HELP",
