@@ -87,7 +87,7 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 
 | # | gap | status |
 |---|---|---|
-| E1 | `larql-lql-ci`, `larql-server-ci` and `larql-cli-ci` skipped gates that CI runs | fixed on `ci/local-gate-parity`, with a check that keeps them aligned |
+| E1 | `larql-lql-ci`, `larql-server-ci` and `larql-cli-ci` skipped gates that CI runs | #938, with a check that keeps them aligned |
 | E2 | `larql-router` and `larql-router-protocol` have coverage floors that neither CI nor any per-crate gate applies | open |
 | E3 | No test drove random sequences of edits, rollbacks, resets and inference against a clean run | two now do: LQL edits (#928), and decode calls with injected failures (#929), which was checked to fail when a failed call is left unsettled. Overlapping edits and two models are in #933. Still to add: weight-policy changes, concurrent sessions, capacity limits, Metal |
 | E4 | The fault-injection backend lived inside one test file | now shared by A2's tests |
