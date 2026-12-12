@@ -159,3 +159,44 @@ fn a_container_compiled_from_an_unsealed_one_is_sealed() {
     let source = inspect_container(source.path(), false).unwrap();
     assert_eq!(source.index.uncovered().len(), 1, "the source is untouched");
 }
+
+/// Writing a new container from one whose graph was changed must not make
+/// the change legitimate.
+#[test]
+fn a_mismatched_digest_is_refused_by_a_compile_and_never_replaced() {
+    let source = container();
+    let changed = another_model(source.path());
+    std::fs::write(source.path().join(SYSTEM_GRAPH_JSON), &changed).unwrap();
+    let index = std::fs::read(source.path().join(INDEX_JSON)).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let out = parent.path().join("compiled.vindex3");
+    let why = bake_container(source.path(), &OperandOverrides::new(), &out)
+        .map(drop)
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains(REFUSAL), "{why}");
+    assert!(!out.exists(), "nothing is written");
+    let mut copied = inspect_index(source.path());
+    assert!(copied.seal_graph_in(source.path()).is_err());
+    assert_eq!(
+        std::fs::read(source.path().join(INDEX_JSON)).unwrap(),
+        index
+    );
+}
+
+#[test]
+fn a_malformed_digest_is_refused() {
+    for malformed in ["", "not a digest"] {
+        let container = container();
+        edit_index(container.path(), |index| {
+            index.insert(DIGEST_FIELD.into(), malformed.into());
+        });
+        for why in refusals(container.path()) {
+            assert!(why.contains(REFUSAL), "{why}");
+        }
+    }
+}
+
+fn inspect_index(root: &Path) -> Vindex3Index {
+    serde_json::from_slice(&std::fs::read(root.join(INDEX_JSON)).unwrap()).unwrap()
+}
