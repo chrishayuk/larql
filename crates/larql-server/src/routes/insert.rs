@@ -233,7 +233,9 @@ fn run_insert(
         };
 
         let mut patched = model.patched.blocking_write();
-        apply_insert(model, &mut patched, req, &insert_layers, &residuals)
+        let outcome = apply_insert(model, &mut patched, req, &insert_layers, &residuals);
+        state.describe_cache.invalidate();
+        outcome
     };
 
     Ok(serde_json::json!({

@@ -268,6 +268,7 @@ async fn apply_patch_to_model(
         let mut patched = model.patched.write().await;
         assign_requested_slots(&patched, &mut patch, &requested_slots).map_err(refused_patch)?;
         patched.try_apply_patch(patch).map_err(refused_patch)?;
+        state.describe_cache.invalidate();
         let active = patched.num_patches();
         Ok(Json(serde_json::json!({
             "applied": name,
@@ -422,6 +423,7 @@ async fn remove_patch_from_model(
         .ok_or_else(|| ServerError::NotFound(format!("patch '{}' not found", name)))?;
 
     patched.remove_patch(idx);
+    state.describe_cache.invalidate();
 
     Ok(Json(serde_json::json!({
         "removed": name,

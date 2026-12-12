@@ -1478,7 +1478,12 @@ Cache-Control: public, max-age=86400
 ETag: "a1b2c3d4"
 ```
 
-Clients can send `If-None-Match` to receive `304 Not Modified` when the response hasn't changed. Combined with `--cache-ttl` for server-side caching.
+An answer read from a patched session's own overlay is sent `Cache-Control: private, no-store` instead, and
+every answer carries `Vary: x-session-id`, so a shared cache never serves one client's session to another.
+
+Clients can send `If-None-Match` to receive `304 Not Modified` when the response hasn't changed. Combined with `--cache-ttl` for server-side caching: the server's own cache drops every answer when a shared
+patch is applied or removed, an edge is inserted, or a model is unloaded. A CDN is not told, and may serve an answer
+from before the edit until its `max-age` runs out.
 
 ### 12.4 Decoupled Inference Protocol (implemented)
 
