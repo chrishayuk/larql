@@ -198,11 +198,11 @@ Keep these apart. Each answers a different question, and none can stand in for a
 | Identity | Names | Today |
 |---|---|---|
 | **Artifact** | the stored model and its contents | `artifact_identity`: the index, with its payload digests, the graph and the plan |
-| **Execution** | the computation actually run: the artifact, the ordered edits, the representation chosen, the numerical policy and the backend | not one value yet. Within a process, `SourceStamp` names one load of the operands and its edits. It means nothing in another process |
+| **Execution** | the computation actually run: the artifact, the ordered edits, the representation chosen, the numerical policy and the backend | `ExecutionIdentity`: the model authority, the slice, each operand's pinned realization and the process's arithmetic settings. It has two known gaps. It doesn't name edits, so an edited image is recorded as unanchored and refused for exact claims. It doesn't record CPU features or the settings read outside the executor. `SourceStamp` names one load and its edits, but only within a process |
 | **Continuation** | the execution and the input history that produced a mutable state | the provider's identity and configuration (`ContinuationAuthority`), the `SourceStamp` that wrote the state, and the ids it absorbed |
 
 State resumes only when its continuation identity matches: the provider can read it, this
-execution wrote it, and the new prompt extends what it absorbed. A model id is none of the
+load of the model wrote it, and the new prompt extends what it absorbed. A model id is none of the
 three; it is a name that can point to other weights after a reload.
 
 Nothing in a continuation identity may assume that the state is attention keys and values. A
