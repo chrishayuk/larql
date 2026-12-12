@@ -219,7 +219,7 @@ pub(in super::super) fn effective_problems(
     }
     if facts.overlaid {
         problems.push(
-            "the operand source is overlaid, which has no identity outside this process"
+            "the operand source is overlaid, and no exact claim is qualified over an edited model"
                 .to_string(),
         );
     }

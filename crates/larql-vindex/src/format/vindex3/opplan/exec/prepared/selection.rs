@@ -4,7 +4,9 @@ use super::super::super::{ComponentOpPlan, OperandRef, OutputOp};
 use super::super::accounting::ResidencyBudget;
 use super::super::backend::{PlanBackend, WeightFormat, WeightSlice};
 use super::super::cpu::WeightRows;
-use super::super::operands::{OperandSource, OperandStore, RepresentationSource, SourceStamp};
+use super::super::operands::{
+    EditIdentity, OperandSource, OperandStore, RepresentationSource, SourceStamp,
+};
 use super::super::quantise::SUM_BLOCK;
 use super::super::realization::{
     DependencyLifetime, DependencyPin, ExtentOption, ExtentPin, RealizationRecord,
@@ -360,6 +362,8 @@ pub struct PreparedOperands {
     pub(super) registry: &'static CodecRegistry,
     /// Which effective source this image was compiled from.
     pub(super) stamp: SourceStamp,
+    /// The edits that source carried, by content.
+    pub(super) edits: Option<EditIdentity>,
     pub(super) slice: ExecutionSlice,
     pub(super) hidden: usize,
     /// Present only for a slice that carries the stack's input end.

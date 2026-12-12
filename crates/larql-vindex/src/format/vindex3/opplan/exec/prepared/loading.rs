@@ -68,6 +68,7 @@ impl PreparedOperands {
         budget: &ResidencyBudget,
     ) -> Result<Self, VindexError> {
         let stamp = store.stamp();
+        let edits = store.edits();
         let whole = slice.is_whole_stack();
         // **Select before any operand is loaded.** Every planned operand
         // this slice executes is resolved against the registry, admitted,
@@ -92,6 +93,7 @@ impl PreparedOperands {
             )?;
             let prepared = Self {
                 stamp,
+                edits,
                 first_layer: slice.layers(plan).start,
                 slice,
                 hidden,
@@ -123,6 +125,7 @@ impl PreparedOperands {
             )?;
             let prepared = Self {
                 stamp,
+                edits,
                 first_layer: slice.layers(plan).start,
                 slice,
                 hidden,
@@ -351,6 +354,7 @@ impl PreparedOperands {
         };
         let prepared = Self {
             stamp,
+            edits,
             slice,
             hidden,
             embed_table,

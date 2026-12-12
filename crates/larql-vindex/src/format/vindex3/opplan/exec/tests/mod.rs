@@ -52,6 +52,7 @@ mod device;
 mod device_gate_refusal;
 mod down_input_capture;
 mod draft_slice;
+mod edit_identity;
 mod execution_identity;
 mod exit_last_row;
 mod external_embedding;

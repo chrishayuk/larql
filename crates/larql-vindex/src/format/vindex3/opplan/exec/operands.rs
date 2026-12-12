@@ -20,11 +20,13 @@ use crate::format::vindex3::represent::codec::{
 };
 use crate::format::vindex3::represent::physical::{PhysicalStore, WeightRegion};
 
+mod edit_identity;
 mod instance;
 mod load;
 mod open;
 mod overrides;
 
+pub use edit_identity::EditIdentity;
 #[cfg(target_os = "macos")]
 pub use instance::{volume_uuid_from_descriptor, volume_uuid_from_mount};
 pub use instance::{
@@ -413,9 +415,8 @@ pub struct SourceStamp {
 }
 
 impl SourceStamp {
-    /// Whether the source carried an overlay. An overlay's stamp is
-    /// process-unique, so an overlaid image has no identity another
-    /// process could name (RESIDUAL-BUS-2 D8).
+    /// Whether the source carried an overlay. The stamp says only that one
+    /// did, in this process; [`OperandSource::edits`] says what it holds.
     pub fn is_overlaid(&self) -> bool {
         self.overlay.is_some()
     }
@@ -455,6 +456,11 @@ impl<'a> OperandSource<'a> {
             store: self.base.id(),
             overlay: self.overrides.map(OperandOverrides::version),
         }
+    }
+
+    /// The edits standing on this source, or `None` over the bare store.
+    pub fn edits(&self) -> Option<EditIdentity> {
+        self.overrides.map(OperandOverrides::identity)
     }
 
     /// Load one operand as f32, with any overlay edits applied.
