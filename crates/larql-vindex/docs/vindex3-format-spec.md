@@ -421,6 +421,22 @@ preserved — decided by these rules:
 | a required operand absent for a requested operation | MUST refuse naming the operand, object, layer and segment — never best-effort execute (§11, §17) |
 | a cross-generation container (V2 directory to a V3 verb or vice versa) | MUST refuse naming both generations (§12.1) — no cross-loading, no silent conversion |
 
+**The graph digest, by operation.** Writing a new computational artifact records
+`system_graph_sha256`. A constrained change to an existing one carries what its source
+says, because a verifier compares the two.
+
+| Operation | `system_graph_sha256` |
+|---|---|
+| encode a model; compile a representation | MUST be recorded |
+| weight edit of a container that has it | MUST be checked and kept |
+| weight edit of a container that lacks it | MUST stay absent, and the graph is reported as not covered |
+| compaction | the index is copied byte for byte, so whatever it says is kept |
+| an executable program container (index version 5) | MUST be present |
+| any digest that does not match the graph | MUST be refused, and never repaired or replaced |
+
+Adding a digest to an older container is not part of any of these. If it is ever offered, it
+is its own explicit operation.
+
 ---
 
 ## 6. LYRW v2 binary format
