@@ -13,7 +13,9 @@ lets LARQL inspect a model as well as run it. Created with
 `larql vindex3 encode`. [What is VINDEX3?](vindex3/what-is-vindex3.md)
 
 **VINDEX2 / `.vindex`**: The previous format. These files still open and
-run, but new features target VINDEX3.
+run, but new features target VINDEX3. What still depends on VINDEX2, and a
+proposed (not scheduled) retirement path, is in
+[VINDEX2 retirement](vindex2-retirement.md).
 
 **vindex**: Short for either format.
 
@@ -24,6 +26,12 @@ must be something LARQL understands; if not, encoding is *refused* with a list
 of findings instead of producing a file that quietly runs wrong. Run it alone
 with `larql vindex3 plan`.
 
+**System graph / graph digest**: `system_graph.json` is a VINDEX3 file's
+description of what the model computes. Containers written by this release
+record its SHA-256 in `index.json` (`system_graph_sha256`); inspection,
+verification and execution refuse a graph that does not match. Older
+containers without the digest still open and are reported as "not covered".
+
 **Component**: One model inside a VINDEX3 file. Most files hold one, called
 `target`; multimodal models can hold several (for example a vision encoder and
 a text decoder).
@@ -31,6 +39,11 @@ a text decoder).
 **Backend**: What does the arithmetic: CPU, or Metal on Apple GPUs. In
 `vindex3` commands, `--backend production` means LARQL's optimised kernels and
 `--backend reference` a deliberately simple implementation used to check them.
+
+**Lowered backend**: The `metal-lowered*` backends, which run the whole model
+on the GPU in one command buffer per token instead of stepping through the
+interpreter operation by operation. They support fewer operators than the
+interpreter and refuse what they cannot run.
 
 **Representation**: How a weight is stored: BF16, 4-bit NVFP4, Q4_K and so
 on. One model can carry several representations, and **REPRESENT** is the

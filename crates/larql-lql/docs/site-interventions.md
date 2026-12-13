@@ -1,6 +1,6 @@
 # Site interventions and sequence scores
 
-Status: implemented on `lql/site-interventions`. The syntax is additive: nothing here changes what an existing statement means.
+Status: implemented; merged in #920 (points, `SCORE`, `PROBE TOKENS`) and #921 (vector captures). The syntax is additive: nothing here changes what an existing statement means. The grammar of record is [spec.md §3.11](spec.md#311-attention-residual-and-site-statements-vindex3).
 
 ## Why
 
