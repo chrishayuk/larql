@@ -22,6 +22,7 @@
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use super::backend::PlanBackend;
 use super::cpu::integer::{
     activation_block, activation_code, activation_scaling, bit_identical_only, weight_index_enabled,
 };
@@ -219,20 +220,28 @@ impl ExecutionIdentity {
     ///
     /// Edits are named here by content, but no exact route has been qualified
     /// over an edited model, so one stays unanchored (D8). Reuse inside this
-    /// process asks [`Self::ensure_names_a_model`] instead.
+    /// process asks [`Self::ensure_reusable`] instead.
     pub fn is_anchored(&self) -> bool {
         self.model.is_some() && self.edits.is_none()
     }
 
-    /// Refuse an identity that says how something was computed and not over
-    /// which model: the digest of one could match another model's.
-    pub fn ensure_names_a_model(&self) -> Result<(), VindexError> {
-        match self.model {
-            Some(_) => Ok(()),
-            None => Err(VindexError::Parse(format!(
-                "this execution identity cannot be reused: {NO_MODEL}"
-            ))),
-        }
+    /// Refuse to reuse, within this process, what `backend` prepared or
+    /// computed under this identity: it must name its model, and nothing may
+    /// change the backend's values without changing it.
+    pub fn ensure_reusable<B: PlanBackend + ?Sized>(&self, backend: &B) -> Result<(), VindexError> {
+        let lowering = backend.identity().to_string();
+        let why = if self.model.is_none() {
+            NO_MODEL.to_string()
+        } else if self.lowering != [lowering.clone()] {
+            format!("`{lowering}` did not prepare it; {:?} did", self.lowering)
+        } else if !backend.identity_covers_settings() {
+            format!("`{lowering}` has settings that change values and does not state them")
+        } else {
+            return Ok(());
+        };
+        Err(VindexError::Parse(format!(
+            "this execution identity cannot be reused: {why}"
+        )))
     }
 
     /// Refuse an unanchored identity, naming why.

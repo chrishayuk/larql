@@ -174,7 +174,7 @@ fn an_unanchored_identity_is_refused_by_name() {
     assert!(!no_model.is_anchored());
     let err = no_model.ensure_anchored().unwrap_err().to_string();
     assert!(err.contains("no model authority"), "{err}");
-    let err = no_model.ensure_names_a_model().unwrap_err().to_string();
+    let err = no_model.ensure_reusable(&backend).unwrap_err().to_string();
     assert!(err.contains("no model authority"), "{err}");
 
     // A real edit: an EMPTY overlay collapses to the bare store
@@ -204,7 +204,7 @@ fn an_unanchored_identity_is_refused_by_name() {
     .unwrap();
     let with_overlay = ExecutionIdentity::of(&overlaid, authority(MODEL_A)).unwrap();
     assert_eq!(with_overlay.edits, Some(overrides.identity()));
-    with_overlay.ensure_names_a_model().unwrap();
+    with_overlay.ensure_reusable(&backend).unwrap();
     let err = with_overlay.ensure_anchored().unwrap_err().to_string();
     assert!(err.contains("overlaid"), "{err}");
 }

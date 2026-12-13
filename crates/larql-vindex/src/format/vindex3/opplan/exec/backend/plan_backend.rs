@@ -22,6 +22,15 @@ pub trait PlanBackend: Sync {
     /// mean and when the revision moves.
     fn identity(&self) -> LoweringIdentity;
 
+    /// Whether everything that changes this provider's values is in an
+    /// [`ExecutionIdentity`](super::super::identity::ExecutionIdentity):
+    /// its revision, the pinned operands and `ProcessArithmetic`. A provider
+    /// with settings of its own answers `false`, and what it computed is not
+    /// reused, because two runs could differ where the identity does not.
+    fn identity_covers_settings(&self) -> bool {
+        false
+    }
+
     /// Cumulative device-dispatch accounting, when the backend keeps it.
     /// `None` for backends with no device to account for.
     fn dispatch_stats(&self) -> Option<DispatchStats> {

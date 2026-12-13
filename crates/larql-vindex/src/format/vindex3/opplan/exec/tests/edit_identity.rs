@@ -4,14 +4,18 @@
 
 use std::sync::Arc;
 
+use crate::format::vindex3::opplan::exec::backend::{PlanBackend, WeightFormat};
+use crate::format::vindex3::opplan::exec::device::DevicePlanBackend;
 use crate::format::vindex3::opplan::exec::identity::{ExecutionIdentity, ModelAuthority};
 use crate::format::vindex3::opplan::exec::operands::{
     EditIdentity, OperandEdit, OperandOverrides, OperandSource, OperandStore,
 };
 use crate::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
+use crate::format::vindex3::opplan::exec::production::ProductionBackend;
 use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
 use crate::format::vindex3::opplan::{ComponentOpPlan, LayerFfn, OperandRef};
 
+use super::device::LoopDevice;
 use super::draft_slice::hybrid;
 
 const MODEL: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -179,4 +183,30 @@ fn a_prepared_image_is_named_by_the_edits_it_was_compiled_with() {
     assert_ne!(edited_again, edited);
     let (_, rebuilt) = digest(&edits(&[(&a, row(&a, 0, 1.0))]));
     assert_eq!(rebuilt, edited, "the same model prepared again");
+}
+
+/// A backend that does not say its settings are covered is refused, whatever
+/// else the identity states; so is one that did not prepare the image.
+#[test]
+fn an_image_is_reusable_only_by_the_covered_backend_that_prepared_it() {
+    let (_h, plan, store) = hybrid();
+    let identity = |ops: &PreparedOperands| {
+        ExecutionIdentity::of(ops, Some(ModelAuthority::new(MODEL).unwrap())).unwrap()
+    };
+    let production = ProductionBackend::new();
+    let shared: Arc<dyn PlanBackend + Send> = Arc::new(ProductionBackend::new());
+    let ops = PreparedOperands::load(&plan, &store, &production, ExecutionSlice::Full).unwrap();
+    identity(&ops).ensure_reusable(&production).unwrap();
+    identity(&ops).ensure_reusable(&*shared).unwrap();
+    identity(&ops).ensure_reusable(&shared).unwrap();
+
+    let other = identity(&ops).ensure_reusable(&ReferenceBackend::new());
+    let other = other.unwrap_err().to_string();
+    assert!(other.contains("did not prepare it"), "{other}");
+
+    let device = DevicePlanBackend::new(LoopDevice, "identity-test", WeightFormat::F32);
+    let on_device = PreparedOperands::load(&plan, &store, &device, ExecutionSlice::Full).unwrap();
+    let unstated = identity(&on_device).ensure_reusable(&device);
+    let unstated = unstated.unwrap_err().to_string();
+    assert!(unstated.contains("does not state them"), "{unstated}");
 }

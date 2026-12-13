@@ -63,6 +63,10 @@ impl PlanBackend for ProductionBackend {
         } else {
             LoweringIdentity::new(IDENTITY_FAMILY, IDENTITY_REVISION)
         }
+
+        fn identity_covers_settings(&self) -> bool {
+            true
+        }
     }
 
     fn embed(&self, table: &[f32], hidden: usize, token: u32, scale: Option<f32>) -> Vec<f32> {
