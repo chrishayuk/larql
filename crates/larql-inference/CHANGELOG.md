@@ -9,6 +9,13 @@ pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 Entries migrated from ROADMAP.md on 2026-05-10; pre-2026-05-10 entries
 preserve the date and voice they were originally written in.
 
+## [2026-12-13] — `Vindex3Runtime::stay_resident`
+
+A runtime can keep its last prepared image and use it again when preparing now would give the same
+`ExecutionIdentity`. The edited and unedited entry points (`session`, `session_with_kv`, `prefill_into`,
+`execute_streaming` and their `_overlaid` forms) all take their operands from one place, resident or not.
+Refused on a backend whose `PlanBackend::identity_covers_settings` is false, such as a device backend.
+
 ## [2026-05-28] — CPU remote-MoE decode shipped, and its KV-cached follow-up (C1)
 
 - **✅ Shipped (closes #146):** `larql run --moe-shards … ` without `--metal` previously failed with `decode_token_with_moe returned None during prefill` — the CPU backend's `DecodeBackend::decode_token_with_moe` is a GPU-only trait default returning `None`, and the CLI always called the GPU path. Fix: route the CPU branch through the existing `generate_kquant_cpu_remote` (`predict_kquant_hidden(Some(remote))` → `run_moe_layer_cpu` → `forward_moe_seq`), exported at the crate root and wired backend-aware in `run_cmd.rs`. Also added a clean attention-presence guard in `grid/setup.rs` (a bare vindex now errors instead of panicking in `build_pipeline_layers`). Verified end-to-end on the real Gemma-4-26B-A4B vindex (output "Paris", 240 experts/token dispatched). **Caveat: full-recompute per token, no KV cache → 0.1–0.4 tok/s on 26B.**
