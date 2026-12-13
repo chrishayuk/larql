@@ -110,7 +110,7 @@ distributed).
 |---|---|
 | [inference-engine.md](inference-engine.md) | Inference engine — compute substrate (ADR-0022 layout), attention, FFN backends |
 | [ffn-graph-layer.md](ffn-graph-layer.md) | FFN graph layer — mmap walk faster than dense (517 ms vs 535 ms) |
-| [ffn-cache.md](ffn-cache.md) | FFN activation cache — skip recomputation of repeated feature sets |
+| [ffn-cache.md](ffn-cache.md) | optional FFN output cache in `WalkFfn`: off by default, approximate |
 | [ffn/README.md](ffn/README.md) | FFN backend family — WeightFfn, SparseFfn, WalkFfn, distributed sharding |
 | [kv-residency-contract.md](kv-residency-contract.md) | The KV residency contract — window vs storage vs residency, disentangled |
 | [kv-attention-scaling.md](kv-attention-scaling.md) | KV attention scaling — measurement schema + run hygiene rules |

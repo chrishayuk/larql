@@ -223,7 +223,7 @@ fn walk_ffn_frame_encodes_batch_rows_and_zero_top_k() {
     assert_eq!(
         u32::from_le_bytes(frame[12..16].try_into().unwrap()),
         0,
-        "top_k must be 0 — non-zero engages the server L2 cache at seq_len==1"
+        "a replayed frame asks for the whole FFN, so top_k is 0"
     );
     // Row 1's first float lands after row 0.
     let v = f32::from_le_bytes(frame[16 + hidden * 4..20 + hidden * 4].try_into().unwrap());

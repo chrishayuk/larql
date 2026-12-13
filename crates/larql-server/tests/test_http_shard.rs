@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
-use larql_server::ffn_l2_cache::FfnL2Cache;
 use larql_server::state::LoadedModel;
 use larql_vindex::{ndarray::Array2, PatchedVindex};
 use tempfile::TempDir;
@@ -41,7 +40,6 @@ fn model_with_path(id: &str, path: PathBuf) -> Arc<LoadedModel> {
         bitnet_model: std::sync::OnceLock::new(),
         bitnet_init: std::sync::Mutex::new(()),
         probe_labels: std::collections::HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),

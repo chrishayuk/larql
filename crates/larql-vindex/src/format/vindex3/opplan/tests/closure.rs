@@ -301,7 +301,7 @@ fn tampered_surface_ops_turn_operands_unrepresented() {
     // The four-norm fixture claims two-norm placement and ungated FFN.
     target["execution"]["norm"]["placement"] = serde_json::json!("pre_only");
     target["execution"]["ffn"]["ffn_type"] = serde_json::json!("standard");
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
 
     let inspection = inspect_container(fixture.container.path(), false).unwrap();
     let outcome = plan_component_ops(&inspection, &fixture.root, "target").unwrap();
@@ -339,7 +339,7 @@ fn a_missing_attention_table_refuses() {
         .as_object_mut()
         .unwrap()
         .remove("attention");
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let inspection = inspect_container(fixture.container.path(), false).unwrap();
     let outcome = plan_component_ops(&inspection, &fixture.root, "target").unwrap();
     assert!(outcome.plan.is_none());
@@ -456,7 +456,7 @@ fn a_stripped_surface_refuses() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let inspection = inspect_container(fixture.container.path(), false).unwrap();
     let outcome = plan_component_ops(&inspection, &fixture.root, "target").unwrap();
     assert!(outcome.plan.is_none());

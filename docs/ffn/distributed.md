@@ -309,9 +309,8 @@ expert dispatch does not imply the dense router proxies requests over gRPC.
 - **Expert-aware routing:** the grid resolves layer/expert ownership and the
   [HTTP dispatcher](../../crates/larql-router/src/http.rs) groups requests by shard.
 
-An FFN result L2 cache at the **router** remains separate work; the
-[server FFN cache](../../crates/larql-server/src/ffn_l2_cache.rs) is a different
-placement. Dense multi-shard binary fan-out remains unsupported.
+An FFN result cache at the **router** remains separate work. The server has none; see
+[FFN output cache](../ffn-cache.md). Dense multi-shard binary fan-out remains unsupported.
 
 ## Measured evidence and latency limits
 

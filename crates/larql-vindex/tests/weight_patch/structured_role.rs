@@ -183,15 +183,17 @@ fn a_container_that_cannot_say_what_holds_the_tensor_refuses_the_op() {
 
     // The graph does not hold the object the tensor's representation belongs to.
     let orphaned = copy("orphaned.vindex3");
-    rewrite_json(&graph_of(&orphaned), |graph| {
-        graph["objects"] = serde_json::json!([]);
-    });
+    let graph_path = graph_of(&orphaned);
+    let mut graph: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&graph_path).unwrap()).unwrap();
+    graph["objects"] = serde_json::json!([]);
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let why = refusal(&orphaned);
     assert!(why.contains("the graph has no object"), "{why}");
 
     // The graph does not parse.
     let unreadable = copy("unreadable.vindex3");
-    std::fs::write(graph_of(&unreadable), "not a graph").unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_of(&unreadable), "not a graph");
     let why = refusal(&unreadable);
     assert!(why.contains("parse"), "{why}");
 }

@@ -105,7 +105,9 @@ pub fn representations_facts(root: &Path) -> Facts {
 /// alone. Proving faithfulness to the *source* additionally needs the
 /// source, and that lives with the reference implementation's G4 gate.
 pub fn verify_facts(root: &Path) -> Facts {
-    let index = read_index(root)?;
+    // Inspection refuses a graph the index does not describe.
+    let inspection = inspect_container(root, false).map_err(|e| format!("inspect: {e}"))?;
+    let index = inspection.index;
     let mut entries: Vec<Value> = Vec::new();
     let mut failures = 0usize;
     for (id, e) in &index.representations {
@@ -139,6 +141,7 @@ pub fn verify_facts(root: &Path) -> Facts {
         "entries": entries,
         "failures": failures,
         "verified": failures == 0,
+        "not_covered": index.uncovered(),
         "scope": "self — recorded hashes re-derived from the artifact alone; source faithfulness is the reference implementation's G4",
     }))
 }

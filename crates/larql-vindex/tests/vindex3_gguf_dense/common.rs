@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use larql_models::loading::gguf::{GgufFile, GgufValue};
-use larql_vindex::format::vindex3::fixtures::gemma3_text_container;
+use larql_vindex::format::vindex3::encode::SYSTEM_GRAPH_JSON;
+use larql_vindex::format::vindex3::fixtures::{gemma3_text_container, replace_graph};
 use larql_vindex::format::vindex3::gguf::dense::{export_dense, DenseExport, DenseExportOptions};
 
 /// A freshly encoded fixture container, kept alive with its work dir.
@@ -30,9 +31,14 @@ impl Fixture {
         (report, out)
     }
 
-    /// Rewrite a JSON file inside the container.
+    /// Rewrite a JSON file inside the container. An edited graph is sealed
+    /// again: these tests need a different model, not a damaged container.
     pub fn edit_json(&self, name: &str, edit: impl FnOnce(&mut serde_json::Value)) {
-        edit_json(&self.container.join(name), edit);
+        let path = self.container.join(name);
+        edit_json(&path, edit);
+        if name == SYSTEM_GRAPH_JSON {
+            replace_graph(&path, std::fs::read(&path).unwrap());
+        }
     }
 }
 

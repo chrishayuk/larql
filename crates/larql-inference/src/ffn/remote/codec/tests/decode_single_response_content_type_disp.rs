@@ -46,10 +46,7 @@ fn decode_single_response_rejects_unknown_content_type() {
 }
 
 #[test]
-fn encode_binary_request_top_k_zero_pins_l2_cache_bypass() {
-    // The server's FfnL2Cache only engages when seq_len==1 && top_k>0.
-    // Replay frames encode top_k=0 so repeated B=1 requests measure
-    // real FFN compute, not cache hits. Pin the byte position.
+fn encode_binary_request_pins_top_k_and_seq_len_positions() {
     let residual = vec![0.5f32; 4];
     let body = encode_binary_request(Some(3), None, &residual, 1, true, 0);
     let top_k = u32::from_le_bytes(body[12..16].try_into().unwrap());
