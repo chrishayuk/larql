@@ -4,7 +4,7 @@
 # Provides build dependencies plus Rust tooling, Python bindings support,
 # and debugging tools.
 #
-{ pkgs, lib, larql }:
+{ pkgs, lib, larql, rustToolchain }:
 let
   banner = import ./banner.nix;
 
@@ -18,10 +18,10 @@ pkgs.mkShell {
   inputsFrom = [ larql ];
 
   packages = with pkgs; [
-    # Rust development tools
+    # Rust development tools. rustToolchain is the rust-toolchain.toml
+    # pin and carries its clippy and rustfmt, so lints match CI.
+    rustToolchain
     rust-analyzer
-    clippy
-    rustfmt
     cargo-watch
 
     # Python bindings (larql-python via maturin)
