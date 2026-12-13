@@ -12,7 +12,7 @@ use larql_lql::Session;
 
 use super::audit::{AuditLog, EVENT_ADMITTED, EVENT_REQUEST, EVENT_START, EVENT_STOP};
 use super::paths::Workdir;
-use super::policy::{CheckedPolicy, Limits};
+use super::policy::{CheckedPolicy, Limits, Policy};
 use super::protocol::{
     budget_value, parse_request, response, ErrorKind, Failure, Meta, Op, BUDGET, HELLO, PROTOCOL,
 };

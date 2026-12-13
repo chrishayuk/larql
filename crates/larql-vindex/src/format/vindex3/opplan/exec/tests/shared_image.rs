@@ -10,7 +10,7 @@ use crate::format::vindex3::opplan::exec::operands::{
 };
 use crate::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
-use crate::format::vindex3::opplan::exec::RowKvState;
+use crate::format::vindex3::opplan::exec::kv::RowKvState;
 use crate::format::vindex3::opplan::{ComponentOpPlan, LayerFfn, OperandRef};
 
 use super::draft_slice::hybrid;

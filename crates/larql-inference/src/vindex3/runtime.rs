@@ -38,7 +38,7 @@ use larql_vindex::format::vindex3::represent::codec::CodecRegistry;
 
 use crate::error::InferenceError;
 
-use super::distributed::artifact_identity;
+use super::distributed::artifact_identity_of;
 use super::resident::{source_of, ResidencyReport, Resident};
 use super::session::{refuse_headless, Vindex3Session};
 
@@ -177,23 +177,24 @@ pub struct Vindex3Runtime<B: PlanBackend> {
     lowerings: Option<Arc<LoweringRegistry>>,
     model_name: String,
     family: String,
+    /// [`artifact_identity`] of the inspection this runtime was opened
+    /// from: the model a resident image is bound to.
+    artifact: String,
     /// Keeps the last prepared image, when asked to.
     resident: Option<Resident>,
 }
 
 impl<B: PlanBackend> Vindex3Runtime<B> {
     /// Keep the last prepared image between calls, in at most
-    /// `physical_bytes` of host memory. `container` is the one this runtime
-    /// was opened on. Without this, every call prepares its own.
+    /// `physical_bytes` of host memory. Without this, every call prepares
+    /// its own. The image is bound to the artifact identity of the
+    /// inspection this runtime was opened from, never to a path given
+    /// later.
     ///
     /// Results do not change: an image is used again only when preparing now
     /// would give the same one (see [`super::resident`]). Refused on a
     /// backend that has settings it does not state.
-    pub fn stay_resident(
-        &mut self,
-        container: &Path,
-        physical_bytes: u64,
-    ) -> Result<(), InferenceError> {
+    pub fn stay_resident(&mut self, physical_bytes: u64) -> Result<(), InferenceError> {
         if !self.backend.identity_covers_settings() {
             return Err(InferenceError::Parse(format!(
                 "`{}` cannot stay resident: it has settings that change values and does not \
@@ -201,7 +202,7 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
                 self.backend.identity()
             )));
         }
-        let model = ModelAuthority::new(artifact_identity(container, &self.plan)?)?;
+        let model = ModelAuthority::new(self.artifact.clone())?;
         self.resident = Some(Resident::new(model, physical_bytes));
         Ok(())
     }
@@ -264,8 +265,9 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
             model_name,
             family,
             want: _,
-            inspection: _,
+            inspection,
         } = open_component(container, component, policy)?;
+        let artifact = artifact_identity_of(&inspection, &plan)?;
         Ok(Self {
             plan,
             store,
@@ -273,6 +275,7 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
             lowerings: None,
             model_name,
             family,
+            artifact,
             resident: None,
         })
     }

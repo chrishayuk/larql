@@ -159,7 +159,7 @@ impl Session {
         let (mut runtime, tokenizer, knowledge) = crate::executor::vindex3::bind(&path, source)?;
         if let Some(bytes) = self.resident_memory {
             runtime
-                .stay_resident(&path, bytes)
+                .stay_resident(bytes)
                 .map_err(|e| LqlError::exec("cannot keep this container resident", e))?;
         }
         let plan_layers = runtime.plan().layers.len();

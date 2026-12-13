@@ -19,7 +19,7 @@ type Runtime = Vindex3Runtime<ProductionBackend>;
 fn runtime(container: &Path, resident: Option<u64>) -> Runtime {
     let mut runtime = Vindex3Runtime::open(container, COMPONENT, ProductionBackend::new()).unwrap();
     if let Some(bytes) = resident {
-        runtime.stay_resident(container, bytes).unwrap();
+        runtime.stay_resident(bytes).unwrap();
     }
     runtime
 }
@@ -149,6 +149,23 @@ fn every_change_of_edits_prepares_again_and_undoing_one_restores_the_model() {
         )),
         1
     );
+}
+
+/// The model a kept image is bound to is the one the runtime opened. Asking
+/// to stay resident reads nothing from the container's path, so the path
+/// cannot name another model by then.
+#[test]
+fn residency_is_bound_to_the_opened_model_and_not_to_a_path() {
+    let container = container_with(miniature_glimmer);
+    let clean = runtime(container.path(), None);
+    let mut kept = runtime(container.path(), None);
+    let away = container.path().with_extension("away");
+    std::fs::rename(container.path(), &away).unwrap();
+    let bound = kept.stay_resident(UNLIMITED);
+    std::fs::rename(&away, container.path()).unwrap();
+    bound.unwrap();
+    assert_eq!(computed(&kept, None), computed(&clean, None));
+    assert_eq!(kept.residency().unwrap().prepared, 1);
 }
 
 #[test]
