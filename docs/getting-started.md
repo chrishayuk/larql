@@ -191,7 +191,7 @@ Predictions (VINDEX3 program):
    5.  ____                (1.38%)  [id 30743]
 ```
 
-*Illustrative output, captured on v0.3.0.*
+*Captured on v0.6.0 (production CPU, Apple Silicon) and checked by [`scripts/doc_examples.py`](../scripts/doc_examples.py).*
 
 **Look at its structure:**
 
@@ -217,7 +217,7 @@ each `PROBE` token's probability and rank:
 larql lql 'USE "Qwen3-0.6B"; LENS "The capital of France is" LAYERS (0, 19, 20, 21, 22, 27) PROBE (" Paris");'
 ```
 
-On v0.3.0, " Paris" stayed below rank 1,000 until layer 20 and was the top
+On v0.6.0, " Paris" stayed below rank 1,000 until layer 20 and was the top
 token from layer 22. The last layer's row is the run's own prediction. Add `--json`
 (`larql lql --json '…'`) for one JSON record per statement, with the numbers at
 full precision.
@@ -236,7 +236,7 @@ $ larql vindex3 observe Qwen3-0.6B --backend production \
   ...
 ```
 
-*Illustrative output, captured on v0.3.0.*
+*Captured on v0.6.0 (production CPU, Apple Silicon) and checked by [`scripts/doc_examples.py`](../scripts/doc_examples.py).*
 
 `run.jsonl` is a self-describing record you can analyse yourself or load into
 the [Observatory](../observatory/README.md). Add `--lens-tokens 12095` to put

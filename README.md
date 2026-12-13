@@ -131,7 +131,7 @@ $ larql lql 'USE "Qwen3-0.6B"; INFER "The capital of France is" TOP 3;'
    3.  the                 (2.35%)  [id 279]
 ```
 
-*Illustrative output, captured on v0.3.0.*
+*Captured on v0.6.0 (production CPU, Apple Silicon) and checked by [`scripts/doc_examples.py`](scripts/doc_examples.py).*
 
 **At which layer does the model settle on "Paris"?** `observe` runs the prompt
 and records what every layer writes. `--lens-tokens` adds a logit lens. At each
@@ -152,7 +152,7 @@ $ larql vindex3 observe Qwen3-0.6B --prompt "The capital of France is" \
     L 27 Ffn  12095 " Paris": -0.420 #1  top 12095 " Paris"
 ```
 
-*Illustrative output, captured on v0.3.0.*
+*Captured on v0.6.0 (production CPU, Apple Silicon) and checked by [`scripts/doc_examples.py`](scripts/doc_examples.py).*
 
 In that capture, "Paris" ranked below 1,000 through the first twenty of the
 model's 28 layers, and reached the top over layers 20 to 22. `run.jsonl` holds every layer's write,
@@ -316,6 +316,8 @@ site interventions with value expressions:
 INFER named PROBE (" Lily") WITH SITE ffn.write LAYER 0 ZERO;
 INFER named PROBE (" Lily") WITH SITE ffn.input LAYER 1 FROM attention.input LAYER 1;
 ```
+
+Every number quoted in this section was reproduced on the v0.6.0 release build by [`scripts/doc_examples.py`](scripts/doc_examples.py). The script runs each documented example in its own process, checks every statement's own record, and compares the results with values pinned in [`scripts/doc_examples.json`](scripts/doc_examples.json), together with the model revision and the backend.
 
 `EXPORT CAPTURE` writes the same files that `larql vindex3 observe --intervene`
 reads, so a finding made in the REPL can be rerun from the CLI.

@@ -1,0 +1,369 @@
+{
+ "about": "Documented examples checked by scripts/doc_examples.py. Values were captured on larql 0.6.0 (aarch64-apple-darwin, production CPU); doc_value is what the documentation prints. A different platform or backend may need its own tolerance: record it here, never loosen silently.",
+ "examples": [
+  {
+   "id": "gpt2-encode",
+   "doc": "README.md#see-inside-gpt-2",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "identity_regex": "pinned at commit ([0-9a-f]{40})"
+   },
+   "backend": "encode (no execution)",
+   "argv": [
+    "{larql}",
+    "vindex3",
+    "encode",
+    "hf://openai-community/gpt2",
+    "--output",
+    "gpt2.vindex3"
+   ],
+   "timeout_s": 1800,
+   "expect": [
+    {
+     "contains": "encoded 4 representation(s)"
+    }
+   ],
+   "note": "must run first: later gpt2 examples read gpt2.vindex3 from the workdir"
+  },
+  {
+   "id": "gpt2-verify",
+   "doc": "README.md",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+   },
+   "backend": "verify (no execution)",
+   "argv": [
+    "{larql}",
+    "verify",
+    "gpt2.vindex3"
+   ],
+   "expect": [
+    {
+     "contains": "system graph ....... OK"
+    },
+    {
+     "contains": "All checks passed."
+    }
+   ]
+  },
+  {
+   "id": "gpt2-induction-attention",
+   "doc": "README.md (induction heads)",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "lql",
+    "USE \"gpt2.vindex3\"; LET snake = \"<|endoftext|> honey tiger milk silver snake glass rice mango honey tiger milk silver\"; ATTENTION snake HEAD L5H5 TOP 4;"
+   ],
+   "expect": [
+    {
+     "regex": "^\\s+5\\s+\\\" snake\\\"\\s+([0-9.]+)",
+     "value": 0.688,
+     "tol": 0.0005
+    }
+   ],
+   "note": "ATTENTION has no --json form, so it runs alone in text mode"
+  },
+  {
+   "id": "gpt2-induction-transplant",
+   "doc": "README.md (induction heads)",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "lql_json": true,
+   "statements": 6,
+   "argv": [
+    "{larql}",
+    "lql",
+    "--json",
+    "USE \"gpt2.vindex3\"; LET snake = \"<|endoftext|> honey tiger milk silver snake glass rice mango honey tiger milk silver\"; LET red   = \"<|endoftext|> honey tiger milk silver red glass rice mango honey tiger milk silver\"; CAPTURE VALUES FROM red AT POSITION 5 HEADS (L5H5, L5H1, L6H9, L7H10, L7H2) AS red_values; INFER snake PROBE (\" snake\", \" red\") WATCH L5H5 GENERATE 3; INFER snake PROBE (\" snake\", \" red\") WATCH L5H5 GENERATE 3 WITH VALUES red_values;"
+   ],
+   "expect": [
+    {
+     "statement": 4,
+     "path": "runs.0.probes.0.logprob",
+     "value": -0.033877,
+     "tol": 0.0001,
+     "doc_value": "p(\" snake\") 0.967"
+    },
+    {
+     "statement": 4,
+     "regex": "generated: \\\"(.*)\\\"",
+     "value": " snake glass rice"
+    },
+    {
+     "statement": 5,
+     "path": "runs.0.probes.0.logprob",
+     "value": -3.998127,
+     "tol": 0.0001,
+     "doc_value": "p(\" snake\") 0.018"
+    },
+    {
+     "statement": 5,
+     "path": "runs.0.probes.1.logprob",
+     "value": -1.544063,
+     "tol": 0.0001,
+     "doc_value": "p(\" red\") 0.214"
+    },
+    {
+     "statement": 5,
+     "regex": "generated: \\\"(.*)\\\"",
+     "value": " red wine white"
+    },
+    {
+     "statement": 5,
+     "path": "runs.0.watch.0.weights.5",
+     "value": 0.688368,
+     "tol": 0.0001
+    },
+    {
+     "statement": 5,
+     "path": "runs.0.interventions.cache_rows.fired",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "gpt2-lily",
+   "doc": "README.md (previous-token head)",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "lql_json": true,
+   "statements": 8,
+   "argv": [
+    "{larql}",
+    "lql",
+    "--json",
+    "USE \"gpt2.vindex3\"; LET named  = \"<|endoftext|> The girl named Lily had a red ball, and every day the girl named\"; LET called = \"<|endoftext|> The girl called Lily had a red ball, and every day the girl named\"; PREVIOUS TOKEN named AT POSITION 4 TOP 3; COMPARE RESIDUAL named, called AT POSITION 4 LAYERS (0, 4) SITES (post_attention, residual); LENS named LAYERS (0, 5, 11) PROBE (\" Lily\"); INFER named PROBE (\" Lily\") WATCH L5H5; INFER named PROBE (\" Lily\") WATCH L5H5 WITH ZERO HEAD L4H11 AT POSITION 4;"
+   ],
+   "expect": [
+    {
+     "statement": 3,
+     "regex": "L4H11\\s+([0-9.]+)",
+     "value": 1.0,
+     "tol": 0.0005
+    },
+    {
+     "statement": 5,
+     "regex": "L0 .*rank (\\d+)$",
+     "value": 5650
+    },
+    {
+     "statement": 5,
+     "regex": "L11 .*rank (\\d+)$",
+     "value": 1
+    },
+    {
+     "statement": 6,
+     "regex": "p\\(\\\" Lily\\\"\\) ([0-9.]+)",
+     "value": 0.701,
+     "tol": 0.0005
+    },
+    {
+     "statement": 7,
+     "regex": "p\\(\\\" Lily\\\"\\) ([0-9.]+)",
+     "value": 0.687,
+     "tol": 0.0005
+    },
+    {
+     "statement": 7,
+     "regex": "4 \\\" Lily\\\" ([0-9.]+)",
+     "value": 0.64,
+     "tol": 0.0005
+    }
+   ]
+  },
+  {
+   "id": "gpt2-score-edge",
+   "doc": "README.md (graph edge)",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "lql_json": true,
+   "statements": 4,
+   "argv": [
+    "{larql}",
+    "lql",
+    "--json",
+    "USE \"gpt2.vindex3\"; LET named  = \"<|endoftext|> The girl named Lily had a red ball, and every day the girl named\"; INFER named SCORE; INFER named SCORE WITH EDGE HEAD L4H11 OFFSET 1;"
+   ],
+   "expect": [
+    {
+     "statement": 2,
+     "regex": "mean ([0-9.]+) bits",
+     "value": 6.7185,
+     "tol": 5e-05
+    },
+    {
+     "statement": 3,
+     "regex": "mean ([0-9.]+) bits",
+     "value": 6.7185,
+     "tol": 5e-05
+    },
+    {
+     "statement": 3,
+     "contains": "skipped 1024 query rows, 1024 key rows"
+    }
+   ]
+  },
+  {
+   "id": "gpt2-sites",
+   "doc": "README.md (site interventions)",
+   "model": {
+    "ref": "hf://openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "lql_json": true,
+   "statements": 4,
+   "argv": [
+    "{larql}",
+    "lql",
+    "--json",
+    "USE \"gpt2.vindex3\"; LET named  = \"<|endoftext|> The girl named Lily had a red ball, and every day the girl named\"; INFER named PROBE (\" Lily\") WITH SITE ffn.write LAYER 0 ZERO; INFER named PROBE (\" Lily\") WITH SITE ffn.input LAYER 1 FROM attention.input LAYER 1;"
+   ],
+   "expect": [
+    {
+     "statement": 2,
+     "regex": "p\\(\\\" Lily\\\"\\) ([0-9.]+)",
+     "value": 0.013,
+     "tol": 0.0005
+    },
+    {
+     "statement": 3,
+     "regex": "p\\(\\\" Lily\\\"\\) ([0-9.]+)",
+     "value": 0.624,
+     "tol": 0.0005
+    }
+   ]
+  },
+  {
+   "id": "qwen-infer",
+   "doc": "README.md, docs/getting-started.md",
+   "model": {
+    "ref": "Qwen3-0.6B (registry; resolves to hf://Qwen/Qwen3-0.6B)",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "lql_json": true,
+   "statements": 2,
+   "argv": [
+    "{larql}",
+    "lql",
+    "--json",
+    "USE \"Qwen3-0.6B\"; INFER \"The capital of France is\" TOP 5;"
+   ],
+   "expect": [
+    {
+     "statement": 1,
+     "path": "runs.0.top.0.token",
+     "value": " Paris"
+    },
+    {
+     "statement": 1,
+     "path": "runs.0.top.0.logprob",
+     "value": -0.420232,
+     "tol": 0.0001,
+     "doc_value": "65.71%"
+    }
+   ]
+  },
+  {
+   "id": "qwen-lens",
+   "doc": "README.md (quick start)",
+   "model": {
+    "ref": "Qwen3-0.6B (registry; resolves to hf://Qwen/Qwen3-0.6B)",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "lql_json": true,
+   "statements": 2,
+   "argv": [
+    "{larql}",
+    "lql",
+    "--json",
+    "USE \"Qwen3-0.6B\"; LENS \"The capital of France is\" PROBE (\" Paris\");"
+   ],
+   "expect": [
+    {
+     "statement": 1,
+     "regex": "L22 .*rank (\\d+)$",
+     "value": 1
+    },
+    {
+     "statement": 1,
+     "regex": "L21 .*rank (\\d+)$",
+     "value": 9
+    }
+   ]
+  },
+  {
+   "id": "qwen-observe",
+   "doc": "docs/getting-started.md",
+   "model": {
+    "ref": "Qwen3-0.6B (registry; resolves to hf://Qwen/Qwen3-0.6B)",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "identity_checked_by": "qwen-infer (same registry resolution; this command does not print the snapshot)"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "vindex3",
+    "observe",
+    "Qwen3-0.6B",
+    "--prompt",
+    "The capital of France is",
+    "--lens-tokens",
+    "12095",
+    "--record",
+    "run.jsonl"
+   ],
+   "expect": [
+    {
+     "regex": "12095\\s+logp (-[0-9.]+) \\\" Paris\\\"",
+     "value": -0.4202,
+     "tol": 5e-05
+    },
+    {
+     "contains": "complete true"
+    }
+   ]
+  },
+  {
+   "id": "qwen-run",
+   "doc": "README.md (quick start)",
+   "model": {
+    "ref": "Qwen3-0.6B (registry; resolves to hf://Qwen/Qwen3-0.6B)",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "identity_checked_by": "qwen-infer (same registry resolution; this command does not print the snapshot)"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "run",
+    "hf://Qwen/Qwen3-0.6B",
+    "What is the capital of France?"
+   ],
+   "expect": [
+    {
+     "contains": "Paris"
+    }
+   ]
+  }
+ ]
+}
