@@ -2,8 +2,9 @@
 
 **Status:** implemented (larql-lql, VINDEX3 containers): `COMPARE RESIDUAL`, `PREVIOUS TOKEN`,
 `CAPTURE HEAD OUTPUT`, `WITH OUTPUT`, `WITH ZERO`, `CAPTURE RESIDUAL` / `CAPTURE POST_ATTENTION`, `WITH RESIDUAL`.
-`LENS`, the `attention.head_write` site, and `larql lql --json`.
-**Date:** 2026-12-09
+`LENS`, the `attention.head_write` site, and `larql lql --json` (#918, #919); `WITH EDGE` and its `WHEN` rules
+(#924). The grammar of record is [spec.md §3.11](spec.md#311-attention-residual-and-site-statements-vindex3).
+**Date:** 2026-12-09; `WITH EDGE` added 2026-12-13
 **Engine:** the runner the attention statements use ([attention-statements.md](attention-statements.md)): the
 decode path `larql vindex3 observe` steps (`step_intervened`). The residual stream is read at the carrier writes
 `observe --capture` reads; head outputs are the `ctx_h` `observe --capture-heads` keeps and V3-INTERVENE-2
@@ -145,6 +146,54 @@ strictly greater. The default position is the prompt's last. The run stops at n,
 The last layer's row is the run's own prediction at n, to the bit. On a model whose output head is tied to its
 embedding, early layers often show the position's own token. A low rank means the stream is not aligned with
 that token's output row at that layer, not that the token is absent from it.
+
+## Fixed edges: `WITH EDGE`
+
+```
+<edit> := EDGE {HEAD <h> | HEADS (<h>, …)} <sources>
+              [WHEN TOKEN AT OFFSET <k> IN (<id>, …) THEN {DENSE | <sources>}] …
+<sources> := OFFSET <k> | POSITION <n> | SOURCES ({OFFSET <k> | POSITION <n>} <weight>, …)
+```
+
+`WITH EDGE` executes a query head as a fixed positional edge at every position the run steps, prompt and
+`GENERATE` alike: its `ctx_h` is the weighted sum of its own value rows at the sources, `OFFSET k` reading
+`p − k` and `POSITION n` reading `n` (one source has weight one; a `SOURCES` list must have positive weights that
+sum to one). The backend does not compute the head's query rows or its attention scores, nor its key rows when
+every query head of its KV group is edged. A source outside the visible span is dropped and the rest renormalised;
+with none left the head reads its own position.
+
+`WHEN` rules make the edge conditional. At each position they are tried in order; a rule matches when the token
+that entered position `p − k` is one of the ids, and the head then reads the rule's sources there, or runs dense
+(`DENSE`). The ids are data the caller declares. An edge with a `DENSE` rule keeps computing its key rows, since a
+dense position reads the whole key history. A rule that tests a position entered without a token is refused.
+
+INFER prints, and `--json` carries as `interventions.edges`, `declared` and `fired` (as every intervention record
+does), then `dense_fallbacks`, `sources_read`, `keys_not_scored`, `q_rows_skipped` and `k_rows_skipped`.
+
+**An edge replaces the head; it is not equivalent to it.** It reproduces the dense head only as well as the head's
+own attention matched the edge. What is exact:
+
+- an edge equals `WITH OUTPUT` of a capture holding the same value rows at the same sources, bit for bit
+  (`tests/attention/edges.rs::an_edge_is_the_head_output_replaced_by_its_own_value_rows_at_full_precision`);
+- a `DENSE` rule that matches every position is the plain run, bit for bit
+  (`a_dense_rule_on_every_token_is_the_plain_run_and_is_counted`).
+
+PR #924 measured GPT-2 small's L4H11 as `OFFSET 1` on its evaluation set (top-1 agreement with dense 1.000 over 80
+positions); that is a measurement of one head, not a property of the statement.
+
+Refused before the first token (`an_edge_refuses_what_it_cannot_execute`): a head or layer the program lacks or
+without softmax heads, two edges on one head, weights that are empty, non-positive or not normalised, attention
+sinks, a gate fused into the query projection, values derived from keys, `WATCH` at an edged layer, and a backend
+that does not serve edges (the reference backend, Metal and the other device backends refuse them in this release).
+
+```
+INFER p TOP 1 WITH EDGE HEAD L4H11 OFFSET 1;
+INFER p TOP 1 WITH EDGE HEADS (L0H0, L1H2) SOURCES (OFFSET 1 0.75, POSITION 0 0.25), ZERO HEAD L0H1;
+INFER p TOP 1 WITH EDGE HEAD L4H11 OFFSET 1 WHEN TOKEN AT OFFSET 1 IN (198, 12) THEN DENSE
+                                            WHEN TOKEN AT OFFSET 2 IN (7) THEN SOURCES (OFFSET 2 0.5, POSITION 0 0.5);
+```
+
+These parse as written in `edge_parses_one_source_or_a_weighted_list` and `rules_parse_in_order_and_say_what_they_expected`.
 
 ## JSON output
 

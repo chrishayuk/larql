@@ -60,7 +60,7 @@ hand. **reported** means an audit pass found it and nobody has checked it a seco
 | B5 | A client that disconnects during load or unload can leave the model lifecycle stuck | reported | finish the transition in a detached task | medium |
 | B6 | Removing a server patch also drops edits made through `/v1/insert` | reported | replay both lists, as LQL does | medium |
 | B7 | VINDEX2 chat and completions ignore patches that `INFER` honours | reported | refuse, or honour them | decision |
-| B8 | Server K/V can outlive a reload under the same model id, because `ContinuationAuthority` has no weight identity | reported | include the `ModelAuthority` digest | small |
+| B8 | Server K/V can outlive a reload under the same model id, because `ContinuationAuthority` has no weight identity | reported | include the `ModelAuthority` digest | small. **Done (#945):** saved K/V records the stamp of the prepared model that wrote it; resuming under any other load is refused as `model_changed` |
 | B9 | No cancellation inside the decode loop: an abandoned request runs to its limit | reported | check a flag between tokens | small |
 | B10 | The server's cache of FFN outputs is keyed on which features fired, not on how strongly, and the output depends on both. It also ignores a layer whose only edit is a `DELETE`. **Dormant:** it needs gate vectors on the heap, and a loaded vindex maps them, so no server fills it today. Loading gates onto the heap would turn it on and return one input's output for another | a test on a loaded vindex shows every output correct and repeats computed again; the key read | remove the cache, or key it on the input and on an empty edit list. `docs/ffn-cache.md` and ADR-0002 describe it as running. **Done:** removed, with its documentation. The optional `FfnL1Cache` in `WalkFfn` stays: off by default, approximate, used by one demo and one benchmark, documented as such | small |
 
@@ -100,7 +100,7 @@ Found with the VINDEX3 compatibility work, which probed the released 0.5.0.
 
 | # | defect | evidence | proposed change | size |
 |---|---|---|---|---|
-| F1 | `index.json` hashes every segment but not `system_graph.json`. A changed attention scale changed the logits while `vindex verify` and `larql verify` both passed | reproduced on a one-layer fixture | an optional hash of the graph in the index, checked when present; existing containers stay valid | decision |
+| F1 | `index.json` hashes every segment but not `system_graph.json`. A changed attention scale changed the logits while `vindex verify` and `larql verify` both passed | reproduced on a one-layer fixture | an optional hash of the graph in the index, checked when present; existing containers stay valid | decision. **Done (#944):** a digest of the system graph is recorded and checked; the independent verifier accepts containers with or without it |
 | F2 | A field the reader does not know is ignored by inspect, verify and exec, so an older release can run a newer container without the part it does not understand | reproduced by the compatibility probe | `verify` reports unknown fields; execution refuses them inside the execution surface | decision |
 | F3 | A newer graph schema is refused with advice to re-encode an old container | reproduced by the compatibility probe | say that the container is newer than the reader | small |
 

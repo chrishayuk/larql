@@ -237,7 +237,10 @@ and `AppState::served` (same file) resolves a request's model id to a
 decision point.
 
 `V3Model` (`crates/larql-server/src/vindex3.rs`) is one bound container:
-the opened `Vindex3Runtime<ProductionBackend>` plus serving glue (an id
+an `Arc<PreparedVindex3<…>>` whose operands are lowered once, at binding,
+into the selected backend's execution form (`V3Backend`; production CPU by
+default, Metal where the server was built with it and selected), the
+continuation provider selected for its plan, plus serving glue (an id
 derived from the container directory name, and the container's
 `tokenizer.json` — the text API cannot serve ids-only). It holds no
 `ModelWeights` and no `VectorIndex`, so the old inference path is
@@ -274,10 +277,16 @@ point (`AppState::served`):
   silently disappears from a listing surface (the M3 consumer contract,
   `docs/vindex-generation-policy.md`).
 
-Per-request cost note: every request opens a fresh session, which loads
-the plan's operands (`DecodeSession::new` keeps weights resident per
-session, not per server). Fine for the semantic gate this rung is; a
-shared resident session/operand pool is later, perf-shaped work.
+Per-request cost: the prepared image is model-lifetime and shared by every
+request; a request contributes only continuation state.
+
+Saved continuation state (`V3KvHandoff`, used by `/v1/responses` turns)
+records the stamp of the prepared model that wrote it. Since PR #945 a resume
+under any other load — another container bound under the same id, a reload
+of the same container, or state with no stamp — is refused as
+`model_changed`, reported in `continuation_refused`, and the server does a
+fresh prefill. The stamp is per load and per process (§4.1), so state cannot
+move between processes this way.
 
 ---
 
@@ -299,10 +308,12 @@ shared resident session/operand pool is later, perf-shaped work.
   `v3_models` registry and serve over `/v1/completions`,
   `/v1/chat/completions` and `/v1/responses` as above.
   The other `larql vindex3` verbs belong to the container build/gate
-  and representation pipelines — `plan`, `encode`, `inspect`, `verify`,
-  `ops` (see `docs/vindex3-format.md`) and `represent`, `sensitivity`,
-  `consequence` (representation compilation and its quality
-  instruments). The standalone `vindex` binary also owns source planning/encoding,
+  and representation pipelines — `plan`, `encode`, `inspect`,
+  `references`, `verify`, `ops` (see `docs/vindex3-format.md`),
+  `represent`, `sensitivity`, `consequence`, `token-bank`, `measure` and
+  `auto-rep` (representation compilation and its quality instruments) —
+  plus `observe` (§7). The [CLI reference](cli.md#larql-vindex3) lists
+  them. The standalone `vindex` binary also owns source planning/encoding,
   representation compilation and supported export; it does not run inference.
 
 

@@ -25,6 +25,7 @@ larql lql 'HELP REMOVE DIRECTION;'   # one statement: syntax, examples, requirem
 larql lql 'HELP WEIGHTS;'            # one group of statements
 larql lql 'HELP BATCH;'              # how statements share a session; HELP EXIT CODES; for the status
 larql lql --help                     # the same process model, from the command line
+larql lql --json '…'                 # one JSON line per statement, for a harness (see "Records for a harness")
 ```
 
 An unknown topic is an error that names the nearest ones, and a mistyped statement says what was
@@ -189,6 +190,8 @@ UPDATE EDGES SET target = "Paris"
 DELETE FROM EDGES WHERE entity = "John Coyle" AND relation = "lives-in";
 
 -- Discovered rows (features the model already has) are edited by slot.
+-- On a VINDEX3 container this hides a stored slot from SELECT, WALK and
+-- DESCRIBE, but INFER still computes it, and COMPILE refuses it (below).
 DELETE FROM EDGES WHERE layer = 26 AND feature = 8821;
 
 -- Update metadata by entity (top-token match over discovered rows)
@@ -221,6 +224,15 @@ relation = …`, with nothing else, addresses a fact LQL inserted, by its key
   the session does not hold.
 - After COMPILE, KNN facts keep their identity (in `knn_store.bin`).
   Compose facts read back as discovered rows.
+
+**DELETE of a discovered slot differs by format.** On VINDEX2 it removes
+the slot's computation and `COMPILE INTO VINDEX` writes it as zeros. On
+VINDEX3 it hides a slot stored in the container from browsing while
+`INFER` still computes it, and `COMPILE INTO VINDEX` refuses the session;
+a slot a compose `INSERT` added is removed entirely. An approved change
+([delete-semantics.md](delete-semantics.md)) will make VINDEX3 remove the
+computation; it is not in this release. A slot's label is its strongest
+output, not all it does, so deleting by label can damage the model.
 
 ### 6. Patches
 
@@ -423,12 +435,14 @@ larql> INSERT INTO EDGES (entity, relation, target)
    ..>     VALUES ("France", "capital", "Paris");     -- default MODE KNN
 larql> DESCRIBE "France";          -- the edit is immediately visible
 larql> INFER "The capital of France is" TOP 3;        -- …and overrides top-1
-larql> UPDATE EDGES SET target = "Lyon" WHERE layer = 20 AND feature = 105;
-larql> DELETE FROM EDGES WHERE layer = 20 AND feature = 106;
+larql> UPDATE EDGES SET target = "Lyon" WHERE layer = 20 AND feature = 105;  -- label only
+larql> DELETE FROM EDGES WHERE layer = 20 AND feature = 106;  -- hidden; INFER still computes it
 larql> MERGE "other-knowledge.vindex";                -- V2 source, V3 target
 larql> BEGIN PATCH "france.vlp";   -- names the patch; the edits above are kept
 larql> SAVE PATCH;                 -- persists; the container is untouched
-larql> COMPILE CURRENT INTO VINDEX "gpt-oss-france.v3";  -- bake: clean container
+larql> COMPILE CURRENT INTO VINDEX "gpt-oss-france.v3";
+       -- refused while the label-only UPDATE and the DELETE above are held:
+       -- neither has a clean-container form. INSERTs alone bake.
 larql> DIFF "gpt-oss-20b.v3" CURRENT;   -- logical: knowledge edges + feature slots
 larql> DIFF "gpt-oss-20b.v3" "gpt-oss-france.v3" PHYSICAL;  -- segment-level
 larql> COMPACT INTO VINDEX "gpt-oss-min.v3";  -- same meaning, cleaner storage
@@ -865,13 +879,185 @@ error. How a verifier is found is in [the contract protocol](verification/contra
 `HELP <statement>;` gives each statement's refusals in full, and the spec (§3.5.1 to §3.5.4, §3.9) the
 limits and what is and is not verified.
 
+## Attention Heads and Interventions (VINDEX3)
+
+These statements ask where a model's heads look, what its residual stream holds at a position, and what changes
+when one piece is swapped, zeroed or rerouted. They run the bound VINDEX3 container through the same decode steps as
+`larql vindex3 observe`, so an LQL session and a CLI declaration give the same numbers. `HELP HEADS;` lists them,
+and [the spec's §3.11](../crates/larql-lql/docs/spec.md#311-attention-residual-and-site-statements-vindex3) has the
+full grammar. They are refused on a VINDEX2 vindex, on a `USE REMOTE` session and under the `PUBLIC_EXPLORER`
+profile.
+
+The outputs quoted below are the ones the tests assert. The GPT-2 examples need the `larql/gpt2` container and are
+pinned by `crates/larql-lql/tests/attention/gpt2.rs`, which is ignored by default:
+
+```bash
+LARQL_GPT2_CONTAINER=<path to the larql/gpt2 container> \
+  cargo test --release -p larql-lql --test attention gpt2 -- --ignored --nocapture
+```
+
+### Name prompts once
+
+```sql
+USE "gpt2.vindex3";
+LET named  = "<|endoftext|> The girl named Lily had a red ball, and every day the girl named";
+LET called = "<|endoftext|> The girl called Lily had a red ball, and every day the girl named";
+LET repeat = TOKENS FROM "repeat.tokens";   -- token ids separated by commas or whitespace (HELP LET; example)
+SHOW PROMPTS;
+```
+
+A prompt is `"<text>"`, `TOKENS (<id>, …)` or a name `LET` bound. Text is encoded as `INFER` encodes it, with no
+chat template. Prompts survive `USE`; captures (below) belong to the model and are dropped by it.
+
+### Where heads look
+
+```sql
+PREVIOUS TOKEN named AT POSITION 4 TOP 3;
+```
+
+```
+named: 16 tokens; attention from 4 " Lily" to 3 " named", top 3 of 144 heads:
+  L4H11  1.000
+  L2H2   0.789
+  L2H8   0.743
+```
+
+`ATTENTION <prompt> HEAD L5H5` prints the sources one head weights most. `INDUCTION repeat TOP 5;` scores every
+head on a block written twice; on 50 random GPT-2 tokens written twice the top heads are L6H9 0.941, L5H5 0.936,
+L7H10 0.920, L5H1 0.911 and L7H2 0.852 (`gpt2_predicts_the_repeat_and_five_heads_copy`, where `repeat` is bound
+with `TOKENS (…)`). Without `AT`, `PREVIOUS TOKEN`
+averages over positions 2 to the last, leaving out position 1, whose previous token is the attention sink.
+
+### Compare one position across two runs
+
+```sql
+COMPARE RESIDUAL named, called AT POSITION 4 LAYERS (0, 4) SITES (post_attention, residual);
+```
+
+The rows the test asserts (layer, site, cosine, `|a|`, `|b|`, `|a−b|`):
+
+```
+0 post_attention 0.9982 36.357 35.399 2.358
+0 residual 0.9985 65.362 65.863 3.602
+4 post_attention 0.9901 83.775 82.248 11.754
+4 residual 0.9897 87.040 84.575 12.573
+```
+
+`attention.write` and `ffn.write` show which sublayer wrote a difference, and `attention.head_write` splits the
+attention write by head. `LENS named AT POSITION 4 PROBE (" Lily");` reads the stream after each layer through the
+model's own final norm and output head; its last layer is the run's own prediction, bit for bit
+(`gpt2_lily_lens_and_head_writes_match_observe`).
+
+### Capture, then intervene
+
+```sql
+INFER named PROBE (" Lily") WATCH L5H5;
+CAPTURE HEAD OUTPUT FROM called AT POSITION 4 HEAD L4H11 AS called_prev;
+INFER named PROBE (" Lily") WATCH L5H5 WITH ZERO HEAD L4H11 AT POSITION 4;
+INFER named PROBE (" Lily") WATCH L5H5 WITH OUTPUT called_prev;
+EXPORT CAPTURE called_prev TO "called_prev.json";
+```
+
+The two intervened runs print (`gpt2_lily_compare_previous_token_and_head_output_match_observe`):
+
+```
+p(" Lily") 0.687
+L5H5 from 15 " named":  4 " Lily" 0.640 | 0 "<|endoftext|>" 0.315 | 5 " had" 0.023 | 2 " girl" 0.004
+
+p(" Lily") 0.676
+L5H5 from 15 " named":  4 " Lily" 0.687 | 0 "<|endoftext|>" 0.275 | 5 " had" 0.020 | 2 " girl" 0.004
+```
+
+Every `WITH` run reports how many interventions were declared and how many fired; a reader checks the two agree.
+The edit kinds:
+
+| Edit | Changes | Capture |
+|---|---|---|
+| `VALUES` / `KEYS <capture>` | the value or key row a KV head cached at a position | `CAPTURE VALUES` / `CAPTURE KEYS … AS` |
+| `OUTPUT <capture>` | a query head's `ctx_h` | `CAPTURE HEAD OUTPUT … AS` |
+| `ZERO HEAD …` | zeroes a query head's `ctx_h` | none |
+| `EDGE HEAD … OFFSET <k>` | runs a head as a fixed positional edge | none |
+| `RESIDUAL <capture>` | the residual stream leaving a layer, recomputing everything after it | `CAPTURE RESIDUAL` / `POST_ATTENTION … AS` |
+| `SITE <site>.<point> LAYER <n> …` | only what a sublayer reads (`input`) or adds (`write`) | `CAPTURE SITE … MEAN AS`, or none |
+
+A residual capture of several layers sweeps: `INFER` runs once per layer and prints each run under its layer.
+
+```sql
+CAPTURE RESIDUAL FROM called AT POSITION 4 LAYERS (4, 6, 8) AS called_lily;
+INFER named PROBE (" Lily") WATCH L5H5 WITH RESIDUAL called_lily;
+```
+
+```
+sweep: one run per layer, the residual replaced at layer 4, 6, 8
+layer 4:
+  with residual called_lily: residual L4@4
+  p(" Lily") 0.636
+  L5H5 from 15 " named":  4 " Lily" 0.527 | 0 "<|endoftext|>" 0.414 | 5 " had" 0.031 | 2 " girl" 0.006
+  residual interventions: 1 declared, 1 fired
+layer 6:
+…
+```
+
+(`gpt2_lily_residual_sweep_matches_observe`; layers 6 and 8 come after L5H5 has read Lily, so it does not move.)
+
+### Sublayer points and sequence scores
+
+On a VINDEX3 container whose residual is a single stream, `SITE` addresses one of four points: `attention.input`, `attention.write`, `ffn.input` and
+`ffn.write` of a layer. `SCORE` keeps the log-probability of each position's next token and prints the mean in
+bits. These are statements `crates/larql-lql/tests/attention/sites.rs` parses
+(`site_edits_and_mean_captures_parse_in_every_form`); the same file runs the laws they keep on a small two-layer
+test container, with `p` and `donor` bound by `LET`:
+
+```sql
+INFER p WITH SITE ffn.write LAYER 0 ZERO;                         -- ablate a write
+INFER p WITH SITE ffn.input LAYER 0 FROM EMBEDDING;               -- the FFN reads only the embedding
+CAPTURE SITE ffn.write LAYER 0 FROM (p, donor, TOKENS (1, 2)) MEAN AS m;
+INFER p WITH SITE ffn.write LAYER 0 USING m, SITE attention.write LAYER 0 ZERO;
+INFER p SCORE TARGETS (1, 2, 3) PROBE ("x") WITH SITE ffn.write LAYER 0 ZERO;
+```
+
+A mean over one position, put back, is the run itself, bit for bit
+(`a_mean_over_one_position_put_back_is_the_run_itself`). `FROM` also takes value expressions (`FFN (…)`,
+`FFN SHARED (…)`, `PROJECT(… ONTO <basis>)`, imported vectors); see
+[site-interventions.md](../crates/larql-lql/docs/site-interventions.md).
+
+### Fixed edges
+
+`WITH EDGE` runs a head as a fixed edge: at each position its `ctx_h` is the weighted sum of its own value rows at
+the declared sources, and its queries and attention scores are not computed. `WHEN` rules switch the sources, or
+fall back to the dense head, on the token at an offset. From `crates/larql-lql/tests/attention/edges.rs`
+(`edge_parses_one_source_or_a_weighted_list`, `rules_parse_in_order_and_say_what_they_expected`):
+
+```sql
+INFER p TOP 1 WITH EDGE HEAD L4H11 OFFSET 1;
+INFER p TOP 1 WITH EDGE HEADS (L0H0, L1H2) SOURCES (OFFSET 1 0.75, POSITION 0 0.25), ZERO HEAD L0H1;
+INFER p TOP 1 WITH EDGE HEAD L4H11 OFFSET 1 WHEN TOKEN AT OFFSET 1 IN (198, 12) THEN DENSE
+    WHEN TOKEN AT OFFSET 2 IN (7) THEN SOURCES (OFFSET 2 0.5, POSITION 0 0.5);
+```
+
+An edge **replaces** the head; it matches the dense model only as far as the head's own attention matched the
+edge. It is exact in one sense the tests pin: an edge equals `WITH OUTPUT` of the same value rows, bit for bit.
+In this release the reference backend, Metal and the other device backends refuse edges before the first token
+(PR #924). Details in
+[residual-statements.md](../crates/larql-lql/docs/residual-statements.md#fixed-edges-with-edge).
+
+### Records for a harness
+
+`larql lql --json` prints one JSON line per statement. `INFER`, `COMPARE RESIDUAL`, `PREVIOUS TOKEN` and `LENS`
+carry `data` at full precision; `USE`, `LET`, the `CAPTURE … AS` forms, `EXPORT` / `IMPORT CAPTURE` and
+`SHOW PROMPTS` / `SHOW CAPTURES` carry `data: null`; every other statement is refused with "has no JSON form".
+`crates/larql-lql/tests/attention/records.rs` pins the record shapes.
+
 ## Statement Reference
 
 | Category | Statements |
 |----------|-----------|
 | Lifecycle | EXTRACT, COMPILE, DIFF, USE |
 | Browse | WALK, DESCRIBE, SELECT, EXPLAIN WALK |
-| Inference | INFER (with TOP, GENERATE, ROUTE, COMPARE), EXPLAIN INFER |
+| Inference | INFER (with TOP, GENERATE, ROUTE, COMPARE; on VINDEX3 also PROBE, WATCH, SCORE, WITH), EXPLAIN INFER |
+| Session names (VINDEX3 statements) | LET, SHOW PROMPTS, SHOW CAPTURES |
+| Heads and residual stream (VINDEX3) | ATTENTION, INDUCTION, PREVIOUS TOKEN, COMPARE RESIDUAL, LENS |
+| Captures and interventions (VINDEX3) | CAPTURE VALUES / KEYS / HEAD OUTPUT / RESIDUAL / POST_ATTENTION / SITE … AS, EXPORT CAPTURE, IMPORT CAPTURE, INFER … WITH {VALUES, KEYS, OUTPUT, ZERO, EDGE, RESIDUAL, SITE} |
 | Trace | TRACE (with FOR, DECOMPOSE, LAYERS, POSITIONS, SAVE; plain form on VINDEX3) |
 | Mutation | INSERT, DELETE, UPDATE, MERGE, REBALANCE |
 | Stored weights (VINDEX3) | UPDATE WEIGHTS, REMOVE DIRECTION, ADD LOW RANK, DISCARD WEIGHT EDITS |

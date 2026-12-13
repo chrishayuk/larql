@@ -1,7 +1,8 @@
 # LQL attention statements: heads, cache rows and interventions
 
-**Status:** implemented (larql-lql, VINDEX3 containers)
-**Date:** 2026-12-05
+**Status:** implemented (larql-lql, VINDEX3 containers; merged in #913, v0.5.0)
+**Date:** 2026-12-05; cross-references updated 2026-12-13. The grammar of record is
+[spec.md §3.11](spec.md#311-attention-residual-and-site-statements-vindex3).
 **Engine:** the same decode path as `larql vindex3 observe` (`DecodeSession::step_intervened`, V3-HEAD-OBS-1 head
 records, V3-INTERVENE-3/4 cache-row interventions). Nothing here is a second executor.
 
@@ -97,6 +98,10 @@ refuses otherwise. The declaration is the CLI's `{"layer", "kv_head", "row", "po
 INFER <prompt> [TOP <n>] [GENERATE <n>] [PROBE ("<token>", …)] [WATCH <h> [TOP <n>]] [WITH <edit>, …];
 ```
 
+This is the form this note introduced. Later work added `PROBE TOKENS`, `WATCH (<h>, …)`, `SOURCE`, `SCORE` and the
+`OUTPUT`, `ZERO`, `EDGE`, `RESIDUAL` and `SITE` edits; [spec.md §3.11](spec.md#311-attention-residual-and-site-statements-vindex3)
+has the whole clause.
+
 With `PROBE`, `WATCH` or `WITH`, `INFER` steps the prompt through the decode session (the observe path) and
 prints, at the prompt's last position: `TOP`'s predictions if asked; each probe token's probability (each must be
 one token); where the watched head looks (top 4 sources by default); the interventions declared and fired; and
@@ -125,7 +130,8 @@ EXPORT CAPTURE red_values TO "red.json";
 
 ## Not covered
 
-Zeroing or scaling a cache row, scaling a head (the CLI's `zero`/`scale` kinds), carrier captures
-(`--capture`), the logit lens at intermediate layers, and remote sessions. Each would be a further clause on the
-same runner. Head-output (`ctx_h`) captures, `WITH OUTPUT`, `WITH ZERO`, `PREVIOUS TOKEN` and `COMPARE RESIDUAL`
-are in [residual-statements.md](residual-statements.md).
+Zeroing or scaling a cache row, scaling a head (the CLI's `scale` kind), and remote sessions. Each would be a
+further clause on the same runner. Head-output (`ctx_h`) captures, `WITH OUTPUT`, `WITH ZERO`, `WITH EDGE`, carrier
+captures (`CAPTURE RESIDUAL`), `PREVIOUS TOKEN`, `COMPARE RESIDUAL` and the logit lens (`LENS`) are in
+[residual-statements.md](residual-statements.md); sublayer points (`WITH SITE`, `CAPTURE SITE`) and `SCORE` in
+[site-interventions.md](site-interventions.md).
