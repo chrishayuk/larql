@@ -8,7 +8,8 @@ use std::process::Command;
 
 use crate::format::vindex3::opplan::exec::prepared::ExecutionSlice;
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
-use crate::format::vindex3::opplan::exec::{execute_slice_in, RowKvState};
+use crate::format::vindex3::opplan::exec::execute_slice_in;
+use crate::format::vindex3::opplan::exec::kv::RowKvState;
 
 use super::draft_slice::hybrid;
 
