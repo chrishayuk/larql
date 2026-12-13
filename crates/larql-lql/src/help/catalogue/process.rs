@@ -9,7 +9,8 @@ pub(super) static GROUP: GroupHelp = GroupHelp {
     title: "Process model",
     intro: &[
         "larql lql \"<statements>\" runs every statement in one process and one session, then exits.",
-        "Nothing carries from one process to the next except files.",
+        "Nothing carries from one process to the next except files. larql lql --json prints one",
+        "JSON line per statement for a harness (HELP BATCH;).",
     ],
 };
 
@@ -61,9 +62,9 @@ pub(super) static PIPE: StatementHelp = StatementHelp {
 
 pub(super) static BATCH: ConceptHelp = ConceptHelp {
     name: "BATCH",
-    aliases: &["BATCHES", "SESSION", "SESSIONS", "SCRIPT"],
+    aliases: &["BATCHES", "SESSION", "SESSIONS", "SCRIPT", "JSON"],
     group: HelpGroup::Process,
-    summary: "several statements in one process share one session; only files persist",
+    summary: "several statements in one process share one session; only files persist; --json",
     body: &[
         "One process, one session.",
         "  larql lql 'USE \"base\"; UPDATE WEIGHTS ...; COMPILE CURRENT INTO VINDEX \"out\";'",
@@ -93,6 +94,16 @@ pub(super) static BATCH: ConceptHelp = ConceptHelp {
         "  statement splitter reads one as the start of a string and joins the statements after it.",
         "  A statement text that begins with \"--\" must be passed after a bare \"--\" argument, or",
         "  the command line takes it for a flag.",
+        "",
+        "JSON lines for a harness.",
+        "  larql lql --json '<statements>' prints one JSON object per statement in place of its text:",
+        "    {\"statement\": \"<text>\", \"ok\": true, \"kind\": \"<kind>\", \"data\": {...} | null, \"lines\": [\"...\"]}",
+        "    {\"statement\": \"<text>\", \"ok\": false, \"error\": \"<message>\"}",
+        "  INFER, COMPARE RESIDUAL, PREVIOUS TOKEN and LENS carry data, at full precision; one that",
+        "  produced no record is a failed line, never an empty success. USE, LET, the CAPTURE ... AS",
+        "  forms, EXPORT CAPTURE, IMPORT CAPTURE, SHOW PROMPTS and SHOW CAPTURES carry data: null and",
+        "  their text. Every other statement, HELP included, is a failed line (\"has no JSON form\").",
+        "  A failed line counts as a failure: later writes are refused and the exit status is as above.",
         "",
         "larql repl runs the same statements interactively, keeps running after a failure, does not",
         "refuse writes after one, and always exits 0.",
