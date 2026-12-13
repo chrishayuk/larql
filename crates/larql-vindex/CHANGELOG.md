@@ -6,6 +6,27 @@ The format follows the conventions of [Keep a Changelog](https://keepachangelog.
 with dated entries (`YYYY-MM-DD`) instead of semantic versions during the
 pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 
+## [2026-12-13] — the execution identity names edits and the host
+
+`ExecutionIdentity` gains the two things it left out. `IDENTITY_SCHEMA` is 2, so a
+digest taken by an earlier build does not match one taken by this build.
+
+- **Edits**, by content and in the order each operand applies them
+  (`EditIdentity`). It says what was done, not what the model became: two orders
+  that give the same weights have two identities, so a reuse can be missed but not
+  wrongly allowed. An edited image is still unanchored, because no exact route has
+  been qualified over one.
+- **The host**: platform, BLAS linkage and the CPU features the kernels choose
+  between. The version of a system BLAS is not known, so equal hosts do not prove
+  equal bits on two machines.
+- `ensure_reusable` decides whether a prepared image may be used again in this
+  process. It refuses a backend that has settings it does not state
+  (`PlanBackend::identity_covers_settings`, false unless a backend says
+  otherwise).
+
+The model authority covers the payload hashes a container declares. It does not
+show that the bytes were checked against them.
+
 ## [2026-12-12] — VINDEX3 containers record a digest of their system graph
 
 `index.json` gains `system_graph_sha256`, the SHA-256 of the graph file. The graph
