@@ -23,6 +23,6 @@ pub mod run;
 pub mod tensor;
 
 pub use admit::{admit, Admitted, Limits};
-pub use error::ProgramError;
-pub use run::{Budget, Machine};
+pub use error::{Cause, ProgramError};
+pub use run::{Budget, Machine, WriteRecord};
 pub use tensor::{Data, Tensor, Value};

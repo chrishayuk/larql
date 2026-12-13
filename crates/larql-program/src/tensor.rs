@@ -647,6 +647,17 @@ pub(crate) fn append(to: &mut Tensor, row: &Tensor) -> Result<()> {
 }
 
 /// Rows `at` of `to` replaced by the rows of `values`, in order.
+/// The bits of row `k`, for telling whether a write changed it.
+pub(crate) fn row_bits(t: &Tensor, k: usize) -> Vec<u64> {
+    let width = t.len() / t.shape[0].max(1);
+    let span = k * width..(k + 1) * width;
+    match &t.data {
+        Data::F64(x) => x[span].iter().map(|v| v.to_bits()).collect(),
+        Data::F32(x) => x[span].iter().map(|v| u64::from(v.to_bits())).collect(),
+        Data::I64(x) => x[span].iter().map(|v| *v as u64).collect(),
+    }
+}
+
 pub(crate) fn write_rows(to: &mut Tensor, at: &[usize], values: &Tensor) -> Result<()> {
     let width = to.len() / to.shape[0].max(1);
     fn put<T: Copy>(x: &mut [T], y: &[T], at: &[usize], width: usize) {

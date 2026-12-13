@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use crate::admit::{Admitted, Dim};
-use crate::error::{refused, step, ProgramError, Result};
+use crate::error::{outcome, refused, step, Cause, ProgramError, Result};
 use crate::ir::{Conflict, Growth, Init, Op, Region, Stmt};
 use crate::kernel::{Kernels, Ran};
 use crate::tensor::{self, size, Data, Tensor, Value};
@@ -29,6 +29,28 @@ pub struct Override {
 
 pub type State = BTreeMap<String, Value>;
 
+/// What one `write_at` did, refused or not. No values are recorded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WriteRecord {
+    pub region: String,
+    pub policy: Conflict,
+    /// Indices given, duplicates included.
+    pub named: usize,
+    /// Distinct rows addressed.
+    pub distinct: usize,
+    /// Distinct rows whose stored bits differ after the write. Zero when refused.
+    pub changed: usize,
+    /// Rows × row size, charged to the step's budget. Zero when refused
+    /// before the charge.
+    pub logical_cost: usize,
+    /// Elements physically copied to keep the state before the step (the
+    /// whole region, the first time a step changes it). Never charged.
+    pub copied: usize,
+    /// The contract's name for why it refused (`outside domain`,
+    /// `named twice`, `exhausted`), or `None` if it wrote.
+    pub refused: Option<&'static str>,
+}
+
 pub struct Machine<'a> {
     admitted: &'a Admitted,
     operands: BTreeMap<String, Value>,
@@ -45,6 +67,8 @@ pub struct Machine<'a> {
     observed: BTreeMap<String, Value>,
     /// `definition name -> how it ran -> calls`, since construction.
     ran: BTreeMap<String, BTreeMap<Ran, usize>>,
+    /// The `write_at`s of the last step fed, in order.
+    writes: Vec<WriteRecord>,
 }
 
 type Scope = HashMap<String, Value>;
@@ -87,6 +111,7 @@ impl<'a> Machine<'a> {
             fired: 0,
             observed: BTreeMap::new(),
             ran: BTreeMap::new(),
+            writes: Vec::new(),
         };
         machine.reset()?;
         Ok(machine)
@@ -102,6 +127,7 @@ impl<'a> Machine<'a> {
         self.step = 0;
         self.fired = 0;
         self.observed.clear();
+        self.writes.clear();
         Ok(())
     }
 
@@ -123,6 +149,11 @@ impl<'a> Machine<'a> {
     }
     pub fn admitted(&self) -> &Admitted {
         self.admitted
+    }
+    /// The `write_at`s of the last step fed, in order, the refused one
+    /// included. If that step was refused, none of them took effect.
+    pub fn writes(&self) -> &[WriteRecord] {
+        &self.writes
     }
 
     /// Continue from saved regions. They must be this program's, in type.
@@ -191,6 +222,7 @@ impl<'a> Machine<'a> {
         self.entry = name;
         self.left = self.budget.work_per_step;
         self.observed.clear();
+        self.writes.clear();
         match self.block(&entry.body, &mut scope, "") {
             Ok(()) => {
                 self.step += 1;
@@ -388,46 +420,97 @@ impl<'a> Machine<'a> {
 }
 
 impl Machine<'_> {
-    /// `write_at`: everything is checked, then the rows are written in order.
+    /// `write_at`: everything is checked, then the rows are written in the
+    /// order given. The record is kept whether it writes or refuses.
     fn write_at(&mut self, region: &str, conflict: Conflict, args: &[Value]) -> Result<()> {
         let [rows, values] = args else {
             return step("write_at takes rows and values");
         };
+        let index = rows.as_i64()?;
+        let mut record = WriteRecord {
+            region: region.to_string(),
+            policy: conflict,
+            named: index.len(),
+            distinct: 0,
+            changed: 0,
+            logical_cost: 0,
+            copied: 0,
+            refused: None,
+        };
+        let result = self.checked_write(region, conflict, index, values, &mut record);
+        if let Err(e) = &result {
+            record.refused = e.cause();
+        }
+        self.writes.push(record);
+        result
+    }
+
+    fn checked_write(
+        &mut self,
+        region: &str,
+        conflict: Conflict,
+        index: &[i64],
+        values: &Value,
+        record: &mut WriteRecord,
+    ) -> Result<()> {
         let (n, held_len, row_shape) = {
             let held = &self.regions[region];
             (held.shape[0], held.len(), held.shape[1..].to_vec())
         };
-        let index = rows.as_i64()?;
         if values.shape.first() != Some(&index.len()) || values.shape[1..] != row_shape[..] {
-            return step(format!(
-                "write_at: {} indices for values of shape {:?}",
-                index.len(),
-                values.shape
-            ));
+            return outcome(
+                Cause::OutsideDomain,
+                format!(
+                    "write_at: {} indices for values of shape {:?}",
+                    index.len(),
+                    values.shape
+                ),
+            );
         }
-        let mut seen = vec![false; if conflict == Conflict::Refuse { n } else { 0 }];
         let mut at = Vec::with_capacity(index.len());
         for &k in index {
             let Some(k) = usize::try_from(k).ok().filter(|&k| k < n) else {
-                return step(format!(
-                    "write_at: row {k} outside 0..{n} of region {region}"
-                ));
+                return outcome(
+                    Cause::OutsideDomain,
+                    format!("write_at: row {k} outside 0..{n} of region {region}"),
+                );
             };
-            if conflict == Conflict::Refuse {
-                if seen[k] {
-                    return step(format!("write_at: row {k} of region {region} named twice"));
-                }
-                seen[k] = true;
-            }
             at.push(k);
+        }
+        let mut distinct = at.clone();
+        distinct.sort_unstable();
+        distinct.dedup();
+        record.distinct = distinct.len();
+        if conflict == Conflict::Refuse && distinct.len() < at.len() {
+            let mut seen = std::collections::HashSet::new();
+            let twice = at.iter().find(|k| !seen.insert(**k)).copied().unwrap_or(0);
+            return outcome(
+                Cause::NamedTwice,
+                format!("write_at: row {twice} of region {region} named twice"),
+            );
         }
         if at.is_empty() {
             return Ok(());
         }
-        // the state before the step is still held, so the first change copies it
-        self.spend(held_len + values.len())?;
+        // logical cost: rows × row size, whatever the copying below does
+        self.spend(values.len())?;
+        record.logical_cost = values.len();
         if let Some(held) = self.regions.get_mut(region) {
-            tensor::write_rows(Arc::make_mut(held), &at, values)?;
+            if Arc::strong_count(held) > 1 || Arc::weak_count(held) > 0 {
+                // the state before the step is still held, so the first change copies it
+                record.copied = held_len;
+            }
+            let before: Vec<Vec<u64>> = distinct
+                .iter()
+                .map(|&k| tensor::row_bits(held, k))
+                .collect();
+            let to = Arc::make_mut(held);
+            tensor::write_rows(to, &at, values)?;
+            record.changed = distinct
+                .iter()
+                .zip(&before)
+                .filter(|(&k, old)| tensor::row_bits(to, k) != **old)
+                .count();
         }
         Ok(())
     }
