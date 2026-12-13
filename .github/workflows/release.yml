@@ -164,8 +164,11 @@ jobs:
       - name: Install the OpenBLAS runtime (README's Linux prerequisite)
         run: sudo apt-get update && sudo apt-get install -y libopenblas0
 
-      - name: Archived binaries report the tag's version
+      # `larql --version` also names the commit the build declared (LARQL_BUILD_COMMIT above): require the tag's.
+      - name: Archived binaries report the tag's version and commit
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          LARQL_SMOKE_EXPECT_COMMIT: ${{ github.sha }}
         run: bash scripts/release-smoke.sh archive "$GITHUB_REF_NAME" dist "$RUNNER_TEMP/release-archive"
 
       # The README and docs/getting-started.md install from
