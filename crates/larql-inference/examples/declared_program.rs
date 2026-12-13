@@ -8,6 +8,7 @@
 //! declared_program run CONTAINER INPUTS OUT [--kernels]
 //! declared_program changes CONTAINER INPUTS CHANGES OUT
 //! declared_program resume CONTAINER INPUTS [OTHER_CONTAINER]
+//! declared_program lookup CONTAINER
 //! ```
 
 use std::collections::BTreeMap;
@@ -19,9 +20,10 @@ use std::sync::{Arc, Mutex};
 
 use larql_inference::program::{ProgramModel, ProgramSession, Scores};
 use larql_vindex::format::program::runtime::{
+    admit::admit,
     identity::sha256,
     ir::Class,
-    kernel::{Kernel, Kernels},
+    kernel::{Kernel, Kernels, Ran},
     run::Override,
     Budget, Data, Limits, Machine, ProgramError, Tensor, Value,
 };
@@ -420,6 +422,88 @@ fn resume(root: &str, inputs: &str, other: Option<&str>) -> R<()> {
     Ok(())
 }
 
+/// The lookup's definition, as the container holds it, over small tables: the
+/// kernel must run only where it is right, and the answer or the refusal must
+/// be the definition's every time.
+fn lookup(root: &str) -> R<()> {
+    let container = ProgramContainer::open(Path::new(root), LIMITS)?;
+    let find = &container.admitted().program().definitions["find"];
+    let past = (1i64 << 53) + 1;
+    let cases: [(&str, Vec<i64>, i64, bool); 12] = [
+        ("several rows", vec![0, 3, 3, 3, 9], 3, true),
+        ("first and last", vec![0, 0, 9], 9, true),
+        ("absent, inside", vec![0, 3, 9], 4, true),
+        ("absent, above", vec![0, 3, 9], 10, true),
+        ("an empty table", vec![], 4, true),
+        ("next to 2^53", vec![past - 1, past, past + 1], past, true),
+        ("the largest key", vec![0, i64::MAX], i64::MAX, true),
+        ("keys out of order", vec![3, 9, 3], 3, false),
+        ("keys in reverse", vec![9, 3, 0], 9, false),
+        ("a negative stored key", vec![-1, 3], 3, false),
+        ("a negative key asked for", vec![0, 3], -3, false),
+        ("a difference that overflows", vec![i64::MIN, 3], 3, false),
+    ];
+    for (what, table, key, expected) in cases {
+        let declaration = json!({
+            "program": {
+                "definitions": {"another name": find},
+                "entries": {"step": {
+                    "input": {"name": "x", "below": 1},
+                    "body": [
+                        {"let": ["k"], "op": "take", "axis": 0, "in": ["@wanted", "x"]},
+                        {"let": ["y"], "op": "call", "def": "another name", "in": ["@table", "k"]}
+                    ],
+                    "returns": ["y"]
+                }}
+            },
+            "numerics": {"order": "ascending", "authority": "the definition", "tolerance": "0"},
+            "operands": {"table": {"dtype": "i64", "shape": [table.len()]},
+                         "wanted": {"dtype": "i64", "shape": [1]}}
+        });
+        let admitted = admit(serde_json::from_value(declaration)?, LIMITS)?;
+        let mut answers = Vec::new();
+        let mut used = false;
+        for with in [false, true] {
+            let mut kernels = Kernels::none();
+            if with {
+                kernels.add(Box::new(SortedLookup::default()))?;
+            }
+            let operands = BTreeMap::from([
+                (
+                    "table".to_string(),
+                    Arc::new(Tensor::i64s(&[table.len()], table.clone())?),
+                ),
+                (
+                    "wanted".to_string(),
+                    Arc::new(Tensor::i64s(&[1], vec![key])?),
+                ),
+            ]);
+            let mut machine = Machine::new(&admitted, operands, &kernels, BUDGET)?;
+            let out = machine
+                .feed(Some(0))
+                .map(|v| v[0].as_i64().map(<[i64]>::to_vec));
+            answers.push(match out {
+                Ok(v) => format!("{:?}", v?),
+                Err(e) => format!("refused: {e}"),
+            });
+            let ways = machine.ran()["another name"].keys();
+            used |= ways.into_iter().any(|w| matches!(w, Ran::Kernel(_)));
+            if with {
+                println!(
+                    "  {what}: {} {:?}",
+                    answers[1],
+                    machine.ran()["another name"]
+                );
+            }
+        }
+        if answers[0] != answers[1] || used != expected {
+            return Err(format!("{what}: {answers:?}, kernel used: {used}").into());
+        }
+    }
+    println!("lookup controls PASS: 12 tables, always the definition's own answer");
+    Ok(())
+}
+
 fn main() -> R<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
@@ -438,6 +522,7 @@ fn main() -> R<()> {
         ["run", root, inputs, out] => run(root, inputs, out, false),
         ["run", root, inputs, out, "--kernels"] => run(root, inputs, out, true),
         ["changes", root, inputs, list, out] => changes(root, inputs, list, out),
+        ["lookup", root] => lookup(root),
         ["resume", root, inputs] => resume(root, inputs, None),
         ["resume", root, inputs, other] => resume(root, inputs, Some(other)),
         _ => Err("see the top of this file for the commands".into()),
