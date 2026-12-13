@@ -37,6 +37,8 @@ fn program() -> Json {
         vec![
             s("", json!({"op": "append", "region": "span"}), "x"),
             s("y", json!({"op": "read", "region": "clock"}), ""),
+            s("vv", json!({"op": "read", "region": "val"}), ""),
+            s("tt", json!({"op": "read", "region": "tim"}), ""),
         ],
         json!({}),
         json!({
@@ -46,6 +48,8 @@ fn program() -> Json {
         }),
     );
     p["program"]["entries"]["step"]["input"]["below"] = json!(END + 1);
+    // both entries return the same types: the clock and the two regions
+    p["program"]["entries"]["step"]["returns"] = json!(["y", "vv", "tt"]);
     p["program"]["entries"]["commit"] = json!({
         "input": {"name": "x", "below": END + 1, "only": END},
         "body": [
