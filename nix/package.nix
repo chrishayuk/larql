@@ -1,15 +1,24 @@
 #
 # nix/package.nix - LARQL Rust package derivation
 #
-# Builds the larql workspace (excluding larql-python which requires maturin).
-# Provides the larql-cli binary and all library crates.
+# Builds the two shipped binaries, `larql` (larql-cli) and `larql-server`,
+# the same pair release.yml builds. larql-python is not built here: it
+# needs maturin (see the dev shell).
 #
-# Patches:
-#   use-system-protoc.patch - Removes protobuf-src build dependency from
-#     larql-server so it uses nixpkgs protoc instead of compiling from source.
+# Features:
+#   Linux  - `--no-default-features`: the default `gpu` feature pulls in
+#            larql-compute-metal, which only compiles on macOS.
+#   Darwin - default features (`gpu` = Metal).
+#   Both   - `larql-cli/research` stays on: the demo apps call
+#            `larql walk`, a research verb (release.yml builds without it).
 #
-{ pkgs, lib, src }:
+# Toolchain: `rustPlatform` is built by flake.nix from rust-toolchain.toml
+# (via rust-overlay), so Nix compiles with the same rustc as CI.
+#
+{ pkgs, lib, src, rustPlatform, commit ? null }:
 let
+  workspace = lib.importTOML ../Cargo.toml;
+
   # Filter out files not needed for the build
   srcFiltered = lib.cleanSourceWith {
     inherit src;
@@ -25,82 +34,82 @@ let
         && !(lib.hasPrefix "target/" relPath)
         && !(lib.hasPrefix ".git/" relPath);
   };
+
+  # utoipa-swagger-ui's build script otherwise downloads the Swagger UI
+  # zip with `curl`, which cannot work in the Nix sandbox. It accepts a
+  # `file://` URL in SWAGGER_UI_DOWNLOAD_URL instead, so hand it a
+  # hash-pinned copy.
+  #
+  # Keep this at the version utoipa-swagger-ui's build.rs defaults to
+  # (SWAGGER_UI_DOWNLOAD_URL_DEFAULT): v5.32.6 for utoipa-swagger-ui
+  # 10.0.2 in Cargo.lock. A crate bump that moves the default does not
+  # break this build; it keeps serving this pinned UI until it is updated.
+  swaggerUi = pkgs.fetchurl {
+    url = "https://github.com/swagger-api/swagger-ui/archive/refs/tags/v5.32.6.zip";
+    hash = "sha256-s8B+CRVZtZqDP2ZUfrH8GPKJb5bj8flT4vHvsyiqM5Q=";
+  };
+
+  cliFeatures = [ "larql-cli/research" ];
 in
-pkgs.rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage {
   pname = "larql";
-  version = "0.1.0";
+  inherit (workspace.workspace.package) version;
   src = srcFiltered;
 
-  cargoHash = "sha256-UEFD9S0jgpD4+x1LaXgIzp0OZvAcVQifqcBa8hFVp6o=";
-
-  # No cargoPatches: `crates/*/build.rs` already honours an explicit
-  # PROTOC (set below), so the historical use-system-protoc.patch has
-  # nothing left to do. See the note under `cmake` in nativeBuildInputs.
+  # Vendor straight from Cargo.lock: no cargoHash to keep in step with
+  # every dependency bump. Cargo.lock has no git sources, so no
+  # outputHashes are needed; add them here if one appears.
+  cargoLock.lockFile = ../Cargo.lock;
 
   nativeBuildInputs = with pkgs; [
     pkg-config
-    protobuf   # provides protoc for tonic-build
-    cmake      # needed by protobuf-src build script (still in Cargo.lock as transitive dep)
+    protobuf   # protoc for tonic-build (PROTOC below)
+    # protobuf-src is a `cfg(not(windows))` build-dependency of
+    # larql-server and larql-router-protocol, so its build script still
+    # compiles protobuf with cmake even though PROTOC makes the build
+    # scripts use the nixpkgs protoc instead of the bundled one.
+    cmake
   ];
 
-  buildInputs = with pkgs; [
-    openssl
-  ] ++ lib.optionals stdenv.hostPlatform.isLinux [
-    openblas
-  ] ++ lib.optionals stdenv.hostPlatform.isDarwin (with darwin.apple_sdk.frameworks; [
-    Accelerate
-    Security
-    SystemConfiguration
-  ]);
+  # cmake is only for protobuf-src's build script; stop its setup hook
+  # from taking over configurePhase for the whole (non-cmake) workspace.
+  dontUseCmakeConfigure = true;
 
-  # Point tonic-build to nixpkgs protoc
+  buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+    pkgs.openblas   # openblas-src with the `system` feature
+  ];
+  # Darwin: Accelerate, Metal and the other frameworks come from the
+  # default Apple SDK in stdenv; no per-framework inputs are needed.
+
+  # crates/larql-server/build.rs and larql-router-protocol/build.rs use
+  # an explicit PROTOC when one is set.
   PROTOC = "${pkgs.protobuf}/bin/protoc";
 
-  # utoipa-swagger-ui's build script otherwise tries to `curl` the Swagger
-  # UI dist tarball from the network, which cannot work in the Nix sandbox
-  # (no network, and no curl in the build inputs). Hand it a pre-fetched
-  # zip via the env var the build script documents, so it copies dist/
-  # out of a fixed-output derivation instead of fetching.
-  #
-  # The version is pinned to what the crate wants; if a utoipa-swagger-ui
-  # bump changes it, the build fails loudly with the new URL in the log
-  # rather than silently serving a mismatched UI.
-  SWAGGER_UI_DOWNLOAD_URL =
-    let
-      swaggerUi = pkgs.fetchurl {
-        url = "https://github.com/swagger-api/swagger-ui/archive/refs/tags/v5.17.14.zip";
-        hash = "sha256-SBJE0IEgl7Efuu73n3HZQrFxYX+cn5UU5jrL4T5xzNw=";
-      };
-    in
-    "file://${swaggerUi}";
+  SWAGGER_UI_DOWNLOAD_URL = "file://${swaggerUi}";
 
-  # Point openblas-src to system library
+  # `larql --version` reports the commit the build declares here
+  # (crates/larql-cli/build.rs); a dirty tree reports `<rev>-dirty`.
+  LARQL_BUILD_COMMIT = if commit == null then "" else commit;
+
+  # Point openblas-src to the system library
   OPENBLAS_LIB_DIR = lib.optionalString pkgs.stdenv.hostPlatform.isLinux
     "${pkgs.openblas}/lib";
 
-  # Exclude larql-python (requires maturin, handled separately in dev shell)
-  # Patch sets larql-cli default = [] (removes metal); re-enable on Darwin
   cargoBuildFlags = [
-    "--workspace"
-    "--exclude" "larql-python"
-  ] ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-    "--features" "larql-cli/metal"
+    "-p" "larql-cli"
+    "-p" "larql-server"
+    "--features" (lib.concatStringsSep "," cliFeatures)
+  ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+    "--no-default-features"
   ];
 
-  cargoTestFlags = [
-    "--workspace"
-    "--exclude" "larql-python"
-  ] ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-    "--features" "larql-cli/metal"
-  ];
-
-  # Skip tests — upstream has a pre-existing compile error in test_architectures
-  # (missing fields packed_byte_ranges and packed_mmaps in ModelWeights)
+  # The workspace tests need model fixtures and run in the per-crate CI
+  # workflows; this derivation only builds and installs the binaries.
   doCheck = false;
 
   meta = with lib; {
     description = "Query engine for transformer model weights — the model is the database";
-    homepage = "https://github.com/chrishayuk/chuk-larql-rs";
+    homepage = "https://github.com/chrishayuk/larql";
     license = licenses.asl20;
     mainProgram = "larql";
   };
