@@ -77,7 +77,9 @@ against it, after k-norm and rotary encoding.
 
 `EXPORT CAPTURE` writes the file `--capture-values-out`/`--capture-keys-out` write (`{run_id, captures: [{row,
 layer, kv_head, position, sha256, values}]}`), so a CLI declaration can reference it; it never overwrites.
-`IMPORT CAPTURE` reads such a file and checks every row's hash.
+`IMPORT CAPTURE` reads such a file and checks every row's hash. It also reads the other capture kinds (head outputs,
+residuals, site means, bases and position-only vectors); [residual-statements.md](residual-statements.md) and
+`HELP IMPORT CAPTURE` list them.
 
 ## Interventions
 

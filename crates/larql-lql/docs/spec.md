@@ -633,7 +633,7 @@ What `DELETE` of a feature slot does depends on the binding
 | `SELECT`, `WALK`, `DESCRIBE` | slot hidden | slot hidden |
 | `INFER`, a slot a compose `INSERT` added | removed | removed: its gate, up and down vectors all go (`tests/vindex3_mutation.rs::deleting_a_composed_slot_stops_all_of_it_executing`) |
 | `INFER`, a slot stored in the container | removed: the walk gives it zero activation | **still computed**: only the overlay hides it |
-| `COMPILE INTO VINDEX` | gate row and down column written as zeros | refused: a tombstone has no clean-container form |
+| `COMPILE INTO VINDEX` | gate row and down column written as zeros | refused: a tombstone has no clean-container form. A label-only `UPDATE` (a meta-only relabel) is refused the same way (`bake_blockers`) |
 
 The VINDEX3 rows are the behaviour of this release. An approved proposal
 (`docs/delete-semantics.md`) changes them with a new patch operation; until
@@ -1612,8 +1612,8 @@ sources; an edit without `AT` applies where its capture was taken (`VALUES`, `KE
 every position the run steps, `GENERATE`'s included (`ZERO`, `EDGE`, `SITE`).
 
 **`COMPARE RESIDUAL` sites** are `embedding`, `post_attention`, `residual`, `attention.write`, `ffn.write` and
-`attention.head_write` (one row per query head, or per `HEADS` head). `HEADS` is a parse error unless `SITES`
-includes `attention.head_write`. When the two positions differ a warning says so.
+`attention.head_write` (one row per query head, or per `HEADS` head). `HEAD` or `HEADS` is a parse error unless
+`SITES` includes `attention.head_write`. When the two positions differ a warning says so.
 
 **`WITH EDGE`** (GRAPH-EDGE-1) executes each named query head as a fixed positional edge at every position the run
 steps: its `ctx_h` is the weighted sum of its own value rows at the declared sources (`OFFSET k` reads `p − k`,
@@ -1629,8 +1629,10 @@ reproduces the dense head only as well as the head's own attention matched the e
 position is the plain run bit for bit (`a_dense_rule_on_every_token_is_the_plain_run_and_is_counted`). Refused before
 the first token: a head the layer lacks, a layer without softmax heads, two edges on one head, weights that are
 empty, non-positive or do not sum to one, attention sinks, a gate fused into the query projection, values derived
-from keys, `WATCH` at an edged layer, and a backend that does not serve edges (in this release the reference
-backend, Metal and the other device backends refuse them; PR #924).
+from keys, `WATCH` at an edged layer, and a backend that does not serve edges. In this release only the production CPU
+backend serves edges; the reference backend, Metal and the other device backends refuse them (PR #924). A `WHEN`
+rule is also refused at a position that was entered without a token, such as an external embedding row, because
+"no token" is not "a token outside the list" (`edge_rule.rs`).
 
 **Counting.** INFER prints, and `--json` carries, the declared and fired counts of each kind of intervention:
 cache-row, head, residual (which includes `SITE`; design-inconsistencies D4) and edge. A run whose fired count is
@@ -1652,7 +1654,7 @@ position; a `PROBE` text that is not exactly one token; a carrier that is not a 
 
 `INFER` (`infer`), `COMPARE RESIDUAL` (`compare_residual`), `PREVIOUS TOKEN` (`previous_token`) and `LENS` (`lens`)
 carry `data`. `USE`, `LET`, the `CAPTURE … AS` forms, `EXPORT` / `IMPORT CAPTURE` and `SHOW PROMPTS` / `SHOW
-CAPTURES` carry `data: null` and their text. Every other statement is refused with "has no JSON form", and a
+CAPTURES` carry `data: null` and their text. Every other statement, `HELP` included, is refused with "has no JSON form", and a
 measuring statement that produced no record is a failed line, never an empty success (`src/json_batch.rs`). A
 batch writes nothing after a failure, as without `--json`.
 

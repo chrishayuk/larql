@@ -89,8 +89,9 @@ an additive patch (`docs/v3-intervene-2-head-intervention.md` measures the diffe
 
 - `CAPTURE HEAD OUTPUT` keeps the unintervened `ctx_h` of each head at each position, with its SHA-256, as
   `observe --capture-heads` does. `EXPORT CAPTURE` writes the `--capture-heads-out` file
-  (`{run_id, captures: [{layer, head, position, sha256, values}]}`); `IMPORT CAPTURE` reads either kind of
-  capture file, telling them apart by `kv_head` (cached rows) or `head` (head outputs), and checks every hash.
+  (`{run_id, captures: [{layer, head, position, sha256, values}]}`); `IMPORT CAPTURE` reads every kind of
+  capture file: cached rows (`kv_head`), head outputs (`head`), residuals (`site`), a site mean (`point`), a basis
+  (`direction`) and position-only vectors. It tells them apart by those fields and checks every hash (`HELP IMPORT CAPTURE`).
 - `WITH OUTPUT` replaces each chosen head's `ctx_h` with the captured one where it was captured, or at `AT`'s
   positions (a head output carries no position encoding, so it may move). The model's own output put back
   changes nothing.
