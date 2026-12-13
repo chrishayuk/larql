@@ -38,14 +38,29 @@ const BUDGET: Budget = Budget {
 };
 
 /// The encoded container, its ordinary plan and its stored operands.
-struct Model {
-    _checkpoint: tempfile::TempDir,
-    _container: tempfile::TempDir,
-    plan: ComponentOpPlan,
-    store: OperandStore,
+pub(crate) struct Model {
+    _checkpoint: Option<tempfile::TempDir>,
+    _container: Option<tempfile::TempDir>,
+    pub(crate) plan: ComponentOpPlan,
+    pub(crate) store: OperandStore,
 }
 
-fn model() -> Model {
+/// An existing ordinary container, read where it is, from its stored form.
+pub(crate) fn model_at(container: &std::path::Path) -> Model {
+    let inspection = inspect_container(container, false).unwrap();
+    let outcome = plan_component_ops(&inspection, container, COMPONENT).unwrap();
+    assert!(outcome.closed(), "{:?}", outcome.defects);
+    let store =
+        OperandStore::open_for(container, &inspection, None, RepresentationSource::Stored).unwrap();
+    Model {
+        plan: outcome.plan.unwrap(),
+        store,
+        _checkpoint: None,
+        _container: None,
+    }
+}
+
+pub(crate) fn model() -> Model {
     let checkpoint = tempfile::tempdir().unwrap();
     miniature_gpt2(checkpoint.path());
     let inventory = larql_models::inventory::build_inventory(checkpoint.path()).unwrap();
@@ -65,14 +80,14 @@ fn model() -> Model {
     Model {
         plan: outcome.plan.unwrap(),
         store,
-        _checkpoint: checkpoint,
-        _container: container,
+        _checkpoint: Some(checkpoint),
+        _container: Some(container),
     }
 }
 
 impl Model {
     /// What the program calls each operand the plan binds.
-    fn operands(&self) -> BTreeMap<String, Value> {
+    pub(crate) fn operands(&self) -> BTreeMap<String, Value> {
         let mut out = BTreeMap::new();
         let mut bind = |name: String, operand: &OperandRef| {
             let data = self.store.load(operand).unwrap();
@@ -114,7 +129,7 @@ impl Model {
         out
     }
 
-    fn shape(&self) -> Shape {
+    pub(crate) fn shape(&self) -> Shape {
         let attention = self.plan.layers[0].attention.softmax().unwrap();
         Shape {
             vocab: GPT2_VOCAB,
@@ -130,10 +145,10 @@ impl Model {
 }
 
 /// Every compared value of one position, by stage.
-type Stages = BTreeMap<String, Vec<f32>>;
+pub(crate) type Stages = BTreeMap<String, Vec<f32>>;
 
 #[derive(Default)]
-struct Watch(Stages);
+pub(crate) struct Watch(pub(crate) Stages);
 
 impl StepObserver for Watch {
     fn event(&mut self, _: StepEvent) {}
@@ -149,7 +164,7 @@ impl StepObserver for Watch {
 }
 
 /// Every position, stepped. Stops at the first refusal, which it returns.
-fn stepped<B: PlanBackend>(
+pub(crate) fn stepped<B: PlanBackend>(
     m: &Model,
     backend: &B,
     tokens: &[u32],
@@ -174,6 +189,15 @@ fn declared(m: &Model, defect: Defect, tokens: &[u32]) -> (Vec<Stages>, Option<P
     let admitted = admit(gpt2(&m.shape(), defect), LIMITS).unwrap();
     let kernels = Kernels::none();
     let mut machine = Machine::new(&admitted, m.operands(), &kernels, BUDGET).unwrap();
+    fed(&mut machine, tokens)
+}
+
+/// Each token in turn, stopping at the first refusal, which must leave the
+/// state as it was.
+pub(crate) fn fed(
+    machine: &mut Machine<'_>,
+    tokens: &[u32],
+) -> (Vec<Stages>, Option<ProgramError>) {
     let mut out = Vec::new();
     for &t in tokens {
         let before = machine.state().clone();
@@ -198,14 +222,14 @@ fn declared(m: &Model, defect: Defect, tokens: &[u32]) -> (Vec<Stages>, Option<P
 
 /// Values compared, values with another bit, largest difference.
 #[derive(Default, Debug)]
-struct Compared {
-    values: usize,
-    other_bits: usize,
-    largest: f32,
+pub(crate) struct Compared {
+    pub(crate) values: usize,
+    pub(crate) other_bits: usize,
+    pub(crate) largest: f32,
 }
 
 impl Compared {
-    fn add(&mut self, want: &[Stages], got: &[Stages]) {
+    pub(crate) fn add(&mut self, want: &[Stages], got: &[Stages]) {
         assert_eq!(want.len(), got.len());
         for (w, g) in want.iter().zip(got) {
             assert!(w.keys().eq(g.keys()), "{:?} {:?}", w.keys(), g.keys());
