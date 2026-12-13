@@ -48,7 +48,19 @@ use serde::{Deserialize, Serialize};
 /// literally `"sliding_attention"` resolved to `"full"` with nothing
 /// downstream able to tell a genuine full-attention layer from a
 /// defaulted one. A v4 inventory deserialises with `declared_span: None`.
-pub const INVENTORY_SCHEMA: u32 = 5;
+///
+/// v6: the tensor list is the family's storage layout NORMALISED
+/// (`inventory::derive`): a [`TensorFact`] may carry a `derivation` — an
+/// input-major (`Conv1D`) weight transposed, or one part of a fused
+/// projection — whose bytes the encoder produces from the stored tensor,
+/// and [`TensorInventory::excluded`] records the registered buffers that
+/// are not operands. Bumped although both fields are additive, because a
+/// transposed tensor keeps its stored NAME at a different shape: a reader
+/// that ignored `derivation` would stream the stored bytes under the
+/// derived shape, which is a reinterpretation of existing bytes. A v5
+/// inventory deserialises with no derivations and no exclusions, which is
+/// exactly what it meant.
+pub const INVENTORY_SCHEMA: u32 = 6;
 
 /// Machine-readable architecture inventory of one HF checkpoint directory.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,6 +159,24 @@ pub struct Detection {
     pub validation_errors: Vec<String>,
 }
 
+/// Where the resolution's `vocab_size` came from.
+///
+/// Two authorities can answer, and the answer is recorded beside the
+/// number so a consumer never has to guess which one spoke. The
+/// embedding table's row count is the fact the output head actually
+/// runs against (the tied head emits exactly that many logits), so it is
+/// evidence for the width, not a default standing in for one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "source", rename_all = "snake_case")]
+pub enum VocabSizeProvenance {
+    /// The checkpoint declares `vocab_size` (root or `text_config`).
+    Declared,
+    /// The checkpoint omits it — Gemma 3 leaves it at the HF class
+    /// default — and the embedding table's row count answered. `tensor`
+    /// is the name as the estate spells it.
+    EmbeddingRows { tensor: String },
+}
+
 /// The topology the serving path would run, including the per-layer
 /// attention policy table.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,6 +193,11 @@ pub struct ResolvedTopology {
     pub num_kv_heads: usize,
     pub head_dim: usize,
     pub vocab_size: Option<usize>,
+    /// Which authority answered `vocab_size`. Additive: an inventory JSON
+    /// written before it reads as `None`, which for a declared vocab is
+    /// the only answer it could have had.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocab_size_provenance: Option<VocabSizeProvenance>,
     pub sliding_window: Option<usize>,
     /// How far the programme is declared to run — `max_position_embeddings`
     /// or a family's spelling of it. Read here so the graph can record it:
@@ -365,6 +400,29 @@ pub struct ResolvedExecution {
     /// written before it was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attention_bias: Option<bool>,
+    /// Whether the Q/K/V projections, and not the output projection,
+    /// carry biases (`qkv_bias`, or the Qwen2 family default). Same
+    /// closure contract as `attention_bias` over three operands instead of
+    /// four. Defaults for inventories written before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qkv_bias: Option<bool>,
+    /// Whether every weighted norm site carries an additive bias
+    /// (`ModelArchitecture::norm_bias`). `None` = unjudged. Defaults for
+    /// inventories written before it was recorded.
+    /// Whether the output projection alone carries a bias
+    /// (`ModelArchitecture::attention_output_bias`, GPT-Neo's form).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attention_output_bias: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub norm_bias: Option<bool>,
+    /// Whether the dense FFN's up/down projections carry biases
+    /// (`ModelArchitecture::ffn_bias`). `None` = unjudged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ffn_bias: Option<bool>,
+    /// How position enters at the input (a learned absolute table), when
+    /// the family has one. `None` = nothing is added at the input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_position: Option<crate::config::InputPositionEncoding>,
     /// The routed-FFN facts when the family declares experts; `None` = a
     /// dense-FFN model. Defaults for inventories written before it was
     /// recorded.
@@ -720,8 +778,14 @@ pub struct TensorInventory {
     /// Totals grouped by name prefix (path up to the first numeric
     /// segment), sorted by prefix.
     pub groups: Vec<TensorGroup>,
-    /// Every tensor, sorted by name.
+    /// Every tensor, sorted by name — after the family's storage-layout
+    /// normalisation (`super::derive`): a derived tensor records how its
+    /// bytes come from the stored one.
     pub tensors: Vec<TensorFact>,
+    /// Stored tensors that are not operands (registered buffers the
+    /// family names), each with its reason. Recorded, never dropped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded: Vec<super::derive::ExcludedTensor>,
 }
 
 /// Aggregate over one name prefix, e.g. `model.language_model.layers`.
@@ -741,6 +805,11 @@ pub struct TensorFact {
     pub bytes: u64,
     /// Shard filename holding the bytes, relative to the model dir.
     pub file: String,
+    /// How this tensor's bytes are produced from a stored tensor, when it
+    /// is a storage-layout normalisation (input-major transposed, a fused
+    /// projection split) rather than a tensor the checkpoint stores as-is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derivation: Option<super::derive::TensorDerivation>,
 }
 
 /// Containers written before residual topology was a field carried one
@@ -756,172 +825,4 @@ fn direct_query() -> crate::config::MlaQueryForm {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A routed block with no bottleneck, for the serialisation arms
-    /// below. Every other field is arbitrary and unread by them.
-    fn uniform_moe() -> MoeExecution {
-        MoeExecution {
-            branch_scale: None,
-            dense_prefix_layers: None,
-            experts: 8,
-            top_k: 2,
-            expert_intermediate_size: 64,
-            router_kind: crate::config::MoeRouterKind::TopKSoftmax,
-            routing_policy: crate::config::ExpertRoutingPolicy::NormalisedOverSelected,
-            router_bias: false,
-            expert_format: crate::config::ExpertFormat::PerExpert,
-            gate_up_layout: None,
-            shared_experts: 0,
-            shared_expert_intermediate_size: None,
-            shared_expert_gate: None,
-            hybrid: false,
-            routed_expert_form: crate::config::RoutedExpertForm::Uniform,
-        }
-    }
-
-    /// **A routed block that declares no bottleneck serialises exactly
-    /// as it did before the latent form existed.**
-    ///
-    /// The skip predicate is the whole reason for this: `Uniform` is the
-    /// overwhelming default, and a container that started carrying
-    /// `routed_expert_form: "Uniform"` on every MoE row would make every
-    /// stored plan differ from its predecessor for a fact none of them
-    /// declares. Measured on the conformance corpus, this is what keeps
-    /// 108 of 109 rows byte-identical apart from the semantics stamp.
-    ///
-    /// The latent arm beside it is what stops this from having been
-    /// implemented as "never write the field": a declared bottleneck
-    /// must appear, or the container would silently lose it.
-    #[test]
-    fn a_routed_block_without_a_bottleneck_serialises_as_it_always_did() {
-        let uniform = serde_json::to_value(uniform_moe()).expect("serialises");
-        assert!(
-            uniform.get("routed_expert_form").is_none(),
-            "the uniform form must add nothing to the container: {uniform}"
-        );
-
-        let mut latent = uniform_moe();
-        latent.routed_expert_form = crate::config::RoutedExpertForm::Latent {
-            width: 3584,
-            norm: Some(crate::config::LatentNormSpec { eps: 1e-5 }),
-        };
-        let encoded = serde_json::to_value(latent).expect("serialises");
-        assert!(
-            encoded.get("routed_expert_form").is_some(),
-            "a declared bottleneck must reach the container: {encoded}"
-        );
-        assert_eq!(
-            serde_json::from_value::<MoeExecution>(encoded).expect("reads back"),
-            latent,
-            "and must round-trip unchanged"
-        );
-
-        // The absent field reads back as the uniform form, so a
-        // container written before this rung is not a container that
-        // declares something unknown.
-        assert_eq!(
-            serde_json::from_value::<MoeExecution>(uniform).expect("reads back"),
-            uniform_moe()
-        );
-    }
-
-    /// **The recurrent state dtype round-trips, and refuses what it
-    /// does not represent.**
-    ///
-    /// `None` means undeclared or spelled in a way this build cannot
-    /// represent — never "float32 by default". Qwen3.8 declares
-    /// `float32` against a bf16 model, so a defaulted answer would put
-    /// the recurrence at the model's precision and quietly change the
-    /// operator.
-    #[test]
-    fn the_recurrent_state_dtype_round_trips_and_refuses_the_unrepresented() {
-        for spelling in ["float32", "f32"] {
-            assert_eq!(
-                RecurrentStateDtype::from_declared(spelling),
-                Some(RecurrentStateDtype::Float32),
-                "`{spelling}` is a spelling of the same dtype"
-            );
-        }
-        assert_eq!(
-            RecurrentStateDtype::Float32.declared_name(),
-            "float32",
-            "the canonical spelling is what a container records"
-        );
-        assert_eq!(
-            RecurrentStateDtype::from_declared(RecurrentStateDtype::Float32.declared_name()),
-            Some(RecurrentStateDtype::Float32),
-            "the canonical spelling must parse back"
-        );
-        for unknown in ["bfloat16", "float16", "fp32", "", "FLOAT32"] {
-            assert_eq!(
-                RecurrentStateDtype::from_declared(unknown),
-                None,
-                "`{unknown}` is not represented, so it must be refused rather than \
-                 approximated by the one variant that exists"
-            );
-        }
-    }
-
-    /// **The linear-attention widths are DERIVED, so they cannot drift
-    /// from the head counts they come from.**
-    ///
-    /// Checked at Qwen3.8's real geometry, where the key and value sides
-    /// genuinely differ: `2·16·128 + 48·128 = 10240`, the observed
-    /// `in_proj_qkv` row count. A build that folded the two sides into
-    /// one head count would have to pick one, and either choice misses.
-    #[test]
-    fn the_linear_attention_widths_are_derived_from_both_sides() {
-        let qwen38 = LinearAttentionTopology {
-            key_heads: 16,
-            key_head_dim: 128,
-            value_heads: 48,
-            value_head_dim: 128,
-            conv_kernel: 4,
-            state_dtype: Some(RecurrentStateDtype::Float32),
-        };
-        assert_eq!(
-            qwen38.qkv_channels(),
-            10240,
-            "q and k at the KEY geometry, v at the value's"
-        );
-        assert_eq!(qwen38.value_width(), 6144);
-        // Folding the sides would give a different number either way,
-        // which is why they stay separate.
-        assert_ne!(
-            qwen38.qkv_channels(),
-            3 * qwen38.key_heads * qwen38.key_head_dim
-        );
-        assert_ne!(qwen38.qkv_channels(), 3 * qwen38.value_width());
-    }
-
-    #[test]
-    fn key_status_serialises_lowercase() {
-        assert_eq!(
-            serde_json::to_string(&KeyStatus::Unconsumed).unwrap(),
-            "\"unconsumed\""
-        );
-        assert_eq!(
-            serde_json::to_string(&KeyStatus::Consumed).unwrap(),
-            "\"consumed\""
-        );
-        assert_eq!(
-            serde_json::to_string(&KeyStatus::Metadata).unwrap(),
-            "\"metadata\""
-        );
-    }
-
-    #[test]
-    fn key_status_round_trips() {
-        for status in [
-            KeyStatus::Consumed,
-            KeyStatus::Metadata,
-            KeyStatus::Unconsumed,
-        ] {
-            let json = serde_json::to_string(&status).unwrap();
-            let back: KeyStatus = serde_json::from_str(&json).unwrap();
-            assert_eq!(back, status);
-        }
-    }
-}
+mod tests;

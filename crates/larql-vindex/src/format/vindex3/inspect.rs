@@ -14,7 +14,9 @@ use serde::Serialize;
 use super::encode::segment::read_segment_header;
 use super::graph::policy::AttentionSpan;
 use super::graph::{SystemGraph, GRAPH_SCHEMA};
+use super::graph_seal::read_graph;
 use super::index::Vindex3Index;
+use super::shape::ContainerShape;
 use crate::error::VindexError;
 use crate::format::filenames::INDEX_JSON;
 use crate::format::generation::{detect_generation, ContainerGeneration};
@@ -126,15 +128,13 @@ pub fn inspect_container(
     )
     .map_err(|e| VindexError::Parse(format!("parse {INDEX_JSON}: {e}")))?;
 
-    let graph_name = index.system_graph.as_deref().ok_or_else(|| {
-        VindexError::Parse(
-            "container records no system graph — nothing to reconstruct \
-             (a routed-MoE container opens via `larql show`, not here)"
-                .into(),
-        )
-    })?;
-    let graph_text = std::fs::read_to_string(root.join(graph_name))
-        .map_err(|e| VindexError::Parse(format!("read {graph_name}: {e}")))?;
+    // A bank container is recognised and refused by name (ADR-0027), not
+    // reported as a graph with something missing.
+    let graph_name = match (index.shape()?, index.system_graph.as_deref()) {
+        (ContainerShape::Graph, Some(name)) => name,
+        _ => return Err(VindexError::LegacyBankContainer),
+    };
+    let graph_text = read_graph(root, graph_name, index.system_graph_sha256.as_deref())?;
     // Read the schema before the graph. A version field nothing checks is
     // not a version field: without this, an older container fails as a
     // parse error pointing at whichever line happens to have changed
@@ -207,6 +207,15 @@ pub fn inspect_container(
         }
     }
 
+    // A weight-patch ledger the index names is checked against the catalogue
+    // and the edited bytes. This is consistency of the description, not a
+    // verdict on the patch: see `weight_patch::check_ledger`.
+    for defect in super::weight_patch::check_ledger(root, &index) {
+        defects.push(InspectionDefect::DirectoryIncoherent(format!(
+            "weight patch: {defect}"
+        )));
+    }
+
     let components = graph
         .components
         .iter()
@@ -259,14 +268,28 @@ fn verify_segment_hash(
     entry: &super::index::RepresentationEntry,
     defects: &mut Vec<InspectionDefect>,
 ) -> Result<(), VindexError> {
-    let actual = crate::format::checksums::sha256_file(&root.join(&entry.segment))?;
-    if actual != entry.segment_sha256 {
-        defects.push(InspectionDefect::PayloadCorrupt(format!(
-            "`{}` hashes {actual}, directory says {}",
-            entry.segment, entry.segment_sha256
-        )));
+    if let Some(mismatch) = segment_digest_mismatch(root, entry)? {
+        defects.push(InspectionDefect::PayloadCorrupt(mismatch));
     }
     Ok(())
+}
+
+/// Whether one segment's bytes are the bytes its directory entry seals.
+///
+/// The single comparison behind both `inspect --verify` and the `hf://`
+/// pull: `None` when the file hashes to the declared `segment_sha256`,
+/// otherwise the disagreement, worded for a refusal.
+pub fn segment_digest_mismatch(
+    root: &Path,
+    entry: &super::index::RepresentationEntry,
+) -> Result<Option<String>, VindexError> {
+    let actual = crate::format::checksums::sha256_file(&root.join(&entry.segment))?;
+    Ok((actual != entry.segment_sha256).then(|| {
+        format!(
+            "`{}` hashes {actual}, directory says {}",
+            entry.segment, entry.segment_sha256
+        )
+    }))
 }
 
 #[cfg(test)]

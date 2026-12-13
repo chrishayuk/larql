@@ -3,6 +3,11 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 
+mod gguf_tokenizer;
+#[cfg(test)]
+mod tests;
+mod vindex_to_gguf;
+
 #[derive(Args)]
 pub struct ConvertArgs {
     #[command(subcommand)]
@@ -69,6 +74,35 @@ enum ConvertCommand {
         /// Store in f16.
         #[arg(long)]
         f16: bool,
+    },
+
+    /// Export a VINDEX3 container's primary text model as a llama.cpp
+    /// GGUF (BF16/F32, as the container stores it), verified on re-read.
+    /// The container's declared family selects the target; Gemma 3 is
+    /// supported. Refuses to overwrite an existing output.
+    VindexToGguf {
+        /// The VINDEX3 container directory.
+        input: PathBuf,
+
+        /// The .gguf file to write (must not exist).
+        output: PathBuf,
+
+        /// Export only the primary text component, leaving out any
+        /// vision or other component the container also holds.
+        #[arg(long)]
+        text_only: bool,
+
+        /// A SentencePiece `tokenizer.model` to read token scores from,
+        /// when the container does not carry one.
+        #[arg(long)]
+        tokenizer_model: Option<PathBuf>,
+
+        /// With no tokenizer.model available, derive token scores from
+        /// vocabulary order instead of refusing. The file is then NOT an
+        /// exact export, and its metadata says so
+        /// (`larql.export.tokenizer_scores`).
+        #[arg(long)]
+        derived_tokenizer_scores: bool,
     },
 
     /// Show GGUF file metadata and tensor info.
@@ -214,6 +248,19 @@ pub fn run(args: ConvertArgs) -> Result<(), Box<dyn std::error::Error>> {
             level,
             f16,
         } => run_safetensors_to_vindex(&input, &output, &level, f16),
+        ConvertCommand::VindexToGguf {
+            input,
+            output,
+            text_only,
+            tokenizer_model,
+            derived_tokenizer_scores,
+        } => vindex_to_gguf::run(vindex_to_gguf::VindexToGgufArgs {
+            input: &input,
+            output: &output,
+            text_only,
+            tokenizer_model,
+            derived_tokenizer_scores,
+        }),
         ConvertCommand::GgufInfo { input } => run_gguf_info(&input),
         ConvertCommand::Quantize(cmd) => run_quantize(cmd),
         ConvertCommand::AddFeatureMajorDown { input, quiet } => {
@@ -491,6 +538,10 @@ fn run_gguf_to_vindex(
             .into());
     }
 
+    // Before the tensor load: a missing or unparseable tokenizer should
+    // fail in seconds, not after dequantising every tensor.
+    let tokenizer = gguf_tokenizer::load_sibling_tokenizer(input)?;
+
     eprintln!("  Loading and dequantizing tensors...");
     let weights = if do_keep_quant {
         // Retain raw bytes for I2_S BitLinear tensors so the
@@ -539,19 +590,7 @@ fn run_gguf_to_vindex(
         .unwrap_or("gguf-model")
         .to_string();
 
-    // Find tokenizer — check same directory as GGUF file
-    let tokenizer = input.parent().and_then(|dir| {
-        let tok_path = dir.join(TOKENIZER_JSON);
-        if tok_path.exists() {
-            larql_vindex::tokenizers::Tokenizer::from_file(&tok_path).ok()
-        } else {
-            None
-        }
-    });
-
-    let tokenizer_ref = tokenizer
-        .as_ref()
-        .ok_or("tokenizer.json not found next to GGUF file. Place it in the same directory.")?;
+    let tokenizer_ref = &tokenizer;
 
     eprintln!("\nExtracting to {}", output.display());
 
@@ -585,33 +624,11 @@ fn run_gguf_to_vindex(
     // BitNet --keep-quant: write the I2_S bytes + per-channel scales
     // and stamp `bitnet_layout` into index.json.
     if do_keep_quant {
-        // Pull the architecture dims out of the GGUF metadata so the
-        // BitnetLayout in index.json carries everything the runtime
-        // loader needs.  Defaults match BitNet b1.58 2 B 4 T; we
-        // override per-key when the metadata supplies a value.
-        let arch_get_u32 = |k: &str| {
-            gguf.metadata
-                .get(k)
-                .and_then(|v| v.as_u32())
-                .map(|n| n as usize)
-        };
-        let arch_get_f32 = |k: &str| gguf.metadata.get(k).and_then(|v| v.as_f64());
-        let mut arch = larql_vindex::extract::bitnet_writer::BitnetArchMeta::default();
-        if let Some(eps) = arch_get_f32("bitnet-b1.58.attention.layer_norm_rms_epsilon") {
-            arch.rms_eps = eps as f32;
-        }
-        if let Some(d) = arch_get_u32("bitnet-b1.58.rope.dimension_count") {
-            arch.head_dim = d;
-        }
-        if let Some(n) = arch_get_u32("bitnet-b1.58.attention.head_count") {
-            arch.n_q_heads = n;
-        }
-        if let Some(n) = arch_get_u32("bitnet-b1.58.attention.head_count_kv") {
-            arch.n_kv_heads = n;
-        }
-        if let Some(r) = arch_get_f32("bitnet-b1.58.rope.freq_base") {
-            arch.rope_base = r;
-        }
+        // The architecture the loader built from this file's own header
+        // carries every dim the runtime loader needs; nothing is assumed.
+        let arch = larql_vindex::extract::bitnet_writer::BitnetArchMeta::from_architecture(
+            &*weights.arch,
+        )?;
         let layout =
             larql_vindex::extract::bitnet_writer::write_bitnet_artifacts(output, &weights, arch)?;
         eprintln!(

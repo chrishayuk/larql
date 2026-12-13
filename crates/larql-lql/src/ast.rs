@@ -2,6 +2,17 @@
 ///
 /// Every LQL statement parses into one `Statement` variant.
 /// The executor dispatches each variant to the appropriate backend.
+mod attention;
+mod capture;
+mod residual;
+mod site;
+pub use attention::{
+    EdgeEdit, EdgeRuleRef, EdgeSourceRef, EdgeThen, Edit, HeadRef, InferAnalysis, OutputEdit,
+    Prompt, PromptSource, ResidualEdit, RowEdit, RowKind, Score, Watch, ZeroEdit,
+};
+pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
+pub use residual::{CarrierSite, LayerSelection, ResidualSite};
+pub use site::{SiteEdit, SiteExpr, SitePoint, SiteRef, SiteValue, SublayerName};
 
 #[derive(Debug, Clone)]
 pub enum Statement {
@@ -53,7 +64,7 @@ pub enum Statement {
     },
     /// Full inference with attention — requires model weights.
     Infer {
-        prompt: String,
+        prompt: Prompt,
         top: Option<u32>,
         compare: bool,
         /// FR1/FR2 KnnStore router selection (`ROUTE VERIFY [FALLBACK] [TOPK n]`).
@@ -63,6 +74,9 @@ pub enum Statement {
         /// bound runtime (VINDEX3 backends; LQL-1). `None` = classic
         /// single-step top-k prediction.
         generate: Option<u32>,
+        /// `PROBE`, `WATCH` and `WITH` (VINDEX3): step the prompt through the decode session and report what
+        /// they ask for. Empty = the classic statement.
+        analysis: InferAnalysis,
     },
     Select {
         source: SelectSource,
@@ -120,6 +134,31 @@ pub enum Statement {
         set: Vec<Assignment>,
         conditions: Vec<Condition>,
     },
+    /// `UPDATE WEIGHTS SET DELTA = <f> WHERE TENSOR = "<name>" AND ROW = <n>
+    /// AND COL = <n> | COL IN (<n>, …)` — stage an edit of stored weights.
+    ///
+    /// Not a knowledge edit: it names real elements of one stored tensor.
+    /// `delta` applies to the value stored in the bound container, rounded
+    /// once to bfloat16, so staging twice never accumulates. Compiled by
+    /// `COMPILE CURRENT INTO VINDEX` into a new container; see
+    /// `larql_vindex::format::vindex3::weight_patch`.
+    UpdateWeights {
+        tensor: String,
+        row: usize,
+        cols: Vec<usize>,
+        delta: f32,
+    },
+    /// `REMOVE DIRECTION "<operand file>" FROM "<tensor>" COLUMNS (<n>, …) SCALE <f> NUMERICS "<profile>"`:
+    /// stage a structured `remove_direction` on a VINDEX3 container's stored weights, declared by its
+    /// operand, columns, scale and numerical profile. Nothing is converted to a delta: the compile writes
+    /// the exact BF16 results the profile defines. See `weight_patch::structured_op`.
+    RemoveDirection {
+        operand: String,
+        tensor: String,
+        columns: Vec<usize>,
+        scale: f64,
+        numerics: String,
+    },
     Merge {
         source: String,
         target: Option<String>,
@@ -167,6 +206,39 @@ pub enum Statement {
     ShowRepresentations {
         object: Option<String>,
     },
+    /// `SHOW TENSORS ["filter"]` (VINDEX3): every tensor of every
+    /// representation, canonical and derived, by its qualified name
+    /// `<representation>::<tensor>`, with its dtype and shape and whether
+    /// its bare name finds it. The optional string keeps representations
+    /// whose id or object contains it.
+    ShowTensors {
+        filter: Option<String>,
+    },
+    /// `EXPORT WEIGHT "<tensor>" [ROWS (<i>, …)] [COLUMNS (<j>, …)] TO "<file>.npy" [AS BITS]`
+    /// (VINDEX3): write the stored values of one tensor, or the rows and
+    /// columns selected in the order given, to a NumPy `.npy` file with a
+    /// `<file>.npy.json` sidecar. Values are widened exactly to f32; `AS
+    /// BITS` writes the stored element bits. It reads the container's stored
+    /// bytes, never a staged or applied edit.
+    ExportWeight {
+        tensor: String,
+        rows: Option<Vec<usize>>,
+        columns: Option<Vec<usize>>,
+        output: String,
+        bits: bool,
+    },
+    /// `CAPTURE <site> [AT LAYER <n> | AT LAYERS (<n>, …)] FOR "<prompt>" [CONTINUE "<text>" | CONTINUE
+    /// TOKENS (<id>, …) | GENERATE <n>] [POSITIONS …] TO "<file>.npy"` (VINDEX3): run the session's program
+    /// over the prompt (and continuation), as `INFER` runs it, and write the values it computed at one site to a
+    /// NumPy `.npy` file with a `<file>.npy.json` sidecar.
+    Capture {
+        site: CaptureSite,
+        layers: Option<CaptureLayers>,
+        prompt: String,
+        continuation: Option<CaptureContinuation>,
+        positions: CapturePositions,
+        output: String,
+    },
     /// `SHOW PROVENANCE ["object"]` (VINDEX3): hashes and lineage per
     /// directory entry — payload and segment digests, what an entry was
     /// compiled from, what model the container derives from.
@@ -176,6 +248,53 @@ pub enum Statement {
     /// `SHOW AUTHORITY` (VINDEX3): the container's own authority
     /// declaration and the profiles it declares by name.
     ShowAuthority,
+    /// `VERIFY REPRESENTATION "<container>" USING CONTRACT "<id>" AGAINST
+    /// "<source>"`: an external verifier's measurement of one container
+    /// against a numerical contract. Read-only. LQL never evaluates the
+    /// contract itself.
+    VerifyRepresentation {
+        container: String,
+        contract: String,
+        source: String,
+    },
+    /// `VERIFY OPERATOR "<tensor>" USING CONTRACT "<id>" IN WITNESS "<file>" AGAINST "<container>";`
+    VerifyOperator {
+        operator: String,
+        contract: String,
+        witness: String,
+        container: String,
+    },
+    /// `ADD LOW RANK "<operand file>" TO "<tensor>" COLUMNS (<n>, …) NUMERICS "<profile>"`: stage a structured
+    /// `add_low_rank_columns` (VLP numerics v2) on a VINDEX3 container's stored weights, declared by its
+    /// operands `a` and `b` (in the file), its columns and its numerical profile. The compile writes the exact
+    /// BF16 results the profile defines. See `weight_patch::low_rank_op`.
+    AddLowRank {
+        operands: String,
+        tensor: String,
+        columns: Vec<usize>,
+        numerics: String,
+    },
+    /// `VERIFY PATCH "<patch.vlp>" USING CONTRACT "<id>" FROM "<base>" AGAINST "<container>";`:
+    /// an external verifier recomputes what the patch declares of the base from its operands and
+    /// compares it with the compiled container. Read-only. LQL never evaluates it.
+    VerifyPatch {
+        patch: String,
+        contract: String,
+        base: String,
+        container: String,
+    },
+    /// `VERIFY LEDGER "<container>" USING CONTRACT "<id>" FROM "<base>";`: an external verifier recomputes
+    /// what the compiled container's own weight-patch ledger declares of the base, from the ops the ledger
+    /// records, and compares it with the container. No patch file is needed. Read-only. LQL never evaluates it.
+    VerifyLedger {
+        container: String,
+        contract: String,
+        base: String,
+    },
+    /// `DISCARD WEIGHT EDITS`: drop every stored-weight op staged directly in the session (`UPDATE WEIGHTS`,
+    /// `REMOVE DIRECTION`, `ADD LOW RANK`), and the copies an open `BEGIN PATCH` recording holds. Ops carried by
+    /// an applied patch are that patch's: `REMOVE PATCH` removes them. Nothing is written.
+    DiscardWeightEdits,
     Stats {
         vindex: Option<String>,
     },
@@ -218,6 +337,110 @@ pub enum Statement {
         save: Option<String>,
     },
 
+    // ── Attention ──
+    /// `LET <name> = "<text>" | TOKENS (<id>, …) | TOKENS FROM "<file>"`: name a prompt for later statements.
+    Let {
+        name: String,
+        source: PromptSource,
+    },
+    /// `SHOW PROMPTS`: the prompts `LET` named.
+    ShowPrompts,
+    /// `SHOW CAPTURES`: the cache-row captures the session holds.
+    ShowCaptures,
+    /// `ATTENTION <prompt> {HEAD <h> | HEADS (…)} [AT POSITION <n>] [TOP <n>] [WITH <edit>, …]`: where each
+    /// head looks from one position.
+    Attention {
+        prompt: Prompt,
+        heads: Vec<HeadRef>,
+        position: Option<usize>,
+        top: Option<u32>,
+        edits: Vec<Edit>,
+    },
+    /// `INDUCTION <prompt> [TOP <n>]`: next-token probability on each pass of a repeated block, and every
+    /// head's induction score.
+    Induction {
+        prompt: Prompt,
+        top: Option<u32>,
+    },
+    /// `CAPTURE {VALUES | KEYS} FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep cached rows by name.
+    CaptureRows {
+        kind: RowKind,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `CAPTURE HEAD OUTPUT FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep query heads' mixed values
+    /// (`ctx_h`) by name.
+    CaptureHeadOutput {
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT POSITION <n> {LAYER <n> | LAYERS (…)} AS <name>`:
+    /// keep the residual stream at a position as it leaves a site of each layer, by name.
+    CaptureResidual {
+        site: CarrierSite,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        layers: Vec<usize>,
+        name: String,
+    },
+    /// `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>`: the point's mean over
+    /// each prompt's positions, then over the prompts.
+    CaptureSite {
+        target: SiteRef,
+        prompts: Vec<Prompt>,
+        name: String,
+    },
+    /// `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <n>]`: every head's previous-token score.
+    PreviousToken {
+        prompt: Prompt,
+        position: Option<usize>,
+        top: Option<u32>,
+    },
+    /// `COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)] [LAYERS …] [SITES (…)]`: one
+    /// position's residual stream in two runs, site by site and layer by layer.
+    CompareResidual {
+        a: Prompt,
+        b: Prompt,
+        /// `(p, q)`: the position in `a` and in `b`; each prompt's last position when `None`.
+        positions: Option<(usize, usize)>,
+        layers: LayerSelection,
+        /// `ResidualSite::DEFAULT` when empty.
+        sites: Vec<ResidualSite>,
+        /// The heads `attention.head_write` reads; every query head when empty.
+        heads: Vec<HeadRef>,
+    },
+    /// `LENS <prompt> [AT POSITION <n>] [LAYERS …] [PROBE (…)] [TOP <k>]`: the logit lens after every layer
+    /// at one position, through the model's own final norm and output head.
+    Lens {
+        prompt: Prompt,
+        /// The prompt's last position when `None`.
+        position: Option<usize>,
+        layers: LayerSelection,
+        probes: Vec<String>,
+        top: Option<u32>,
+    },
+    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's capture file of the capture's kind.
+    ExportCapture {
+        name: String,
+        output: String,
+    },
+    /// `IMPORT CAPTURE <name> FROM "<file>.json"`.
+    ImportCapture {
+        name: String,
+        input: String,
+    },
+
+    // ── Help ──
+    /// `HELP;` prints every statement's syntax; `HELP <topic>;` prints one page of the help catalogue
+    /// (`crate::help`). `topic` is the words after `HELP`, as written. Read-only, and it needs no backend.
+    Help {
+        topic: Option<String>,
+    },
+
     // ── Pipe ──
     Pipe {
         left: Box<Statement>,
@@ -242,6 +465,9 @@ impl Statement {
             Statement::Insert { .. } => "INSERT",
             Statement::Delete { .. } => "DELETE",
             Statement::Update { .. } => "UPDATE",
+            Statement::UpdateWeights { .. } => "UPDATE WEIGHTS",
+            Statement::RemoveDirection { .. } => "REMOVE DIRECTION",
+            Statement::AddLowRank { .. } => "ADD LOW RANK",
             Statement::Merge { .. } => "MERGE",
             Statement::Rebalance { .. } => "REBALANCE",
             Statement::ShowRelations { .. } => "SHOW RELATIONS",
@@ -251,8 +477,16 @@ impl Statement {
             Statement::ShowModels => "SHOW MODELS",
             Statement::ShowComponents => "SHOW COMPONENTS",
             Statement::ShowRepresentations { .. } => "SHOW REPRESENTATIONS",
+            Statement::ShowTensors { .. } => "SHOW TENSORS",
+            Statement::ExportWeight { .. } => "EXPORT WEIGHT",
+            Statement::Capture { .. } => "CAPTURE",
             Statement::ShowProvenance { .. } => "SHOW PROVENANCE",
             Statement::ShowAuthority => "SHOW AUTHORITY",
+            Statement::VerifyRepresentation { .. } => "VERIFY REPRESENTATION",
+            Statement::VerifyOperator { .. } => "VERIFY OPERATOR",
+            Statement::VerifyPatch { .. } => "VERIFY PATCH",
+            Statement::VerifyLedger { .. } => "VERIFY LEDGER",
+            Statement::DiscardWeightEdits => "DISCARD WEIGHT EDITS",
             Statement::Stats { .. } => "STATS",
             Statement::ShowCompactStatus => "SHOW COMPACT STATUS",
             Statement::CompactInto { .. } => "COMPACT INTO VINDEX",
@@ -264,6 +498,28 @@ impl Statement {
             Statement::ShowPatches => "SHOW PATCHES",
             Statement::RemovePatch { .. } => "REMOVE PATCH",
             Statement::Trace { .. } => "TRACE",
+            Statement::Let { .. } => "LET",
+            Statement::ShowPrompts => "SHOW PROMPTS",
+            Statement::ShowCaptures => "SHOW CAPTURES",
+            Statement::Attention { .. } => "ATTENTION",
+            Statement::Induction { .. } => "INDUCTION",
+            Statement::CaptureRows {
+                kind: RowKind::Values,
+                ..
+            } => "CAPTURE VALUES",
+            Statement::CaptureRows {
+                kind: RowKind::Keys,
+                ..
+            } => "CAPTURE KEYS",
+            Statement::CaptureHeadOutput { .. } => "CAPTURE HEAD OUTPUT",
+            Statement::CaptureResidual { .. } => "CAPTURE RESIDUAL",
+            Statement::CaptureSite { .. } => "CAPTURE SITE",
+            Statement::PreviousToken { .. } => "PREVIOUS TOKEN",
+            Statement::CompareResidual { .. } => "COMPARE RESIDUAL",
+            Statement::Lens { .. } => "LENS",
+            Statement::ExportCapture { .. } => "EXPORT CAPTURE",
+            Statement::ImportCapture { .. } => "IMPORT CAPTURE",
+            Statement::Help { .. } => "HELP",
             Statement::Pipe { .. } => "|> (pipe)",
         }
     }

@@ -77,7 +77,7 @@ const M_CACHE_WIDTH: usize = M_LATENT + M_ROPE; // 7
 const KDA_LAYERS: [usize; 2] = [0, 2];
 const MLA_LAYERS: [usize; 2] = [1, 3];
 
-fn miniature_kimi(dir: &Path) {
+pub(crate) fn miniature_kimi(dir: &Path) {
     let config = serde_json::json!({
         "architectures": ["KimiLinearForCausalLM"],
         "model_type": "kimi_linear",
@@ -304,6 +304,31 @@ fn a_kda_mla_checkpoint_admits_with_all_three_operators_declared() {
     );
 }
 
+/// The encoded miniature Kimi stack (KDA layers 0 and 2, MLA layers 1
+/// and 3), planned and opened: RESIDUAL-BUS-1's KDA/MLA subject. Both
+/// directories are returned so the container outlives the store.
+pub(crate) fn kimi_fixture() -> (
+    tempfile::TempDir,
+    tempfile::TempDir,
+    crate::format::vindex3::opplan::ComponentOpPlan,
+    crate::format::vindex3::opplan::exec::operands::OperandStore,
+) {
+    use crate::format::vindex3::inspect::inspect_container;
+    use crate::format::vindex3::opplan::exec::operands::OperandStore;
+    use crate::format::vindex3::opplan::plan_component_ops;
+
+    let dir = tempfile::tempdir().unwrap();
+    miniature_kimi(dir.path());
+    let out = tempfile::tempdir().unwrap();
+    let container = out.path().join("kimi-mini.vindex3");
+    encode_checkpoint(dir.path(), &container).expect("closure holds over all three programs");
+    let inspection = inspect_container(&container, false).unwrap();
+    let outcome = plan_component_ops(&inspection, &container, "target").unwrap();
+    assert!(outcome.defects.is_empty(), "{:?}", outcome.defects);
+    let store = OperandStore::open(&container, &inspection).unwrap();
+    (dir, out, outcome.plan.expect("closure held"), store)
+}
+
 /// **The stack encodes, declares three continuation species, and
 /// executes — with the decode path bitwise-identical to batch prefill.**
 #[test]
@@ -419,7 +444,13 @@ fn the_kda_mla_stack_executes_and_every_state_species_survives_the_step() {
     // restarted at every step: a KDA layer whose conv window reset, or
     // an MLA layer that attended only to its own position, still
     // produces finite logits of the right length.
-    let mut session = DecodeSession::new(&plan, &store, &ReferenceBackend).unwrap();
+    let mut session = DecodeSession::new(
+        &plan,
+        &store,
+        &ReferenceBackend,
+        Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default()),
+    )
+    .unwrap();
     let mut stepped = None;
     for token in prompt {
         stepped = session.step(token).unwrap().logits;
@@ -462,17 +493,23 @@ fn a_provider_without_latent_rows_is_refused_at_announcement() {
         fn append(&mut self, layer: usize, key: Vec<f32>, value: Vec<f32>) {
             self.0.append(layer, key, value)
         }
-        fn keys(&self, layer: usize) -> &[Vec<f32>] {
-            self.0.keys(layer)
+        fn rows(&self, layer: usize) -> crate::format::vindex3::opplan::exec::kv_view::KvView<'_> {
+            self.0.rows(layer)
         }
-        fn values(&self, layer: usize) -> &[Vec<f32>] {
-            self.0.values(layer)
+        fn prepare_layer(&mut self, layer: usize) {
+            self.0.prepare_layer(layer)
         }
         fn position(&self) -> usize {
             self.0.position()
         }
         fn set_position(&mut self, position: usize) {
             self.0.set_position(position)
+        }
+        fn invalidate(&mut self, reason: &str) {
+            self.0.invalidate(reason)
+        }
+        fn invalidated(&self) -> Option<&str> {
+            self.0.invalidated()
         }
         fn prepare_continuation(
             &mut self,

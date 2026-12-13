@@ -16,7 +16,7 @@ use ndarray::Array1;
 use crate::index::storage::vindex_storage::VindexStorage;
 use crate::index::{FeatureMeta, VectorIndex, WalkHit, WalkTrace};
 
-use super::format::VindexPatch;
+use super::format::{PatchOp, VindexPatch};
 use super::gate_overlay::GateOverlay;
 
 /// Oversampling factor for the base KNN query when the overlay has
@@ -109,19 +109,64 @@ pub struct PatchedVindex {
     pub(crate) deleted: std::collections::HashSet<(usize, usize)>,
     /// Architecture B: per-layer retrieval-override KNN store.
     pub knn_store: super::knn_store::KnnStore,
+    /// The KNN entries the bound vindex itself carries (`knn_store.bin`), as
+    /// bound. `remove_patch` rebuilds `knn_store` from these, and the
+    /// FACT-ID-1 catalogue folds from them (Gate B, B2).
+    pub(crate) base_knn: super::knn_store::KnnStore,
+    /// The base's own up and down vector overrides when the overlay was built.
+    /// Patches write their up/down vectors onto the base (see the layering doc
+    /// above), so `remove_patch` restores these before it replays the stack;
+    /// otherwise a removed patch's vectors stay live (Gate B, B2, EDIT-9).
+    pub(crate) base_up_overrides: HashMap<(usize, usize), Vec<f32>>,
+    pub(crate) base_down_overrides: HashMap<(usize, usize), Vec<f32>>,
+    /// The session journal (FACT-ID-1): every knowledge op the session applied
+    /// to this overlay directly, outside `try_apply_patch`, in order. Cleared
+    /// by `remove_patch` with the rest of the session state.
+    pub(crate) session_ops: Vec<(usize, PatchOp)>,
 }
 
 impl PatchedVindex {
     /// Create a patched vindex from a base index.
     pub fn new(base: VectorIndex) -> Self {
+        let base_up_overrides = base.metadata.up_overrides.clone();
+        let base_down_overrides = base.metadata.down_overrides.clone();
         Self {
             base,
+            base_up_overrides,
+            base_down_overrides,
             patches: Vec::new(),
             overrides_meta: HashMap::new(),
             overrides_gate: GateOverlay::default(),
             deleted: std::collections::HashSet::new(),
             knn_store: super::knn_store::KnnStore::default(),
+            base_knn: super::knn_store::KnnStore::default(),
+            session_ops: Vec::new(),
         }
+    }
+
+    /// Bind the KNN entries the vindex carries: the store in effect, and the
+    /// baseline the FACT-ID-1 catalogue folds from.
+    pub fn bind_base_knn(&mut self, store: super::knn_store::KnnStore) {
+        self.base_knn = store.clone();
+        self.knn_store = store;
+    }
+
+    /// The KNN entries the bound vindex itself carries.
+    pub fn base_knn(&self) -> &super::knn_store::KnnStore {
+        &self.base_knn
+    }
+
+    /// Record a knowledge op the session has just applied to this overlay
+    /// directly (FACT-ID-1 session journal). The caller applies it.
+    pub fn record_session_op(&mut self, op: PatchOp) {
+        self.session_ops.push((self.patches.len(), op));
+    }
+
+    /// The knowledge ops applied directly in this session, in order, since the
+    /// overlay last reset its session state, each with how many patches were
+    /// applied when it ran.
+    pub fn session_ops(&self) -> &[(usize, PatchOp)] {
+        &self.session_ops
     }
 
     /// Insert a feature directly into the overlay (auto-patch mode).
@@ -264,6 +309,18 @@ impl PatchedVindex {
     /// taken, scanning linearly until it finds one that's free both
     /// in the base AND in the overlay.
     pub fn find_free_feature(&self, layer: usize) -> Option<usize> {
+        self.find_free_feature_excluding(layer, &std::collections::HashSet::new())
+    }
+
+    /// [`Self::find_free_feature`], treating the slots in `claimed` as
+    /// taken too. A caller placing several features on one layer before
+    /// any of them is applied passes the slots it has already handed out,
+    /// so no two of them get the same slot.
+    pub fn find_free_feature_excluding(
+        &self,
+        layer: usize,
+        claimed: &std::collections::HashSet<usize>,
+    ) -> Option<usize> {
         let n = self.base.num_features(layer);
         if n == 0 {
             return None;
@@ -273,7 +330,8 @@ impl PatchedVindex {
         // live meta override (metadata-only INSERTs carry no gate
         // vector; a `None` meta is a tombstone, so the slot is free).
         let taken_by_overlay = |i: usize| -> bool {
-            self.overrides_gate.contains(layer, i)
+            claimed.contains(&i)
+                || self.overrides_gate.contains(layer, i)
                 || matches!(self.overrides_meta.get(&(layer, i)), Some(Some(_)))
         };
 
@@ -478,19 +536,40 @@ impl PatchedVindex {
     }
 
     /// Walk with patch overrides.
+    /// Walk the given layers, collecting top-K gate hits per layer.
+    ///
+    /// Parallel across layers: each layer's `gate_knn` is an independent
+    /// gemv over that layer's gate matrix, so there is no ordering or data
+    /// dependency between them. `describe()` scans 12--30 layers, which is
+    /// enough work per item to cover rayon's dispatch overhead.
+    ///
+    /// What this does and does not buy, measured rather than assumed:
+    /// it cuts **single-query latency** by spreading one query's layers
+    /// across cores. It does **not** raise saturated throughput, because
+    /// the total bytes read per query are unchanged and the scan is
+    /// memory-bound, not compute-bound (15% of 32 vCPUs under 8 concurrent
+    /// requests -- threads stalled on memory, not busy). Under concurrent
+    /// load the queries already fill the cores; this helps the single-query
+    /// case and the lightly-loaded case.
+    ///
+    /// `map` on a parallel iterator preserves input order, so the returned
+    /// trace is still layer-ordered.
     pub fn walk(&self, residual: &Array1<f32>, layers: &[usize], top_k: usize) -> WalkTrace {
-        let mut trace_layers = Vec::with_capacity(layers.len());
-        for &layer in layers {
-            let hits = self.gate_knn(layer, residual, top_k);
-            let walk_hits: Vec<WalkHit> = hits
-                .into_iter()
-                .filter_map(|(feature, gate_score)| {
-                    let meta = self.feature_meta(layer, feature)?.clone();
-                    Some(WalkHit::from_gate(layer, feature, gate_score, meta))
-                })
-                .collect();
-            trace_layers.push((layer, walk_hits));
-        }
+        use rayon::prelude::*;
+        let trace_layers: Vec<(usize, Vec<WalkHit>)> = layers
+            .par_iter()
+            .map(|&layer| {
+                let hits = self.gate_knn(layer, residual, top_k);
+                let walk_hits: Vec<WalkHit> = hits
+                    .into_iter()
+                    .filter_map(|(feature, gate_score)| {
+                        let meta = self.feature_meta(layer, feature)?.clone();
+                        Some(WalkHit::from_gate(layer, feature, gate_score, meta))
+                    })
+                    .collect();
+                (layer, walk_hits)
+            })
+            .collect();
         WalkTrace {
             layers: trace_layers,
         }

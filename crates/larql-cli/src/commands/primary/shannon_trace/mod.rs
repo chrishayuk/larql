@@ -20,6 +20,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 
+pub mod block_norms;
 pub mod compare;
 pub mod decode_diff;
 pub mod dump;
@@ -88,6 +89,13 @@ pub struct LayerDumpArgs {
     pub out: PathBuf,
 }
 
+/// `block-norms` — BW12-0's static half. See [`block_norms`].
+#[derive(Args)]
+pub struct BlockNormsArgs {
+    /// Model path, HuggingFace model ID, or cache shorthand.
+    pub model: String,
+}
+
 #[derive(Args)]
 pub struct LayerDiffArgs {
     /// First dump directory (conventionally the engine under test).
@@ -120,7 +128,8 @@ pub struct LayerDiffArgs {
 /// week once already.
 #[derive(Args)]
 pub struct DecodeDiffArgs {
-    /// Vindex directory to load.
+    /// Vindex to load: a directory, `hf://owner/name`, `owner/name` or a
+    /// cache shorthand such as `Qwen3-0.6B`; never downloaded.
     #[arg(value_name = "VINDEX")]
     pub vindex: PathBuf,
 

@@ -19,6 +19,13 @@
 //! executable plan alone — `larql-kv` consults no `ModelArchitecture`
 //! anywhere on this path.
 
+mod codec;
+mod codec_recent;
+mod registry_parity;
+mod resume_anti_cheat;
+mod truncate;
+mod window;
+
 use larql_vindex::format::vindex3::fixtures::{
     encode_fixture_container, miniature_glimmer, G_HEAD_DIM, G_KV_HEADS, G_LAYERS, G_TOKENS,
     G_WINDOW,
@@ -26,7 +33,7 @@ use larql_vindex::format::vindex3::fixtures::{
 use larql_vindex::format::vindex3::inspect::inspect_container;
 use larql_vindex::format::vindex3::opplan::exec::decode::DecodeSession;
 use larql_vindex::format::vindex3::opplan::exec::kv::{
-    plan_kv_geometry, KvState, LayerKvGeometry, RowKvState,
+    plan_kv_geometry, HistoryRange, KvState, LayerKvGeometry, RowKvState,
 };
 use larql_vindex::format::vindex3::opplan::exec::operands::OperandStore;
 use larql_vindex::format::vindex3::opplan::exec::prefill_plan;
@@ -35,7 +42,7 @@ use larql_vindex::format::vindex3::opplan::{plan_component_ops, ComponentOpPlan}
 
 use crate::cache::KvCache;
 
-use super::CanonicalKvState;
+use super::{CanonicalKvState, WindowKvState};
 
 const CONTINUATION_STEPS: usize = 8;
 
@@ -80,13 +87,13 @@ fn assert_state_equal(a: &dyn KvState, b: &dyn KvState, layers: usize, boundary:
     assert_eq!(a.position(), b.position(), "{boundary}: positions diverge");
     for layer in 0..layers {
         assert_eq!(
-            a.keys(layer),
-            b.keys(layer),
+            a.rows(layer).to_owned_rows().0,
+            b.rows(layer).to_owned_rows().0,
             "{boundary}: K rows diverge at layer {layer}"
         );
         assert_eq!(
-            a.values(layer),
-            b.values(layer),
+            a.rows(layer).to_owned_rows().1,
+            b.rows(layer).to_owned_rows().1,
             "{boundary}: V rows diverge at layer {layer}"
         );
     }
@@ -102,12 +109,12 @@ fn assert_cache_matrices_equal(cache: &KvCache, reference: &RowKvState, layers: 
         let v_rows: Vec<Vec<f32>> = v.rows().into_iter().map(|row| row.to_vec()).collect();
         assert_eq!(
             k_rows,
-            reference.keys(layer),
+            reference.rows(layer).to_owned_rows().0,
             "matrix K diverges at {layer}"
         );
         assert_eq!(
             v_rows,
-            reference.values(layer),
+            reference.rows(layer).to_owned_rows().1,
             "matrix V diverges at {layer}"
         );
     }
@@ -187,11 +194,15 @@ fn continuation_geometry_reaches_larql_kv_from_the_plan_alone() {
         &[
             LayerKvGeometry {
                 kv_dim: G_KV_HEADS * G_HEAD_DIM,
+                head_dim: G_HEAD_DIM,
                 window: Some(G_WINDOW),
+                history: HistoryRange::Trailing(G_WINDOW),
             },
             LayerKvGeometry {
                 kv_dim: G_KV_HEADS * G_HEAD_DIM,
+                head_dim: G_HEAD_DIM,
                 window: None,
+                history: HistoryRange::Full,
             },
         ],
         "the sliding/full split must arrive from the plan and be preserved"
@@ -264,7 +275,9 @@ fn a_misfit_row_width_is_refused() {
     let mut canonical = CanonicalKvState::new();
     canonical.prepare(&[LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     }]);
     canonical.append(0, vec![0.0; 3], vec![0.0; 3]);
 }
@@ -278,7 +291,9 @@ fn default_is_the_empty_provider() {
     let mut provider = CanonicalKvState::default();
     provider.prepare(&[LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     }]);
     assert_eq!(provider.geometry().len(), 1);
     assert_eq!(provider.position(), 0);
@@ -293,15 +308,19 @@ fn an_adopted_cache_with_unwritten_layers_prepares_cleanly() {
     adopted.prepare(&[
         LayerKvGeometry {
             kv_dim: 4,
+            head_dim: 4,
             window: None,
+            history: HistoryRange::Full,
         },
         LayerKvGeometry {
             kv_dim: 4,
+            head_dim: 4,
             window: None,
+            history: HistoryRange::Full,
         },
     ]);
-    assert!(adopted.keys(0).is_empty());
-    assert!(adopted.values(1).is_empty());
+    assert!(adopted.rows(0).to_owned_rows().0.is_empty());
+    assert!(adopted.rows(1).to_owned_rows().1.is_empty());
 }
 
 #[test]
@@ -310,7 +329,9 @@ fn an_adopted_cache_for_a_different_layer_count_is_refused() {
     let mut adopted = CanonicalKvState::from_cache(KvCache::with_layers(2));
     adopted.prepare(&[LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     }]);
 }
 
@@ -328,7 +349,9 @@ fn an_adopted_cache_with_misfit_rows_is_refused() {
     let mut adopted = CanonicalKvState::from_cache(cache);
     adopted.prepare(&[LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     }]);
 }
 
@@ -338,7 +361,9 @@ fn a_misfit_value_row_is_refused_even_when_the_key_fits() {
     let mut canonical = CanonicalKvState::new();
     canonical.prepare(&[LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     }]);
     canonical.append(0, vec![0.0; 4], vec![0.0; 3]);
 }
@@ -349,7 +374,9 @@ fn recurrent_state_is_explicitly_unsupported_not_absent() {
     let mut provider = CanonicalKvState::new();
     provider.prepare(&[LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     }]);
     match provider.recurrent_state(7) {
         Err(ContinuationError::RecurrentUnsupported { provider, layer }) => {
@@ -376,7 +403,9 @@ fn recurrent_layers_get_buffers_and_kv_layers_still_refuse() {
     let geometry = vec![
         LayerContinuationGeometry::Kv(LayerKvGeometry {
             kv_dim: 4,
+            head_dim: 4,
             window: None,
+            history: HistoryRange::Full,
         }),
         LayerContinuationGeometry::Recurrent(RecurrentGeometry::single(RecurrentBufferGeometry {
             shape: vec![2, 3],
@@ -399,7 +428,7 @@ fn recurrent_layers_get_buffers_and_kv_layers_still_refuse() {
     ));
     // And it still takes rows, at its absolute index.
     provider.append(0, vec![1.0; 4], vec![2.0; 4]);
-    assert_eq!(provider.keys(0).len(), 1);
+    assert_eq!(provider.rows(0).to_owned_rows().0.len(), 1);
 
     // Resume: the same program keeps the mutated state.
     provider.prepare_continuation(&geometry).unwrap();
@@ -408,4 +437,174 @@ fn recurrent_layers_get_buffers_and_kv_layers_still_refuse() {
         7.0,
         "a resumed preparation must not reset the continuation"
     );
+}
+
+/// Spare matrix capacity must survive appends. This detects the old full-prefix
+/// allocation/copy without a noisy wall-clock performance assertion.
+#[test]
+fn appends_reuse_matrix_capacity_and_preserve_every_stored_bit() {
+    let mut cache = KvCache::with_layers(1);
+    let mut k = ndarray::Array2::zeros((0, 2));
+    let mut v = ndarray::Array2::zeros((0, 2));
+    k.reserve_rows(128).unwrap();
+    v.reserve_rows(128).unwrap();
+    let kp = k.as_ptr();
+    let vp = v.as_ptr();
+    cache.set_layer(0, (k, v));
+    let mut state = CanonicalKvState::from_cache(cache);
+    state.prepare(&[LayerKvGeometry {
+        kv_dim: 2,
+        head_dim: 2,
+        window: Some(3),
+        history: HistoryRange::Trailing(3),
+    }]);
+    for i in 0..128 {
+        let key = vec![i as f32, -0.0];
+        let value = vec![-(i as f32), f32::from_bits(0x7fc00001)];
+        state.append(0, key.clone(), value.clone());
+        let (k, v) = state.cache().get_layer(0).unwrap();
+        assert_eq!(k.as_ptr(), kp, "K reallocated with reserved capacity");
+        assert_eq!(v.as_ptr(), vp, "V reallocated with reserved capacity");
+        assert_eq!(
+            k.nrows(),
+            i + 1,
+            "the declared attention window must not evict state"
+        );
+        for j in 0..2 {
+            assert_eq!(k[(i, j)].to_bits(), key[j].to_bits());
+            assert_eq!(v[(i, j)].to_bits(), value[j].to_bits());
+            assert_eq!(
+                state.rows(0).to_owned_rows().0[i][j].to_bits(),
+                key[j].to_bits()
+            );
+            assert_eq!(
+                state.rows(0).to_owned_rows().1[i][j].to_bits(),
+                value[j].to_bits()
+            );
+        }
+    }
+}
+
+#[test]
+fn append_accepts_an_adopted_column_major_cache() {
+    use ndarray::ShapeBuilder;
+    let mut cache = KvCache::with_layers(1);
+    let k = ndarray::Array2::from_shape_vec((2, 2).f(), vec![1., 3., 2., 4.]).unwrap();
+    cache.set_layer(0, (k.clone(), k));
+    let mut state = CanonicalKvState::from_cache(cache);
+    state.prepare(&[LayerKvGeometry {
+        kv_dim: 2,
+        head_dim: 2,
+        window: None,
+        history: HistoryRange::Full,
+    }]);
+    state.append(0, vec![5., 6.], vec![7., 8.]);
+    assert_eq!(
+        state.rows(0).to_owned_rows().0,
+        &[vec![1., 2.], vec![3., 4.], vec![5., 6.]]
+    );
+    assert_eq!(
+        state.rows(0).to_owned_rows().1,
+        &[vec![1., 2.], vec![3., 4.], vec![7., 8.]]
+    );
+    assert_eq!(
+        state.cache().get_layer(0).unwrap().0.row(2).to_vec(),
+        vec![5., 6.]
+    );
+}
+
+#[test]
+fn latent_rows_survive_resume_and_wrong_layer_kinds_refuse() {
+    use larql_vindex::format::vindex3::opplan::exec::continuation::{
+        LayerContinuationGeometry, LayerLatentKvGeometry,
+    };
+    use larql_vindex::format::vindex3::opplan::exec::kv::ContinuationError;
+    let mut state = CanonicalKvState::new();
+    assert!(matches!(
+        state.latent_state(1),
+        Err(ContinuationError::LatentUnsupported { layer: 1, .. })
+    ));
+    let geometry = [
+        LayerContinuationGeometry::Kv(LayerKvGeometry {
+            kv_dim: 2,
+            head_dim: 2,
+            window: None,
+            history: HistoryRange::Full,
+        }),
+        LayerContinuationGeometry::LatentKv(LayerLatentKvGeometry { width: 3 }),
+    ];
+    state.prepare_continuation(&geometry).unwrap();
+    assert!(matches!(
+        state.latent_state(0),
+        Err(ContinuationError::NotLatent { layer: 0, .. })
+    ));
+    assert!(state.latent_state(1).unwrap().is_empty());
+    state.latent_state(1).unwrap().append(vec![1.0, -0.0, 3.0]);
+    state.append(0, vec![4.0, 5.0], vec![6.0, 7.0]);
+    state.set_position(1);
+    state.prepare_continuation(&geometry).unwrap();
+    let rows = state.latent_state(1).unwrap().rows();
+    assert_eq!(rows, &[vec![1.0, -0.0, 3.0]]);
+    assert_eq!(rows[0][1].to_bits(), (-0.0f32).to_bits());
+    assert_eq!(state.rows(0).to_owned_rows().0, &[vec![4.0, 5.0]]);
+    assert_eq!(state.position(), 1);
+}
+
+/// C1 of CONTINUATION-PLUGIN-1: the canonical provider names itself, and
+/// the two built-ins are distinct authorities — the handoff that will carry
+/// an identity (C4) must be able to tell them apart.
+#[test]
+fn canonical_states_a_valid_identity_distinct_from_row() {
+    let canonical = CanonicalKvState::identity();
+    canonical.validate().unwrap();
+    assert_eq!(canonical.to_string(), "canonical/v1");
+    assert_ne!(canonical, RowKvState::identity());
+}
+
+/// C2: the shipped registry is a fresh VALUE on every call — registering
+/// into one leaves the next untouched — and it holds exactly the shipped
+/// built-ins (row/v1, canonical/v1 and, since CONTINUATION-WINDOW-1,
+/// window/v1, since CONTINUATION-CODEC-1, codec/v1, and since the
+/// CONTINUATION-CODEC-3 reconnaissance, codec-recent/v1), each selectable
+/// against a real plan's geometry under the configuration it requires.
+#[test]
+fn shipped_continuations_is_a_fresh_value_holding_every_built_in() {
+    use larql_vindex::format::vindex3::opplan::exec::continuation::plan_continuation_geometry;
+    use larql_vindex::format::vindex3::opplan::exec::continuation_authority::ContinuationConfig;
+
+    let mut first = crate::shipped_continuations();
+    assert_eq!(
+        first.identities(),
+        [
+            RowKvState::identity(),
+            CanonicalKvState::identity(),
+            WindowKvState::identity(),
+            crate::CodecKvState::identity(),
+            crate::CodecRecentKvState::identity()
+        ]
+    );
+    let dup = first
+        .register(Box::new(crate::CanonicalFactory))
+        .unwrap_err();
+    assert!(dup.to_string().contains("canonical/v1"), "{dup}");
+    assert_eq!(crate::shipped_continuations().len(), 5);
+
+    let (_dir, plan, _store) = fixture();
+    let geometry = plan_continuation_geometry(&plan).unwrap();
+    for identity in first.identities() {
+        // codec/v1 names its width, codec-recent/v1 its width and window;
+        // every other built-in takes no options.
+        let config = if identity == crate::CodecKvState::identity() {
+            ContinuationConfig::parse(&["bits=4"]).unwrap()
+        } else if identity == crate::CodecRecentKvState::identity() {
+            ContinuationConfig::parse(&["bits=4", "exact_recent_k=8"]).unwrap()
+        } else {
+            ContinuationConfig::empty()
+        };
+        let selected = first.select(&identity, &config, &geometry).unwrap();
+        assert_eq!(selected.authority().identity, identity);
+        let mut built = selected.build();
+        built.prepare_continuation(&geometry).unwrap();
+        assert_eq!(built.position(), 0);
+    }
 }

@@ -22,7 +22,10 @@ const CONSTRUCTORS: [&str; 4] = [
     "DevicePlanBackend::with_formats(",
 ];
 
-/// The files the fate table permits to construct a provider, and why.
+/// The baseline fate table plus subsequent explicit composition sites.
+/// The frozen LOWERING-PLUGIN-1 experiment record remains unchanged. The
+/// server once composed its own f16 device provider here; it now asks
+/// `DevicePlanBackend::f16_lowerings`, so it constructs none.
 const PERMITTED: [(&str, &str); 3] = [
     (
         "larql-vindex/src/format/vindex3/opplan/exec/lowering.rs",
@@ -30,7 +33,7 @@ const PERMITTED: [(&str, &str); 3] = [
     ),
     (
         "larql-vindex/src/format/vindex3/opplan/exec/device.rs",
-        "the device provider's CPU glue — an implementation detail inside a provider, not authority over which provider runs",
+        "the device provider's CPU glue — an implementation detail inside a provider, not authority over which provider runs — and `f16_lowerings`, the one construction of the f16 device realisation the CLI's `metal` arm and VINDEX3 serving both compose",
     ),
     (
         "larql-cli/src/commands/primary/vindex3_cmd/prepare.rs",

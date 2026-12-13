@@ -326,6 +326,7 @@ fn run_lowered(
         gated: &gated,
         attn_out: &attn_out,
         inv_freq: &inv_freq_buf,
+        splitk: None,
     };
     let shape = AttnShape {
         hidden: HIDDEN,
@@ -348,6 +349,7 @@ fn run_lowered(
         softcap: None,
         position_index: POS,
         kv_len: T,
+        residual_scale: None,
     };
 
     let cmd = gpu.new_lowering_command_buffer();

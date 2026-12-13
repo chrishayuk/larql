@@ -11,14 +11,37 @@ mod bake;
 mod into_model;
 mod into_vindex;
 mod into_vindex_v3;
+mod source_files;
+#[cfg(test)]
+mod tests;
+mod unexported;
 
 impl Session {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn exec_compile(
         &mut self,
         vindex: &VindexRef,
         output: &str,
-        _format: Option<OutputFormat>,
+        format: Option<OutputFormat>,
+        target: CompileTarget,
+        on_conflict: Option<CompileConflict>,
+    ) -> Result<Vec<String>, LqlError> {
+        // FACT-ID-1 §5.6: the compiled artifact keeps a compose install's
+        // vectors, not its entity and relation — say so, from the session's
+        // catalogue as it stood before the compile.
+        let identity_loss = match vindex {
+            VindexRef::Current => self.compose_identity_loss_line(),
+            VindexRef::Path(_) => None,
+        };
+        let mut out = self.exec_compile_from(vindex, output, format, target, on_conflict)?;
+        out.extend(identity_loss);
+        Ok(out)
+    }
+
+    fn exec_compile_from(
+        &mut self,
+        vindex: &VindexRef,
+        output: &str,
+        format: Option<OutputFormat>,
         target: CompileTarget,
         on_conflict: Option<CompileConflict>,
     ) -> Result<Vec<String>, LqlError> {
@@ -26,7 +49,14 @@ impl Session {
             VindexRef::Current => {
                 if matches!(self.backend, Backend::Vindex3 { .. }) {
                     return match target {
-                        CompileTarget::Vindex => self.exec_compile_into_vindex_v3(output),
+                        CompileTarget::Vindex => {
+                            let weights = matches!(&self.backend, Backend::Vindex3 { overlay, .. } if overlay.has_weight_ops());
+                            if weights {
+                                self.exec_compile_weights(output)
+                            } else {
+                                self.exec_compile_into_vindex_v3(output)
+                            }
+                        }
                         CompileTarget::Model => Err(crate::executor::vindex3::unsupported(
                             "COMPILE INTO MODEL (container → checkpoint export)",
                         )),
@@ -36,6 +66,7 @@ impl Session {
                     Backend::Vindex { path, .. } => path.clone(),
                     _ => return Err(LqlError::NoBackend),
                 };
+                unexported::refuse_unwritten_format(target, format)?;
                 match target {
                     CompileTarget::Vindex => self.exec_compile_into_vindex(
                         &vindex_path,
@@ -52,6 +83,7 @@ impl Session {
                     Backend::Vindex { path, .. } => path.clone(),
                     _ => return Err(LqlError::NoBackend),
                 };
+                unexported::refuse_unwritten_format(target, format)?;
                 match target {
                     CompileTarget::Vindex => source_session.exec_compile_into_vindex(
                         &source_path,

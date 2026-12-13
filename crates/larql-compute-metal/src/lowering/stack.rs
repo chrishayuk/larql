@@ -169,6 +169,13 @@ pub struct StackScratch<'a> {
     /// them, and a hybrid layer in a stack without them is a caller bug
     /// the encoder refuses loudly.
     pub hybrid: Option<HybridScratch<'a>>,
+    /// SPLITK-1 attention partials, sized for this stack's widest op at
+    /// its row count. `None` = split-K never dispatched.
+    pub splitk: Option<crate::ops::kv_splitk::SplitKScratch<'a>>,
+    /// VERIFY-N rung 5a: routed layers run their block as one grouped
+    /// expert pass over `rows × top_k` slots. `None` = each row runs the
+    /// single-position routed layer at its offset (rung 2).
+    pub routed_block: Option<&'a crate::MoeBlockScratch>,
 }
 
 /// The hybrid layer's own intermediates.
@@ -240,6 +247,7 @@ impl MetalBackend {
                 gated: s.gated,
                 attn_out: s.attn_out,
                 inv_freq: layer.inv_freq,
+                splitk: s.splitk.as_ref(),
             };
             self.encode_attention(encs, src, mid, &layer.attn, &ascratch, &layer.attn_shape);
 
@@ -293,6 +301,115 @@ impl MetalBackend {
             src = dst;
         }
         src
+    }
+}
+
+impl MetalBackend {
+    /// VERIFY-N: [`Self::encode_stack`] over `rows` consecutive positions
+    /// starting at each layer's `attn_shape.position_index`. Every buffer
+    /// in `s` holds `rows` positions (`[rows, width]` row-major), as does
+    /// `h_in`. Dense and routed FFN layers: a routed layer runs each row's
+    /// own route at its offset (bit-identical to `step`), and needs a
+    /// pre-experts-norm router input. Hybrid layers are refused by name.
+    pub fn encode_stack_rows<'a>(
+        &self,
+        encs: &mut dyn StageEncoders,
+        h_in: &'a Buffer,
+        layers: &[LayerLowering<'_>],
+        s: &StackScratch<'a>,
+        rows: usize,
+    ) -> Result<&'a Buffer, String> {
+        let mut src = h_in;
+        for layer in layers {
+            let mid = if std::ptr::eq(src, s.h_a) {
+                s.h_b
+            } else {
+                s.h_a
+            };
+            let dst = if std::ptr::eq(mid, s.h_a) {
+                s.h_b
+            } else {
+                s.h_a
+            };
+            let ascratch = AttnScratch {
+                normed: s.attn_normed,
+                q: s.q,
+                k_cache: layer.k_cache,
+                v_cache: layer.v_cache,
+                gate: s.gate,
+                concat: s.concat,
+                gated: s.gated,
+                attn_out: s.attn_out,
+                inv_freq: layer.inv_freq,
+                splitk: s.splitk.as_ref(),
+            };
+            self.encode_attention_rows(
+                encs,
+                src,
+                mid,
+                &layer.attn,
+                &ascratch,
+                s.attn_post,
+                &layer.attn_shape,
+                rows,
+            )?;
+            match &layer.ffn {
+                LayerFfnLowering::Dense { weights, shape } => {
+                    let fscratch = FfnScratch {
+                        normed: s.ffn_normed,
+                        gate: s.ffn_gate,
+                        up: s.ffn_up,
+                        act: s.ffn_act,
+                        down: s.ffn_down,
+                    };
+                    self.encode_gated_ffn_rows(
+                        encs, mid, dst, weights, &fscratch, s.ffn_post, shape, rows,
+                    )?;
+                }
+                // Each row runs the single-position routed layer at its byte
+                // offset of the block: its own route, the same dispatches,
+                // one scratch reused under the serial encoder. Bit-identical
+                // to `step` row by row; experts are not yet amortised
+                // across the rows that share them.
+                LayerFfnLowering::Routed(r) => {
+                    self.routed_rows_supported(&r.moe)?;
+                    let enc = encs.stage(Stage::RoutedFfn);
+                    if let Some(block) = s.routed_block {
+                        self.encode_moe_layer_rows(
+                            enc,
+                            &r.moe,
+                            r.scratch,
+                            block,
+                            r.table,
+                            (mid, dst),
+                            rows,
+                            r.eps,
+                        )?;
+                        src = dst;
+                        continue;
+                    }
+                    let row_bytes = (hidden_of(&r.moe) * std::mem::size_of::<f32>()) as u64;
+                    for i in 0..rows as u64 {
+                        self.encode_moe_layer_gpu_route_at(
+                            enc,
+                            &r.moe,
+                            r.scratch,
+                            r.table,
+                            (mid, i * row_bytes),
+                            (dst, i * row_bytes),
+                            r.eps,
+                        );
+                    }
+                }
+                LayerFfnLowering::Hybrid(_) => {
+                    return Err("multi-position stack has no hybrid-FFN lowering \
+                                (dense and routed layers only)"
+                        .into());
+                }
+            }
+            src = dst;
+        }
+        Ok(src)
     }
 }
 
@@ -455,6 +572,7 @@ impl MetalBackend {
             dst,
             h.post_ffn_norm.as_ref(),
             hidden,
+            h.dense_shape.residual_scale.unwrap_or(1.0),
         );
         if let Some(scale) = h.layer_scale {
             self.encode_scale_vector(enc, dst, hidden, scale);

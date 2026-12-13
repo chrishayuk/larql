@@ -205,6 +205,19 @@ pub struct ModelConfig {
     pub qk_rope_head_dim: Option<usize>,
     /// DS-V3 MLA: V head dim (may differ from qk_nope+rope total).
     pub v_head_dim: Option<usize>,
+    // DSA (DeepSeek Sparse Attention) indexer fields — GLM-5.2
+    // (`glm_moe_dsa`). DSA sparse-attention indexer config — NOT wired to
+    // any compute path yet; browse/extraction-tier only, same as the rest
+    // of this struct's MLA fields for architectures that don't implement
+    // inference.
+    /// Number of key/value entries the DSA indexer selects per query
+    /// (`index_topk` in config.json).
+    pub index_topk: Option<usize>,
+    /// Number of DSA indexer attention heads (`index_n_heads`).
+    pub index_n_heads: Option<usize>,
+    /// Per-head dimension of the DSA indexer's own attention
+    /// (`index_head_dim`).
+    pub index_head_dim: Option<usize>,
     // RoPE scaling
     pub rope_scaling: Option<RopeScaling>,
     // Softcapping (Gemma2)
@@ -265,6 +278,33 @@ pub struct ModelConfig {
     /// Whether attention projections carry bias terms (`attention_bias`).
     /// `None` = the config is silent and the family default answers.
     pub attention_bias: Option<bool>,
+    /// Whether the Q/K/V projections — and not the output projection —
+    /// carry bias terms (`qkv_bias`, Qwen2's attention shape as
+    /// transformers 5 names it). A different fact from
+    /// [`attention_bias`](Self::attention_bias), which covers all four.
+    /// `None` = the config is silent and the family default answers.
+    pub qkv_bias: Option<bool>,
+    /// Whether the checkpoint declares ANY rotary configuration — a
+    /// `rope_theta` (flat, per-layer or under `rope_parameters`), a
+    /// `rope_scaling` block or a `partial_rotary_factor`. `false` means
+    /// [`rope_base`](Self::rope_base) is the parser's family default, not
+    /// a declaration: a family that adds learned absolute positions at
+    /// the input must never be graded rotary off that default.
+    pub declares_rotary: bool,
+    /// Whether attention scores are scaled by `1/sqrt(head_dim)`
+    /// (`scale_attn_weights`, GPT-2's lineage). `None` = silent, which in
+    /// every config class that defines the key means `true`; `Some(false)`
+    /// is an executable declaration — the score multiplier is one.
+    pub scale_attn_weights: Option<bool>,
+    /// GPT-2's three further attention switches, verbatim. Each changes
+    /// the forward pass when `true` — a per-layer `1/(layer+1)` score
+    /// multiplier, a reordered upcast score computation, and a
+    /// cross-attention block over encoder states — and VINDEX3 represents
+    /// each only as off, so a declared `true` is refused at plan time
+    /// (carriage: only `false` is representable).
+    pub scale_attn_by_inverse_layer_idx: Option<bool>,
+    pub reorder_and_upcast_attn: Option<bool>,
+    pub add_cross_attention: Option<bool>,
     /// Whether FFN/MLP projections carry bias terms (`mlp_bias`). Same
     /// contract as [`attention_bias`](Self::attention_bias): the boolean
     /// itself has no schema field downstream — operand closure over the

@@ -21,19 +21,18 @@
 //! *whether* to do something, the seam is in the wrong place. It should
 //! only ever be told what to compute.
 
-use larql_models::config::{
-    Activation, AttentionGateSpec, AttentionSinkSpec, ExpertRoutingPolicy, GateUpLayout,
-    MoeRouterKind, NormType, ParameterFreeQkNorm, PositionPolicy, QkNormScope,
-};
-
-use super::super::super::graph::policy::AttentionSpan;
-use super::cpu::WeightRows;
-use super::lowering::LoweringIdentity;
-use super::quantise::SUM_BLOCK;
-use super::realization::{RepresentationFacts, Selection, SelectionRefusal};
-use crate::error::VindexError;
-use crate::format::vindex3::opplan::planned::PlannedOperand;
 use crate::format::vindex3::represent::kquant::KQuant;
+
+mod calls;
+mod plan_backend;
+mod step_calls;
+pub use calls::*;
+pub use plan_backend::*;
+pub use step_calls::*;
+
+/// V3-INTERVENE-2: a per-head intervention applier — `(head, ctx_h)`,
+/// mutating the head's mixed value in place.
+pub type HeadIntervene<'a> = dyn FnMut(usize, &mut [f32]) + 'a;
 
 /// The numerical representation a backend wants matrix operands in.
 ///
@@ -113,6 +112,15 @@ pub enum WeightFormat {
     /// size worth nothing and the scale format worth 1.27x in relative RMS
     /// and 1.7x in worst-element error.
     Nvfp4,
+    /// The same stored NVFP4 pack as [`Self::Nvfp4`], bound to run against a
+    /// **Q8 activation** (NVFP4-Q8-1, `docs/nvfp4-q8-1.md`).
+    ///
+    /// Byte-for-byte the same residency, and like [`Self::KQuantQ8k`] a
+    /// separate format only because the executor OBSERVES its kernel from
+    /// what is resident: the activation form is fixed at load, by the
+    /// realization the provider pinned. Stored packs only; nothing is
+    /// quantised at load.
+    Nvfp4Q8,
     /// A stored ggml K-quant pack — Q8_0, Q6_K or Q4_K — kept as the
     /// container holds it and executed in place by the codec's kernel.
     ///
@@ -127,9 +135,59 @@ pub enum WeightFormat {
     /// K-quant; a backend asking for it over anything else is refused at
     /// load rather than served a manufactured pack.
     KQuant,
+    /// The same stored K-quant blocks as [`Self::KQuant`], bound to run
+    /// against a **Q8_K activation** (Q8K-ACT-1, `docs/q8k-act-1.md`).
+    ///
+    /// Byte-for-byte the same residency. It is a separate format because
+    /// the executor OBSERVES its kernel from what is resident and never
+    /// chooses again: the activation form has to be fixed at load, by the
+    /// realization the provider pinned, or the plan that ran would not be
+    /// the plan that was selected. Only for members with a Q8_K kernel
+    /// (Q4_K, Q6_K); any other member is refused at load.
+    KQuantQ8k,
     /// Fine-grained (block-wise) FP8: the checkpoint's own E4M3 codes
     /// against a two-dimensional grid of f32 scales.
     Fp8Block,
+    /// The stored bytes themselves, uninterpreted, for whichever codec
+    /// the operand's representation names — carried with a copy of that
+    /// name, never decoded, widened, or otherwise judged here.
+    ///
+    /// Like [`Self::KQuant`], the format names a capability, not a
+    /// member: which codec produced the bytes is a property of the
+    /// operand, read from the container and handed back alongside them.
+    /// This loader has no registry of what any codec's bytes mean and
+    /// asks none — a backend requesting this format is the only party
+    /// that can interpret what comes back, by matching the returned name
+    /// itself. Only ever declared by a backend prepared to do that; a
+    /// backend that says nothing here never receives it.
+    CodecOwned,
+}
+
+/// The activation form a stored K-quant is bound to run against — fixed
+/// at load from the pinned realization, so the kernel is read back off
+/// the resident operand rather than chosen a second time.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum KQuantActivation {
+    /// f32 activation: the codec's own dequantise-and-FMA kernel.
+    #[default]
+    F32,
+    /// The activation quantised once per call to Q8_K (int8, one scale
+    /// per 256), multiplied by the integer-dot `q4k_q8k` family. Lossy in
+    /// the activation, by declaration.
+    Q8k,
+}
+
+/// The activation form a stored NVFP4 pack is bound to run against, fixed
+/// at load from the pinned realization.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Nvfp4Activation {
+    /// f32 activation: FP4 codes widened and multiplied in f32.
+    #[default]
+    F32,
+    /// The activation quantised once per call to int8, one scale per
+    /// 16-element NVFP4 group, and multiplied by an integer dot product.
+    /// The weight side stays exact; lossy in the activation, by declaration.
+    Q8,
 }
 
 /// Which matrix a format question is about. Formats are declared per
@@ -220,6 +278,7 @@ pub enum WeightSlice<'a> {
         packed: &'a [u8],
         scales: &'a [u8],
         tensor_scale: f32,
+        activation: Nvfp4Activation,
     },
     /// A stored ggml K-quant block stream, still compact, with the codec
     /// that names its layout. Scales live inside the blocks, so this is
@@ -227,6 +286,7 @@ pub enum WeightSlice<'a> {
     KQuant {
         blocks: &'a [u8],
         codec: KQuant,
+        activation: KQuantActivation,
     },
     /// Fine-grained FP8: E4M3 codes and the f32 scale grid, both the
     /// checkpoint's own bytes. TWO streams, and unlike every other pair
@@ -238,769 +298,13 @@ pub enum WeightSlice<'a> {
         block_cols: usize,
         scale_cols: usize,
     },
-}
-
-impl<'a> WeightSlice<'a> {
-    /// The f32 view a CPU backend computes with. A backend that declared
-    /// `F32` can never legitimately receive `F16`, so this is fail-closed
-    /// evidence of an interpreter bug, not a conversion point.
-    /// The stored bf16 code units, when that is what was loaded.
-    ///
-    /// Deliberately NOT a widening accessor. A `Bf16` variant whose only
-    /// consumer called `as_f32()` would give a tidy type and zero
-    /// benefit: the whole point is that the compact bytes reach a kernel
-    /// still compact.
-    pub fn as_bf16(&self) -> Result<&'a [u16], VindexError> {
-        match self {
-            WeightSlice::Bf16(w) => Ok(w),
-            _ => Err(VindexError::Parse(
-                "backend declared bf16 weights but was handed another format — interpreter \
-                 loaded the wrong representation"
-                    .to_string(),
-            )),
-        }
-    }
-
-    /// The row-range view a CPU kernel consumes, cut to the matrix's
-    /// real geometry.
-    ///
-    /// **The truncation is load-bearing.** A resident slice may be LONGER
-    /// than `out_dim * in_dim`: `AlignedBytes` pads every allocation up to
-    /// the device page so a Metal buffer can wrap it zero-copy, and the
-    /// padding is zeros. A kernel handed the whole slice would compute
-    /// `len / in_dim` rows — more rows than the matrix has — and the
-    /// executor would partition the wrong total across its workers.
-    ///
-    /// Qwen3.8 cannot show this. Every one of its matrices happens to be
-    /// an exact multiple of the 16 KiB page, so the padded and logical
-    /// lengths coincide and a version of this that forgot to truncate
-    /// would decode the model perfectly. The gate uses a shape that is
-    /// not a page multiple for exactly that reason.
-    pub fn rows(&self, out_dim: usize, in_dim: usize) -> Result<WeightRows<'a>, VindexError> {
-        let want = out_dim * in_dim;
-        let short = |have: usize| {
-            VindexError::Parse(format!(
-                "a {out_dim} x {in_dim} projection needs {want} weights but only {have} are                  resident"
-            ))
-        };
-        match self {
-            WeightSlice::F32(w) => w
-                .get(..want)
-                .map(WeightRows::F32)
-                .ok_or_else(|| short(w.len())),
-            WeightSlice::Bf16(w) => w
-                .get(..want)
-                .map(WeightRows::Bf16)
-                .ok_or_else(|| short(w.len())),
-            WeightSlice::Q8 {
-                codes,
-                scales,
-                sums,
-                block,
-            } => {
-                let per_row = in_dim.div_ceil(*block);
-                // The index is cut to the same geometry as the codes, or
-                // stays empty. A partially-sliced index would pair a row
-                // with another row's sums and still return finite numbers.
-                let per_sum = in_dim.div_ceil(SUM_BLOCK);
-                let cut = if sums.is_empty() {
-                    Some(&sums[..0])
-                } else {
-                    sums.get(..out_dim * per_sum)
-                };
-                match (codes.get(..want), scales.get(..out_dim * per_row), cut) {
-                    (Some(codes), Some(scales), Some(sums)) => Ok(WeightRows::Q8 {
-                        codes,
-                        scales,
-                        sums,
-                        block: *block,
-                    }),
-                    _ => Err(short(codes.len())),
-                }
-            }
-            WeightSlice::Q4 {
-                packed,
-                scales,
-                block,
-            } => {
-                let per_row = in_dim.div_ceil(*block);
-                // Two codes to the byte, so the code stream is HALF the
-                // element count. Asking for `want` bytes here would demand
-                // twice the matrix and reject every legitimate operand.
-                match (packed.get(..want / 2), scales.get(..out_dim * per_row)) {
-                    (Some(packed), Some(scales)) => Ok(WeightRows::Q4 {
-                        packed,
-                        scales,
-                        block: *block,
-                    }),
-                    _ => Err(short(packed.len() * 2)),
-                }
-            }
-            WeightSlice::Nvfp4 {
-                packed,
-                scales,
-                tensor_scale,
-            } => {
-                // Groups run along the input axis and the group size is
-                // the format's, not a policy's: `k/16` scale bytes and
-                // `k/2` code bytes per row.
-                const GROUP: usize = 16;
-                if !in_dim.is_multiple_of(GROUP) {
-                    return Err(VindexError::Parse(format!(
-                        "NVFP4 slab: in_dim={in_dim} is not a multiple of the {GROUP}-element \
-                         group, so this pack does not describe these rows"
-                    )));
-                }
-                let groups_per_row = in_dim / GROUP;
-                match (
-                    packed.get(..want / 2),
-                    scales.get(..out_dim * groups_per_row),
-                ) {
-                    (Some(packed), Some(scales)) => Ok(WeightRows::Nvfp4 {
-                        packed,
-                        scales,
-                        tensor_scale: *tensor_scale,
-                    }),
-                    _ => Err(short(packed.len() * 2)),
-                }
-            }
-            WeightSlice::KQuant { blocks, codec } => {
-                // The stride is the codec's: blocks run along the row,
-                // and a width off the block grid describes no rows.
-                let Some(per_row) = codec.row_bytes(in_dim) else {
-                    return Err(VindexError::Parse(format!(
-                        "{} slab: in_dim={in_dim} is not a whole number of {}-element blocks, \
-                         so this pack does not describe these rows",
-                        codec.name, codec.elements_per_block
-                    )));
-                };
-                // EXACT, not a prefix cut like the arms above. Those
-                // tolerate a longer slice because `AlignedBytes` pads to
-                // the device page; a K-quant is plain owned bytes bound at
-                // load against the codec's own plan of the shape, so any
-                // length but the matrix means the codec or the geometry is
-                // wrong. The LONGER direction is the dangerous one: Q6_K
-                // bytes read as Q4_K are longer than Q4_K wants, would pass
-                // a prefix cut, and would then be walked at a 144-byte
-                // stride over 210-byte blocks — finite, plausible, wrong.
-                let want_bytes = out_dim * per_row;
-                if blocks.len() < want_bytes {
-                    return Err(short(blocks.len() / per_row * in_dim));
-                }
-                if blocks.len() > want_bytes {
-                    return Err(VindexError::Parse(format!(
-                        "{} slab: {} bytes describe more than a {out_dim} x {in_dim} matrix's \
-                         {want_bytes} — the bytes are not this codec's, or not this shape's",
-                        codec.name,
-                        blocks.len()
-                    )));
-                }
-                Ok(WeightRows::KQuant {
-                    blocks,
-                    codec: *codec,
-                })
-            }
-            WeightSlice::Fp8Block {
-                codes,
-                scales,
-                block_rows,
-                block_cols,
-                scale_cols,
-            } => {
-                // One byte per element, so the declared geometry and the
-                // stored length must agree exactly. A slab that was
-                // merely LONG ENOUGH would put row 1 at the right offset
-                // and every scale at the wrong one.
-                let want = out_dim * in_dim;
-                if codes.len() != want {
-                    return Err(VindexError::Parse(format!(
-                        "fine-grained FP8 slab: {} E4M3 bytes do not describe a \
-                         {out_dim} x {in_dim} matrix's {want}",
-                        codes.len()
-                    )));
-                }
-                Ok(WeightRows::Fp8Block {
-                    codes,
-                    scales,
-                    block_rows: *block_rows,
-                    block_cols: *block_cols,
-                    scale_cols: *scale_cols,
-                    // A whole matrix starts at the top of its first tile.
-                    // Only `WeightRows::slice_rows` produces any other
-                    // offset, and it derives it.
-                    row_in_tile: 0,
-                })
-            }
-            other => Err(VindexError::Parse(format!(
-                "no CPU projection kernel consumes {} weights — the backend declared a \
-                 representation only a device can run, so this refuses rather than converting \
-                 mid-decode",
-                other.representation()
-            ))),
-        }
-    }
-
-    /// This slice's representation, for diagnostics. Never dispatched on
-    /// — a backend that branched on the name instead of the variant would
-    /// be one `match` away from silently accepting a format it cannot run.
-    pub fn representation(&self) -> &'static str {
-        match self {
-            WeightSlice::F32(_) => "f32",
-            WeightSlice::Bf16(_) => "bf16",
-            WeightSlice::Q8 { .. } => "q8",
-            WeightSlice::Q4 { .. } => "q4",
-            WeightSlice::F16(_) => "f16",
-            WeightSlice::Mxfp4 { .. } => "mxfp4",
-            WeightSlice::Nvfp4 { .. } => "nvfp4",
-            WeightSlice::KQuant { codec, .. } => codec.name,
-            WeightSlice::Fp8Block { .. } => "fp8-block",
-        }
-    }
-
-    pub fn as_f32(&self) -> Result<&'a [f32], VindexError> {
-        match self {
-            WeightSlice::F32(w) => Ok(w),
-            WeightSlice::Bf16(_)
-            | WeightSlice::Q8 { .. }
-            | WeightSlice::Q4 { .. }
-            | WeightSlice::F16(_)
-            | WeightSlice::Mxfp4 { .. }
-            | WeightSlice::Nvfp4 { .. }
-            | WeightSlice::KQuant { .. }
-            | WeightSlice::Fp8Block { .. } => Err(VindexError::Parse(
-                "backend declared f32 weights but was handed another format — interpreter \
-                 loaded the wrong representation"
-                    .to_string(),
-            )),
-        }
-    }
-}
-
-/// One normalisation, fully resolved.
-///
-/// `weight` empty means a parameter-free application (statistic only) —
-/// the interpreter decides that from the plan, never the backend.
-pub struct NormCall<'a> {
-    pub kind: NormType,
-    pub x: &'a [f32],
-    pub weight: &'a [f32],
-    pub weight_offset: f32,
-    pub eps: f64,
-}
-
-/// One `[out, in]` row-major projection applied to one vector.
-pub struct ProjectCall<'a> {
-    pub weight: WeightSlice<'a>,
-    pub out_dim: usize,
-    pub in_dim: usize,
-    pub x: &'a [f32],
-}
-
-/// QK normalisation weights and scope, when the plan binds them.
-pub struct QkNormCall<'a> {
-    pub scope: QkNormScope,
-    pub weight_offset: f32,
-    pub q_weight: &'a [f32],
-    pub k_weight: &'a [f32],
-}
-
-/// The attention output gate, when the surface judged one.
-pub struct GateCall<'a> {
-    pub spec: AttentionGateSpec,
-    pub weight: WeightSlice<'a>,
-}
-
-/// The judged attention-sink semantics plus the per-query-head logits,
-/// f32 like every other elementwise operand.
-pub struct SinkCall<'a> {
-    pub spec: AttentionSinkSpec,
-    /// `num_q_heads` logits.
-    pub logits: &'a [f32],
-}
-
-/// The additive projection biases, all four present or none — closure
-/// guarantees the pairing with the surface's `attention_bias`. Each is
-/// one value per output row of its projection.
-pub struct BiasCall<'a> {
-    pub q: &'a [f32],
-    pub k: &'a [f32],
-    pub v: &'a [f32],
-    pub o: &'a [f32],
-}
-
-/// One attention operation over a whole sequence, fully resolved.
-///
-/// `inputs` are the attention *inputs* — already normalised by the
-/// interpreter — because the judged gate reads that same vector, and
-/// handing the backend one operand for both uses removes any chance of
-/// the two drifting apart.
-/// What a whole-sequence attention pass produces.
-///
-/// `outputs[p]` is position `p`'s attention output post
-/// output-projection; `keys[p]` / `values[p]` are the conditioned rows
-/// for that position — the rows a [`KvState`](super::kv::KvState)
-/// provider caches, in the same form [`PlanBackend::attention_step`]
-/// returns.
-///
-/// Positions are the sequence's own, starting at zero: a batched pass
-/// conditions position `p` as the `p`-th token, so it cannot express a
-/// prefill resuming part-way through a sequence. That is why the
-/// executor still steps when extending a populated provider.
-pub struct AttentionOut {
-    pub outputs: Vec<Vec<f32>>,
-    pub keys: Vec<Vec<f32>>,
-    pub values: Vec<Vec<f32>>,
-}
-
-pub struct AttentionCall<'a> {
-    pub inputs: &'a [Vec<f32>],
-    pub hidden: usize,
-    pub num_q_heads: usize,
-    pub num_kv_heads: usize,
-    pub head_dim: usize,
-    pub w_q: WeightSlice<'a>,
-    pub w_k: WeightSlice<'a>,
-    pub w_v: WeightSlice<'a>,
-    pub w_o: WeightSlice<'a>,
-    pub qk_norm: Option<QkNormCall<'a>>,
-    pub parameter_free_qk_norm: ParameterFreeQkNorm,
-    /// Epsilon for both QK-norm forms; rides with the layer's norm
-    /// surface because neither form declares its own.
-    pub qk_norm_eps: f64,
-    /// `None` = no query-scale operation, never an invented 1.0.
-    pub query_scale: Option<f64>,
-    pub score_scale: f64,
-    pub logit_softcapping: Option<f32>,
-    pub position: PositionPolicy,
-    pub span: AttentionSpan,
-    pub window: Option<usize>,
-    pub gate: Option<GateCall<'a>>,
-    /// Q/K/V/O biases: Q and K added right after projection (before
-    /// QK-norm and rope), V before caching, O after the output
-    /// projection. `None` = the op has no biases.
-    pub bias: Option<BiasCall<'a>>,
-    /// Attention sinks; `None` = ordinary softmax.
-    pub sinks: Option<SinkCall<'a>>,
-}
-
-/// One feed-forward operation over one vector, fully resolved.
-///
-/// `gate` present means gated; absent means standard. Again the
-/// interpreter reads that from the plan.
-pub struct FfnCall<'a> {
-    pub x: &'a [f32],
-    pub hidden: usize,
-    pub intermediate: usize,
-    pub gate: Option<WeightSlice<'a>>,
-    pub up: WeightSlice<'a>,
-    pub down: WeightSlice<'a>,
-    pub activation: Activation,
-    /// How `gate` combines with `up`. Every backend must honour it or
-    /// refuse: computing `activation(gate) * up` for a `ClampedGlu` plan
-    /// runs a different model.
-    pub gate_policy: larql_models::ExpertGatePolicy,
-}
-
-/// The same dense feed-forward operation over SEVERAL positions.
-///
-/// One weight traversal per projection where the backend has a kernel for
-/// it, rather than one per position. Deliberately a separate call rather
-/// than `FfnCall` with a slice of inputs: a backend that has no
-/// multi-position kernel should keep consuming `FfnCall` unchanged, and
-/// the default [`PlanBackend::ffn_many`] gives it exactly that.
-///
-/// The activation stays PER POSITION. Only the projections group.
-pub struct FfnManyCall<'a> {
-    pub xs: &'a [&'a [f32]],
-    pub hidden: usize,
-    pub intermediate: usize,
-    pub gate: Option<WeightSlice<'a>>,
-    pub up: WeightSlice<'a>,
-    pub down: WeightSlice<'a>,
-    pub activation: Activation,
-    pub gate_policy: larql_models::ExpertGatePolicy,
-}
-
-/// One routed feed-forward operation over one vector, fully resolved:
-/// the router in f32 (glue-sized), every expert's projections in the
-/// backend's declared FFN format, and every judged semantic as an
-/// argument. The backend routes, runs the selected experts and combines
-/// — nothing here is re-derived from the plan.
-pub struct RoutedFfnCall<'a> {
-    pub x: &'a [f32],
-    pub hidden: usize,
-    /// Per-expert intermediate width.
-    pub intermediate: usize,
-    pub experts: usize,
-    pub top_k: usize,
-    pub router_kind: MoeRouterKind,
-    pub routing_policy: ExpertRoutingPolicy,
-    /// Multiplier on every selected expert's weight — the plan's declared
-    /// `branch_scale`, 1 when it declares none. The shared expert is not
-    /// under it.
-    pub branch_scale: f32,
-    pub activation: Activation,
-    pub gate_policy: larql_models::ExpertGatePolicy,
-    /// Router logits matrix `[experts, hidden]`, row-major.
-    pub router: &'a [f32],
-    /// Additive router bias `[experts]`.
-    pub router_bias: Option<&'a [f32]>,
-    /// The experts' matrices, in the shape their bank stores them.
-    pub weights: ExpertSlices<'a>,
-    /// Fused gate/up bias, `[experts · 2·intermediate]` flat, in the
-    /// operand's own row layout. Packed banks only.
-    pub gate_up_bias: Option<&'a [f32]>,
-    /// Down bias, `[experts · hidden]` flat. Packed banks only.
-    pub down_bias: Option<&'a [f32]>,
-    /// What the router reads. Every family but Gemma 4 routes on the same
-    /// vector the experts consume (`x`); Gemma 4's router reads the RAW
-    /// post-attention residual and conditions it itself. `None` = `x`.
-    pub router_input: Option<&'a [f32]>,
-    /// `MoeRouterKind::Gemma4Hybrid` conditioning, present iff the plan
-    /// carries it: `router_input` is RMS-normalised without a weight
-    /// (`router_norm_eps`), multiplied by `router_scale` `[hidden]` and by
-    /// `hidden^-0.5` before the projection; the renormalised top-k weights
-    /// are multiplied by `router_per_expert_scale[selected]`.
-    pub router_scale: Option<&'a [f32]>,
-    pub router_per_expert_scale: Option<&'a [f32]>,
-    pub router_norm_eps: Option<f64>,
-}
-
-/// How a routed layer's expert matrices are handed to a backend: the
-/// shape the bank STORES them in, never converted to the other.
-pub enum ExpertSlices<'a> {
-    /// A packed bank: one fused `[2·intermediate, hidden]` gate/up per
-    /// expert, split by the call's `gate_up_layout`, and one
-    /// `[hidden, intermediate]` down.
-    Fused {
-        gate_up: &'a [WeightSlice<'a>],
-        down: &'a [WeightSlice<'a>],
-        /// How each expert's fused rows split into gate and up — a
-        /// property of the fused operand, so it travels with it.
-        layout: GateUpLayout,
+    /// The stored bytes themselves, exactly as [`WeightFormat::CodecOwned`]
+    /// promises: one stream, one name, zero interpretation. `label` is
+    /// the operand's own stored representation name (a container's
+    /// `dtype`/encoding field) — a plain string this loader read and
+    /// passed through, not a type it knows the meaning of.
+    CodecOwned {
+        bytes: &'a [u8],
+        label: &'a str,
     },
-    /// A per-expert bank: gate `[intermediate, hidden]`, up
-    /// `[intermediate, hidden]` and down `[hidden, intermediate]` as three
-    /// whole matrices per expert — each one the stored operand it is.
-    Separate {
-        gate: &'a [WeightSlice<'a>],
-        up: &'a [WeightSlice<'a>],
-        down: &'a [WeightSlice<'a>],
-        /// How the selected experts' pages are brought in for this call.
-        access: super::realization::MappedAccess,
-    },
-}
-
-/// One position's attention against interpreter-owned K/V state — the
-/// decode step.
-///
-/// `op.inputs` holds exactly one row: this position's already-normalised
-/// attention input. `keys`/`values` are the post-norm, post-rope K and V
-/// rows of every earlier position, exactly as this backend returned them
-/// from earlier steps — the interpreter owns the cache; the backend owns
-/// only the arithmetic of one step.
-pub struct AttentionStepCall<'a> {
-    /// The resolved attention operation, identical in meaning to the
-    /// batch call — one struct so the two paths cannot drift apart in
-    /// what they carry.
-    pub op: AttentionCall<'a>,
-    /// Absolute position of the row in `op.inputs`.
-    pub position: usize,
-    /// Cached K rows for positions `0..position`.
-    pub keys: &'a [Vec<f32>],
-    /// Cached V rows for positions `0..position`.
-    pub values: &'a [Vec<f32>],
-}
-
-/// One position's projected, conditioned (Q, K, V) — the intermediate
-/// every backend's projection helper produces.
-pub type ProjectedQkv = (Vec<f32>, Vec<f32>, Vec<f32>);
-
-/// What one decode step returns: this position's K and V rows (for the
-/// interpreter to append to its cache) and the attention output
-/// (post gate, post output-projection).
-pub struct AttentionStepOut {
-    pub key: Vec<f32>,
-    pub value: Vec<f32>,
-    pub output: Vec<f32>,
-}
-
-/// The numerical realisation of a plan's operations.
-///
-/// Every method is total over its arguments: the caller has already
-/// decided the operation happens. A backend may fail on work it cannot
-/// perform (an unimplemented QK-norm scope, a device error), but it may
-/// not decline work on semantic grounds — that judgment was made before
-/// the call.
-///
-/// `Sync` because the interpreter issues per-position calls from
-/// worker threads. Positions are independent through every operation
-/// (attention reads other positions' K/V but never writes them), so
-/// this parallelism reorders nothing within any one position's
-/// arithmetic — results stay bit-identical to a serial execution.
-/// What a backend spent inside its own dispatch calls, for attributing a
-/// token's latency between device work and the interpreter's glue.
-///
-/// Exists because "the part that does not scale with weight bytes" is not
-/// automatically submission overhead: the elementwise glue (norms, RoPE,
-/// softmax over the KV cache, activations, residuals) is also a fixed
-/// per-token cost, and optimising the wrong one of the two is free to
-/// look like progress on a fit that cannot tell them apart.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DispatchStats {
-    /// Wall nanoseconds inside device dispatch calls — submission,
-    /// device execution, and the wait, together.
-    pub device_nanos: u64,
-    /// Device submissions made (one per command buffer).
-    pub submissions: u64,
-}
-
-/// A shared handle IS the provider it holds: every method, the provided
-/// ones included, goes to the provider underneath. Spelled out rather
-/// than left to defaults on purpose — a `select` or `dense_projector`
-/// that fell back to the trait's default here would quietly hand a
-/// device provider the reference oracle's selection.
-impl<T: PlanBackend + Send + ?Sized> PlanBackend for std::sync::Arc<T> {
-    fn name(&self) -> &str {
-        (**self).name()
-    }
-
-    fn identity(&self) -> LoweringIdentity {
-        (**self).identity()
-    }
-
-    fn dispatch_stats(&self) -> Option<DispatchStats> {
-        (**self).dispatch_stats()
-    }
-
-    fn select(
-        &self,
-        operand: &PlannedOperand,
-        facts: &RepresentationFacts,
-    ) -> Result<Selection, Box<SelectionRefusal>> {
-        (**self).select(operand, facts)
-    }
-
-    fn dense_projector(&self) -> &dyn super::gated_delta::DenseProjections {
-        (**self).dense_projector()
-    }
-
-    fn prepare(&self, weights: &[WeightSlice<'_>]) {
-        (**self).prepare(weights)
-    }
-
-    fn embed(&self, table: &[f32], hidden: usize, token: u32, scale: Option<f32>) -> Vec<f32> {
-        (**self).embed(table, hidden, token, scale)
-    }
-
-    fn norm(&self, call: NormCall<'_>) -> Vec<f32> {
-        (**self).norm(call)
-    }
-
-    fn project(&self, call: ProjectCall<'_>) -> Result<Vec<f32>, VindexError> {
-        (**self).project(call)
-    }
-
-    fn attention(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError> {
-        (**self).attention(call)
-    }
-
-    fn attention_step(&self, call: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError> {
-        (**self).attention_step(call)
-    }
-
-    fn ffn(&self, call: FfnCall<'_>) -> Result<Vec<f32>, VindexError> {
-        (**self).ffn(call)
-    }
-
-    fn ffn_many(&self, call: FfnManyCall<'_>) -> Result<Vec<Vec<f32>>, VindexError> {
-        (**self).ffn_many(call)
-    }
-
-    fn scale_row(&self, row: &mut [f32], scale: f32) {
-        (**self).scale_row(row, scale)
-    }
-
-    fn routed_ffn(&self, call: RoutedFfnCall<'_>) -> Result<Vec<f32>, VindexError> {
-        (**self).routed_ffn(call)
-    }
-
-    fn output_head(
-        &self,
-        projection: WeightSlice<'_>,
-        vocab: usize,
-        hidden: usize,
-        x: &[f32],
-        multiplier: Option<f64>,
-        softcapping: Option<f32>,
-    ) -> Result<Vec<f32>, VindexError> {
-        (**self).output_head(projection, vocab, hidden, x, multiplier, softcapping)
-    }
-
-    fn residual_add(&self, acc: &mut [f32], delta: &[f32]) {
-        (**self).residual_add(acc, delta)
-    }
-}
-
-/// A provider names itself by presentation name and identity, so a
-/// refusal or a test can say which one it was talking about.
-impl std::fmt::Debug for dyn PlanBackend + '_ {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "provider {} ({})", self.name(), self.identity())
-    }
-}
-
-pub trait PlanBackend: Sync {
-    /// A name for diagnostics and parity reports. Not dispatched on, and
-    /// not an identity: two instances of one provider may carry different
-    /// names (a device backend names its device and realisation), and the
-    /// name says nothing a registry or a pin can rely on.
-    fn name(&self) -> &str;
-
-    /// **The provider's identity** — family and revision — which is the
-    /// authority a pin will record and a registry will key. Required, so
-    /// a provider that says nothing does not exist; never derived from
-    /// [`Self::name`]. See [`super::lowering`] for what the two fields
-    /// mean and when the revision moves.
-    fn identity(&self) -> LoweringIdentity;
-
-    /// Cumulative device-dispatch accounting, when the backend keeps it.
-    /// `None` for backends with no device to account for.
-    fn dispatch_stats(&self) -> Option<DispatchStats> {
-        None
-    }
-
-    /// The realization this backend takes for one planned operand, given
-    /// what the registry declares for its stored representation.
-    ///
-    /// Chosen from candidates the backend derives from those declarations,
-    /// or refused naming every candidate considered. Asked per operand at
-    /// preparation, BEFORE any byte is read, and pinned in the prepared
-    /// plan: the executor runs what was pinned or refuses. The default is
-    /// the reference oracle — the literal f32 transcription — so a backend
-    /// that says nothing inherits the arithmetic that defines correctness.
-    fn select(
-        &self,
-        operand: &PlannedOperand,
-        facts: &RepresentationFacts,
-    ) -> Result<Selection, Box<SelectionRefusal>> {
-        super::realization::reference_selection(operand, facts)
-    }
-
-    /// How this backend performs a Gated DeltaNet layer's dense
-    /// projections.
-    ///
-    /// Defaults to the literal scalar transcription, so a backend that
-    /// says nothing gets the reference arithmetic rather than inheriting
-    /// somebody else's. The recurrence itself is not selectable — only
-    /// the five matrix products around it.
-    fn dense_projector(&self) -> &dyn super::gated_delta::DenseProjections {
-        &super::gated_delta::ScalarProjections
-    }
-
-    /// Residency hint before a decode run: every matrix operand the
-    /// session will read, already loaded. Computes nothing and must
-    /// change no number — a backend may warm caches or wire device
-    /// memory, or ignore it entirely. The default does nothing.
-    fn prepare(&self, _weights: &[WeightSlice<'_>]) {}
-
-    /// Look up one embedding row, applying the scale operation when the
-    /// plan carries one. `scale` `None` = no such operation, so the row
-    /// is returned unscaled rather than multiplied by an identity.
-    fn embed(&self, table: &[f32], hidden: usize, token: u32, scale: Option<f32>) -> Vec<f32>;
-
-    fn norm(&self, call: NormCall<'_>) -> Vec<f32>;
-
-    /// Fallible for the same reason as [`Self::attention`]: a device
-    /// backend may be unable to perform the work, and it must say so
-    /// rather than borrow another backend's arithmetic.
-    fn project(&self, call: ProjectCall<'_>) -> Result<Vec<f32>, VindexError>;
-
-    /// Attention over the whole sequence.
-    ///
-    /// Returns the conditioned K/V rows alongside the outputs because
-    /// the realisation already computes them: it must, to attend at
-    /// all. Discarding them is what forced a caller that wanted a
-    /// populated K/V cache down [`Self::attention_step`] instead —
-    /// coupling "I want KV" to "run attention one position at a time"
-    /// (V3-SERVE-2).
-    ///
-    /// The rows must be the same rows [`Self::attention_step`] would
-    /// produce for the same position and input; both realisations of a
-    /// backend answer for one program, and the attention-parity gates
-    /// pin them together.
-    fn attention(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError>;
-
-    /// One position's attention against cached K/V — the decode step.
-    ///
-    /// Must realise exactly the arithmetic its own [`Self::attention`]
-    /// applies to a single position: the decode-vs-batch parity tests
-    /// pin the two paths together per backend, and a backend may not
-    /// borrow another backend's step to fill the gap.
-    fn attention_step(&self, call: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError>;
-
-    /// Fallible for the same reason as [`Self::attention`]: a backend
-    /// with no kernel for a judged variant must say so, not borrow
-    /// another backend's arithmetic to fill the gap.
-    fn ffn(&self, call: FfnCall<'_>) -> Result<Vec<f32>, VindexError>;
-
-    /// The dense FFN over several positions at once.
-    ///
-    /// Default is the loop it replaces, so every backend keeps working
-    /// untouched. Overriding it is a claim about SCHEDULE only: each
-    /// position keeps its own activation and its own arithmetic, and the
-    /// results must be indistinguishable from calling [`Self::ffn`] once
-    /// per position.
-    fn ffn_many(&self, call: FfnManyCall<'_>) -> Result<Vec<Vec<f32>>, VindexError> {
-        call.xs
-            .iter()
-            .map(|x| {
-                self.ffn(FfnCall {
-                    x,
-                    hidden: call.hidden,
-                    intermediate: call.intermediate,
-                    gate: call.gate,
-                    up: call.up,
-                    down: call.down,
-                    activation: call.activation,
-                    gate_policy: call.gate_policy,
-                })
-            })
-            .collect()
-    }
-
-    /// The routed FFN — a mixture of experts. Required of every backend
-    /// for the same reason as [`Self::ffn`]: a backend without the
-    /// arithmetic must refuse, never borrow it.
-    /// Multiply one hidden row by a scalar in place — Gemma 4's
-    /// `layer_scalar` on the whole layer output. Elementwise glue like
-    /// [`Self::residual_add`]; a backend overrides only to keep the row on
-    /// its device.
-    fn scale_row(&self, row: &mut [f32], scale: f32) {
-        for value in row {
-            *value *= scale;
-        }
-    }
-
-    fn routed_ffn(&self, call: RoutedFfnCall<'_>) -> Result<Vec<f32>, VindexError>;
-
-    /// Vocabulary projection plus the head's optional multiplier and
-    /// softcap, in that order.
-    fn output_head(
-        &self,
-        projection: WeightSlice<'_>,
-        vocab: usize,
-        hidden: usize,
-        x: &[f32],
-        multiplier: Option<f64>,
-        softcapping: Option<f32>,
-    ) -> Result<Vec<f32>, VindexError>;
-
-    /// Add `delta` into `acc` elementwise — the residual write.
-    ///
-    /// A method rather than a loop in the interpreter because residual
-    /// accumulation order is exactly the kind of thing a fused production
-    /// kernel wants to own, and because a backend that reassociates it
-    /// should have to say so.
-    fn residual_add(&self, acc: &mut [f32], delta: &[f32]);
 }

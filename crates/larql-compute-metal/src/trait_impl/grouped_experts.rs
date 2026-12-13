@@ -51,6 +51,16 @@ pub enum GroupedError {
         have: usize,
     },
     NoExpertsSelected,
+    /// A KDA layer was bound without a declared decay-gate form.
+    ///
+    /// Kimi computes `-exp(A_log)*softplus(pre)` and GLM computes
+    /// `lower_bound*sigmoid(exp(A_log)*pre)`. Neither the presence nor
+    /// the absence of `gate_lower_bound` distinguishes them — Kimi never
+    /// mentions the key, and GLM defaults it to -5.0 when it is null.
+    /// There is no safe default:
+    /// serving one for the other is a 2.8x per-step decay error that
+    /// compounds with context.
+    KdaGateFormUndeclared,
     /// A bf16 slot offset is odd. The table is in bytes for every codec
     /// in this family, but bf16 payloads bind as `ushort`, so an odd
     /// offset would read misaligned codes — silent garbage rather than a
@@ -100,6 +110,39 @@ pub enum GroupedError {
     /// missing — plausible numbers from half an expert, which is worse
     /// than any refusal.
     SharedBranchInconsistent,
+    /// An expert's byte offset does not fit the `u32` the device offset
+    /// table and address kernel carry.
+    ///
+    /// Refused rather than truncated: a wrapped offset is a valid address
+    /// inside the bank — another expert's weights — so the read would
+    /// neither fault nor look wrong.
+    OffsetExceedsAddressWidth {
+        slot: usize,
+        offset: u64,
+    },
+    /// A KDA geometry the device kernels cannot execute faithfully.
+    ///
+    /// Refused before encoding because the kernels would not fault: a
+    /// `head_dim` above the recurrence's threadgroup leaves the upper
+    /// value columns and half the state untouched, and a zero-width
+    /// convolution underflows its history length. Both complete as
+    /// ordinary command buffers.
+    KdaGeometryUnsupported {
+        field: &'static str,
+        value: usize,
+        min: usize,
+        max: usize,
+    },
+    /// A KDA operand whose length disagrees with the declared geometry.
+    ///
+    /// Every operand is bound whole and indexed by the shape, so a short
+    /// one is an out-of-bounds device read and a long one is a mis-bound
+    /// tensor. Named per operand so the refusal points at the tensor.
+    KdaOperandShape {
+        operand: &'static str,
+        need: usize,
+        have: usize,
+    },
 }
 
 impl std::fmt::Display for GroupedError {
@@ -116,6 +159,13 @@ impl std::fmt::Display for GroupedError {
                 "grouped experts: slot {slot} at offset {offset} needs {need} bytes, buffer has {have}"
             ),
             Self::NoExpertsSelected => write!(f, "grouped experts: empty selection"),
+            Self::KdaGateFormUndeclared => write!(
+                f,
+                "KDA: no decay-gate form declared for this family. Kimi computes \
+                 -exp(A_log)*softplus(pre); GLM computes lower_bound*sigmoid(exp(A_log)*pre); \
+                 gate_lower_bound selects neither, present or absent. Declare \
+                 the family's form rather than defaulting"
+            ),
             Self::OffsetNotCodeAligned { slot, offset } => write!(
                 f,
                 "grouped experts: slot {slot} byte offset {offset} is odd; bf16 payloads \
@@ -140,6 +190,19 @@ impl std::fmt::Display for GroupedError {
                 f,
                 "grouped experts: gate/up/down disagree about whether a shared expert \
                  exists; the branch is declared per projection but is one semantic fact"
+            ),
+            Self::OffsetExceedsAddressWidth { slot, offset } => write!(
+                f,
+                "grouped experts: slot {slot} byte offset {offset} exceeds the 32-bit device \
+                 offset table"
+            ),
+            Self::KdaGeometryUnsupported { field, value, min, max } => write!(
+                f,
+                "KDA: {field}={value} is outside what the device kernels execute ({min}..={max})"
+            ),
+            Self::KdaOperandShape { operand, need, have } => write!(
+                f,
+                "KDA: operand {operand} must be {need} elements for the declared geometry, got {have}"
             ),
         }
     }
@@ -393,9 +456,9 @@ mod tests {
     fn matches_sixteen_separate_dispatches_exactly() {
         // Bit-exact, not within tolerance: the reduction body is copied
         // verbatim, so any difference means the addressing is wrong.
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (buf, offs, per) = bank();
         let x: Vec<f32> = (0..K).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
 
@@ -417,9 +480,9 @@ mod tests {
     fn the_grid_carries_the_expert_dimension() {
         // The occupancy claim, made numeric: 16 experts must multiply the
         // threadgroup count, not merely reorder the same work.
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (single, grouped) = be.grouped_threadgroups(3584, 16);
         assert_eq!(single, 896, "one expert at ROWS_PER_TG=4");
         assert_eq!(grouped, 14_336, "16 experts dispatched together");
@@ -427,9 +490,9 @@ mod tests {
 
     #[test]
     fn a_single_selected_expert_still_works() {
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (buf, offs, per) = bank();
         let x: Vec<f32> = (0..K).map(|i| ((i % 97) as f32 - 48.0) * 0.02).collect();
         let one = be
@@ -443,9 +506,9 @@ mod tests {
     fn slots_may_repeat_the_same_expert() {
         // Real routing can send several positions to one expert; the offset
         // table must tolerate duplicates rather than assume distinctness.
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (buf, offs, _) = bank();
         let x: Vec<f32> = (0..K).map(|i| ((i % 31) as f32 - 15.0) * 0.05).collect();
         let dup = vec![offs[3], offs[3], offs[7]];
@@ -463,9 +526,9 @@ mod tests {
     fn per_slot_inputs_match_per_expert_dispatches() {
         // The regime the engine's DOWN projection actually needs: each expert
         // consumes its own intermediate activation, not a shared hidden state.
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (buf, offs, per) = bank();
         let xs: Vec<f32> = (0..K * SELECTED)
             .map(|i| ((i % 251) as f32 - 125.0) * 0.01)
@@ -492,9 +555,9 @@ mod tests {
     fn shared_and_per_slot_disagree_when_inputs_differ() {
         // Guards the silent-wrong-answer failure: if the stride were ignored,
         // these two would agree and the bug would be invisible.
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (buf, offs, _) = bank();
         let xs: Vec<f32> = (0..K * SELECTED)
             .map(|i| ((i % 97) as f32 - 48.0) * 0.02)
@@ -522,9 +585,9 @@ mod tests {
         // The exact contract the Gemma MoE integration depends on: Q4_K
         // weights, one dispatch, each slot consuming its own activation.
         use larql_compute::cpu::ops::q4_common::quantize_q4_k;
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
 
         let mut bank = Vec::new();
         let mut offs = Vec::new();
@@ -558,9 +621,9 @@ mod tests {
 
     #[test]
     fn rejects_an_offset_that_would_read_past_the_buffer() {
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let (buf, offs, _) = bank();
         let x = vec![0.1f32; K];
         let bad = vec![ExpertOffset(buf.len() as u32 - 16)];
@@ -584,9 +647,9 @@ mod tests {
         // another slot's activation off the end rather than fail — the exact
         // silent-wrong-answer this guard exists to prevent.
         let (buf, offs, _) = bank();
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let shared_sized = vec![0.1f32; K];
         assert!(matches!(
             be.q6k_grouped_experts(&buf, &offs, &shared_sized, N, K, InputLayout::PerSlot),
@@ -603,9 +666,9 @@ mod tests {
         // q4k_grouped_experts carries its own guard prologue; a fault caught on
         // the q6k path proves nothing about this one.
         let x = vec![0.1f32; K];
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let q4k_per_expert = N * (K / 256) * 144;
         let buf = vec![0u8; q4k_per_expert * SELECTED];
         let offs: Vec<ExpertOffset> = (0..SELECTED)

@@ -32,6 +32,7 @@
 
 use super::super::backend::{AttentionStepCall, PlanBackend};
 use super::super::kv::{KvState, RowKvState};
+use super::super::kv_view::KvView;
 use super::super::operands::OperandStore;
 use super::super::prepared::{ExecutionSlice, PreparedOperands};
 use super::super::production::ProductionBackend;
@@ -114,7 +115,9 @@ fn hidden_per_layer<B: PlanBackend>(
             PlaneEvent::Layer { trace, .. } => per_layer.push(trace.post_layer.rows().to_vec()),
             PlaneEvent::HyperConnectionSite(_)
             | PlaneEvent::AttentionResidualSite(_)
-            | PlaneEvent::AttentionResidualBoundary(_) => {}
+            | PlaneEvent::AttentionResidualBoundary(_)
+            | PlaneEvent::CarrierWrite(_)
+            | PlaneEvent::Transition { .. } => {}
         }
         Ok(())
     })
@@ -192,12 +195,7 @@ fn both_realisations<B: PlanBackend>(
             width,
         );
         let out = backend
-            .attention_step(AttentionStepCall {
-                op: call,
-                position: offset,
-                keys: kv.keys(layer_index),
-                values: kv.values(layer_index),
-            })
+            .attention_step(AttentionStepCall::new(call, offset, kv.rows(layer_index)).unwrap())
             .unwrap();
         stepped.keys.push(out.key.clone());
         stepped.values.push(out.value.clone());
@@ -289,12 +287,7 @@ fn stepping_the_same_position_twice_yields_identical_rows() {
             width,
         );
         backend
-            .attention_step(AttentionStepCall {
-                op: call,
-                position,
-                keys: &[],
-                values: &[],
-            })
+            .attention_step(AttentionStepCall::new(call, position, KvView::empty()).unwrap())
             .unwrap()
     };
 

@@ -36,9 +36,11 @@ use larql_vindex::format::vindex3::opplan::exec::operands::RepresentationSource;
 use larql_vindex::format::vindex3::opplan::OperandRef;
 use larql_vindex::format::vindex3::represent::policy::{classify_in, Role};
 
+use super::reconstruction::ReconstructionExport;
+
 #[derive(Args)]
 pub struct SensitivityArgs {
-    /// Canonical container to screen.
+    /// Canonical container to screen: a directory, `hf://owner/name`, `owner/name` or a cache shorthand such as `Qwen3-0.6B`; never downloaded.
     pub container: PathBuf,
 
     /// Write per-tensor scores here as JSON.
@@ -58,6 +60,12 @@ pub struct SensitivityArgs {
     /// reconstruction control.
     #[arg(long, value_name = "JSON")]
     pub moments: Option<PathBuf>,
+
+    /// AUTO-REP-PRIOR-1: also write every scored tensor's NVFP4
+    /// reconstruction as f32, one safetensors file per tensor plus a
+    /// manifest, so an outside engine can score against LARQL's codec.
+    #[arg(long, value_name = "DIR", conflicts_with = "calibration")]
+    pub reconstruction: Option<PathBuf>,
 }
 
 /// Progress cadence for the 1A weight scan — one line per layer's worth of
@@ -121,11 +129,19 @@ pub fn run(args: SensitivityArgs) -> Result<(), Box<dyn std::error::Error>> {
 
     let mut scores = Vec::new();
     let started = std::time::Instant::now();
+    let mut export = args
+        .reconstruction
+        .as_deref()
+        .map(ReconstructionExport::create)
+        .transpose()?;
 
     for entry in inspection.index.representations.values() {
         let (header, _) = larql_vindex::format::vindex3::encode::segment::read_segment_header(
             &args.container.join(&entry.segment),
         )?;
+        if let Some(export) = export.as_mut() {
+            export.source(&entry.object, &entry.payload_sha256);
+        }
         for t in &header.tensors {
             let role = classify_in(
                 primary.contains(&entry.object),
@@ -157,6 +173,10 @@ pub fn run(args: SensitivityArgs) -> Result<(), Box<dyn std::error::Error>> {
                 num += d * d;
                 den += (*a as f64) * (*a as f64);
             }
+            let rel_error = if den > 0.0 { num / den } else { 0.0 };
+            if let Some(export) = export.as_mut() {
+                export.write(&entry.object, &t.name, &t.shape, &back, rel_error)?;
+            }
             scores.push(TensorScore {
                 object: entry.object.clone(),
                 tensor: t.name.clone(),
@@ -164,7 +184,7 @@ pub fn run(args: SensitivityArgs) -> Result<(), Box<dyn std::error::Error>> {
                 shape: t.shape.clone(),
                 compiled_bytes: layout.total_len as u64,
                 source_bytes: t.len,
-                rel_error: if den > 0.0 { num / den } else { 0.0 },
+                rel_error,
                 energy: den,
             });
             if scores.len().is_multiple_of(SCORE_PROGRESS_EVERY) {
@@ -181,6 +201,16 @@ pub fn run(args: SensitivityArgs) -> Result<(), Box<dyn std::error::Error>> {
     let n = scores.len();
     let mean = scores.iter().map(|s| s.rel_error).sum::<f64>() / n.max(1) as f64;
     std::fs::write(&args.output, serde_json::to_string(&scores)?)?;
+    if let (Some(export), Some(dir)) = (export, args.reconstruction.as_deref()) {
+        use larql_vindex::format::vindex3::represent::nvfp4_pack::{CodecIdentity, EncoderRecipe};
+        let codec = CodecIdentity::nvfp4_v1();
+        let written = export.finish(
+            &args.container,
+            format!("{}/rev{}", codec.family, codec.revision),
+            EncoderRecipe::nearest_v1().name(),
+        )?;
+        println!("wrote {written} reconstructions -> {}", dir.display());
+    }
     println!(
         "scored {n} tensors in {:.0}s  (mean relative error {mean:.6})\n-> {}",
         started.elapsed().as_secs_f64(),
@@ -350,7 +380,8 @@ fn capture_moments(
     calibration: &std::path::Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     use larql_vindex::format::vindex3::opplan::exec::decode::DecodeSession;
-    use larql_vindex::format::vindex3::opplan::exec::kv::RowKvState;
+    use larql_vindex::format::vindex3::opplan::exec::operands::OperandSource;
+    use larql_vindex::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
     let out = args
         .moments
         .clone()
@@ -385,6 +416,12 @@ fn capture_moments(
     // screen more expensive than the Q-BANK run it exists to avoid.
     let (lowerings, identity) = super::prepare::lowerings_for(super::ExecBackend::Metal)?;
     let backend = lowerings.provider_shared(&identity)?;
+    // Prepared once and shared by every prompt, as `bank` does. A session
+    // per prompt that loads its own operands re-realises the whole model
+    // each time, and the shared backend's buffer cache keeps every copy
+    // wired: a 3B model exhausted a 32 GB machine by the sixth prompt.
+    let source: OperandSource<'_> = (&store).into();
+    let ops = PreparedOperands::load(&plan, source, &backend, ExecutionSlice::Full)?;
     let mut collector = MomentCollector::default();
     let started = std::time::Instant::now();
     let mut positions = 0usize;
@@ -392,8 +429,8 @@ fn capture_moments(
     for (n, e) in entries.iter().enumerate() {
         // A fresh state per prompt, as Q-BANK-2 established: every
         // position must see the context its own prompt gives it.
-        let mut kv = RowKvState::default();
-        let mut session = DecodeSession::with_kv_state(&plan, &store, &backend, &mut kv)?;
+        let mut kv = crate::commands::primary::continuation::select_for(&plan, None)?.build();
+        let mut session = DecodeSession::over_prepared(&plan, &ops, &backend, &mut *kv)?;
         for &t in &e.ids {
             session.step_observed(t, &mut collector)?;
             positions += 1;

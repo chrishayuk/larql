@@ -69,9 +69,9 @@ pub(super) struct RequestPlan {
           (`response.created` … `response.output_text.delta` … `response.completed`), \
           terminated by `data: [DONE]`.",
          content_type = "text/event-stream", body = String),
-        (status = 400, body = crate::routes::openai::error::OpenAIErrorBody),
-        (status = 404, body = crate::routes::openai::error::OpenAIErrorBody),
-        (status = 500, body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 400, description = "Bad request", body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 404, description = "Not found", body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 500, description = "Internal server error", body = crate::routes::openai::error::OpenAIErrorBody),
     ),
 )]
 pub async fn handle_responses(
@@ -176,6 +176,9 @@ pub(super) fn retain_kv_handoff(
     plan: &RequestPlan,
     outcome: &mut GenerationOutcome,
 ) {
+    if outcome.continuation_refused.is_some() {
+        state.v3_kv.record_refusal();
+    }
     if outcome.reused_prompt_tokens > 0 {
         state.v3_kv.record_resumption(outcome.reused_prompt_tokens);
         if let Some(session) = &plan.session {
@@ -277,7 +280,12 @@ pub(super) fn plan_request(
         engine,
         model_id,
         messages,
-        max_tokens: req.max_output_tokens.unwrap_or(DEFAULT_MAX_OUTPUT_TOKENS),
+        max_tokens: crate::routes::limits::generation_tokens(
+            "max_output_tokens",
+            req.max_output_tokens,
+            DEFAULT_MAX_OUTPUT_TOKENS,
+        )
+        .map_err(OpenAIError::invalid_request)?,
         sampling: SamplingParams {
             temperature: req.temperature,
             top_p: req.top_p,
@@ -390,6 +398,13 @@ pub(super) fn usage_of(outcome: &GenerationOutcome) -> ResponseUsage {
         input_tokens: outcome.prompt_tokens,
         input_tokens_details: super::types::InputTokensDetails {
             cached_tokens: outcome.reused_prompt_tokens,
+            continuation_refused: outcome.continuation_refused.as_ref().map(|refusal| {
+                super::types::ContinuationRefusal {
+                    kind: refusal.kind(),
+                    reason: refusal.to_string(),
+                    recovery: super::types::FRESH_PREFILL_RECOVERY,
+                }
+            }),
         },
         output_tokens: outcome.completion_tokens,
         total_tokens: outcome.prompt_tokens + outcome.completion_tokens,

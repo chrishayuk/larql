@@ -10,6 +10,7 @@
 
 #![allow(dead_code, unused_imports)]
 
+pub mod chat_template;
 pub mod synthetic_q4k_vindex;
 pub mod synthetic_vindex;
 
@@ -21,7 +22,6 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use larql_server::cache::DescribeCache;
-use larql_server::ffn_l2_cache::FfnL2Cache;
 use larql_server::session::SessionManager;
 use larql_server::state::{AppState, LoadedModel};
 use larql_vindex::{
@@ -70,10 +70,14 @@ pub fn test_index() -> VectorIndex {
     VectorIndex::new(vec![Some(gate)], vec![Some(meta)], 1, hidden)
 }
 
+/// The model every fixture here serves (`index.json` `model`). A patch must
+/// name it as its `base_model` to be applied.
+pub const FIXTURE_MODEL: &str = "test/model-4";
+
 pub fn test_config() -> VindexConfig {
     VindexConfig {
         version: 2,
-        model: "test/model-4".to_string(),
+        model: FIXTURE_MODEL.to_string(),
         family: "test".to_string(),
         source: None,
         checksums: None,
@@ -146,8 +150,9 @@ pub fn model_functional(id: &str) -> Arc<LoadedModel> {
         release_mmap_after_request: false,
         weights: std::sync::OnceLock::new(),
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels: std::collections::HashMap::new(),
-        ffn_l2_cache: larql_server::ffn_l2_cache::FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -189,8 +194,9 @@ pub fn model_infer_enabled(id: &str) -> Arc<LoadedModel> {
         release_mmap_after_request: false,
         weights: std::sync::OnceLock::new(),
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels: std::collections::HashMap::new(),
-        ffn_l2_cache: larql_server::ffn_l2_cache::FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -273,8 +279,9 @@ impl ModelBuilder {
             release_mmap_after_request: false,
             weights: std::sync::OnceLock::new(),
             weights_init: std::sync::Mutex::new(()),
+            bitnet_model: std::sync::OnceLock::new(),
+            bitnet_init: std::sync::Mutex::new(()),
             probe_labels: self.probe_labels,
-            ffn_l2_cache: FfnL2Cache::new(1),
             layer_latency_tracker: std::sync::Arc::new(
                 larql_server::metrics::LayerLatencyTracker::new(),
             ),
@@ -361,8 +368,9 @@ pub fn model_with_real_weights_and_labels(
         release_mmap_after_request: false,
         weights: std::sync::OnceLock::new(),
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels,
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -441,8 +449,9 @@ pub fn model_with_q4k_weights(
         release_mmap_after_request: false,
         weights: std::sync::OnceLock::new(),
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -471,6 +480,7 @@ pub fn state(models: Vec<Arc<LoadedModel>>) -> Arc<AppState> {
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models,
             v3_models: Vec::new(),
+            aliases: Default::default(),
         }),
         router_topology,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -480,6 +490,7 @@ pub fn state(models: Vec<Arc<LoadedModel>>) -> Arc<AppState> {
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(0),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,
@@ -501,6 +512,7 @@ pub fn state_with_timeout(
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models,
             v3_models: Vec::new(),
+            aliases: Default::default(),
         }),
         router_topology,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -510,6 +522,7 @@ pub fn state_with_timeout(
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(0),
         infer_timeout: timeout,
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,
@@ -525,6 +538,7 @@ pub fn state_with_key(models: Vec<Arc<LoadedModel>>, key: &str) -> Arc<AppState>
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models,
             v3_models: Vec::new(),
+            aliases: Default::default(),
         }),
         router_topology,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -534,6 +548,7 @@ pub fn state_with_key(models: Vec<Arc<LoadedModel>>, key: &str) -> Arc<AppState>
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(0),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,
@@ -549,6 +564,7 @@ pub fn state_with_cache(models: Vec<Arc<LoadedModel>>, cache_size: u64) -> Arc<A
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models,
             v3_models: Vec::new(),
+            aliases: Default::default(),
         }),
         router_topology,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -558,6 +574,7 @@ pub fn state_with_cache(models: Vec<Arc<LoadedModel>>, cache_size: u64) -> Arc<A
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(cache_size),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,
@@ -657,7 +674,7 @@ pub fn inline_delete_patch(name: &str) -> serde_json::Value {
     serde_json::json!({
         "patch": {
             "version": 1,
-            "base_model": "test",
+            "base_model": FIXTURE_MODEL,
             "base_checksum": null,
             "created_at": "2026-04-26",
             "description": name,

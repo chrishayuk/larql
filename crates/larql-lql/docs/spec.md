@@ -16,7 +16,7 @@ LQL is a query language for neural network weights treated as a graph database. 
 
 1. **Weights are rows.** Every W_gate row is a record. Every W_down column is a record. Every embedding vector is a record. The model IS the database.
 2. **Two backends, one language.** LQL operates on either a `.vindex` (pre-extracted, fast) or directly on model weights via safetensors (live, no extraction needed). The vindex is preferred for production — sub-millisecond lookups from a pre-built index. Direct weight access is for exploration — point at any model, start querying immediately. Same statements, same results, different performance.
-3. **Statements, not scripts.** Each LQL statement is self-contained. No variables that persist across statements (except `USE` context). Pipe results with `|>`.
+3. **Statements, not scripts.** Each LQL statement is self-contained. No variables that persist across statements, except the `USE` context and two kinds of name: prompts bound with `LET` and cached rows bound with `CAPTURE VALUES / KEYS … AS` (§2.8.1). A name stands for a value, never for a computation, and there is no control flow. Pipe results with `|>`.
 4. **Three verbs for the demo.** The video needs exactly: `EXTRACT`, `DESCRIBE`, `INSERT`, `COMPILE`. Everything else is power-user.
 5. **Rust-native.** The parser lives in `larql-lql`. No Python dependency. No runtime. One binary.
 6. **Labels are external.** Relation labels come from the `larql-knowledge` project (probes, Wikidata triples, WordNet, AST pairs). The engine reads label files. It does not contain ingestion or probing code.
@@ -59,8 +59,8 @@ LQL is a query language for neural network weights treated as a graph database. 
 | `UPDATE` | Modify existing edge(s) |
 | `MERGE` | Merge edges from another vindex |
 | `REBALANCE` | Global fixed-point rebalance over compose installs |
-| `COMPACT MINOR` | Promote L0 KNN entries to L1 compose edges |
-| `COMPACT MAJOR` | Promote L1 compose edges to L2 MEMIT (optional `FULL`, `WITH LAMBDA`) |
+| `COMPACT MINOR` | Promote L0 KNN facts to L1 keyed compose installs, recorded and atomic |
+| `COMPACT MAJOR` | Refused: a MEMIT cycle has no ledger representation (Gate B, B6) |
 
 ### 2.5 Patches
 
@@ -98,6 +98,48 @@ LQL is a query language for neural network weights treated as a graph database. 
 
 > Planned (not yet implemented): `TRACE ... DIFF`, boundary stores, tiered
 > context stores. See §11.
+
+### 2.8 Stored-weight edits and verification (VINDEX3)
+
+| Statement | Purpose |
+|---|---|
+| `UPDATE WEIGHTS` | Stage a delta on named elements of one stored matrix (§3.5.1) |
+| `REMOVE DIRECTION` | Stage the removal of a direction from chosen columns (§3.5.2) |
+| `ADD LOW RANK` | Stage a low-rank update of chosen columns (§3.5.3) |
+| `DISCARD WEIGHT EDITS` | Drop the stored-weight ops staged in the session (§3.5.4) |
+| `VERIFY REPRESENTATION / OPERATOR / PATCH / LEDGER` | Ask an external verifier about a container (§3.9) |
+| `SHOW TENSORS ["<filter>"]` | List every tensor of every representation by its qualified name `<representation>::<tensor>`, with dtype, shape and whether its bare name is ambiguous |
+| `CAPTURE <site> [AT LAYER <n> \| AT LAYERS (…)] FOR "<prompt>" [CONTINUE "<text>" \| CONTINUE TOKENS (…) \| GENERATE <n>] [POSITIONS PROMPT_END \| REPLY \| ALL \| LAST \| (…)] TO "<file>.npy"` | Run the session's program over the prompt (encoded as INFER encodes it) and continuation, and write the f32 values the executor computed at one site (`residual`, `post_attention`, `ffn.input`, `ffn.down_input`, `ffn.down_output`, `final`, `logits`) to `.npy`, `[positions, width]` or `[layers, positions, width]`; a `<file>.npy.json` sidecar (`larql-capture/v1`) records the sequence's token ids, positions, `executes` (stored/patched), the patches in effect with their digests, the execution path and the file's SHA-256. Logits at the last position equal INFER's bit for bit; computes with pending stored-weight ops or is refused, as INFER; never overwrites |
+| `EXPORT WEIGHT "<tensor>" [ROWS (…)] [COLUMNS (…)] TO "<file>.npy" [AS BITS]` | Write one stored tensor (or the rows and columns given, in order) to NumPy `.npy` 1.0: exact f32 values, or the stored bits with `AS BITS`; a `<file>.npy.json` sidecar records the container's `index_sha256`, the representation, dtypes, shapes, selection and the file's SHA-256. Reads the stored bytes, never a staged or applied edit; never overwrites |
+
+### 2.8.1 Attention heads and cached-row interventions (VINDEX3)
+
+Design and semantics: [attention-statements.md](attention-statements.md). A `<prompt>` is `"<text>"` (encoded as
+INFER encodes it), `TOKENS (<id>, ...)`, or a name bound with `LET`. A head is `L<layer>H<head>`: a query head for
+`ATTENTION`, `INDUCTION` and `WATCH`, a KV head for `VALUES` and `KEYS`.
+
+| Statement | Purpose |
+|---|---|
+| `LET <name> = "<text>" \| TOKENS (<id>, ...) \| TOKENS FROM "<file>"` | Name a prompt for the session; kept across `USE` |
+| `SHOW PROMPTS` / `SHOW CAPTURES` | The prompts and captures the session holds by name |
+| `ATTENTION <prompt> HEAD <head> \| HEADS (…) [AT POSITION <n>] [TOP <k>] [WITH <edit>, ...]` | Where each head looks from a position (default the last): its weights over the positions it can read, largest first |
+| `INDUCTION <prompt> [TOP <k>]` | On a prompt ending in a block written twice: p(next token) at chance, the first time through and the second, and every head's induction score (attention from each repeated token to the token after its first occurrence) |
+| `CAPTURE VALUES \| KEYS FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) HEAD <head> \| HEADS (…) AS <name>` | Run the prompt and hold the cached V (or K) rows of those KV heads at those positions under a name, each with its SHA-256 |
+| `CAPTURE HEAD OUTPUT FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) HEAD <head> \| HEADS (…) AS <name>` | Run the prompt and hold those query heads' mixed values (`ctx_h`, before `o_proj`) at those positions under a name, each with its SHA-256 ([residual-statements.md](residual-statements.md)) |
+| `CAPTURE RESIDUAL \| POST_ATTENTION FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) LAYER <n> \| LAYERS (…) AS <name>` | Run the prompt and hold the residual stream at those positions as it leaves each layer (or its attention) under a name, each with its SHA-256; `EXPORT CAPTURE` writes `observe --capture-out`'s file |
+| `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <k>]` | Every head's previous-token score: the mean attention from each position d ≥ 2 to d − 1, or the weight from n to n − 1 |
+| `COMPARE RESIDUAL <a>, <b> [AT POSITION <n> \| AT POSITIONS (<p>, <q>)] [LAYERS ALL \| LAYERS (…)] [SITES (…)] [HEAD <h> \| HEADS (…)]` | One position's residual stream in two runs: cosine, both norms and the norm of the difference at `embedding`, `post_attention`, `residual`, `attention.write`, `attention.head_write` (one row per query head) and `ffn.write`, layer by layer; warns when p ≠ q |
+| `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>` | Run each prompt and hold the mean of a sublayer's `input` or `write` (each prompt's positions averaged, then the prompts), with its SHA-256, for `WITH SITE … USING` ([site-interventions.md](site-interventions.md)) |
+| `LENS <prompt> [AT POSITION <n>] [LAYERS ALL \| LAYERS (…)] [PROBE (…)] [TOP <k>]` | The logit lens at one position after each layer, through the model's own final norm and output head: top tokens, and each probe's probability and rank ([residual-statements.md](residual-statements.md)) |
+| `EXPORT CAPTURE <name> TO "<file>.json"` / `IMPORT CAPTURE <name> FROM "<file>.json"` | Write or read the capture file `larql vindex3 observe` writes for the capture's kind (`--capture-values-out`, `--capture-keys-out`, `--capture-heads-out`, `--capture-out`) and `--intervene` reads; import checks every vector's hash; export never overwrites |
+| `INFER <prompt> [TOP <k>] [PROBE ("<token>", ...)] [WATCH <head> [TOP <k>]] [GENERATE <n>] [WITH <edit>, ...]` | INFER stepped token by token through the program, as `vindex3 observe` steps it: the predictions, the probability of each probed token, where a head looks from the last position, the greedy continuation; `WITH VALUES \| KEYS <capture> [HEAD … \| HEADS (…)] [AT POSITION … \| AT POSITIONS (…)]` replaces cached rows with captured ones (a value may move to other positions, a key only back where it was captured) and reports how many fired; `WITH OUTPUT <capture> [HEAD …] [AT …]` replaces heads' `ctx_h` with captured ones and `WITH ZERO HEAD … [AT …]` zeroes it (every stepped position without `AT`); `WITH RESIDUAL <capture> [LAYER … \| LAYERS (…)] [AT …]` replaces the residual stream at one position as it leaves one layer, recomputing every later layer and position — a capture of several layers runs once per layer; `WITH SITE <site>.{input \| write} LAYER <n> [AT …] {ZERO \| FROM {EMBEDDING \| <site>.<point> LAYER <m>} \| USING <mean>}` changes only what a sublayer reads or only what it adds, at every stepped position without `AT`; `PROBE TOKENS (<id>, …)` probes by id; `SCORE [TARGETS (<id>, …)]` keeps log p of each position's next token (or of `TARGETS`) and their mean in bits ([site-interventions.md](site-interventions.md)) |
+
+### 2.9 Help
+
+| Statement | Purpose |
+|---|---|
+| `HELP` | Every statement's syntax, grouped in the order an editing loop uses them |
+| `HELP <topic>` | One page: a statement, a group of statements, or the process model (§3.10) |
 
 ---
 
@@ -199,9 +241,16 @@ USE REMOTE <url>;
 -- USE with a .vindex path: fast, pre-extracted, all statements available.
 -- USE MODEL: live weight access, reads safetensors directly. Slower but
 --   zero setup — point at any model, start querying immediately.
--- USE REMOTE: HTTP client to a `larql serve` instance. All read queries
---   are forwarded over the wire. Mutations create a local patch overlay
---   (the remote vindex is not modified).
+-- USE REMOTE: HTTP client to a `larql serve` instance. Every statement is
+--   forwarded over the wire, and every request carries this client's
+--   session id (`x-session-id`, minted at USE REMOTE). Mutations
+--   (INSERT/DELETE/UPDATE) and APPLY/SHOW/REMOVE PATCH act on this
+--   session's patch overlay on the server, never on the model other
+--   clients share, and the vindex files are not modified. Reads send the
+--   same header so the server can answer them against that overlay.
+--   Patches the session sends declare the served model (the `model` of
+--   /v1/stats) as their `base_model`; if the server names no model,
+--   DELETE, UPDATE and APPLY PATCH are refused before anything is sent.
 -- AUTO_EXTRACT: create vindex automatically on first mutation.
 --
 -- Mutation (INSERT/DELETE/UPDATE) and COMPILE require a vindex.
@@ -215,6 +264,27 @@ USE MODEL "google/gemma-3-4b-it" AUTO_EXTRACT;
 
 USE REMOTE "https://models.example.com/larql";
 ```
+
+**What a VINDEX3 binding executes from.** A session binds a VINDEX3 container under a **representation
+source**, and `USE` states it in its reply (`Execution: representation source …`):
+
+| Source | What `INFER` computes with |
+|---|---|
+| `stored` (default) | The container's stored weights, and for a tensor a pending stored-weight edit covers, the edited bytes (§3.5.1). Nothing is manufactured at load |
+| `auto` | Stored weights, except that the CPU loader may quantise at load any matrix whose stored image does not fit the host's cache. Faster on large models; **not the stored arithmetic**, and which matrices are affected depends on the host |
+| `transient` | Representations quantised at load, ignoring any compiled pack |
+
+The default is `stored`, the same as `larql vindex3 exec --backend production` and the CPU server, so that
+`INFER` in a session computes with the weights the session's edits and `VERIFY` statements are about. There is
+no LQL statement for the source: the embedding program sets it (`Session::set_representation_source`) and
+`larql lql` takes `--representation-source` or `LARQL_LQL_REPRESENTATION_SOURCE`. It applies to a later `USE`;
+a container already bound keeps the source it was bound under. `Session::runtime_quantised_tensors` names the
+tensors a binding has quantised at load: the effective representation, as distinct from the one asked for.
+
+**Compatibility.** Sessions used to bind under `auto`. On a model with matrices larger than the host's cache
+(every `down_proj` of Gemma 3 4B on a 16 MiB L2), `INFER` under the new default is slower and its logits differ
+from what the same session printed before. Neither output is claimed to match the other. `auto` remains
+available as an explicit choice.
 
 ### 3.3 Knowledge Browser Statements
 
@@ -312,9 +382,10 @@ SELECT [<fields>]
 
 -- Query edges in the vindex.
 -- Fields: entity, relation, target, layer, feature, confidence, gate
+-- (output columns; what WHERE may constrain is listed under "Operators")
 --
--- WHERE relation = "<word>" matches the stored relation label exactly. If an
--- exact match finds nothing, FR3 synonym resolution kicks in: the relation word
+-- WHERE relation = "<word>" matches the stored relation label (substring, in
+-- either direction, ignoring case). If that finds nothing, FR3 synonym resolution kicks in: the relation word
 -- is resolved to a known relation BY MEANING (a trained residual probe — "seat"
 -- → capital, "money" → currency) and the query re-runs against the canonical
 -- relation, printing a note. Needs a vindex with model weights + relation
@@ -524,26 +595,30 @@ REBALANCE UNTIL CONVERGED MAX 16 FLOOR 0.30 CEILING 0.90;
 DELETE FROM EDGES
     WHERE <conditions>
 
-DELETE FROM EDGES
+-- List first, then address the slot the listing shows.
+SELECT * FROM EDGES
     WHERE entity = "John Coyle"
     AND relation = "lives-in";
+DELETE FROM EDGES
+    WHERE layer = 26 AND feature = 8821;
 ```
 
-`relation` predicates require relation labels in the active vindex
-(`relation_clusters.json` / probe labels). On unlabeled vindexes, target by
-`layer` + `feature` or omit the relation predicate.
+A mutation does not combine `entity` and `relation`: SELECT resolves that
+pair by a ranked gate walk (see "Operators"), which is too broad to delete
+or update by. `relation` predicates require relation labels in the active
+vindex (`relation_clusters.json` / probe labels). On unlabeled vindexes,
+target by `layer` + `feature` or omit the relation predicate.
 
 ```
 UPDATE EDGES
     SET <field> = <value> [, <field> = <value>]...
     WHERE <conditions>
 
--- Update by entity (matches the feature whose top_token contains the entity).
--- Works on both heap-resident and mmap-loaded vindexes.
+-- Update by entity (matches the features whose current top token
+-- contains the entity). Works on heap-resident and mmap-loaded vindexes.
 UPDATE EDGES
     SET target = "London"
-    WHERE entity = "John Coyle"
-    AND relation = "lives-in";
+    WHERE entity = "John Coyle";
 
 -- Fast path: explicit (layer, feature) bypasses the entity scan and
 -- targets the slot directly. Use this when you already know which
@@ -551,6 +626,13 @@ UPDATE EDGES
 UPDATE EDGES
     SET target = "London", confidence = 0.95
     WHERE layer = 26 AND feature = 8821;
+
+-- Settable fields: `target` (also spelled `top_token`), a non-empty
+-- string, and `confidence` (also `c_score`), a finite number. The SET
+-- clause is checked whole before anything runs: an unknown field, a value
+-- of the wrong type or a field set twice refuses the statement, and
+-- nothing is updated. `target` changes the record's text and keeps its
+-- token id.
 ```
 
 ```
@@ -561,6 +643,13 @@ MERGE <source_vindex>
 MERGE "medical-knowledge.vindex"
     INTO "gemma3-4b.vindex"
     ON CONFLICT HIGHEST_CONFIDENCE;
+
+-- A MERGE writes to the patch overlay of the bound vindex, and each record
+-- it writes is recorded as an UPDATE, so SAVE PATCH includes it. A saved
+-- UPDATE carries the record's token and score, not its top-k list.
+-- INTO may name the bound vindex; any other target is refused. A source
+-- built from another model, or holding a record at a slot the bound vindex
+-- does not have, is refused whole: nothing is merged.
 ```
 
 ```
@@ -583,6 +672,20 @@ SAVE PATCH;
 -- Saved: medical-knowledge.vlp (3 operations, 30 KB)
 ```
 
+`SAVE PATCH` takes no path: the file is the one `BEGIN PATCH` named. It either writes that file or
+leaves the session as it was.
+
+- **A refusal keeps the recording.** A mutation with no `BEGIN PATCH` starts an anonymous recording,
+  which has no file. `SAVE PATCH` on it is refused and the recorded operations stay pending:
+  `BEGIN PATCH "file.vlp"` adopts them, and `SAVE PATCH` then writes them.
+- **A failed write keeps the recording.** If the file cannot be written, the session is still the named
+  patch session with every operation pending, so `SAVE PATCH` can be run again once the cause is fixed.
+  The file itself is not written atomically: a write that fails part-way can leave a truncated file at
+  the destination, which the repeated `SAVE PATCH` overwrites.
+
+`BEGIN PATCH ""` is refused: an empty name is how the session marks an anonymous recording, and a
+recording with that name could be neither saved nor renamed.
+
 ```
 APPLY PATCH <patch_path>
 
@@ -593,6 +696,37 @@ APPLY PATCH "medical-knowledge.vlp";
 APPLY PATCH "fix-hallucinations.vlp";
 ```
 
+`APPLY PATCH` applies every operation in the file or none of them. The whole patch is checked before
+anything is applied, on VINDEX2 and VINDEX3 alike, and a patch that fails any check is refused with an
+error that names the operation. The overlay, including the patches already stacked, is then exactly as
+it was.
+
+| Check | Refused when |
+|---|---|
+| Model | `base_model` is empty, or is not the name of the bound vindex's model |
+| Layer | an operation names a layer the index does not have |
+| Feature slot | an `insert`, `update` or `delete` names a slot its layer does not have |
+| Vector | a gate, up, down or KNN key vector does not decode, or is not `hidden_size` wide |
+
+The model check compares names. A VINDEX2 vindex is named by its `index.json` `model`; a VINDEX3
+container by the name it was encoded under. A patch written on one is accepted on the other only when
+the two names are the same string. A matching shape is not evidence of the same model: two models of
+one architecture have identical dimensions and unrelated weights.
+
+What this does not yet cover:
+
+- **The name is the only identity.** Nothing binds a patch to the weights it was read from, so two
+  different models published under one name are indistinguishable here. A stable model identifier and
+  a source-weight fingerprint, carried by both formats, are a separate piece of work.
+- **The server does not check the model yet.** `POST /v1/patches/apply` applies the same slot,
+  bounds and width checks and refuses a patch that fails them, but it does not compare `base_model`.
+  The client does its half: a remote `APPLY PATCH` checks the patch against the model the server
+  named at `USE REMOTE`, and remote `DELETE` and `UPDATE` send patches declaring that model. Until the
+  server compares it too, model identity is enforced by the client only.
+- **`DIFF … INTO PATCH` can write a patch `APPLY PATCH` refuses.** With no model bound, or on a
+  VINDEX3 or remote session, it records `base_model` as `"unknown"`. Such a patch names no model this
+  check can match, so it is refused until its `base_model` is set to the target's name.
+
 ```
 REMOVE PATCH <patch_path>
 
@@ -600,6 +734,10 @@ REMOVE PATCH <patch_path>
 
 REMOVE PATCH "fix-hallucinations.vlp";
 ```
+
+On a VINDEX3 binding the remaining patches are replayed over what the container itself carries, so the L0
+knowledge in the container's own `knn_store.bin` is kept. Knowledge edits staged directly in the session
+(outside any patch) are reset, as on VINDEX2. Stored-weight edits staged directly in the session are kept.
 
 ```
 SHOW PATCHES
@@ -646,6 +784,36 @@ COMPILE {CURRENT | <vindex_path>} INTO VINDEX <output_path>
 --   FAIL:                 abort if any slot has a conflicting write.
 -- ON CONFLICT is only valid for COMPILE INTO VINDEX, not COMPILE INTO MODEL.
 --
+-- <output_path> must be a fresh destination. This holds for COMPILE INTO
+-- VINDEX, COMPILE INTO MODEL and COMPACT INTO VINDEX, on both generations:
+--   - it may be absent (missing parents are created) or an existing EMPTY
+--     directory;
+--   - a directory that already holds anything is refused and left as it
+--     was — a previously compiled vindex included. Nothing is ever
+--     replaced; remove the old output yourself, or pick a new path;
+--   - the source itself, a directory containing it, a path inside it, and
+--     a symbolic link are refused (symlinks in the path are resolved first).
+-- The result is built in a hidden sibling directory and renamed into
+-- place: a refused or failed statement leaves <output_path> as it was,
+-- and removes the parents it created (the stored-weight COMPILE below
+-- may leave created parent directories behind).
+-- The stored-weight COMPILE (§3.5.1) is stricter about one case: its
+-- <output_path> must be ABSENT. An existing empty directory is refused
+-- too (`output … already exists; containers are immutable`).
+-- EXTRACT … INTO checks its destination by the same rule, before any
+-- model bytes move, but writes in place: an EXTRACT that fails part-way
+-- leaves a partial directory, which a re-run refuses as non-empty (a
+-- VINDEX3 EXTRACT whose result fails closure removes its output).
+-- "Renamed into place" is atomic publication, not crash durability: the
+-- staged files are not fsync'd, so after a power loss the output may be
+-- missing or incomplete (never mixed with older contents — there are
+-- none). The destination check and the promotion are separate steps; a
+-- path changed by another process in between is not defended against,
+-- beyond promotion failing if the destination gained contents.
+-- One path is stricter: a VINDEX3 COMPILE that carries stored-weight
+-- edits (UPDATE WEIGHTS) also refuses an existing empty directory — its
+-- output must not exist.
+--
 -- A subsequent USE on the compiled vindex needs no special loader code:
 -- it loads like any other vindex and INFER produces the inserted facts
 -- through the standard dense FFN path. From this point you can also run
@@ -680,6 +848,203 @@ COMPILE CURRENT INTO MODEL "gemma3-4b-edited/" FORMAT safetensors;
 > The compile path currently keeps last-wins semantics for down vectors
 > regardless of the strategy chosen, but FAIL fully detects collisions
 > and HIGHEST_CONFIDENCE is accepted for forward compatibility.
+
+### 3.5.1 Stored-weight edits (VINDEX3)
+
+```sql
+UPDATE WEIGHTS SET DELTA = <number>
+  WHERE TENSOR = "<name>" AND ROW = <n> AND COL = <n>;
+UPDATE WEIGHTS SET DELTA = <number>
+  WHERE TENSOR = "<name>" AND ROW = <n> AND COL IN (<n>, <n>, …);
+```
+
+Edits real elements of one stored BF16 matrix in the bound VINDEX3 container. It is **not** a
+knowledge edit: no retrieval entry and no feature slot. Nothing is written until
+`COMPILE CURRENT INTO VINDEX "<out>"` writes a new container, and the bound container never changes.
+
+**Execution in the session.** From the statement that stages an edit (or the `APPLY PATCH` that carries
+it) until it is removed, `INFER`, `INFER … GENERATE` and `TRACE` in that session compute with the edited
+tensor. Its whole BF16 bytes are produced once, when the set of pending edits changes, by the path
+`COMPILE` writes them with; they are held in memory and loaded in place of the stored tensor. The
+session and a fresh binding of the container it compiles therefore execute the same bytes for every
+edited tensor. `REMOVE PATCH` withdraws the edits a patch carried and `DISCARD WEIGHT EDITS` (section
+3.5.4) the ones staged directly; what is left executes, and with nothing left the stored weights do. The
+reply of each staging statement, of `APPLY PATCH`, `REMOVE PATCH`, `DISCARD WEIGHT EDITS` and
+`SHOW PATCHES` names the tensors executed this way, each with the SHA-256 of its bytes, or says that
+none is. The same holds for the structured edits of sections 3.5.2 and 3.5.3.
+
+`DESCRIBE`, `WALK`, `SELECT` and `DIFF … CURRENT` read the stored weights: a pending weight edit is not
+part of what they report.
+
+An edit that cannot be executed exactly is not executed approximately, and the stored weights are not
+executed in its place: `INFER` and `TRACE` are refused, with the reason, while it is pending. That is
+the case when the session's representation source is not `stored` (the loader could quantise the edited
+matrix at load); when knowledge edits are pending as well (`COMPILE` refuses that mix); when the tensor
+is not a matrix the execution plan projects through, or is one execution reads past the session's
+operand overrides (an expert bank, a shared expert, the projections of a mixer other than softmax
+attention); or when `COMPILE` itself would refuse the edits before writing. `INSERT … MODE COMPOSE` is
+refused while a weight edit is pending, because a compose install is computed on the stored weights.
+
+- **Tensor** is the name in the container's segment table (for example `26.mlp.down_proj.weight`),
+  held by exactly one canonical representation. `ROW` and `COL` index the matrix.
+- **Rounding.** A patched element is `RNE_bf16(old + delta)`: the stored bfloat16 and the `f32` delta are
+  added as real numbers and rounded **once** to the nearest bfloat16, ties to even. The delta applies to
+  the value in the bound container, so staging never accumulates. The delta's exact `f32` bits are what
+  is recorded; the lexer reads the number as a double and narrows it.
+- **Bounded and restrictive.** One compile takes edits to several tensors, all held by one canonical
+  representation, and at most 262,144 (2^18, `MAX_PATCH_ELEMENTS`) listed elements across them. Deltas are
+  finite, no element is edited twice, and no edit overflows bfloat16. Anything else is refused by name, at
+  staging, and stages nothing. A delta of `0` is not refused: it stages, compiles and changes no bits.
+- **The source.** A canonical container with no alternate variants and no weight-patch ledger. A container
+  that a stored-weight `COMPILE` wrote carries a ledger and **cannot be edited again**: `UPDATE WEIGHTS` on
+  it is refused at staging, and a `REMOVE DIRECTION` or `ADD LOW RANK` staged on it is refused at
+  `COMPILE` (`the source already carries a weight-patch ledger`). Stage every op on the unedited base and
+  compile once.
+- **Staged ops stay staged.** `COMPILE` leaves the session bound to the source with its ops still pending:
+  a second `COMPILE` writes the same edit to a second path, and `INFER` after `COMPILE` computes with the
+  edit from memory exactly as it did before (see "Execution in the session" above). `USE "<out>"` binds
+  the compiled container, which stores the edit. A second `USE` of anything drops every staged op.
+- **Conflicts.** Two edits to one element, whether staged directly or carried by applied patches, are
+  refused. Edits are not composed.
+- **Not combined with knowledge edits.** `COMPILE` refuses to write stored-weight edits and
+  `INSERT`/`UPDATE EDGES`/`DELETE` state into one container.
+- **Direct or in a patch.** A staged edit is also recorded into a `BEGIN PATCH` recording when one is
+  open (a direct edit does not start an anonymous patch). `SAVE PATCH` writes it as a `weight_delta`
+  operation and the patch file is version 2.
+
+#### The `weight_delta` patch operation
+
+A `.vlp` operation `{"op": "weight_delta", …}` carries the tensor, every `(row, col, delta, delta_bits)`,
+the rounding rule, and a **source binding**: the SHA-256 of the source container's `index.json`, the
+canonical representation id, and the SHA-256 of its payload. It also carries a digest over its own
+fields. `APPLY PATCH` refuses an op whose digest does not match its contents, whose rounding rule this
+build does not implement, or whose binding is not the bound container: the model name alone is not an
+identity. A reader that does not know the op refuses the whole patch. The digest detects damage and
+casual edits; it is not a signature. A VINDEX2 session refuses a patch that carries the op.
+
+#### What `COMPILE` writes
+
+The edited canonical segment is rewritten; every other segment is hard-linked. Derived representations of
+that object (for example the Q8_0 pack) are re-derived from the **edited** weights by the compiler that
+made them, so a derived pack never describes weights the container does not hold. The result is
+inspected, then renamed into place: complete, or nothing. The output path must not exist: this compile
+refuses an existing directory even when it is empty. The `model` identity is unchanged.
+`weight_patches.json` (named by the index's `weight_patches` field) records the source, every edit with
+its exact old and new bits, the digests of the edited canonical and re-derived representations, and the
+digests of the patch operations the edit came from.
+
+The ledger's schema follows the kinds of op compiled:
+
+| Ops in the compile | Schema | How a tensor is recorded |
+|---|---|---|
+| `UPDATE WEIGHTS` only | `weight-patches/v2` | By element: old and new bits |
+| A `REMOVE DIRECTION`, and no `ADD LOW RANK` | `weight-patches/v3` | By element, with the exact result bits |
+| Any `ADD LOW RANK` | `weight-patches/v4` | A tensor an `ADD LOW RANK` edits is recorded by its operations (with any `REMOVE DIRECTION` on it); other tensors keep the element form |
+
+A `COMPILE` with no pending edit writes a clean container with no ledger.
+
+`inspect_container` checks the ledger against the catalogue and the stored bytes at the edited elements.
+That is **consistency of the description**, not a verdict on the patch. Whether the container implements
+the declared edit is a claim for an independent verifier, and a representation contract measured against
+the **unedited** upstream checkpoint (for example `Q8_0_T2`) will correctly report the edited elements:
+measure the new representation against the edited canonical weights the ledger names.
+
+### 3.5.2 Structured weight edits: `REMOVE DIRECTION` (VINDEX3)
+
+```sql
+REMOVE DIRECTION "<operand.json>" FROM "<tensor>" COLUMNS (<n>, <n>, …)
+  SCALE <number> NUMERICS "<profile>";
+```
+
+Removes a direction `u` from chosen columns of one stored BF16 matrix: `W[:, S] <- W[:, S] - alpha * u * (u^T W[:, S])`.
+Unlike `UPDATE WEIGHTS`, the edit is declared by its **operands**, not by the elements it changes, and
+`COMPILE` writes the exact BF16 results of the frozen numerics. **No f32 delta is computed anywhere on the
+path**, so a result no single f32 delta can reach (a near-cancellation that leaves a tiny nonzero) is written
+exactly.
+
+- **Operand file.** JSON `{"bits": ["<16 lowercase hex digits>", …], "origin": "<optional note>"}`: one f64
+  bit pattern per row of the tensor. `origin` names where the direction came from (a feature artifact id, a
+  file hash). It is covered by the op's digest and read by nothing that computes.
+- **Scale** is the literal's exact f64; an integer beyond 2^53 is refused rather than rounded. Negative
+  scales are allowed.
+- **Numerics** is a profile id, `f64-seq-rne1/v1` or `f64-seq-rne2/v1`. The f32 working profile is refused.
+- **Columns** are a non-empty, strictly increasing list of column indices inside the tensor.
+- **Conflicts are by declared footprint, not by what changes after rounding.** Two structured ops sharing a
+  column are refused. A structured op and an `UPDATE WEIGHTS` delta on one tensor are refused as mixed forms,
+  whichever came first. An op that changes nothing (for example `SCALE 0`) is refused at resolve and compile.
+- **What staging refuses, and what the compile refuses.** Staging refuses what is wrong with the statement
+  alone: the operand file, the profile, the tensor, the columns, an op that changes nothing. A limit that
+  depends on the whole set of ops compiled together is enforced by `COMPILE`, so that statements meaning the
+  same edit do not differ by the order they were written in. The element limit is such a limit: a tensor
+  edited only by removals compiles as a list of elements, at most `MAX_PATCH_ELEMENTS` across the compile,
+  while an `ADD LOW RANK` on the same tensor, staged before or after, makes it an operation target that the
+  limit does not bound. When the removal alone would exceed the limit, the staging reply says so in a `note:`
+  line; it is advice about the set staged so far, never a refusal.
+- **Ledger.** A compile with a `REMOVE DIRECTION` and no `ADD LOW RANK` writes `weight-patches/v3` with the
+  exact result bits; with any `ADD LOW RANK` it writes `weight-patches/v4` (§3.5.3). A delta-only compile
+  writes `weight-patches/v2`. The changed elements count against `MAX_PATCH_ELEMENTS` unless the tensor is
+  recorded by its operations.
+- **On a container that already carries a ledger** the op stages and `COMPILE` then refuses (§3.5.1).
+- **Verification.** The ledger and `check_ledger` establish consistency only. Whether the compiled container
+  implements the op is for `VERIFY PATCH` (section 3.9), which recomputes it from the operands.
+
+### 3.5.3 Structured weight edits: `ADD LOW RANK` (VINDEX3)
+
+```sql
+ADD LOW RANK "<operands.json>" TO "<tensor>" COLUMNS (<n>, <n>, …) NUMERICS "<profile>";
+```
+
+Adds a low-rank update to chosen columns `J` of one stored BF16 matrix: `W[r, J[p]] <- W[r, J[p]] + Σ_k a[r,k]·b[k,p]`,
+summed sequentially in `k` from the widened base, one rounding per operation, converted to BF16 once. This is
+`add_low_rank_columns` of VLP numerics v2 (`conformance/vlp-numerics/v2/SPEC.md`). Like `REMOVE DIRECTION`, the edit
+is declared by its operands and `COMPILE` writes the exact BF16 results; no f32 delta is involved.
+
+- **Axes.** The tensor is the stored `[rows, cols]` (for a linear weight, `[out_features, in_features]`). Rows are the
+  output axis and `COLUMNS` index the input axis, so an `o_proj` head slice is that head's block of columns.
+- **Operand file.** JSON `{"rank": K, "a": [...], "b": [...], "origin": "<optional note>"}`. `a` is `rows × K` and `b`
+  is `K × |COLUMNS|`, both row-major, as bit patterns in the profile's working width: 16 lowercase hex digits for the
+  f64 profiles, 8 for `f32-seq-rne1/v1`. `b` is **compact**: a `b` laid out over every column is refused
+  (`shape_invalid`). There is no scale: a producer with `α·u·vᵀ` folds `α` into its operands and may record
+  `α`, `u`, `v` in `origin`, which the digest covers and nothing computes with.
+- **Untouched elements.** An element whose `K` terms all have a zero factor (`−0` counts as zero) keeps its base
+  bits and is never computed, so `a = 0` or `b = 0` changes nothing, a base `−0` included. Such a **zero-valued**
+  op (for every term, `a`'s column or `b`'s row is all zero) is a declared **sham**: it stages and compiles to a
+  container whose tensor bytes are the base's, recorded with `changed_elements: 0`. Any other op that changes no
+  element (one whose results all round back to the stored bits) is refused. Elements outside `COLUMNS` are never
+  read.
+- **Numerics** is any v2 profile: `f64-seq-rne1/v1`, `f64-seq-rne2/v1` or `f32-seq-rne1/v1`.
+- **Columns** are a non-empty, strictly increasing list; `b`'s columns follow that order. The rank is at most
+  256 (`MAX_STRUCTURED_RANK`).
+- **Conflicts** are by declared footprint, the columns over every row, exactly as for `REMOVE DIRECTION`: the two
+  kinds of structured op may share a tensor only on disjoint columns, and either kind beside an `UPDATE WEIGHTS`
+  delta on one tensor is refused as mixed forms.
+- **`.vlp`.** The op is recorded as `"op": "low_rank_columns_weight"`; a reader that does not know it refuses the
+  whole patch.
+- **Ledger.** A compile with any `ADD LOW RANK` op writes `weight-patches/v4`: that tensor is an **operation target**,
+  recorded by its ops (with their exact operands), operand digests, and base and result tensor digests, not by its
+  elements, so a whole-matrix edit stays a small record (`docs/verification/weight-patches-v4.md`). `REMOVE DIRECTION`
+  ops on the same tensor are recorded with it; other tensors keep their element form. Structured ops are bounded by
+  rank, operand size, tensor size and total work (`MAX_STRUCTURED_*`), not by `MAX_PATCH_ELEMENTS`.
+- **Verification.** The ledger and `check_ledger` establish consistency only. Whether the compiled container holds
+  what the ledger's ops compute is for `VERIFY LEDGER` (section 3.9), which recomputes them from the base.
+
+### 3.5.4 Withdrawing staged weight edits: `DISCARD WEIGHT EDITS` (VINDEX3)
+
+```sql
+DISCARD WEIGHT EDITS;
+```
+
+Drops every stored-weight op staged directly in the session (`UPDATE WEIGHTS`, `REMOVE DIRECTION`,
+`ADD LOW RANK`), so a mis-staged edit can be withdrawn without re-binding the container. Nothing is written.
+
+- **It takes effect at once.** `INFER` and `TRACE` stop computing with the discarded ops (section 3.5.1,
+  "Execution in the session"). The reply lists the tensors still executed from edited bytes, which are those of
+  an applied patch, or says that none is and the stored weights execute.
+- **An open recording forgets them too.** The copies a `BEGIN PATCH` recording holds are removed, so `SAVE PATCH`
+  does not write a discarded edit.
+- **An applied patch's ops stay with the patch.** `REMOVE PATCH` removes those; the reply says how many remain.
+- **The elements and columns are free again.** A discarded op no longer conflicts with a later one.
+- With nothing staged it says so and is not an error. It is all or nothing: there is no form that drops one op.
 
 ### 3.6 Schema Introspection Statements
 
@@ -755,15 +1120,19 @@ read like introspection from the user's perspective:
 
 ```
 COMPACT MINOR;
--- Promote every L0 (KNN) entry into L1 (arch-A compose edges).
--- Uses exec_insert internally with MODE COMPOSE; requires model
+-- Promote every live L0 (KNN) fact to a keyed L1 compose install at its
+-- layer, in order of layer then fact key. Each promotion is applied and
+-- recorded as delete_knn_fact then the keyed compose insert, so a saved
+-- patch replays it exactly, and the fact keeps its id. One statement is
+-- one transaction: it refuses before any change if a KNN fact is not
+-- active, and a failure part-way restores everything. Requires model
 -- weights. A no-op when L0 is empty.
 
 COMPACT MAJOR [FULL] [WITH LAMBDA = <float>];
--- Promote L1 compose edges to L2 MEMIT-decomposed (key, down) pairs.
--- FULL re-decomposes every L1 edge; default does only the ones the
--- current compose overlay owns. LAMBDA is the MEMIT ridge (default
--- 1e-3).
+-- Refused before any work, on every binding (Gate B, B6 ruling D2): a
+-- MEMIT cycle has no ledger representation, so its result could not be
+-- replayed. A memit_store.json a vindex already carries is still read
+-- on USE.
 ```
 
 ### 3.7 Residual Stream Trace Statements
@@ -825,6 +1194,152 @@ levels on the same observation seam.
 > See §11. The wire format and capture machinery already exist in
 > `larql-inference`; the LQL surface for them has not landed.
 
+### 3.9 Verification Statements
+
+```sql
+VERIFY REPRESENTATION "<container>" USING CONTRACT "<id>" AGAINST "<source>";
+
+-- Measure one container against a numerical contract, using an independent
+-- verifier, and report the result, the offending tensors and the evidence.
+-- <container> and <source> are directories. <source> is the checkpoint the
+-- container's weights are measured against.
+
+VERIFY REPRESENTATION "qwen3-0.6b-q8_0.vindex3"
+  USING CONTRACT "Q8_0_T2"
+  AGAINST "snapshots/c1899de2";
+```
+
+**LQL does not evaluate the contract.** A check written in LARQL would be LARQL marking its
+own work, so the measurement belongs to a separate program: by default the repository's own
+`verifier/`, which has no LARQL code in it. With no verifier installed or configured, the
+statement refuses; it never passes by default. Which contracts exist is the verifier's business,
+not the grammar's.
+
+The statement is read-only and needs no bound backend. It takes paths, not names, because a
+result is about the exact bytes of one container: two containers of the same model can differ.
+
+| Verifier's answer | Statement |
+|---|---|
+| `satisfied` | returns the report |
+| `violated` | returns the report, naming the offending tensors. A violation is an answer, not a failure |
+| `could_not_evaluate` | error, with the verifier's reasons |
+| the verifier fails, or its answer is malformed, contradicts itself or is about a different question | error |
+
+**A result is a numerical measurement of one container**, not a formal proof, and not a claim
+about the encoder that produced it. The output says so, and an answer claiming any other kind
+of evidence is refused.
+
+**LQL doesn't authenticate the verifier.** It runs the one it finds, and the identity in the
+output is the verifier's report about itself. Replacing the verifier could make a contract appear
+satisfied without changing the model, so a result must not gate a release on this basis.
+
+The protocol, `larql-verify-contract/1`, how a verifier is found, and what enforces the
+verifier's independence are in `docs/verification/`.
+
+```sql
+VERIFY OPERATOR "<tensor>" USING CONTRACT "<id>" IN WITNESS "<witness.json>" AGAINST "<container>";
+
+-- Judge one recorded kernel call against a numerical contract, using an independent
+-- verifier. <witness.json> is what `vindex3 exec --gemv-witness` wrote.
+
+VERIFY OPERATOR "0.self_attn.q_proj.weight"
+  USING CONTRACT "Q8_0_GEMV_SEQ"
+  IN WITNESS "evidence/witness.json"
+  AGAINST "qwen3-0.6b-q8_0.vindex3";
+```
+
+**The statement never runs the engine.** It reads a witness an earlier run wrote, and the verifier ties that witness to the operator and the container's bytes before judging it. If it can't, the
+answer is `could_not_evaluate`, which is an error here as above. `<tensor>` is the name the container uses.
+
+| Contract | Question | What a violation means |
+|---|---|---|
+| `Q8_0_GEMV_SEQ` | Is the recorded output exactly a declared floating-point program's? | The kernel isn't running that program. It doesn't mean less accurate: a more accurate kernel violates this too |
+| `Q8_0_GEMV_B1` | Is it within a stated bound of exact arithmetic? | It's further from the exact result than the bound allows |
+
+**These answer different questions, so ask for each one.** There's no combined result, and neither one means "correct".
+
+- **`Q8_0_GEMV_B1` is experimental:** a measured bound check on one call, not a machine-checked proof. The bound is loose, so satisfying it doesn't rule out small defects.
+- **A witness is the engine's own report.** A result says the recorded output is right for the recorded input and the container's bytes. It can't show the production kernel produced it, and the output says the witness isn't authenticated. Together with an unauthenticated verifier, this means a result must not gate a release.
+
+```sql
+VERIFY PATCH "<patch.vlp>" USING CONTRACT "<id>" FROM "<base>" AGAINST "<container>";
+
+-- Judge whether <container> implements what the patch declares of <base>, using an independent verifier.
+
+VERIFY PATCH "removal.vlp"
+  USING CONTRACT "STRUCTURED_REMOVE_DIRECTION"
+  FROM "model.vindex3"
+  AGAINST "edited.vindex3";
+```
+
+**The verifier recomputes; it does not read the compiler's ledger.** `STRUCTURED_REMOVE_DIRECTION` takes the
+patch's operands (bits, alpha, columns, profile), recomputes the expected BF16 of every element on exact
+rationals, and compares **every** element of the edited tensor (declared columns against the recomputed bits,
+the rest against the base) and every other BF16 tensor against the base. A stale binding, an unimplemented
+profile, an operation of another kind, overlapping columns, or a malformed operand is `could_not_evaluate`.
+It does not establish the derived (quantised) representations, the op digest, or the operand's origin, and
+says so. Everything above about an unauthenticated verifier applies.
+
+```sql
+VERIFY LEDGER "<container>" USING CONTRACT "<id>" FROM "<base>";
+
+-- Judge whether <container> is what its own weight-patch ledger declares of <base>, using an independent verifier.
+
+VERIFY LEDGER "edited.vindex3"
+  USING CONTRACT "WEIGHT_PATCHES_V4"
+  FROM "model.vindex3";
+```
+
+**No patch file is needed: a `weight-patches/v4` ledger records every op it applied.** This is how a compile with an
+`ADD LOW RANK` op is verified. `WEIGHT_PATCHES_V4` recomputes each recorded op from the base's weights and the
+ledger's operands, and gives two verdicts that are kept apart:
+
+- **Numerical satisfaction:** every element of every tensor the ledger names equals the recomputed BF16 bits.
+- **Ledger integrity and provenance:** the ledger is bound to this base, every op is intact and within the
+  structured-op bounds, every digest and count agrees with the containers, and nothing outside the edit changed.
+
+The statement is satisfied only when both halves are; the output names a half that failed. An answer whose overall
+status is not the one its halves make is refused. A ledger of another schema (`v2`, `v3`) is `could_not_evaluate`:
+a `REMOVE DIRECTION`-only compile is verified with `VERIFY PATCH`. It judges the canonical BF16 weights only: **the
+re-derived (quantised) representations, which inference may execute, are not judged**, and the output says so.
+
+**LQL passes no patch file to the verifier for `VERIFY LEDGER`.** The statement has no patch operand, and the
+verifier is invoked as `ledger --contract <id> --base <dir> --container <dir>` and nothing else. If a verifier
+can also take a patch for this question, LQL does not offer a way to give it one.
+
+Which statement fits a compiled weight edit follows from the ledger it wrote (§3.5.1):
+
+| Ledger | Compiled from | Verified by |
+|---|---|---|
+| `weight-patches/v4` | any `ADD LOW RANK` | `VERIFY LEDGER … USING CONTRACT "WEIGHT_PATCHES_V4"` |
+| `weight-patches/v3` | a `REMOVE DIRECTION`, no `ADD LOW RANK` | `VERIFY PATCH … USING CONTRACT "STRUCTURED_REMOVE_DIRECTION"`, with the saved `.vlp`, when the patch holds only `REMOVE DIRECTION` ops |
+| `weight-patches/v2` | `UPDATE WEIGHTS` only | Neither statement: `VERIFY LEDGER` judges v4 only, and `STRUCTURED_REMOVE_DIRECTION` answers `could_not_evaluate` for a patch that holds a `weight_delta` op |
+
+**`larql lql` exit status:**
+
+| Exit | Meaning |
+|---|---|
+| 0 | Every statement completed, and every contract requested was satisfied |
+| 1 | A statement failed to parse, was refused or failed to execute. This includes a missing verifier, `could_not_evaluate` and a usage error in the command itself |
+| 2 | Every statement completed, and a contract was evaluated and violated |
+
+An error outranks a violation, so a script with both exits 1. A script keeps running after a failed
+statement, as it always has, and the status reflects all of them. So a contract that could not be
+evaluated never reads as satisfied, even when the statement after it succeeds. The REPL is unaffected:
+`larql repl` does not report failure through its exit status and exits 0. `larql lql --help` states this
+table, and `HELP EXIT CODES;` prints it from inside the language.
+
+**After a failure, a script writes nothing.** Once any statement has failed, every later statement that
+would write an artifact (`EXTRACT`, `COMPILE`, `COMPACT INTO`, `COMPACT MAJOR`, which persists the MEMIT
+store into the bound vindex, `SAVE PATCH`, `DIFF … INTO PATCH`, `TRACE … SAVE`, or a pipe containing
+one) is refused with `Error: refused ...` and counts as a failure. Caches filled as a side effect, such
+as a `USE "hf://..."` download, are not artifacts. A violated `VERIFY` contract is a violation, not a
+failure, so it does not stop later writes. This applies to `larql lql` / `run_batch_outcome`, not to the
+interactive REPL.
+Statements that write nothing still run, so every diagnostic is still reported. Without this, a `COMPILE`
+after a refused `APPLY PATCH` wrote an unedited container at the path meant for the edited one, and only
+the exit status said so.
+
 ### 3.8 Comparison Operators
 
 ```
@@ -837,11 +1352,157 @@ levels on the same observation seam.
 LIKE -- pattern match (% wildcard)
 IN   -- set membership
 
+```
+
+The lexer and parser accept every operator above on any field. What a
+`WHERE` clause on EDGES may actually say is narrower, and it is the same
+for `SELECT … FROM EDGES`, `DELETE FROM EDGES` and `UPDATE EDGES`:
+
+```
+layer    = <non-negative integer>
+feature  = <non-negative integer>
+entity   = <string>
+relation {= | != | LIKE} <string>
+score    {= | != | < | <= | > | >=} <number>     -- alias: confidence
+
 WHERE entity = "France"
 WHERE confidence > 0.5
-WHERE entity LIKE "Fran%"
-WHERE entity IN ("France", "Germany")
-WHERE layer >= 20 AND layer <= 30
+WHERE relation LIKE "capital%"
+WHERE layer = 26 AND feature = 8821
+```
+
+Conditions are joined with `AND`, at most one per field. A clause is
+validated as a whole before the statement reads or changes anything, and
+a clause containing **any** condition outside this grammar is refused —
+an unknown field, a wrong-typed value, an operator the field does not
+support, or the same field twice:
+
+```
+WHERE entity LIKE "Fran%"                 -- refused: entity takes = only
+WHERE entity IN ("France", "Germany")     -- refused: IN is not evaluated
+WHERE layer >= 20 AND layer <= 30         -- refused: ranges are not evaluated
+WHERE colour = "red"                      -- refused: not a field of EDGES
+```
+
+Nothing is dropped silently: a condition that cannot be evaluated never
+widens the statement to the rows the remaining conditions match. A
+string operand may not be empty (every value contains `""`). On DELETE
+and UPDATE, `layer` and `feature` together name one slot, which must
+exist; a refused statement, or one that matches nothing, changes neither
+the overlay nor the patch session (it does not start the auto-patch).
+
+The other consumers of a `WHERE` clause take a subset, validated the same
+way:
+
+| Statement | Accepted conditions |
+|---|---|
+| `SELECT … FROM FEATURES` | `layer`, `feature`, `entity` (alias `token`) |
+| `SELECT … FROM ENTITIES` | `layer`, `entity` (alias `token`) |
+| `SHOW FEATURES <layer> WHERE …` | `entity` (alias `token`), `score` (alias `confidence`) |
+| `SELECT … NEAREST TO …` | none — a `WHERE` clause is refused |
+| remote `SELECT … FROM EDGES` | `entity =`, `relation =`, `layer =`, `score >=` |
+| remote `DELETE` / `UPDATE` | exactly `layer =` and `feature =` |
+
+**SELECT is the preview of a mutation.** For the same vindex, clause and
+overlay state, `SELECT * FROM EDGES WHERE <clause>` lists exactly the
+feature slots `DELETE` or `UPDATE` with that clause targets (SELECT's
+ORDER BY and LIMIT only arrange and page the listing). One resolver
+serves all three, with these rules:
+
+- Only slots with current metadata are candidates — the overlay's view.
+  A tombstoned slot matches nothing; a relabelled slot matches by its new
+  token.
+- `entity` alone is a case-insensitive **substring of the slot's top
+  token**. The other top-k tokens (the "Also" column) are not matched.
+- `entity` together with `relation` embeds the entity and walks the gates
+  at each layer, keeping hits whose relation label matches; `score` then
+  compares the walk's gate score. Otherwise `score` compares the stored
+  confidence. A slot without metadata has no score, and a NaN score
+  satisfies no score condition.
+- `relation =` matches the stored label as a substring in either
+  direction, ignoring case; `!=` selects slots labelled something else
+  (an unlabelled slot satisfies no relation condition).
+
+Four deliberate differences, each making the mutation the narrower one:
+
+- `entity` together with `relation` is **refused** by DELETE / UPDATE.
+  The gate walk SELECT runs for that pair returns the strongest hits per
+  layer whose label matches — a ranking to read, not a set to destroy.
+  List with SELECT, then address each edge by `layer` and `feature`.
+- A `layer` + `feature` pair naming a slot that does not exist is refused
+  (SELECT lists nothing).
+- A `relation` condition without relation labels loaded is refused
+  (SELECT lists nothing).
+- The FR3 synonym fallback is SELECT's alone: a mutation takes the
+  relation as written.
+
+SELECT pages its listing (20 rows by default) and says so when more edges
+match than it shows; a mutation is never paged.
+
+Incompatible changes from earlier releases: `c_score` is no longer a
+WHERE field (write `score` or `confidence`); DELETE / UPDATE by `entity`
+no longer match a slot's non-top tokens or the base vindex's pre-overlay
+annotations; DELETE / UPDATE with both `entity` and `relation` is refused;
+`SHOW FEATURES … WHERE relation = …` is refused (it filtered on the top
+token; write `token = …`); and conditions that used to be ignored are
+refused.
+
+### 3.10 Help
+
+```sql
+HELP;
+HELP <topic>;
+
+HELP REMOVE DIRECTION;     -- one statement
+HELP WEIGHTS;              -- one group of statements
+HELP BATCH;                -- the process model
+HELP "exit codes";         -- a topic may be quoted
+```
+
+`HELP;` prints every statement's syntax skeleton, one line each, under ten groups in the order an editing
+loop uses them: bind, inspect, run, edit weights, patches, compile, verify, abandon, knowledge edits, process
+model. `HELP <topic>;` prints one page.
+
+- **A statement page** gives the exact syntax of every form, what the statement does, examples, what it
+  requires (a bound VINDEX3 container, a tokenizer, an external verifier), when its effect becomes visible,
+  the format of any file it reads, and the refusals a caller is likely to hit.
+- **A group page** (`BIND`, `INSPECT`, `RUN`, `WEIGHTS`, `PATCHES`, `COMPILING`, `VERIFY`, `ABANDON`,
+  `KNOWLEDGE`, `PROCESS`) gives what the group's statements have in common and lists them.
+- **A process page** (`BATCH`, `EXIT CODES`, `VERIFIER`) describes how `larql lql` runs statements, its
+  exit status and how a verifier is found.
+
+A topic is a statement's leading keywords (`HELP COMPILE;`, `HELP VERIFY LEDGER;`), a group name or a process
+topic. It is case-insensitive. Leading words that only one page's names start with find that page
+(`HELP ADD;` is `ADD LOW RANK`). **An unknown topic is an error** that lists the nearest topics; it is never
+the overview:
+
+```
+larql> HELP REMOVE DIRECTON;
+Error: no help topic "REMOVE DIRECTON". Nearest: REMOVE DIRECTION. Run HELP; for every topic.
+```
+
+`HELP` reads no session state and writes nothing. It needs no bound backend, is answered locally on a
+`USE REMOTE` session, is permitted by every capability profile (§4.5), and runs after an earlier statement
+of a batch has failed. In the REPL, `help` without a semicolon prints the same overview.
+
+**The help cannot fall behind the grammar.** `Statement::help_topic` is an exhaustive match, so a new
+statement does not compile until it names a topic; the catalogue's lookup is an exhaustive match, so a
+topic does not compile until it has a page; and the crate's tests parse every example on every page with
+the real parser, check it is the statement the page documents, check every page is listed by `HELP;`, and
+run each page's first example on a container to check that what the page says the statement needs is what
+the executor refuses without. Two other surfaces are built from the same entries: the `Supported:` line
+`USE` prints for a VINDEX3 container, and parse errors.
+
+**Parse errors name what was expected.** Text that begins no statement lists the keywords that do. A wrong
+word after a keyword with several continuations names them, guesses the one meant, and points at its page:
+
+```
+larql> FOOBAR;
+Error: Parse error: expected statement keyword, got FOOBAR. Statements start with: ADD, APPLY, BEGIN,
+COMPACT, COMPILE, … Run HELP; for the syntax of each.
+larql> REMOVE DIRECTON "u.json" FROM "t";
+Error: Parse error: after REMOVE expected DIRECTION or PATCH, got DIRECTON. Did you mean REMOVE DIRECTION?
+Run HELP REMOVE DIRECTION; for the syntax.
 ```
 
 ---
@@ -913,8 +1574,12 @@ family metadata.
 | COMPILE INTO MODEL | ✅ | ❌ Error: "requires vindex" | ❌ container→checkpoint export, later |
 | DIFF | ✅ | ⚠️ One side can be weights | ✅ logical-first³ (+ PHYSICAL mode) |
 | MERGE | ✅ | ❌ Error: "requires vindex" | ✅ V2 source into the overlay |
-| COMPACT MINOR/MAJOR | ✅ LSM tier promotion | ❌ | ❌ tier model is V2's; later |
+| COMPACT MINOR/MAJOR | ✅ MINOR promotes (atomic, recorded); MAJOR refuses | ❌ | ❌ tier model is V2's; later |
 | COMPACT INTO VINDEX | — (V3 statement) | ❌ | ✅ physical reorganisation⁴ |
+| UPDATE WEIGHTS / REMOVE DIRECTION / ADD LOW RANK | ❌ Error: bound to a VINDEX2 vindex | ❌ | ✅ staged, written by COMPILE (§3.5.1–3.5.3) |
+| DISCARD WEIGHT EDITS | ❌ Error: bound to a VINDEX2 vindex | ❌ | ✅ (§3.5.4) |
+| VERIFY … | ✅ takes paths; needs no binding | ✅ | ✅ (§3.9) |
+| HELP | ✅ needs no binding | ✅ | ✅ (§3.10) |
 
 A VINDEX3 refusal is a *capability* statement, not a format apology:
 the error names what the binding supports. Since V3-LQL-3A the browse
@@ -938,7 +1603,7 @@ program, and REMOVE PATCH returns execution bit-for-bit to baseline.
 captures, probability-band balance, and the cross-fact regression
 check — with V2 as the staged parity oracle (identical scripts emit
 equivalent patches; directions within 1e-5, identical balance
-decisions). Remaining refusals: COMPILE/DIFF/COMPACT (lifecycle). The
+decisions).
 ² `COMPILE CURRENT INTO VINDEX` on V3 materialises the overlay's
 effective operands into rewritten segments (untouched segments
 hard-linked), carries L0 knowledge as `knn_store.bin`, and the result
@@ -958,12 +1623,31 @@ diffs and `INTO PATCH` are later rungs.
 storage (today: garbage collection — unreferenced files dropped and
 named, referenced segments carried byte-identically). The logical
 DIFF is its proof instrument (`SemanticDiff(input, output) = ∅`), and
-it refuses while the session holds overlay state: COMPILE materialises
-meaning, COMPACT reorganises it — never a second compiler.
+it refuses while the session holds any pending edit, of knowledge or of
+stored weights (`UPDATE WEIGHTS`, `REMOVE DIRECTION`, `ADD LOW RANK`,
+staged directly or by an applied patch): COMPILE materialises
+meaning, COMPACT reorganises it — never a second compiler. Knowledge
+the bound container already carries (`knn_store.bin`) is not an edit
+and is carried, and so is a weight-patched container's ledger
+(`weight_patches.json`).
 The whole-language sweep test
 (`tests/vindex3_lql.rs::every_statement_is_sensible_on_a_v3_binding`)
 pins that every statement either executes or refuses this way — never
-a panic, never a misleading "no backend loaded".
+a panic, never a misleading "no backend loaded". Two forms that name a
+path instead of the binding are outside that sweep and do answer
+`No backend loaded` for a VINDEX3 container: `COMPILE "<container>" INTO …`
+(the path form reads a VINDEX2 vindex; bind the container with `USE` and
+compile `CURRENT`) and `STATS "<path>"` with nothing bound (the path is
+parsed and ignored; `STATS` describes the bound session).
+
+The capability list a VINDEX3 binding prints (the `Supported:` line of
+`USE`, `Capabilities:` in `STATS`, and the refusal above) is not a list
+kept beside the executor. It is every statement of the help catalogue
+(§3.10) whose page does not require a VINDEX2 vindex, so it names
+`REMOVE DIRECTION`, `ADD LOW RANK`, `DISCARD WEIGHT EDITS`, the `VERIFY`
+statements and `HELP` with everything else, and `USE` follows it with
+where the syntax is (`HELP;`). On a container without `tokenizer.json`,
+`USE` also names the statements that will be refused for that reason.
 
 ### 4.3 Promotion: Weights → Vindex
 
@@ -1065,7 +1749,9 @@ Two profiles exist:
   | `SHOW COMPONENTS / REPRESENTATIONS / PROVENANCE / AUTHORITY` | `INSERT / DELETE / UPDATE / MERGE / REBALANCE` |
   | `SHOW RELATIONS / LAYERS / FEATURES / ENTITIES / MODELS` | `USE / EXTRACT / COMPILE / DIFF` (filesystem paths) |
   | `DESCRIBE / WALK / SELECT / EXPLAIN / STATS` | `BEGIN / SAVE / APPLY / REMOVE PATCH`, `SHOW PATCHES` |
-  | `INFER [TOP n]`, `INFER GENERATE ≤ 32` | `COMPACT` family, `SHOW COMPACT STATUS`, `TRACE` |
+  | `INFER "<text>" [TOP n]`, `INFER GENERATE ≤ 32` | `COMPACT` family, `SHOW COMPACT STATUS`, `TRACE` |
+  | | `INFER` with `PROBE`, `WATCH`, `SCORE`, `WITH`, `COMPARE`, `ROUTE VERIFY`, or a `TOKENS (…)` / named prompt |
+  | `HELP`, `HELP <topic>` (documentation: reads no session state) | `UPDATE WEIGHTS`, `REMOVE DIRECTION`, `ADD LOW RANK`, `DISCARD WEIGHT EDITS`, `VERIFY …` |
 
   The binding sequence is the embedding surface's: bind the published
   container under `FULL` (USE is a lifecycle statement the public
@@ -1370,6 +2056,7 @@ src/
   lexer.rs                  Tokenizer (90+ keywords)
   relations.rs              Relation classifier + label loader
   repl.rs                   REPL & batch runner
+  help/                     HELP: topics, the catalogue (one file per group), lookup, rendering
   parser/
     mod.rs                  Parser struct, dispatch, parse()
     lifecycle.rs            EXTRACT, COMPILE, DIFF, USE, COMPACT
@@ -1378,6 +2065,8 @@ src/
     patch.rs                BEGIN/SAVE/APPLY/REMOVE PATCH + DIFF INTO PATCH
     trace.rs                TRACE
     introspection.rs        SHOW + STATS (includes COMPACT STATUS, ENTITIES)
+    help.rs                 HELP [<topic>]
+    expected.rs             Parse errors that name what was expected (from the help catalogue)
     helpers.rs              Token utilities, value/field/condition parsers
     tests.rs                Parser tests (146)
   executor/
@@ -1494,6 +2183,9 @@ pub enum Statement {
             save: Option<String> },
 
     // ── Pipe ──
+    // ── Help ──
+    Help { topic: Option<String> },
+
     Pipe { left: Box<Statement>, right: Box<Statement> },
 }
 
@@ -1563,6 +2255,7 @@ pub enum ExtractLevel {
 |---|---|
 | LQL Parser | ✅ Done — recursive descent, 90+ keywords, modular subfiles |
 | REPL | ✅ Done — rustyline, history, multi-line, help |
+| HELP / HELP <topic> | ✅ Done — catalogue checked against the parser; drives the `USE` banner and parse errors (§3.10) |
 | USE / STATS | ✅ Done — vindex loading, stats display |
 | SHOW (RELATIONS, LAYERS, FEATURES, MODELS) | ✅ Done |
 | SELECT / DESCRIBE | ✅ Done — vindex edge query, layer band grouping |
@@ -1584,14 +2277,14 @@ pub enum ExtractLevel {
 | Auto-patch on mutation | ✅ Done — INSERT/DELETE/UPDATE auto-start anonymous patch session |
 | INSERT MODE {KNN, COMPOSE} | ✅ Done — KNN default (Architecture B), COMPOSE FFN-overlay validated exp 14 |
 | REBALANCE | ✅ Done — global fixed-point rebalance over compose installs |
-| COMPACT MINOR / MAJOR | ✅ Done — L0 → L1 → L2 tier promotion, `SHOW COMPACT STATUS` |
+| COMPACT MINOR / MAJOR | ✅ MINOR: L0 → L1, atomic and recorded; MAJOR refused (B6 D2); `SHOW COMPACT STATUS` |
 | SHOW ENTITIES | ✅ Done — named-entity scan across loaded layers |
 | TRACE | ✅ Done — residual decomposition with FOR/DECOMPOSE/POSITIONS/SAVE |
 | Readonly base | ✅ Done — base vindex files never modified, all edits via PatchedVindex overlay |
 | Split weight files | ✅ Done — attn, up, down, norms, lm_head (no gate duplication) |
 | f16 storage | ✅ Done — `--f16` flag, halves file sizes |
 | Vindexfile | ✅ Done — declarative builds (FROM + PATCH + INSERT), `larql build` CLI |
-| USE REMOTE | ✅ Done — HTTP client to larql-server, all queries forwarded, local patch overlay |
+| USE REMOTE | ✅ Done — HTTP client to larql-server, all queries forwarded with the session id; mutations and patches are per-session on the server |
 | `larql serve` | ✅ Done — HTTP/gRPC server, all endpoints, multi-model, per-session patches |
 | WeightBackend (USE MODEL) | ✅ Done — direct safetensors, INFER/EXPLAIN INFER/STATS; browse ops guide to EXTRACT |
 | GGUF output format | 🔴 Planned — COMPILE INTO MODEL FORMAT gguf |
@@ -1671,6 +2364,11 @@ larql> COMPILE CURRENT INTO MODEL "edited/" FORMAT safetensors;
 Compiling 348,161 features across 34 layers...
 Written: edited/model.safetensors (8.1 GB)
 ```
+
+`help` (no semicolon) prints the statement overview `HELP;` prints, followed by the REPL's own commands
+(`clear`, `exit`). `HELP <topic>;` is an ordinary statement and works at the prompt (§3.10). The REPL keeps
+running after a failed statement, does not refuse writes after one, and exits 0 whatever happened: use
+`larql lql` when a script must act on failure (§3.9, exit status).
 
 ---
 

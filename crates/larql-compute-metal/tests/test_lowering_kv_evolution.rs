@@ -364,6 +364,8 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
         ffn_down: &d.sc[13],
         ffn_post: &d.sc[2],
         hybrid: None,
+        splitk: None,
+        routed_block: None,
     };
     let layers: Vec<LayerLowering> = (0..ws.len())
         .map(|l| {
@@ -421,6 +423,7 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                     softcap: None,
                     position_index: t,
                     kv_len: t + 1,
+                    residual_scale: None,
                 },
                 ffn: larql_compute_metal::lowering::stack::LayerFfnLowering::Dense {
                     weights: FfnWeights {
@@ -459,6 +462,7 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                         norm_eps: EPS,
                         norm_weight_offset: OFFSET,
                         activation: FfnActivation::Silu,
+                        residual_scale: None,
                     },
                 },
                 k_cache: &d.kv[ci].0,
@@ -483,10 +487,9 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
 
 #[test]
 fn kv_evolves_across_positions_on_the_device() {
-    let Some(gpu) = larql_compute_metal::MetalBackend::new() else {
-        eprintln!("no Metal device; skipping");
-        return;
-    };
+    let gpu = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     let ws: Vec<LayerW> = (0..LAYERS).map(|l| build(l as u32)).collect();
     let inputs: Vec<Vec<f32>> = (0..POSITIONS)
         .map(|t| det(HIDDEN, 700 + t as u32))

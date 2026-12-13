@@ -23,6 +23,7 @@
 //! ```
 
 pub mod checkpoint;
+pub mod masks;
 pub mod segment;
 pub mod source;
 
@@ -120,42 +121,7 @@ pub fn encode_system_from_sources(
     capability: Option<crate::format::vindex3::plan::capability::Capability>,
 ) -> Result<EncodeOutcome, VindexError> {
     let plan = plan_system(named);
-    match capability {
-        None => {
-            if !plan.admissible {
-                return Err(VindexError::Parse(format!(
-                    "refusing to encode an inadmissible plan: {} blocking finding(s); \
-                     run `larql vindex3 plan` for the itemised reasons",
-                    plan.summary.blocking
-                )));
-            }
-        }
-        Some(capability) => {
-            let status = plan
-                .capabilities
-                .iter()
-                .find(|c| c.capability == capability)
-                .ok_or_else(|| {
-                    VindexError::Parse(format!("this build reports no verdict for {capability:?}"))
-                })?;
-            if !status.admissible {
-                return Err(VindexError::Parse(format!(
-                    "refusing to encode for {:?}: {} blocking finding(s) inside that \
-                     capability's closure; run `larql vindex3 plan` for the itemised reasons",
-                    capability, status.blocking
-                )));
-            }
-            // Understanding the semantics is not the same as this build
-            // being able to run them, and a container written for a
-            // capability nothing can execute would be a promise the
-            // runtime cannot keep.
-            if !status.supported {
-                return Err(VindexError::Parse(format!(
-                    "refusing to encode for {capability:?}: this build has no executor for it"
-                )));
-            }
-        }
-    }
+    super::plan::admission::admit(&plan, capability)?;
     let outcome = match sources {
         Some(sources) => encode_graph_with_sources(&plan.graph, named, sources, out)?,
         None => encode_graph(&plan.graph, named, out)?,
@@ -257,6 +223,9 @@ pub fn encode_graph_with_sources(
     }
     let inventories: BTreeMap<&str, &ArchitectureInventory> =
         named.iter().map(|(n, i)| (n.as_str(), i)).collect();
+    // A registered buffer the inventory excluded is checked against the
+    // declared span it claims to equal before anything is written.
+    masks::check_excluded_buffers(graph, named, sources)?;
 
     std::fs::create_dir_all(out)?;
     let mut directory: BTreeMap<String, RepresentationEntry> = BTreeMap::new();
@@ -285,8 +254,11 @@ pub fn encode_graph_with_sources(
                 .map(|t| (t.relative_name.as_str(), t.dtype.as_str())),
         ));
 
+        // The object id is the checkpoint's word (a nested component is
+        // named after its `*_config` key), so this is where a hostile name
+        // would become a write outside `out`.
         let written = segment::write_segment(
-            &out.join(&segment_rel),
+            &super::container_path::prepare_write(out, &segment_rel)?,
             &representation_id,
             planned,
             |source_name, write, observe| {
@@ -298,7 +270,13 @@ pub fn encode_graph_with_sources(
                         object.id
                     ))
                 })?;
-                sources[owner].stream_payload(source_name, write, observe)
+                source::stream_inventory_tensor(
+                    sources[owner],
+                    inventories[owner],
+                    source_name,
+                    write,
+                    observe,
+                )
             },
         )?;
 
@@ -330,9 +308,10 @@ pub fn encode_graph_with_sources(
     // directory that is not yet a container rather than one that lies.
     let graph_json = serde_json::to_string_pretty(graph)
         .map_err(|e| VindexError::Parse(format!("serialise system graph: {e}")))?;
-    std::fs::write(out.join(SYSTEM_GRAPH_JSON), graph_json)?;
+    std::fs::write(out.join(SYSTEM_GRAPH_JSON), &graph_json)?;
 
     let mut index = system_index(graph, named, directory, segment_keys)?;
+    index.seal_graph(graph_json.as_bytes());
     // The dependencies the container DECLARES, written before the index
     // that names the table: a reader that finds the index finds the
     // table. Absent when nothing depends on anything — absence means "no

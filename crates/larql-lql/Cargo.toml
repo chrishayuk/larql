@@ -16,10 +16,11 @@ larql-kv = { path = "../larql-kv" }
 larql-models = { path = "../larql-models" }
 larql-vindex = { path = "../larql-vindex" }
 ndarray = "0.16"
-reqwest = { version = "0.12", features = ["blocking", "json"] }
+reqwest = { workspace = true, features = ["blocking", "json"] }
 rustyline = "15"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+sha2 = "0.10"
 thiserror = { workspace = true }
 
 [features]
@@ -40,6 +41,9 @@ mockito = "1.7"
 # on-disk vindex+weights fixture (see
 # `larql_inference::test_utils::write_synthetic_model_dir`).
 tempfile = "3"
+# The hyper-connected miniature (`fixtures_hyper_connection`), for the
+# statements that refuse a residual that is a bundle of streams.
+larql-vindex = { path = "../larql-vindex", features = ["test-utils"] }
 
 [[bench]]
 name = "parser"

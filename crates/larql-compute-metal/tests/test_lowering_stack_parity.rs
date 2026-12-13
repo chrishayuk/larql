@@ -291,10 +291,9 @@ fn cpu_stack(h0: &[f32], ws: &[LayerW]) -> (Vec<f32>, Vec<Vec<f32>>) {
 
 #[test]
 fn fifty_two_layers_lower_into_one_scheduling_domain() {
-    let Some(gpu) = larql_compute_metal::MetalBackend::new() else {
-        eprintln!("no Metal device; skipping");
-        return;
-    };
+    let gpu = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     let ws: Vec<LayerW> = (0..LAYERS).map(|l| build_layer(l as u32)).collect();
     let h0 = det(HIDDEN, 999);
     let (want, want_caps) = cpu_stack(&h0, &ws);
@@ -329,6 +328,8 @@ fn fifty_two_layers_lower_into_one_scheduling_domain() {
         ffn_down: &sc[13],
         ffn_post: &sc[2],
         hybrid: None,
+        splitk: None,
+        routed_block: None,
     };
     let cap_bufs: Vec<metal::Buffer> = CHECKPOINTS
         .iter()
@@ -433,6 +434,7 @@ fn fifty_two_layers_lower_into_one_scheduling_domain() {
                     softcap: None,
                     position_index: POS,
                     kv_len: T,
+                    residual_scale: None,
                 },
                 ffn: larql_compute_metal::lowering::stack::LayerFfnLowering::Dense {
                     weights: FfnWeights {
@@ -471,6 +473,7 @@ fn fifty_two_layers_lower_into_one_scheduling_domain() {
                         norm_eps: EPS,
                         norm_weight_offset: OFFSET,
                         activation: FfnActivation::Silu,
+                        residual_scale: None,
                     },
                 },
                 k_cache: &kv[l].0,

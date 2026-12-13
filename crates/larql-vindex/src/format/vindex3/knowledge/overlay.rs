@@ -25,7 +25,13 @@
 //! overlay and reach execution through the operand-source seam
 //! (`KnowledgeOverlay::operand_overrides` → `OperandSource`), so a compose patch
 //! alters what the program computes without touching the container.
+//! Stored-weight ops reach execution through the same seam as whole-tensor
+//! replacements (`super::live_weights`).
 
+use crate::format::vindex3::weight_patch::{
+    check_element_count, LowRankColumnsOp, StructuredWeightOp, WeightDeltaOp, WeightOp,
+    WeightOpRef, WeightPatchError,
+};
 use std::collections::{HashMap, HashSet};
 
 use crate::error::VindexError;
@@ -44,21 +50,37 @@ pub struct KnowledgeOverlay {
     /// type with V2 — same logical semantics, same `knn_store.bin`
     /// persistence format.
     pub knn_store: KnnStore,
+    /// The L0 knowledge the bound container itself carries (its `knn_store.bin`), as it stood when the
+    /// container was bound. It is the container's meaning, not an edit: only a difference from it is session
+    /// state, and removing a patch replays over it. Set by [`Self::bind_base_knn`].
+    pub(super) base_knn: KnnStore,
+    /// The session journal (FACT-ID-1): every knowledge op the session applied
+    /// to this overlay directly, outside `try_apply_patch`, in order. Cleared
+    /// with the rest of the session state by `remove_patch`. See
+    /// [`super::journal`].
+    pub(super) session_ops: Vec<(usize, PatchOp)>,
     /// Patches applied to this session, in application order.
     pub patches: Vec<VindexPatch>,
     /// Feature-meta overrides: `Some(meta)` replaces the base view's
     /// annotation, a pinned `None` (from DELETE) hides it.
-    overrides_meta: HashMap<(usize, usize), Option<FeatureMeta>>,
+    pub(super) overrides_meta: HashMap<(usize, usize), Option<FeatureMeta>>,
     /// Tombstoned feature slots — excluded from every read path until
     /// an UPDATE resurrects them.
-    deleted: HashSet<(usize, usize)>,
+    pub(super) deleted: HashSet<(usize, usize)>,
     /// Compose-install vector state (V3-LQL-3B compose): per-slot gate
     /// and up **rows** and down **columns**, in f32. Browse merges the
     /// gate rows into its scan; execution observes all three through
     /// the operand-source seam ([`Self::operand_overrides`]).
-    overrides_gate: HashMap<(usize, usize), Vec<f32>>,
-    overrides_up: HashMap<(usize, usize), Vec<f32>>,
-    overrides_down: HashMap<(usize, usize), Vec<f32>>,
+    pub(super) overrides_gate: HashMap<(usize, usize), Vec<f32>>,
+    pub(super) overrides_up: HashMap<(usize, usize), Vec<f32>>,
+    pub(super) overrides_down: HashMap<(usize, usize), Vec<f32>>,
+    /// Stored-weight edits staged directly in the session, outside any
+    /// patch. Each is bound to the container it was staged against.
+    /// `remove_patch` leaves these alone: it replays only the patch list.
+    weight_session: Vec<WeightOp>,
+    /// What execution runs for the stored-weight ops in effect — see [`super::live_weights`]. Stale whenever
+    /// the op set may have changed since it was built.
+    pub(super) live: super::live_weights::LiveWeightState,
 }
 
 impl KnowledgeOverlay {
@@ -73,9 +95,12 @@ impl KnowledgeOverlay {
         let key = (layer, feature);
         self.overrides_meta.insert(key, None);
         self.deleted.insert(key);
-        // V2's contract: deleting the slot drops its gate override
-        // (the per-layer feature set shrinks either way).
+        // A composed slot is its gate, up and down vectors together. All
+        // three go: execution reads each on its own, so an up or down left
+        // behind would run against the stored gate.
         self.overrides_gate.remove(&key);
+        self.overrides_up.remove(&key);
+        self.overrides_down.remove(&key);
     }
 
     /// Override a feature's metadata; a prior tombstone on the slot is
@@ -340,24 +365,205 @@ impl KnowledgeOverlay {
 
     /// Apply a patch, all-or-nothing: on `Err` no overlay state has
     /// been touched and the patch is not recorded. Errors when an
-    /// embedded vector fails to decode, or when the patch contains
-    /// feature-slot operations the V3 overlay cannot yet represent.
+    /// embedded vector fails to decode, or when a stored-weight edit is
+    /// not intact or conflicts with one already in effect.
+    ///
+    /// This overlay holds no base, so it cannot check the patch against
+    /// the container. The caller does that first, with
+    /// [`VindexPatch::check_base_model`] and
+    /// [`VindexPatch::check_geometry`]; `APPLY PATCH` is the one caller.
     pub fn try_apply_patch(&mut self, patch: VindexPatch) -> Result<(), VindexError> {
         validate_v3_patch(&patch)?;
+        self.check_weight_conflicts(&patch)?;
         self.apply_unchecked(&patch);
         self.patches.push(patch);
+        self.invalidate_live_weights();
+        Ok(())
+    }
+
+    /// Every stored-weight edit in effect, with where it came from: the
+    /// applied patches in order, then the session's direct edits.
+    pub fn weight_ops(&self) -> Vec<(String, WeightOpRef<'_>)> {
+        let mut out = Vec::new();
+        for p in &self.patches {
+            for op in &p.operations {
+                let Some(held) = op.weight_op() else {
+                    continue;
+                };
+                out.push((
+                    p.description
+                        .clone()
+                        .unwrap_or_else(|| "(unnamed patch)".into()),
+                    held,
+                ));
+            }
+        }
+        out.extend(
+            self.weight_session
+                .iter()
+                .map(|w| ("this session".to_string(), w.as_ref())),
+        );
+        out
+    }
+
+    /// Number of stored-weight elements currently edited by delta ops. A structured op names columns,
+    /// not elements; see [`Self::structured_op_count`].
+    pub fn weight_edit_count(&self) -> usize {
+        self.weight_ops()
+            .iter()
+            .map(|(_, w)| match w {
+                WeightOpRef::Delta(d) => d.edits.len(),
+                WeightOpRef::Structured(_) | WeightOpRef::LowRankColumns(_) => 0,
+            })
+            .sum()
+    }
+
+    /// Whether `tensor` compiles as an operation target: an `add_low_rank_columns` op in effect names it, so
+    /// the whole tensor is recorded by its operations and the element limit does not bound it.
+    pub fn is_operation_target(&self, tensor: &str) -> bool {
+        self.weight_ops()
+            .iter()
+            .any(|(_, w)| matches!(w, WeightOpRef::LowRankColumns(_)) && w.tensor() == tensor)
+    }
+
+    /// What to tell the author of a `remove_direction` op on `tensor` that changes `elements` elements, when
+    /// a compile of what is in effect now would refuse it: a tensor edited only by removals compiles as a list
+    /// of elements, which [`check_element_count`] bounds. `None` when it fits, or when the tensor is already
+    /// an operation target.
+    ///
+    /// A notice and never a refusal. Whether the op compiles depends on the whole set compiled with it, in
+    /// any order, so only the compile can refuse it.
+    pub fn element_form_notice(&self, tensor: &str, elements: usize) -> Option<String> {
+        let over = check_element_count(elements).err()?;
+        (!self.is_operation_target(tensor)).then(|| {
+            format!(
+                "{over}; a compile refuses this unless an add_low_rank_columns op on `{tensor}` is \
+                 compiled with it, in either order"
+            )
+        })
+    }
+
+    /// Number of structured stored-weight ops in effect, of any kind.
+    pub fn structured_op_count(&self) -> usize {
+        self.weight_ops()
+            .iter()
+            .filter(|(_, w)| w.structured_columns().is_some())
+            .count()
+    }
+
+    /// Whether any stored-weight op, of either form, is in effect.
+    pub fn has_weight_ops(&self) -> bool {
+        !self.weight_ops().is_empty()
+    }
+
+    /// Stage a stored-weight edit directly in the session. Refused if any
+    /// of its elements is already edited, by a patch or by the session:
+    /// edits to one element are not composed, so staging twice can never
+    /// double an edit.
+    pub fn stage_weight_op(&mut self, op: WeightDeltaOp) -> Result<(), WeightPatchError> {
+        self.stage(WeightOp::Delta(op))
+    }
+
+    /// Stage a structured op directly in the session. Refused if any column it writes is already written
+    /// by a structured op, or if its tensor is already edited by a delta op.
+    pub fn stage_structured_op(&mut self, op: StructuredWeightOp) -> Result<(), WeightPatchError> {
+        self.stage(WeightOp::Structured(op))
+    }
+
+    /// Stage an `add_low_rank_columns` op directly in the session, under the same rule as
+    /// [`Self::stage_structured_op`].
+    pub fn stage_low_rank_columns_op(
+        &mut self,
+        op: LowRankColumnsOp,
+    ) -> Result<(), WeightPatchError> {
+        self.stage(WeightOp::LowRankColumns(op))
+    }
+
+    /// Drop every stored-weight op staged directly in the session and return how many there were. Ops carried
+    /// by applied patches are untouched: they are removed with their patch.
+    pub fn discard_session_weight_ops(&mut self) -> usize {
+        let discarded = std::mem::take(&mut self.weight_session).len();
+        self.invalidate_live_weights();
+        discarded
+    }
+
+    fn stage(&mut self, op: WeightOp) -> Result<(), WeightPatchError> {
+        op.as_ref().check_intact()?;
+        self.conflict_with_existing(&[op.as_ref()])?;
+        self.weight_session.push(op);
+        self.invalidate_live_weights();
+        Ok(())
+    }
+
+    /// Bind the L0 knowledge the container carries. It becomes both the store in effect and the baseline
+    /// [`Self::knn_edited`] measures against.
+    pub fn bind_base_knn(&mut self, store: KnnStore) {
+        self.base_knn = store.clone();
+        self.knn_store = store;
+    }
+
+    /// Whether the retrieval store differs from what the bound container carries: a KNN insert or delete, made
+    /// directly or by an applied patch.
+    pub fn knn_edited(&self) -> bool {
+        !self.knn_store.same_entries(&self.base_knn)
+    }
+
+    /// Whether the session holds any retrieval or slot edit besides weight edits. Knowledge the bound container
+    /// already carries is not an edit.
+    pub fn has_knowledge_state(&self) -> bool {
+        self.num_overrides() > 0 || self.knn_edited() || !self.deleted.is_empty()
+    }
+
+    /// Whether the session holds any edit at all, of knowledge or of stored weights: anything a statement that
+    /// writes the bound container's meaning unchanged would lose.
+    pub fn has_pending_edits(&self) -> bool {
+        self.has_knowledge_state() || self.has_weight_ops()
+    }
+
+    fn check_weight_conflicts(&self, patch: &VindexPatch) -> Result<(), WeightPatchError> {
+        let ops: Vec<WeightOpRef<'_>> = patch
+            .operations
+            .iter()
+            .filter_map(PatchOp::weight_op)
+            .collect();
+        if ops.is_empty() {
+            return Ok(());
+        }
+        let name = patch
+            .description
+            .clone()
+            .unwrap_or_else(|| "this patch".into());
+        // Within the patch itself first, then against everything in effect.
+        for (i, a) in ops.iter().enumerate() {
+            for earlier in &ops[..i] {
+                a.check_disjoint(*earlier, &name)?;
+            }
+        }
+        self.conflict_with_existing(&ops)
+    }
+
+    fn conflict_with_existing(&self, ops: &[WeightOpRef<'_>]) -> Result<(), WeightPatchError> {
+        for (by, existing) in self.weight_ops() {
+            for op in ops {
+                op.check_disjoint(existing, &by)?;
+            }
+        }
         Ok(())
     }
 
     /// Remove a previously applied patch and rebuild the overlay by
-    /// replaying the remaining patch list — V2's removal contract:
-    /// session-added state outside a patch is reset too.
+    /// replaying the remaining patch list over what the container
+    /// carries — V2's removal contract: session-added knowledge state
+    /// outside a patch is reset too. The container's own L0 knowledge
+    /// is kept, and so are stored-weight edits staged in the session.
     pub fn remove_patch(&mut self, index: usize) {
         if index >= self.patches.len() {
             return;
         }
         self.patches.remove(index);
-        self.knn_store = KnnStore::default();
+        self.invalidate_live_weights();
+        self.knn_store = self.base_knn.clone();
+        self.session_ops.clear();
         self.overrides_meta.clear();
         self.deleted.clear();
         self.overrides_gate.clear();
@@ -397,6 +603,16 @@ impl KnowledgeOverlay {
                 PatchOp::DeleteKnn { entity } => {
                     self.knn_store.remove_by_entity(entity);
                 }
+                PatchOp::DeleteKnnFact { .. } | PatchOp::UpdateKnnFact { .. } => {
+                    self.knn_store.apply_fact_op(op);
+                }
+                // Stored-weight edits have no slot state: they are read back
+                // from the patch list by `weight_ops`, written into a new
+                // container by COMPILE, and executed meanwhile through the
+                // live view built from that list (`live_weights`).
+                PatchOp::WeightDelta(_)
+                | PatchOp::StructuredWeight(_)
+                | PatchOp::LowRankColumnsWeight(_) => {}
                 PatchOp::Delete { layer, feature, .. } => {
                     self.delete_feature(*layer, *feature);
                 }
@@ -519,7 +735,18 @@ fn validate_v3_patch(patch: &VindexPatch) -> Result<(), VindexError> {
                     VindexError::Parse(format!("patch op {i}: corrupt key_vector_b64: {e}"))
                 })?;
             }
-            PatchOp::DeleteKnn { .. } | PatchOp::Delete { .. } => {}
+            PatchOp::DeleteKnn { .. }
+            | PatchOp::DeleteKnnFact { .. }
+            | PatchOp::UpdateKnnFact { .. }
+            | PatchOp::Delete { .. } => {}
+            PatchOp::WeightDelta(_)
+            | PatchOp::StructuredWeight(_)
+            | PatchOp::LowRankColumnsWeight(_) => {
+                op.weight_op()
+                    .expect("a stored-weight op")
+                    .check_intact()
+                    .map_err(|e| VindexError::Parse(format!("patch op {i}: {e}")))?;
+            }
             PatchOp::Update {
                 gate_vector_b64,
                 up_vector_b64,

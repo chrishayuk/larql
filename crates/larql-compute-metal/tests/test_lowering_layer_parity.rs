@@ -447,6 +447,7 @@ fn run_lowered(
         gated: &gated,
         attn_out: &attn_out,
         inv_freq: &inv_freq,
+        splitk: None,
     };
     let ashape = AttnShape {
         hidden: HIDDEN,
@@ -466,6 +467,7 @@ fn run_lowered(
         softcap: None,
         position_index: POS,
         kv_len: T,
+        residual_scale: None,
     };
 
     let gate_buf = gpu.lowering_weight(&f.gate.packed);
@@ -517,6 +519,7 @@ fn run_lowered(
         norm_eps: EPS,
         norm_weight_offset: NORM_OFFSET,
         activation: FfnActivation::Silu,
+        residual_scale: None,
     };
 
     match schedule {
@@ -587,10 +590,9 @@ fn assert_control(what: &str, perturbed: &[f32], got: &[f32], parity: f64) {
 
 #[test]
 fn lowered_layer_composes_both_fragments_across_the_seam() {
-    let Some(gpu) = larql_compute_metal::MetalBackend::new() else {
-        eprintln!("no Metal device; skipping");
-        return;
-    };
+    let gpu = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     let f = fixture();
 
     let reference = layer_reference(&f, Seam::Correct, true, true);
@@ -645,10 +647,9 @@ fn lowered_layer_composes_both_fragments_across_the_seam() {
 
 #[test]
 fn one_command_buffer_is_bit_identical_to_two() {
-    let Some(gpu) = larql_compute_metal::MetalBackend::new() else {
-        eprintln!("no Metal device; skipping");
-        return;
-    };
+    let gpu = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     let f = fixture();
     let one = run_lowered(&gpu, &f, Schedule::OneCommandBuffer, ScratchPlan::Disjoint);
     let two = run_lowered(&gpu, &f, Schedule::TwoCommandBuffers, ScratchPlan::Disjoint);
@@ -673,10 +674,9 @@ fn one_command_buffer_is_bit_identical_to_two() {
 
 #[test]
 fn sharing_hidden_scratch_between_fragments_changes_nothing() {
-    let Some(gpu) = larql_compute_metal::MetalBackend::new() else {
-        eprintln!("no Metal device; skipping");
-        return;
-    };
+    let gpu = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     let f = fixture();
     let disjoint = run_lowered(&gpu, &f, Schedule::OneCommandBuffer, ScratchPlan::Disjoint);
     let shared = run_lowered(&gpu, &f, Schedule::OneCommandBuffer, ScratchPlan::Shared);

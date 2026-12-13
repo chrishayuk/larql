@@ -17,7 +17,7 @@ use super::golden::{G_HEAD_DIM, G_KV_HEADS, G_LAYERS, G_TOKENS, G_WINDOW};
 use crate::format::vindex3::opplan::exec::backend::PlanBackend;
 use crate::format::vindex3::opplan::exec::decode::DecodeSession;
 use crate::format::vindex3::opplan::exec::kv::{
-    plan_kv_geometry, KvState, LayerKvGeometry, RowKvState,
+    plan_kv_geometry, HistoryRange, KvState, LayerKvGeometry, RowKvState,
 };
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
 use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
@@ -46,12 +46,11 @@ impl KvState for RecordingKvState {
         self.inner.append(layer, key, value);
     }
 
-    fn keys(&self, layer: usize) -> &[Vec<f32>] {
-        self.inner.keys(layer)
+    fn rows(&self, layer: usize) -> crate::format::vindex3::opplan::exec::kv_view::KvView<'_> {
+        self.inner.rows(layer)
     }
-
-    fn values(&self, layer: usize) -> &[Vec<f32>] {
-        self.inner.values(layer)
+    fn prepare_layer(&mut self, layer: usize) {
+        self.inner.prepare_layer(layer)
     }
 
     fn position(&self) -> usize {
@@ -60,6 +59,12 @@ impl KvState for RecordingKvState {
 
     fn set_position(&mut self, position: usize) {
         self.inner.set_position(position);
+    }
+    fn invalidate(&mut self, reason: &str) {
+        self.inner.invalidate(reason)
+    }
+    fn invalidated(&self) -> Option<&str> {
+        self.inner.invalidated()
     }
 
     /// A KV-only recorder: it records rows, so it says so.
@@ -96,11 +101,15 @@ fn plan_geometry_names_row_width_and_window_per_layer() {
         vec![
             LayerKvGeometry {
                 kv_dim: G_KV_HEADS * G_HEAD_DIM,
+                head_dim: G_HEAD_DIM,
                 window: Some(G_WINDOW),
+                history: HistoryRange::Trailing(G_WINDOW),
             },
             LayerKvGeometry {
                 kv_dim: G_KV_HEADS * G_HEAD_DIM,
+                head_dim: G_HEAD_DIM,
                 window: None,
+                history: HistoryRange::Full,
             },
         ],
         "the miniature's sliding+full split must be explicit in the geometry"
@@ -145,13 +154,13 @@ fn assert_rows_equal(a: &RowKvState, b: &RowKvState, layers: usize) {
     assert_eq!(a.position(), b.position(), "logical positions diverge");
     for layer in 0..layers {
         assert_eq!(
-            a.keys(layer),
-            b.keys(layer),
+            a.rows(layer).to_owned_rows().0,
+            b.rows(layer).to_owned_rows().0,
             "K rows diverge at layer {layer}"
         );
         assert_eq!(
-            a.values(layer),
-            b.values(layer),
+            a.rows(layer).to_owned_rows().1,
+            b.rows(layer).to_owned_rows().1,
             "V rows diverge at layer {layer}"
         );
     }
@@ -221,7 +230,13 @@ fn a_prefilled_provider_resumes_decode_bit_for_bit() {
     let backend = ReferenceBackend::new();
 
     // Oracle: one session walks prompt + continuation entirely tokenwise.
-    let mut oracle = DecodeSession::new(&plan, &store, &backend).unwrap();
+    let mut oracle = DecodeSession::new(
+        &plan,
+        &store,
+        &backend,
+        Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default()),
+    )
+    .unwrap();
     let mut logits = None;
     for &token in G_TOKENS.iter() {
         logits = oracle.step(token).unwrap().logits;
@@ -311,8 +326,8 @@ fn the_provider_learns_geometry_from_the_plan_and_keeps_the_rows() {
 
     // the state survives the session: one row per consumed position.
     for layer in 0..G_LAYERS {
-        assert_eq!(kv.keys(layer).len(), G_TOKENS.len());
-        assert_eq!(kv.values(layer).len(), G_TOKENS.len());
+        assert_eq!(kv.rows(layer).to_owned_rows().0.len(), G_TOKENS.len());
+        assert_eq!(kv.rows(layer).to_owned_rows().1.len(), G_TOKENS.len());
     }
 }
 
@@ -335,7 +350,9 @@ fn re_announcing_the_geometry_keeps_every_region_it_already_holds() {
     let geometry = [
         LayerContinuationGeometry::Kv(LayerKvGeometry {
             kv_dim: 2,
+            head_dim: 2,
             window: None,
+            history: HistoryRange::Full,
         }),
         LayerContinuationGeometry::Recurrent(RecurrentGeometry::single(RecurrentBufferGeometry {
             shape: vec![2, 2],
@@ -364,7 +381,11 @@ fn re_announcing_the_geometry_keeps_every_region_it_already_holds() {
     // The same geometry, announced again — as the next traversal does.
     provider.prepare_continuation(&geometry).unwrap();
 
-    assert_eq!(provider.keys(0), &[vec![1.0, 2.0]], "rows survive");
+    assert_eq!(
+        provider.rows(0).to_owned_rows().0,
+        &[vec![1.0, 2.0]],
+        "rows survive"
+    );
     assert_eq!(
         provider.recurrent_state(1).unwrap().buffer(0).cells()[0],
         9.0,
@@ -381,10 +402,16 @@ fn re_announcing_the_geometry_keeps_every_region_it_already_holds() {
     provider.prepare(
         &[LayerKvGeometry {
             kv_dim: 2,
+            head_dim: 2,
             window: None,
+            history: HistoryRange::Full,
         }; 3],
     );
-    assert_eq!(provider.keys(0).len(), 1, "still one row after re-prepare");
+    assert_eq!(
+        provider.rows(0).to_owned_rows().0.len(),
+        1,
+        "still one row after re-prepare"
+    );
 }
 
 /// Every refusal says which provider, which layer, and which region —
@@ -443,4 +470,27 @@ fn each_continuation_refusal_names_provider_layer_and_region() {
     let rendered: std::collections::BTreeSet<String> =
         cases.iter().map(|(e, _)| e.to_string()).collect();
     assert_eq!(rendered.len(), cases.len());
+}
+
+/// CONTINUATION-CODEC-1 C2: a provider refusing a layer's SHAPE names
+/// itself, the layer and the reason, and says nothing was stored.
+#[test]
+fn a_geometry_refusal_names_the_provider_the_layer_and_the_reason() {
+    use crate::format::vindex3::opplan::exec::kv::ContinuationError;
+    let refusal = ContinuationError::GeometryUnsupported {
+        provider: "SomeCodec",
+        layer: 7,
+        reason: "head_dim 96 is not a power of two".into(),
+    };
+    let message = refusal.to_string();
+    for needle in [
+        "`SomeCodec`",
+        "layer 7",
+        "head_dim 96",
+        "before any row is stored",
+    ] {
+        assert!(message.contains(needle), "{needle}: {message}");
+    }
+    let as_vindex: crate::error::VindexError = refusal.into();
+    assert!(as_vindex.to_string().contains("SomeCodec"));
 }

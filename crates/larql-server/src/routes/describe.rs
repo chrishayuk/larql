@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::header::{CACHE_CONTROL, ETAG, IF_NONE_MATCH};
-use axum::http::HeaderMap;
+use axum::http::header::{CACHE_CONTROL, ETAG, IF_NONE_MATCH, VARY};
+use axum::http::{HeaderMap, HeaderName, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
@@ -17,6 +17,23 @@ use crate::error::ServerError;
 use crate::state::{elapsed_ms, AppState, LoadedModel};
 
 const DESCRIBE_CACHE_CONTROL: &str = "public, max-age=86400";
+/// An answer read from one session's overlay is that client's alone.
+const SESSION_DESCRIBE_CACHE_CONTROL: &str = "private, no-store";
+
+/// The caching headers of a describe answer. It depends on the session
+/// header, so a shared cache must key on that too.
+fn caching_headers(etag: String, from_session: bool) -> [(HeaderName, String); 3] {
+    let cache_control = if from_session {
+        SESSION_DESCRIBE_CACHE_CONTROL
+    } else {
+        DESCRIBE_CACHE_CONTROL
+    };
+    [
+        (ETAG, etag),
+        (CACHE_CONTROL, cache_control.into()),
+        (VARY, crate::session::HEADER_SESSION_ID.into()),
+    ]
+}
 
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -40,17 +57,30 @@ pub struct DescribeParams {
 fn default_band() -> String {
     BAND_KNOWLEDGE.into()
 }
+/// Rows returned when a request omits `limit`.
+pub(crate) const DEFAULT_DESCRIBE_LIMIT: usize = 20;
+
 fn default_limit() -> usize {
-    20
+    DEFAULT_DESCRIBE_LIMIT
 }
 fn default_min_score() -> f32 {
     5.0
 }
 
+/// The edges for one entity, and whether they were read from a session's own
+/// overlay (such a result is that session's, and is never cached).
 fn describe_entity(
+    sessions: &crate::session::SessionManager,
+    session_id: Option<&str>,
     model: &LoadedModel,
     params: &DescribeParams,
-) -> Result<serde_json::Value, ServerError> {
+) -> Result<(serde_json::Value, bool), ServerError> {
+    crate::routes::limits::within(
+        "limit",
+        params.limit,
+        crate::routes::limits::MAX_RESULT_ROWS,
+    )
+    .map_err(ServerError::BadRequest)?;
     let start = std::time::Instant::now();
 
     let encoding = model
@@ -60,12 +90,16 @@ fn describe_entity(
     let token_ids: Vec<u32> = encoding.get_ids().to_vec();
 
     if token_ids.is_empty() {
-        return Ok(serde_json::json!({
-            "entity": params.entity,
-            "model": model.config.model,
-            "edges": [],
-            "latency_ms": 0.0,
-        }));
+        // Nothing was read from any overlay: the answer is the same for all.
+        return Ok((
+            serde_json::json!({
+                "entity": params.entity,
+                "model": model.config.model,
+                "edges": [],
+                "latency_ms": 0.0,
+            }),
+            false,
+        ));
     }
 
     let hidden = model.embeddings.shape()[1];
@@ -88,7 +122,8 @@ fn describe_entity(
 
     let bands = get_layer_bands(model);
 
-    let patched = model.patched.blocking_read();
+    let patched = sessions.view_blocking(model, session_id);
+    let from_session = patched.is_session();
     let all_layers = patched.loaded_layers();
 
     let scan_layers = filter_layers_by_band(all_layers, &params.band, &bands);
@@ -205,12 +240,15 @@ fn describe_entity(
         })
         .collect();
 
-    Ok(serde_json::json!({
-        "entity": params.entity,
-        "model": model.config.model,
-        "edges": edge_json,
-        "latency_ms": elapsed_ms(start),
-    }))
+    Ok((
+        serde_json::json!({
+            "entity": params.entity,
+            "model": model.config.model,
+            "edges": edge_json,
+            "latency_ms": elapsed_ms(start),
+        }),
+        from_session,
+    ))
 }
 
 async fn describe_with_cache(
@@ -219,26 +257,32 @@ async fn describe_with_cache(
     headers: &HeaderMap,
     params: DescribeParams,
 ) -> Result<Response, ServerError> {
+    // A session with its own patches reads its own overlay; the cache holds
+    // only what the shared overlay answered, so such a request skips it.
+    let session_id = crate::session::extract_session_id(headers);
+    let reads_a_session = state
+        .sessions
+        .has_patched_view(model, session_id.as_deref())
+        .await;
+
     // Check cache.
-    let cache_key = if state.describe_cache.is_enabled() {
-        let key = crate::cache::DescribeCache::key(
+    let cache_key = if state.describe_cache.is_enabled() && !reads_a_session {
+        let key = state.describe_cache.key(
             &model.id,
             &params.entity,
             &params.band,
             params.limit,
             params.min_score,
+            params.verbose,
         );
         if let Some(cached) = state.describe_cache.get(&key) {
             let etag = crate::etag::compute_etag(&cached);
             let if_none_match = headers.get(IF_NONE_MATCH).and_then(|v| v.to_str().ok());
             if crate::etag::matches_etag(if_none_match, &etag) {
-                return Ok((axum::http::StatusCode::NOT_MODIFIED, [(ETAG, etag)]).into_response());
+                let headers = caching_headers(etag, false);
+                return Ok((StatusCode::NOT_MODIFIED, headers).into_response());
             }
-            return Ok((
-                [(ETAG, etag), (CACHE_CONTROL, DESCRIBE_CACHE_CONTROL.into())],
-                Json(cached),
-            )
-                .into_response());
+            return Ok((caching_headers(etag, false), Json(cached)).into_response());
         }
         Some(key)
     } else {
@@ -246,21 +290,26 @@ async fn describe_with_cache(
     };
 
     let model = Arc::clone(model);
-    let result = tokio::task::spawn_blocking(move || describe_entity(&model, &params))
-        .await
-        .map_err(|e| ServerError::Internal(e.to_string()))??;
+    let sessions_of = Arc::clone(state);
+    let (result, from_session) = tokio::task::spawn_blocking(move || {
+        describe_entity(
+            &sessions_of.sessions,
+            session_id.as_deref(),
+            &model,
+            &params,
+        )
+    })
+    .await
+    .map_err(|e| ServerError::Internal(e.to_string()))??;
 
-    // Store in cache.
-    if let Some(key) = cache_key {
+    // Store in cache. A session patched after the check above was still
+    // read from its own overlay; that answer is not the shared one.
+    if let Some(key) = cache_key.filter(|_| !from_session) {
         state.describe_cache.put(key, result.clone());
     }
 
     let etag = crate::etag::compute_etag(&result);
-    Ok((
-        [(ETAG, etag), (CACHE_CONTROL, DESCRIBE_CACHE_CONTROL.into())],
-        Json(result),
-    )
-        .into_response())
+    Ok((caching_headers(etag, from_session), Json(result)).into_response())
 }
 
 #[utoipa::path(
@@ -271,9 +320,9 @@ async fn describe_with_cache(
     responses(
         (status = 200, description = "Edges for the queried entity", body = crate::openapi::schemas::DescribeResponse),
         (status = 304, description = "Not modified (ETag match)"),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_describe(
@@ -295,11 +344,11 @@ pub async fn handle_describe(
         DescribeParams,
     ),
     responses(
-        (status = 200, body = crate::openapi::schemas::DescribeResponse),
-        (status = 304),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::DescribeResponse),
+        (status = 304, description = "Not modified"),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_describe_multi(

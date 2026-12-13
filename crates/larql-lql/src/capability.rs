@@ -27,8 +27,8 @@ use crate::error::LqlError;
 /// The statements `PUBLIC_EXPLORER` serves — part of the refusal
 /// contract, printed whenever the profile declines one.
 pub const PUBLIC_EXPLORER_SERVES: &str =
-    "SHOW COMPONENTS/REPRESENTATIONS/PROVENANCE/AUTHORITY/RELATIONS/LAYERS/FEATURES/ENTITIES/MODELS, \
-     DESCRIBE, WALK, SELECT, EXPLAIN, STATS, INFER [TOP n] [GENERATE <= 32]";
+    "SHOW COMPONENTS/REPRESENTATIONS/TENSORS/PROVENANCE/AUTHORITY/RELATIONS/LAYERS/FEATURES/ENTITIES/MODELS, \
+     DESCRIBE, WALK, SELECT, EXPLAIN, STATS, INFER [TOP n] [GENERATE <= 32], HELP";
 
 /// What a session is allowed to execute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -87,24 +87,23 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
         | ShowModels
         | ShowComponents
         | ShowRepresentations { .. }
+        | ShowTensors { .. }
         | ShowProvenance { .. }
         | ShowAuthority
         | Stats { .. } => Ok(()),
 
+        // ── Documentation: reads no session state and writes nothing ──
+        Help { .. } => Ok(()),
+
         // ── Bounded execution: the model is enterable, not rentable ──
-        Infer { generate, .. } => match generate {
-            Some(n) if *n > CapabilityProfile::PUBLIC_EXPLORER_MAX_GENERATE => {
-                Err(LqlError::Refused {
-                    profile: CapabilityProfile::PublicExplorer.name().into(),
-                    statement: format!(
-                        "INFER GENERATE {n} (the profile's bound is {})",
-                        CapabilityProfile::PUBLIC_EXPLORER_MAX_GENERATE
-                    ),
-                    served: PUBLIC_EXPLORER_SERVES.into(),
-                })
-            }
-            _ => Ok(()),
-        },
+        Infer {
+            prompt,
+            top: _,
+            compare,
+            route,
+            generate,
+            analysis,
+        } => public_infer_check(prompt, *compare, route.is_some(), *generate, analysis),
 
         // ── A pipe is judged whole ──
         Pipe { left, right } => {
@@ -119,7 +118,17 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
         | Compile { .. }
         | Diff { .. }
         | Use { .. }
+        | ExportWeight { .. }
+        | Capture { .. }
+        | VerifyRepresentation { .. }
+        | VerifyOperator { .. }
+        | VerifyPatch { .. }
+        | VerifyLedger { .. }
         | Insert { .. }
+        | UpdateWeights { .. }
+        | RemoveDirection { .. }
+        | AddLowRank { .. }
+        | DiscardWeightEdits
         | Delete { .. }
         | Update { .. }
         | Merge { .. }
@@ -133,11 +142,85 @@ fn public_explorer_check(stmt: &Statement) -> Result<(), LqlError> {
         | ApplyPatch { .. }
         | ShowPatches
         | RemovePatch { .. }
-        | Trace { .. } => Err(LqlError::Refused {
+        | Trace { .. }
+        // Named session state and the attention instrument: research
+        // surface, and LET, IMPORT and EXPORT name filesystem paths.
+        | Let { .. }
+        | ShowPrompts
+        | ShowCaptures
+        | Attention { .. }
+        | Induction { .. }
+        | CaptureRows { .. }
+        | CaptureHeadOutput { .. }
+        | CaptureResidual { .. }
+        | CaptureSite { .. }
+        | PreviousToken { .. }
+        | CompareResidual { .. }
+        | Lens { .. }
+        | ExportCapture { .. }
+        | ImportCapture { .. } => Err(LqlError::Refused {
             profile: CapabilityProfile::PublicExplorer.name().into(),
             statement: stmt.verb().into(),
             served: PUBLIC_EXPLORER_SERVES.into(),
         }),
+    }
+}
+
+/// `INFER` under `PUBLIC_EXPLORER`: what [`PUBLIC_EXPLORER_SERVES`] advertises and nothing else — a text prompt,
+/// `TOP n` and `GENERATE` up to the bound. `PROBE`, `WATCH`, `SCORE` and `WITH` are the attention instrument (they
+/// read per-head attention weights and per-token scores, and change the forward pass), and `ATTENTION`, which reads the same weights, is
+/// refused; `TOKENS (…)` and named prompts are the instrument's prompt forms; `COMPARE` and `ROUTE VERIFY` are not
+/// advertised. Destructured exhaustively, so a new analysis field does not compile until it is decided here.
+fn public_infer_check(
+    prompt: &crate::ast::Prompt,
+    compare: bool,
+    routed: bool,
+    generate: Option<u32>,
+    analysis: &crate::ast::InferAnalysis,
+) -> Result<(), LqlError> {
+    let refuse = |what: String| {
+        Err(LqlError::Refused {
+            profile: CapabilityProfile::PublicExplorer.name().into(),
+            statement: what,
+            served: PUBLIC_EXPLORER_SERVES.into(),
+        })
+    };
+    let crate::ast::InferAnalysis {
+        probes,
+        probe_ids,
+        watch,
+        score,
+        edits,
+    } = analysis;
+    if !probes.is_empty() || !probe_ids.is_empty() {
+        return refuse("INFER ... PROBE".into());
+    }
+    if watch.is_some() {
+        return refuse("INFER ... WATCH".into());
+    }
+    if score.is_some() {
+        return refuse("INFER ... SCORE".into());
+    }
+    if !edits.is_empty() {
+        return refuse("INFER ... WITH".into());
+    }
+    match prompt {
+        crate::ast::Prompt::Text(_) => {}
+        crate::ast::Prompt::Tokens(_) => return refuse("INFER TOKENS (...)".into()),
+        crate::ast::Prompt::Named(_) => return refuse("INFER on a named prompt".into()),
+    }
+    if compare {
+        return refuse("INFER ... COMPARE".into());
+    }
+    if routed {
+        return refuse("INFER ... ROUTE VERIFY".into());
+    }
+    match generate {
+        Some(n) if n > CapabilityProfile::PUBLIC_EXPLORER_MAX_GENERATE => refuse(format!(
+            "INFER GENERATE {n} (the profile's bound is {})",
+            CapabilityProfile::PUBLIC_EXPLORER_MAX_GENERATE
+        )),
+        _ => Ok(()),
     }
 }
 
@@ -179,6 +262,8 @@ mod tests {
             "STATS;",
             "INFER \"paris\" TOP 3;",
             "INFER \"paris\" GENERATE 32;",
+            "HELP;",
+            "HELP COMPILE;",
         ] {
             assert!(check_public(stmt).is_ok(), "{stmt} must be permitted");
         }
@@ -188,12 +273,15 @@ mod tests {
     fn public_explorer_refuses_mutation_lifecycle_and_paths() {
         for stmt in [
             "USE \"secret.vindex\";",
+            "VERIFY REPRESENTATION \"a\" USING CONTRACT \"c\" AGAINST \"b\";",
             "EXTRACT MODEL \"m\" INTO \"out.vindex\";",
             "COMPILE CURRENT INTO VINDEX \"out\";",
             "DIFF CURRENT CURRENT;",
             r#"INSERT INTO EDGES (entity, relation, target) VALUES ("a", "b", "c");"#,
             "DELETE FROM EDGES WHERE layer = 0;",
             "UPDATE EDGES SET confidence = 0.5 WHERE layer = 0;",
+            "REMOVE DIRECTION \"u.json\" FROM \"t\" COLUMNS (1) SCALE 1.0 NUMERICS \"f64-seq-rne1/v1\";",
+            "ADD LOW RANK \"ab.json\" TO \"t\" COLUMNS (1) NUMERICS \"f64-seq-rne1/v1\";",
             "MERGE \"other.vindex\";",
             "REBALANCE;",
             "COMPACT MINOR;",
@@ -223,6 +311,45 @@ mod tests {
         let err = check_public("INFER \"x\" GENERATE 33;").expect_err("beyond the bound");
         let msg = err.to_string();
         assert!(msg.contains("33") && msg.contains("32"), "{msg}");
+    }
+
+    #[test]
+    fn public_infer_is_only_what_the_profile_advertises() {
+        for stmt in [
+            "INFER \"paris\";",
+            "INFER \"paris\" TOP 3;",
+            "INFER \"paris\" TOP 3 GENERATE 32;",
+        ] {
+            assert!(check_public(stmt).is_ok(), "{stmt} must be permitted");
+        }
+        for (stmt, names) in [
+            ("INFER \"paris\" PROBE (\" France\");", "PROBE"),
+            ("INFER \"paris\" WATCH L0H0;", "WATCH"),
+            ("INFER \"paris\" PROBE TOKENS (1);", "PROBE"),
+            ("INFER \"paris\" SCORE;", "SCORE"),
+            ("INFER \"paris\" WITH VALUES v;", "WITH"),
+            ("INFER \"paris\" WITH ZERO HEAD L0H0;", "WITH"),
+            ("INFER \"paris\" WITH SITE ffn.write LAYER 0 ZERO;", "WITH"),
+            ("INFER TOKENS (1, 2, 3);", "TOKENS"),
+            ("INFER p;", "named prompt"),
+            ("INFER \"paris\" COMPARE;", "COMPARE"),
+            ("INFER \"paris\" ROUTE VERIFY;", "ROUTE VERIFY"),
+            ("INFER \"paris\" GENERATE 33;", "GENERATE 33"),
+        ] {
+            let err = check_public(stmt).expect_err(stmt);
+            assert!(
+                matches!(err, LqlError::Refused { .. }),
+                "{stmt}: must be Refused, got {err}"
+            );
+            let msg = err.to_string();
+            assert!(
+                msg.contains(names) && msg.contains("serves"),
+                "{stmt}: {msg}"
+            );
+            // A refused INFER inside a pipe refuses the pipe.
+            let piped = format!("STATS |> {stmt}");
+            assert!(check_public(&piped).is_err(), "{piped}");
+        }
     }
 
     #[test]

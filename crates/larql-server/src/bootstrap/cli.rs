@@ -13,7 +13,9 @@ use super::BoxError;
 // be referenced from non-clap call sites (e.g. `SessionManager::new`).
 
 pub const DEFAULT_PORT: u16 = 8080;
-pub const DEFAULT_HOST: &str = "0.0.0.0";
+/// Loopback by default: a server reachable from the network must be asked
+/// for (see [`Cli::check_network_exposure`]).
+pub const DEFAULT_HOST: &str = "127.0.0.1";
 pub const DEFAULT_MAX_GATE_CACHE_LAYERS: usize = 0;
 pub const DEFAULT_MAX_Q4K_CACHE_LAYERS: usize = 0;
 pub const DEFAULT_HNSW_EF_SEARCH: usize = 200;
@@ -60,7 +62,11 @@ pub fn parse_layer_range(s: &str) -> Result<(usize, usize), BoxError> {
     if end < start {
         return Err(format!("--layers: end ({end}) must be >= start ({start})").into());
     }
-    Ok((start, end + 1))
+    Ok((
+        start,
+        end.checked_add(1)
+            .ok_or("--layers: end overflows the exclusive bound")?,
+    ))
 }
 
 pub fn normalize_serve_alias(args: Vec<String>) -> Vec<String> {
@@ -86,9 +92,22 @@ pub struct Cli {
     #[arg(value_name = "VINDEX_PATH")]
     pub vindex_path: Option<String>,
 
+    /// VINDEX3 execution backend (Metal requires the vindex3-metal build feature).
+    #[arg(long, value_enum, default_value = "cpu")]
+    pub v3_backend: crate::vindex3::V3Backend,
+
     /// Serve all .vindex directories in this folder.
     #[arg(long)]
     pub dir: Option<PathBuf>,
+
+    /// Another name the served model answers to in a request's `model`
+    /// field, beside the id its container declares (which keeps working).
+    /// Matched exactly and case-sensitively, like the id; listed as
+    /// `aliases` on `GET /v1/models`. `larql serve <name>` passes the name
+    /// it was given, so a request can use the name the model was served
+    /// under. Single-model serving only.
+    #[arg(long, value_name = "NAME", conflicts_with = "dir")]
+    pub model_alias: Option<String>,
 
     /// Listen port.
     #[arg(long, default_value_t = DEFAULT_PORT)]
@@ -315,6 +334,23 @@ pub struct Cli {
     #[arg(long)]
     pub api_key: Option<String>,
 
+    /// Directory `POST /v1/patches {"url": …}` may load patch files from.
+    /// Without it only inline patches are accepted.
+    #[arg(long, value_name = "DIR")]
+    pub patch_dir: Option<PathBuf>,
+
+    /// Accept `hf://` patch references on `POST /v1/patches` (each one
+    /// starts a hub download on the server).
+    #[arg(long)]
+    pub allow_hf_patches: bool,
+
+    /// Allow binding a non-loopback `--host` without `--api-key`. Without
+    /// it the server refuses to start unauthenticated on a network
+    /// address, because the default profile serves mutating routes.
+    /// `--public-explorer` needs no opt-in: that profile is read-only.
+    #[arg(long)]
+    pub insecure_public: bool,
+
     /// Rate limit per IP (e.g., "100/min", "10/sec").
     #[arg(long)]
     pub rate_limit: Option<String>,
@@ -323,8 +359,18 @@ pub struct Cli {
     ///
     /// Enable only when the server is behind a trusted reverse proxy that
     /// strips untrusted client-supplied forwarding headers.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "client_ip_header")]
     pub trust_forwarded_for: bool,
+
+    /// Rate limit by the client address in this header.
+    ///
+    /// Name the header the reverse proxy in front sets to the one client
+    /// address it saw and does not accept from the client, e.g.
+    /// `Fly-Client-IP`, `CF-Connecting-IP` or `X-Real-IP`. Prefer this to
+    /// `--trust-forwarded-for` behind a proxy that appends to
+    /// `X-Forwarded-For` instead of replacing it.
+    #[arg(long, value_name = "HEADER")]
+    pub client_ip_header: Option<axum::http::header::HeaderName>,
 
     /// Max concurrent requests.
     #[arg(long, default_value_t = DEFAULT_MAX_CONCURRENT)]
@@ -415,6 +461,13 @@ pub struct Cli {
     #[arg(long, value_name = "PATH")]
     pub vindex_store: Option<String>,
 
+    /// Mode B: accept an assigned shard whose `AssignMsg` carries no
+    /// content hash (SHA-256 of the origin's shard tar), downloading it
+    /// unverified. Without this flag such an assignment is refused. A
+    /// hash that is present but does not match is refused either way.
+    #[arg(long)]
+    pub allow_unverified_shards: bool,
+
     /// ADR-0010: SHA-256 fingerprint (hex) of the router's QUIC server
     /// cert. Required only when `--join` uses the `quic://` scheme.
     /// Without this, the QUIC client skips certificate verification —
@@ -433,4 +486,31 @@ pub struct Cli {
     /// Same format as `larql run --moe-units-manifest`. Mutually exclusive with --moe-shards.
     #[arg(long, value_name = "PATH")]
     pub moe_units_manifest: Option<PathBuf>,
+}
+
+impl Cli {
+    /// The owned layer range (`--layers START-END`), if restricted.
+    pub fn layer_range(&self) -> Result<Option<(usize, usize)>, BoxError> {
+        self.layers.as_deref().map(parse_layer_range).transpose()
+    }
+
+    /// Refuse an unauthenticated bind to a network address unless the
+    /// operator opted in with `--insecure-public`, or chose the read-only
+    /// `--public-explorer` profile, which is built to be public. A
+    /// hostname that is not an IP literal is treated as a network address.
+    pub fn check_network_exposure(&self) -> Result<(), BoxError> {
+        let loopback = self
+            .host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback());
+        if loopback || self.api_key.is_some() || self.insecure_public || self.public_explorer {
+            return Ok(());
+        }
+        Err(format!(
+            "refusing to serve unauthenticated on {}: pass --api-key, bind a loopback \
+             --host, or accept the exposure with --insecure-public",
+            self.host
+        )
+        .into())
+    }
 }

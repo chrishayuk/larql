@@ -219,6 +219,9 @@ fn run_insert(
         let session = state
             .sessions
             .bind_in_guard(&mut sessions, sid, &model.id, now);
+        session
+            .admit_edit_for(&model.id)
+            .map_err(|e| ServerError::BadRequest(e.to_string()))?;
         // Inserting writes to the overlay, so materialise it here if this
         // is the session's first mutation.
         let patched = session.overlay_mut(|| model.patched.blocking_read().base().clone());
@@ -233,7 +236,9 @@ fn run_insert(
         };
 
         let mut patched = model.patched.blocking_write();
-        apply_insert(model, &mut patched, req, &insert_layers, &residuals)
+        let outcome = apply_insert(model, &mut patched, req, &insert_layers, &residuals);
+        state.describe_cache.invalidate();
+        outcome
     };
 
     Ok(serde_json::json!({
@@ -255,8 +260,8 @@ fn run_insert(
     request_body = InsertRequest,
     responses(
         (status = 200, description = "Constellation insert result", body = crate::openapi::schemas::InsertResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_insert(
@@ -282,9 +287,9 @@ pub async fn handle_insert(
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     request_body = InsertRequest,
     responses(
-        (status = 200, body = crate::openapi::schemas::InsertResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::InsertResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_insert_multi(

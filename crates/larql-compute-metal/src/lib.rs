@@ -64,6 +64,10 @@ pub mod calibration;
 #[cfg(target_os = "macos")]
 pub mod cb_status;
 
+/// Where `MatMul` submissions spend their time, per backend instance.
+#[cfg(target_os = "macos")]
+mod submission_clock;
+
 #[cfg(target_os = "macos")]
 pub mod decode;
 #[cfg(target_os = "macos")]
@@ -74,6 +78,8 @@ pub mod kernels;
 pub mod kv_dispatch_impl;
 #[cfg(target_os = "macos")]
 pub mod kv_residency_contract;
+#[cfg(target_os = "macos")]
+pub mod kv_seed_contract;
 #[cfg(target_os = "macos")]
 pub mod lowering;
 #[cfg(target_os = "macos")]
@@ -121,6 +127,8 @@ pub use decode::profile::{take_last_split_timings, ProfileTimings};
 pub use kernels::{AttentionKernels, FfnKernels, KernelHandle, NormKernels, QuantKernels};
 #[cfg(target_os = "macos")]
 pub use moe_dispatch::MoeScratch;
+#[cfg(target_os = "macos")]
+pub use moe_gpu_route::MoeBlockScratch;
 #[cfg(target_os = "macos")]
 pub use options::{BackendOptions, DecodeFlags};
 

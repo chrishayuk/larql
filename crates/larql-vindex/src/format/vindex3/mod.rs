@@ -41,15 +41,23 @@ pub mod auxiliary_references;
 pub mod build;
 pub mod compact;
 pub mod compile;
+pub mod container_path;
 pub mod diff;
 pub mod encode;
 /// Miniature whole-model checkpoint writers, public so sibling crates'
 /// integration tests can encode a real container without duplicating
 /// the frozen fixture geometry the executor's parity gates certify.
 pub mod fixtures;
+pub mod fixtures_gpt2;
+pub mod fixtures_gpt_neo;
+#[cfg(any(test, feature = "test-utils"))]
+pub mod fixtures_hyper_connection;
 pub mod fixtures_kimi;
+pub mod fixtures_qwen;
+pub mod fixtures_routed;
 pub mod gguf;
 pub mod graph;
+mod graph_seal;
 pub mod import;
 pub mod index;
 pub mod inspect;
@@ -58,17 +66,21 @@ pub mod inspect;
 pub mod knowledge;
 pub mod opplan;
 pub mod plan;
+pub mod plugin;
 pub mod profile;
 pub mod read;
 pub mod remote;
 pub mod represent;
 pub mod representation_attestations;
+pub mod shape;
+pub mod stored_tensor;
 /// Conformance fixture A, public so integration tests and future gate arms can
 /// build a real container without duplicating its frozen dimensions.
 pub mod test_support;
 pub mod variants;
 pub mod verify;
 pub mod verify_system;
+pub mod weight_patch;
 pub mod write;
 
 pub use build::ContainerBuilder;
@@ -76,6 +88,7 @@ pub use import::{import_one_layer, write_segment_file, ExpertScaleStreams, MoeLa
 pub use index::{Vindex3Index, PROFILE_EXACT};
 pub use profile::{Profile, ProfileSelectionError, ResolvedProfile};
 pub use read::Vindex3Container;
+pub use shape::{ContainerShape, LEGACY_BANK_MIGRATION};
 pub use variants::{RegionSetVariants, StoredVariant, VariantCatalogue, VariantDefect};
-pub use verify::{validate_downloaded_container, ContainerDefect};
+pub use verify::{check_container_structure, validate_downloaded_container, ContainerDefect};
 pub use write::{segment_path, write_container, ContainerSpec, SegmentSource, MOE_MANIFEST_JSON};

@@ -34,6 +34,7 @@ pub mod artifact;
 pub mod state_evidence;
 
 mod bank_evidence;
+mod token_bank_evidence;
 mod validation;
 pub use validation::{validate, AcceptedMeasurement, IngestionRefusal, IngestionSources};
 
@@ -72,6 +73,9 @@ mod tests;
 
 #[cfg(test)]
 mod loop_tests;
+
+#[cfg(test)]
+mod pareto_loop_tests;
 
 /// The persisted-artifact entry point. Decode failure cannot mutate a snapshot.
 pub fn ingest_bytes(

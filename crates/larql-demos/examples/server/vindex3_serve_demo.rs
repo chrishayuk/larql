@@ -115,6 +115,7 @@ async fn main() {
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models: Vec::new(),
             v3_models: vec![v3],
+            aliases: Default::default(),
         }),
         router_topology: larql_server::state::RouterTopology::SingleModel,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -124,6 +125,7 @@ async fn main() {
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(60),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,

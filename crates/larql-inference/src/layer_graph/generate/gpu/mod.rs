@@ -253,9 +253,7 @@ where
     // gibberish; the CPU path produces coherent reasoning text.
     let needs_per_layer_embed = weights.arch.has_per_layer_embeddings();
     let metal_ple_enabled = needs_per_layer_embed
-        && std::env::var("LARQL_METAL_PLE")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
+        && larql_compute::options::env_opt_in(larql_compute::options::ENV_METAL_PLE);
     if !backend_supports_fused_q4_pipeline(backend) || (needs_per_layer_embed && !metal_ple_enabled)
     {
         // The CPU fallback runs the spine's banks; falling into it with a
@@ -266,7 +264,16 @@ where
                  this backend would silently serve the spine's banks instead",
             ));
         }
-        return generate_via_cpu_q4k(weights, tokenizer, token_ids, max_tokens, index, eos);
+        return generate_via_cpu_q4k(
+            weights,
+            tokenizer,
+            token_ids,
+            max_tokens,
+            index,
+            eos,
+            sampling,
+            &mut on_token,
+        );
     }
 
     // Register each packed weight mmap for zero-copy GPU aliasing — the
@@ -317,7 +324,7 @@ where
     reset_and_preallocate_kv_cache(weights, backend);
 
     let h_embed = crate::forward::embed_tokens_pub(weights, token_ids);
-    let x: Vec<f32> = h_embed.as_slice().unwrap_or(&[]).to_vec();
+    let x: Vec<f32> = crate::row_major::row_major(&h_embed).into_owned();
 
     let softcap_val = arch.attn_logit_softcapping().unwrap_or(0.0);
     let qk_norm_val = arch.attn_q_norm_key(0).is_some();
@@ -394,14 +401,16 @@ where
     let prefill_ms = prefill_start.elapsed().as_secs_f64() * 1000.0;
 
     // Sample first token from prefill output.
-    let mut tokens: Vec<(String, f64)> = Vec::with_capacity(max_tokens);
+    let mut tokens: Vec<(String, f64)> =
+        Vec::with_capacity(crate::generation_capacity::generation_capacity(max_tokens));
     let mut sampler = Sampler::new(sampling);
     let mut detok = Detokenizer::new(tokenizer);
     detok.seed(token_ids);
 
     // Running list of token ids the model has emitted so far. Fed into
     // the sampler's repetition-penalty path; empty on the first pick.
-    let mut generated_ids: Vec<u32> = Vec::with_capacity(max_tokens);
+    let mut generated_ids: Vec<u32> =
+        Vec::with_capacity(crate::generation_capacity::generation_capacity(max_tokens));
 
     let knn_k = lmhead_k_for_sampling(&sampling);
     let first_hits =
@@ -476,7 +485,7 @@ where
             detok_ms_total: outcome.t_detok,
             dequant_ms_total: 0.0,
         },
-        error: None,
+        error: outcome.error,
     }
 }
 
@@ -562,273 +571,4 @@ fn diag_compare_cpu_topk(
 }
 
 #[cfg(test)]
-mod tests {
-    //! Tests that exercise the early-return guards reachable with
-    //! `CpuBackend`. The full GPU path needs a Q4-supporting backend
-    //! AND a Q4_K-loaded vindex, so the deeper branches stay 0%
-    //! covered until that fixture infrastructure exists.
-    use super::*;
-    use crate::test_utils::TestFixtures;
-
-    #[test]
-    fn generate_returns_empty_success_when_max_tokens_is_zero() {
-        let fx = TestFixtures::build();
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let mut weights = crate::test_utils::make_test_weights();
-        let result = generate(
-            &mut weights,
-            &fx.tokenizer,
-            &[0u32, 1],
-            /*max_tokens=*/ 0,
-            &fx.index,
-            &larql_compute::CpuBackend,
-            &cached,
-            0..2,
-        );
-        assert!(result.tokens.is_empty());
-        assert!(result.error.is_none());
-    }
-
-    #[test]
-    fn generate_streaming_returns_empty_success_when_max_tokens_is_zero() {
-        let fx = TestFixtures::build();
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let mut fired = false;
-        let mut weights = crate::test_utils::make_test_weights();
-        let result = generate_streaming(
-            &mut weights,
-            &fx.tokenizer,
-            &[0u32],
-            0,
-            &fx.index,
-            &larql_compute::CpuBackend,
-            &cached,
-            0..2,
-            SamplingConfig::greedy(),
-            &EosConfig::builtin(),
-            |_, _, _| fired = true,
-            None,
-        );
-        assert!(result.tokens.is_empty());
-        assert!(!fired, "callback must not fire when max_tokens == 0");
-    }
-
-    // NOTE: a `generate_with_cpu_backend_falls_back_to_cpu_q4k_path`
-    // test would route to `generate_via_cpu_q4k`, which then panics with
-    // "attn Q4K slices missing for layer 0" because the synthetic vindex
-    // has no Q4K attention data. Adding such a test requires either a
-    // synthetic Q4K vindex fixture or a Q4K-tolerant CPU fallback.
-
-    #[test]
-    fn try_generate_returns_ok_for_empty_max_tokens() {
-        let fx = TestFixtures::build();
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let mut weights = crate::test_utils::make_test_weights();
-        let result = try_generate(
-            &mut weights,
-            &fx.tokenizer,
-            &[0u32],
-            0,
-            &fx.index,
-            &larql_compute::CpuBackend,
-            &cached,
-            0..2,
-        );
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn try_generate_streaming_passes_through_to_streaming_path() {
-        let fx = TestFixtures::build();
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let mut weights = crate::test_utils::make_test_weights();
-        let result = try_generate_streaming(
-            &mut weights,
-            &fx.tokenizer,
-            &[0u32],
-            0,
-            &fx.index,
-            &larql_compute::CpuBackend,
-            &cached,
-            0..2,
-            SamplingConfig::greedy(),
-            &EosConfig::builtin(),
-            |_, _, _| {},
-        );
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn try_generate_with_sampling_passes_through() {
-        let fx = TestFixtures::build();
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let mut weights = crate::test_utils::make_test_weights();
-        let result = try_generate_with_sampling(
-            &mut weights,
-            &fx.tokenizer,
-            &[0u32],
-            0,
-            &fx.index,
-            &larql_compute::CpuBackend,
-            &cached,
-            0..2,
-            SamplingConfig::greedy(),
-            &EosConfig::builtin(),
-        );
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn lmhead_k_for_sampling_uses_topk_greedy_for_greedy_config() {
-        let greedy = SamplingConfig::greedy();
-        assert_eq!(lmhead_k_for_sampling(&greedy), LMHEAD_TOPK_GREEDY);
-    }
-
-    #[test]
-    fn lmhead_k_for_sampling_uses_min_when_sampling_topk_unset() {
-        let mut cfg = SamplingConfig::greedy();
-        cfg.temperature = 0.7; // non-greedy
-        cfg.top_k = None;
-        let k = lmhead_k_for_sampling(&cfg);
-        assert!(k >= LMHEAD_TOPK_SAMPLING_MIN);
-    }
-
-    #[test]
-    fn lmhead_k_for_sampling_honours_topk_when_larger_than_min() {
-        let mut cfg = SamplingConfig::greedy();
-        cfg.temperature = 0.7;
-        cfg.top_k = Some(LMHEAD_TOPK_SAMPLING_MIN * 2);
-        let k = lmhead_k_for_sampling(&cfg);
-        assert_eq!(k, LMHEAD_TOPK_SAMPLING_MIN * 2);
-    }
-
-    // ── MockGpuBackend-driven tests (full GPU path body) ─────────────────
-
-    /// `generate` with a Q4-capable mock backend + the on-disk Q4K
-    /// fixture exercises the entire GPU dispatch chain end-to-end:
-    /// `build_gpu_decode_setup` → `prefill_kquant_prompt` → first-token
-    /// sample → decode-loop. With max_tokens=2 the loop iterates once.
-    #[test]
-    fn generate_with_mock_gpu_backend_runs_through_decode_loop() {
-        use crate::test_utils::{
-            make_test_q4k_vindex, make_test_q4k_weights, make_test_tokenizer, MockGpuBackend,
-        };
-        let mut weights = make_test_q4k_weights();
-        let index = make_test_q4k_vindex(&weights);
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let backend = MockGpuBackend::new();
-        let num_layers = weights.num_layers;
-        let result = generate(
-            &mut weights,
-            &tokenizer,
-            &[0u32, 1, 2],
-            /*max_tokens=*/ 2,
-            &index,
-            &backend,
-            &cached,
-            0..num_layers,
-        );
-        // Mock returns zeros so the sampler picks some deterministic
-        // token — coverage is the goal, not the token id. The pipeline
-        // ran to completion if there's no error.
-        assert!(
-            result.error.is_none(),
-            "GPU path with mock backend must succeed: {:?}",
-            result.error
-        );
-    }
-
-    /// `generate_streaming` with the mock backend — same shape as above
-    /// but also verifies the streaming callback fires for each emitted
-    /// token.
-    #[test]
-    fn generate_streaming_with_mock_gpu_backend_emits_tokens_via_callback() {
-        use crate::test_utils::{
-            make_test_q4k_vindex, make_test_q4k_weights, make_test_tokenizer, MockGpuBackend,
-        };
-        let mut weights = make_test_q4k_weights();
-        let index = make_test_q4k_vindex(&weights);
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        let backend = MockGpuBackend::new();
-        let num_layers = weights.num_layers;
-        let mut streamed: Vec<u32> = Vec::new();
-        let result = generate_streaming(
-            &mut weights,
-            &tokenizer,
-            &[0u32, 1, 2],
-            3,
-            &index,
-            &backend,
-            &cached,
-            0..num_layers,
-            SamplingConfig::greedy(),
-            &EosConfig::builtin(),
-            |id, _text, _prob| streamed.push(id),
-            None,
-        );
-        assert!(
-            result.error.is_none(),
-            "streaming GPU path with mock backend must succeed: {:?}",
-            result.error
-        );
-        // Callback fires once per emitted token.
-        assert_eq!(streamed.len(), result.tokens.len());
-    }
-
-    /// Prompt-too-long error path — the mock backend isn't even
-    /// consulted; `ensure_prompt_fits` triggers before any GPU dispatch.
-    #[test]
-    fn generate_streaming_rejects_oversized_prompt() {
-        use crate::test_utils::{make_test_q4k_vindex, make_test_q4k_weights, MockGpuBackend};
-        let mut weights = make_test_q4k_weights();
-        let index = make_test_q4k_vindex(&weights);
-        let backend = MockGpuBackend::new();
-        let cached = CachedLayerGraph::from_residuals(vec![]);
-        // 4097 tokens > DEFAULT_GPU_KV_CACHE_MAX_SEQ.
-        let huge_prompt: Vec<u32> = (0..4097u32).collect();
-        let num_layers = weights.num_layers;
-        let tokenizer = fx_tokenizer(weights.vocab_size);
-        let result = generate(
-            &mut weights,
-            &tokenizer,
-            &huge_prompt,
-            5,
-            &index,
-            &backend,
-            &cached,
-            0..num_layers,
-        );
-        assert!(result.is_error());
-        assert!(matches!(
-            result.error,
-            Some(GenerateError::PromptTooLong { .. })
-        ));
-    }
-
-    fn fx_tokenizer(vocab_size: usize) -> tokenizers::Tokenizer {
-        crate::test_utils::make_test_tokenizer(vocab_size)
-    }
-
-    /// `diag_compare_cpu_topk` is the diagnostic side-channel emitted when
-    /// `LARQL_METAL_COMPARE_CPU=1`. It only prints to stderr — no return
-    /// value, no side effects on weights/index. Direct call drives the
-    /// function body (top-k formatting + stderr writes) so the dead
-    /// stage-coverage region clears.
-    #[test]
-    fn diag_compare_cpu_topk_runs_against_synthetic_weights() {
-        use crate::test_utils::TestFixtures;
-        let fx = TestFixtures::build();
-        let h_1d = ndarray::Array1::<f32>::from_elem(fx.weights.hidden_size, 0.1);
-        // No assertions — function returns (). Just confirm no panic and
-        // the body executes.
-        diag_compare_cpu_topk(
-            &fx.tokenizer,
-            &fx.weights,
-            &fx.index,
-            &larql_compute::CpuBackend,
-            &h_1d,
-        );
-    }
-}
+mod tests;

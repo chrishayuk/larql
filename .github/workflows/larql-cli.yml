@@ -1,9 +1,13 @@
 # larql-cli cross-platform CI
 #
-# Top-level `larql` binary. Default features enable Metal on every
-# member crate, which only resolves on macOS. Linux/Windows runs use
-# `--no-default-features` so the CPU-only surface is exercised. macOS
-# runs include defaults so the Metal feature path is checked too.
+# Top-level `larql` binary. Default features are `gpu` + `research`. `gpu`
+# enables Metal on every member crate, which only resolves on macOS, so
+# Linux/Windows runs use `--no-default-features --features research`: the
+# CPU-only surface, with the research tooling still built and tested.
+# macOS runs include defaults so the Metal feature path is checked too.
+#
+# Tagged release binaries are built WITHOUT `research` (release.yml), so
+# each OS also runs clippy on that exact release shape.
 #
 # `convert_moe_to_per_layer` example currently doesn't build against
 # the post-refactor `larql-inference` API; CI checks bins + tests
@@ -16,9 +20,18 @@ on:
     branches: [main]
     paths:
       - 'crates/larql-cli/**'
+      # tests/test_compile_patch_refusal.rs runs the binary on the verifier's committed structured patch
+      - 'verifier/conformance/**'
+      - 'crates/vindex-cli/**'
+      - 'docs/generated/**'
       - 'crates/larql-lql/**'
       - 'crates/larql-kv/**'
+      # the C6 gate builds and loads this fixture (it includes the C5
+      # provider from crates/larql-kv/tests, already covered above)
+      - 'crates/larql-continuation-fixture/**'
       - 'crates/larql-vindex/**'
+      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
+      - 'crates/larql-compute-metal/**'
       - 'crates/larql-models/**'
       - 'crates/larql-inference/src/**'
       - 'Cargo.toml'
@@ -29,9 +42,18 @@ on:
     branches: [main]
     paths:
       - 'crates/larql-cli/**'
+      # tests/test_compile_patch_refusal.rs runs the binary on the verifier's committed structured patch
+      - 'verifier/conformance/**'
+      - 'crates/vindex-cli/**'
+      - 'docs/generated/**'
       - 'crates/larql-lql/**'
       - 'crates/larql-kv/**'
+      # the C6 gate builds and loads this fixture (it includes the C5
+      # provider from crates/larql-kv/tests, already covered above)
+      - 'crates/larql-continuation-fixture/**'
       - 'crates/larql-vindex/**'
+      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
+      - 'crates/larql-compute-metal/**'
       - 'crates/larql-models/**'
       - 'crates/larql-inference/src/**'
       - 'Cargo.toml'
@@ -64,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-15]
 
     steps:
       - uses: actions/checkout@v7
@@ -94,8 +116,7 @@ jobs:
       # files for the rationale.
       - name: Install protoc (Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install protoc -y --no-progress
+        uses: ./.github/actions/install-protoc-windows
 
       - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
@@ -124,7 +145,7 @@ jobs:
 
       - name: Check (CPU only) on Linux/Windows
         if: runner.os != 'macOS'
-        run: cargo check -p larql-cli --bins --tests --no-default-features
+        run: cargo check -p larql-cli --bins --tests --no-default-features --features research
 
       - name: Check (default features incl. gpu) on macOS
         if: runner.os == 'macOS'
@@ -145,19 +166,33 @@ jobs:
       # macOS.
       - name: Clippy (CPU only) on Linux/Windows
         if: runner.os != 'macOS'
-        run: cargo clippy -p larql-cli --bins --tests --no-default-features --no-deps -- -D warnings
+        run: cargo clippy -p larql-cli --bins --tests --no-default-features --features research --no-deps -- -D warnings
 
       - name: Clippy (default features incl. gpu) on macOS
         if: runner.os == 'macOS'
         run: cargo clippy -p larql-cli --bins --tests --no-deps -- -D warnings
 
+      # The shapes release.yml ships: no `research` feature. A research-only
+      # helper left reachable from a shipped verb (or dead without it) reds
+      # here, not in a tagged release build.
+      - name: Clippy (release shape, no research) on Linux/Windows
+        if: runner.os != 'macOS'
+        run: cargo clippy -p larql-cli --bins --tests --no-default-features --no-deps -- -D warnings
+
+      - name: Clippy (release shape, gpu without research) on macOS
+        if: runner.os == 'macOS'
+        run: cargo clippy -p larql-cli --bins --tests --no-default-features --features gpu --no-deps -- -D warnings
+
       - name: Tests (CPU only) on Linux/Windows
         if: runner.os != 'macOS'
-        run: cargo test -p larql-cli --no-default-features
+        run: cargo test -p larql-cli --no-default-features --features research
 
       - name: Tests (default features) on macOS
         if: runner.os == 'macOS'
         run: cargo test -p larql-cli
+
+      - name: Format CLI documentation authority
+        run: cargo test -p vindex-cli --bin vindex current_documentation_facts
 
       # R3B: validates the checked-out PR's own registry/index.json +
       # registry/models/*.json, through the exact assembly/validation
@@ -169,7 +204,7 @@ jobs:
       # once) shows up here too, not just in unit tests.
       - name: Registry check (CPU only) on Linux/Windows
         if: runner.os != 'macOS'
-        run: cargo run -p larql-cli --no-default-features -- registry check
+        run: cargo run -p larql-cli --no-default-features --features research -- registry check
 
       - name: Registry check (default features) on macOS
         if: runner.os == 'macOS'
@@ -194,5 +229,8 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
 
-      - name: Coverage summary
-        run: cargo llvm-cov --package larql-cli --no-default-features --summary-only
+      # The make target is the same measurement with its floor and the
+      # per-file policy in crates/larql-cli/coverage-policy.json applied.
+      # A bare `--summary-only` printed the table and passed whatever it said.
+      - name: Coverage summary, total floor and per-file policy
+        run: make larql-cli-coverage-summary

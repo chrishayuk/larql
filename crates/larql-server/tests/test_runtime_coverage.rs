@@ -58,6 +58,7 @@ fn v3_only_state() -> (Arc<AppState>, tempfile::TempDir) {
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models: Vec::new(),
             v3_models: vec![v3],
+            aliases: Default::default(),
         }),
         router_topology: larql_server::state::RouterTopology::SingleModel,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -67,6 +68,7 @@ fn v3_only_state() -> (Arc<AppState>, tempfile::TempDir) {
         sessions: larql_server::session::SessionManager::new(3600),
         describe_cache: larql_server::cache::DescribeCache::new(0),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,
@@ -146,7 +148,10 @@ async fn runtime_reports_the_bound_v2_model() {
     assert!(v["memory"]["resident_bytes"].is_null());
     assert_eq!(
         v["backend"]["metal_compiled"],
-        cfg!(all(feature = "metal-experts", target_os = "macos"))
+        cfg!(all(
+            any(feature = "metal-experts", feature = "vindex3-metal"),
+            target_os = "macos"
+        ))
     );
 }
 

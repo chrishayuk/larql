@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             features: ""
             asset: macos-arm64
@@ -73,8 +73,7 @@ jobs:
 
       - name: Install protoc (Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install protoc -y --no-progress
+        uses: ./.github/actions/install-protoc-windows
 
       - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
@@ -165,8 +164,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # Never "latest": the README installs larql from
+      # releases/latest/download/larql-<target>.*, and a vindex-only release
+      # would turn those links into 404s. `vindex update` scans the release
+      # list for vindex-v* tags and does not use "latest".
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           generate_release_notes: true
+          make_latest: false

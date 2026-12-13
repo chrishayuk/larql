@@ -19,8 +19,11 @@
 //! not against a tolerance.
 
 mod bf16_zlib_bank;
+mod block;
 mod fixture;
+mod placed;
 mod planned_bank;
+mod rows;
 
 use crate::format::vindex3::opplan::exec::backend::ExpertSlices;
 use crate::format::vindex3::opplan::{ExpertBank, OperandRef, PackedProjection};
@@ -38,6 +41,7 @@ use crate::format::vindex3::opplan::exec::backend::{
     RoutedFfnCall, WeightFormat, WeightSlice,
 };
 use crate::format::vindex3::opplan::exec::experts::FfnOperands;
+use crate::format::vindex3::opplan::exec::kv_view::KvView;
 use crate::format::vindex3::opplan::exec::production::{
     aggregate_heads, condition_qk_in_place, qk_norm_in_place, select_experts, ProductionBackend,
 };
@@ -88,6 +92,8 @@ fn operands_loaded_for_one_ffn_kind_refuse_the_other_at_apply() {
         gate: None,
         up: fx.op.router.clone(),
         down: fx.op.router.clone(),
+        up_bias: None,
+        down_bias: None,
     }));
     let x = norm_values(HIDDEN, INPUT_SEED);
     let err = operands
@@ -360,6 +366,7 @@ fn layer_norm_and_projection_bind_the_production_kernels() {
         kind: NormType::LayerNorm,
         x: &[1.0, 3.0],
         weight: &[1.0, 1.0],
+        bias: &[],
         weight_offset: 0.0,
         eps: 0.0,
     });
@@ -406,6 +413,7 @@ fn plain_attention<'a>(inputs: &'a [Vec<f32>], w: &'a [f32]) -> AttentionCall<'a
         gate: None,
         bias: None,
         sinks: None,
+        rope_angles: Default::default(),
     }
 }
 
@@ -541,11 +549,11 @@ fn gemma4_routing_is_refused_and_a_missing_router_bias_adds_nothing() {
     let zeros = vec![0.0f32; EXPERTS];
 
     let mut hybrid = routed_call(&x, &router, None);
-    hybrid.router_kind = MoeRouterKind::Gemma4Hybrid;
+    hybrid.router_kind = MoeRouterKind::TopKRenormScaled;
     let err = select_experts(&hybrid, &mut logits.clone())
         .unwrap_err()
         .to_string();
-    assert!(err.contains("Gemma4Hybrid"), "{err}");
+    assert!(err.contains("TopKRenormScaled"), "{err}");
 
     let unbiased = select_experts(&routed_call(&x, &router, None), &mut logits.clone()).unwrap();
     let zero_biased =
@@ -569,12 +577,7 @@ fn a_decode_step_fails_closed_on_a_non_f32_output_projection() {
     let mut op = plain_attention(&inputs, &identity);
     op.w_o = WeightSlice::F16(&[]);
     let err = ProductionBackend::new()
-        .attention_step(AttentionStepCall {
-            op,
-            position: 0,
-            keys: &[],
-            values: &[],
-        })
+        .attention_step(AttentionStepCall::new(op, 0, KvView::empty()).unwrap())
         .err()
         .expect("a non-f32 output projection must refuse")
         .to_string();
@@ -593,6 +596,8 @@ fn tiny_ffn<'a>(gate: bool, activation: Activation, policy: ExpertGatePolicy) ->
         down: WeightSlice::F32(&TINY_WEIGHT),
         activation,
         gate_policy: policy,
+        up_bias: None,
+        down_bias: None,
     }
 }
 

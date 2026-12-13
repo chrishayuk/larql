@@ -133,6 +133,12 @@ fn a_planned_dense_layer_exposes_no_routed_op() {
             "layer {}",
             layer.layer
         );
+        assert!(
+            layer.ffn.as_ref().unwrap().hybrid().is_none(),
+            "layer {}: dense plan presented a hybrid op",
+            layer.layer
+        );
+        assert!(layer.attention.mamba2().is_none(), "layer {}", layer.layer);
     }
 }
 
@@ -170,6 +176,7 @@ fn norm(tensor: &str) -> NormOp {
         eps: 1e-6,
         weight_offset: 0.0,
         weight: operand(STACK_OBJECT, tensor, vec![ROUTED_HIDDEN]),
+        bias: None,
     }
 }
 
@@ -182,6 +189,8 @@ fn hybrid_layer() -> LayerFfn {
             gate: Some(operand(STACK_OBJECT, "0.mlp.dense.gate_proj", vec![])),
             up: operand(STACK_OBJECT, "0.mlp.dense.up_proj", vec![]),
             down: operand(STACK_OBJECT, "0.mlp.dense.down_proj", vec![]),
+            up_bias: None,
+            down_bias: None,
         },
         routed: match routed_layer() {
             LayerFfn::Routed(op) => *op,
@@ -259,6 +268,12 @@ fn a_gated_delta_layer_exposes_its_op_and_no_softmax_op() {
     assert_eq!(
         layer.declared_name(),
         larql_models::config::LAYER_TYPE_LINEAR_ATTENTION
+    );
+    assert!(layer.mamba2().is_none(), "must not answer mamba2()");
+    assert_eq!(
+        layer.recurrent_state_elements(),
+        Some(gated_delta_op().state_elements()),
+        "a recurrence answers in state elements"
     );
 }
 

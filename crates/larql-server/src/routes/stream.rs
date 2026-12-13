@@ -34,7 +34,7 @@ const WS_CMD_CANCEL: &str = "cancel";
 const WS_TYPE_TOKEN: &str = "token";
 
 /// Default `max_tokens` for a WebSocket `generate` command that omits it.
-const DEFAULT_STREAM_MAX_TOKENS: u64 = 256;
+const DEFAULT_STREAM_MAX_TOKENS: usize = 256;
 
 fn ws_error(message: impl Into<String>) -> serde_json::Value {
     serde_json::json!({"type": WS_TYPE_ERROR, "message": message.into()})
@@ -343,25 +343,38 @@ async fn handle_stream_infer(
 
     let start = std::time::Instant::now();
 
-    let predictions = {
-        // Re-acquire the read guard for this sync compute block; drop
-        // before re-entering the await ladder.
-        let weights_guard = model.get_or_load_weights().expect("re-acquire weights");
-        let weights: &larql_inference::ModelWeights = &weights_guard;
-        if mode == INFER_MODE_DENSE {
-            larql_inference::predict(weights, &model.tokenizer, &token_ids, top_k).predictions
-        } else {
-            let patched = model.patched.blocking_read();
-            let r = larql_inference::infer_patched(
-                weights,
-                &model.tokenizer,
-                &*patched,
-                Some(&patched.knn_store),
-                &token_ids,
-                top_k,
-                &larql_inference::KnnRouteMode::from_env(),
-            );
-            r.predictions
+    // The forward pass is synchronous and takes blocking locks, neither of
+    // which belongs on an async thread: `blocking_read` panics on one.
+    let dense = mode == INFER_MODE_DENSE;
+    let computing = Arc::clone(&model);
+    let computed = tokio::task::spawn_blocking(move || {
+        let weights = computing.get_or_load_weights()?;
+        if dense {
+            let out = larql_inference::predict(&weights, &computing.tokenizer, &token_ids, top_k);
+            return Ok(out.predictions);
+        }
+        let patched = computing.patched.blocking_read();
+        let out = larql_inference::infer_patched(
+            &weights,
+            &computing.tokenizer,
+            &*patched,
+            Some(&patched.knn_store),
+            &token_ids,
+            top_k,
+            &larql_inference::KnnRouteMode::from_env(),
+        );
+        Ok::<_, String>(out.predictions)
+    })
+    .await;
+    let predictions = match computed {
+        Ok(Ok(predictions)) => predictions,
+        Ok(Err(e)) => {
+            send_error(socket, e).await;
+            return;
+        }
+        Err(e) => {
+            send_error(socket, format!("inference failed: {e}")).await;
+            return;
         }
     };
 
@@ -403,9 +416,20 @@ async fn handle_stream_generate(
             return;
         }
     };
-    let max_tokens = request["max_tokens"]
+    let requested = request["max_tokens"]
         .as_u64()
-        .unwrap_or(DEFAULT_STREAM_MAX_TOKENS) as usize;
+        .map(|v| usize::try_from(v).unwrap_or(usize::MAX));
+    let max_tokens = match crate::routes::limits::generation_tokens(
+        "max_tokens",
+        requested,
+        DEFAULT_STREAM_MAX_TOKENS,
+    ) {
+        Ok(n) => n,
+        Err(e) => {
+            send_error(socket, e).await;
+            return;
+        }
+    };
 
     let model = match state.v2_or_unsupported(None) {
         Ok(m) => m,
@@ -553,7 +577,6 @@ mod tests {
     use tokio::sync::RwLock;
 
     use crate::cache::DescribeCache;
-    use crate::ffn_l2_cache::FfnL2Cache;
     use crate::session::SessionManager;
     use crate::state::LoadedModel;
 
@@ -705,8 +728,9 @@ mod tests {
             release_mmap_after_request: false,
             weights: std::sync::OnceLock::new(),
             weights_init: std::sync::Mutex::new(()),
+            bitnet_model: std::sync::OnceLock::new(),
+            bitnet_init: std::sync::Mutex::new(()),
             probe_labels: labels,
-            ffn_l2_cache: FfnL2Cache::new(1),
             layer_latency_tracker: std::sync::Arc::new(crate::metrics::LayerLatencyTracker::new()),
             requests_in_flight: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
             requests_total: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -728,6 +752,7 @@ mod tests {
             model_set: std::sync::RwLock::new(crate::state::ModelSet {
                 models,
                 v3_models: Vec::new(),
+                aliases: Default::default(),
             }),
             router_topology,
             lifecycle: std::sync::Mutex::new(crate::state::LifecycleState::Idle),
@@ -737,6 +762,7 @@ mod tests {
             sessions: SessionManager::new(3600),
             describe_cache: DescribeCache::new(0),
             infer_timeout: std::time::Duration::from_secs(60),
+            patch_sources: Default::default(),
             responses: crate::response_store::ResponseStore::new(),
             v3_kv: crate::response_kv::ResponseKvCache::new(
                 crate::response_kv::DEFAULT_MAX_ENTRIES,

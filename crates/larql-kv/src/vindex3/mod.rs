@@ -27,45 +27,44 @@
 //! VINDEX3 model's continuation geometry (row width, sliding/full
 //! split). That closure is an explicit gate, not an incidental fact.
 //!
-//! Adapter shape: the cache's matrices are the **storage authority**.
-//! Today's `KvState` read contract serves `&[Vec<f32>]` rows (it
-//! mirrors `AttentionStepCall`, a recorded debt), so the adapter keeps
-//! per-layer row views — materialised *from* the matrices after every
-//! write, never alongside them, so the served bits are the stored
-//! bits by construction.
+//! Adapter shape: the cache's matrices are the **storage authority**, and
+//! they are also what the adapter lends: each layer's K and V matrices,
+//! row-major, through a contiguous
+//! [`KvView`](larql_vindex::format::vindex3::opplan::exec::kv_view::KvView)
+//! (CONTINUATION-VIEW-1). There is no second representation — the row
+//! mirror the old `&[Vec<f32>]` read contract forced is gone, so the served
+//! bits are the stored bits because they are the same bytes.
 
 use larql_vindex::format::vindex3::opplan::exec::continuation::{
     LatentKvRows, LayerContinuationGeometry, RecurrentState,
 };
+use larql_vindex::format::vindex3::opplan::exec::continuation_identity::ContinuationIdentity;
 use larql_vindex::format::vindex3::opplan::exec::kv::{
     ContinuationError, KvState, LayerKvGeometry,
 };
+use larql_vindex::format::vindex3::opplan::exec::kv_view::KvView;
 use ndarray::Array2;
 
 use crate::cache::KvCache;
 
+mod codec;
+mod codec_recent;
+mod registry;
+mod window;
+pub use codec::{CodecFactory, CodecKvState};
+pub use codec_recent::{CodecRecentFactory, CodecRecentKvState};
+pub use registry::{shipped_continuations, CanonicalFactory};
+pub use window::{WindowFactory, WindowKvState};
+
 #[cfg(test)]
 mod tests;
 
-/// Per-layer row views, derived from the cache's matrices.
-#[derive(Default, Clone)]
-struct LayerRows {
-    keys: Vec<Vec<f32>>,
-    values: Vec<Vec<f32>>,
-}
-
-impl LayerRows {
-    /// Rebuild both views from one layer's matrices.
-    fn from_matrices(kv: Option<&(Array2<f32>, Array2<f32>)>) -> Self {
-        match kv {
-            Some((k, v)) => Self {
-                keys: k.rows().into_iter().map(|row| row.to_vec()).collect(),
-                values: v.rows().into_iter().map(|row| row.to_vec()).collect(),
-            },
-            None => Self::default(),
-        }
-    }
-}
+/// [`CanonicalKvState`]'s family ([`CanonicalKvState::identity`]): the
+/// canonical `larql-kv` cache. Revision 1 is the store as it serves rows
+/// today; it moves when the same appended history would be served back
+/// differently, never for a faster store serving the same bits.
+pub const IDENTITY_FAMILY: &str = "canonical";
+pub const IDENTITY_REVISION: u32 = 1;
 
 /// The canonical [`KvCache`] as a VINDEX3 continuation-state provider.
 ///
@@ -76,13 +75,14 @@ impl LayerRows {
 /// conversation state crossing the `larql-kv` boundary intact.
 pub struct CanonicalKvState {
     cache: KvCache,
+    /// Why this state can no longer be continued, once a failed advance could not be put back.
+    invalid: Option<String>,
     /// Per layer, ABSOLUTE index: `Some` where the plan declares KV rows,
     /// `None` on a recurrent layer (whose state lives in
     /// [`Self::recurrent`] instead). Absolute indexing is load-bearing —
     /// filtering to a KV subset is exactly how a hybrid stack's layer 7
     /// would read layer 3's rows.
     geometry: Vec<Option<LayerKvGeometry>>,
-    rows: Vec<LayerRows>,
     /// SERVE-HYBRID: the recurrent layers' durable buffers, absolute
     /// index, allocated from the plan's declared geometry at
     /// [`prepare_continuation`](KvState::prepare_continuation). A
@@ -91,7 +91,7 @@ pub struct CanonicalKvState {
     /// The latent-cache layers' per-position rows, absolute index,
     /// allocated with the rest of the continuation. An MLA layer keeps
     /// one row per position of its own width — not a K/V pair — so it
-    /// cannot live in [`Self::rows`] without claiming a second row the
+    /// cannot live in the K/V matrices without claiming a second row the
     /// model never wrote.
     latent: Vec<Option<LatentKvRows>>,
 }
@@ -108,34 +108,39 @@ impl CanonicalKvState {
         Self {
             cache: KvCache::with_layers(0),
             geometry: Vec::new(),
-            rows: Vec::new(),
             recurrent: Vec::new(),
             latent: Vec::new(),
+            invalid: None,
         }
     }
 
     /// Adopt an existing canonical cache (engine-held, injected,
-    /// transplanted) as V3 continuation state. Row views are rebuilt
-    /// from the cache's matrices — the matrices stay the authority —
-    /// and the next `prepare` validates the plan's geometry against
-    /// them. The cache must be unwindowed: a clipped cache has evicted
-    /// rows this contract requires (windowing is VI3-KV-2).
-    pub fn from_cache(cache: KvCache) -> Self {
+    /// transplanted) as V3 continuation state. The cache's matrices stay
+    /// the authority and are what [`rows`](KvState::rows) lends; a matrix
+    /// adopted in another memory order is made row-major here, once,
+    /// REPLACING the adopted copy (never kept beside it). The next
+    /// `prepare` validates the plan's geometry against them. The cache must
+    /// be unwindowed: a clipped cache has evicted rows this contract
+    /// requires (windowing is VI3-KV-2).
+    pub fn from_cache(mut cache: KvCache) -> Self {
         assert!(
             cache.max_window.is_none(),
             "canonical V3 continuation state requires an unwindowed cache"
         );
-        let rows = cache
-            .layers
-            .iter()
-            .map(|kv| LayerRows::from_matrices(kv.as_ref()))
-            .collect();
+        for (k, v) in cache.layers.iter_mut().flatten() {
+            if !k.is_standard_layout() {
+                *k = k.as_standard_layout().into_owned();
+            }
+            if !v.is_standard_layout() {
+                *v = v.as_standard_layout().into_owned();
+            }
+        }
         Self {
             cache,
             geometry: Vec::new(),
-            rows,
             recurrent: Vec::new(),
             latent: Vec::new(),
+            invalid: None,
         }
     }
 
@@ -148,6 +153,13 @@ impl CanonicalKvState {
     /// Surrender the cache to the existing KV machinery.
     pub fn into_cache(self) -> KvCache {
         self.cache
+    }
+
+    /// This provider's continuation identity (C1 of
+    /// CONTINUATION-PLUGIN-1) — `canonical/v1`, read from this module's
+    /// constants.
+    pub fn identity() -> ContinuationIdentity {
+        ContinuationIdentity::new(IDENTITY_FAMILY, IDENTITY_REVISION)
     }
 
     /// The plan-declared geometry this provider was prepared with —
@@ -164,7 +176,6 @@ impl KvState for CanonicalKvState {
         if self.geometry.is_empty() {
             if self.cache.layers.is_empty() {
                 self.cache = KvCache::with_layers(layers.len());
-                self.rows = vec![LayerRows::default(); layers.len()];
             } else {
                 // The from_cache path: the held state must be state
                 // for a program of this shape.
@@ -258,7 +269,6 @@ impl KvState for CanonicalKvState {
                  program with recurrent layers would claim state the cache never held"
             );
             self.cache = KvCache::with_layers(layers.len());
-            self.rows = vec![LayerRows::default(); layers.len()];
             self.geometry = kv_opt;
         } else {
             assert_eq!(
@@ -287,43 +297,33 @@ impl KvState for CanonicalKvState {
             value.len()
         );
 
-        // Write into the matrices first…
-        let (k, v) = match self.cache.get_layer(layer) {
-            Some((k, v)) => {
-                let mut k_new = Array2::zeros((k.shape()[0] + 1, kv_dim));
-                k_new.slice_mut(ndarray::s![..k.shape()[0], ..]).assign(k);
-                k_new
-                    .row_mut(k.shape()[0])
-                    .assign(&ndarray::ArrayView1::from(key.as_slice()));
-                let mut v_new = Array2::zeros((v.shape()[0] + 1, kv_dim));
-                v_new.slice_mut(ndarray::s![..v.shape()[0], ..]).assign(v);
-                v_new
-                    .row_mut(v.shape()[0])
-                    .assign(&ndarray::ArrayView1::from(value.as_slice()));
-                (k_new, v_new)
-            }
-            None => (
-                Array2::from_shape_vec((1, kv_dim), key).expect("row width asserted above"),
-                Array2::from_shape_vec((1, kv_dim), value).expect("row width asserted above"),
-            ),
+        // Grow row-major matrices amortized by one row. Rebuilding a matrix
+        // on every token copies the entire prefix and makes append quadratic.
+        // Adopted nonstandard layouts are normalized by ndarray on first push.
+        let (k, v) = self.cache.layers[layer]
+            .get_or_insert_with(|| (Array2::zeros((0, kv_dim)), Array2::zeros((0, kv_dim))));
+        k.push_row(ndarray::ArrayView1::from(key.as_slice()))
+            .expect("row width asserted above");
+        v.push_row(ndarray::ArrayView1::from(value.as_slice()))
+            .expect("row width asserted above");
+    }
+
+    /// The layer's K and V matrices themselves, row-major, lent as they
+    /// are held: no second representation exists to lend instead.
+    fn rows(&self, layer: usize) -> KvView<'_> {
+        let Some((k, v)) = self.cache.get_layer(layer) else {
+            return KvView::empty();
         };
-        self.cache.set_layer(layer, (k, v));
-
-        // …then materialise the served view from what the cache now
-        // holds, so the view provably carries the stored bits.
-        let (k, v) = self.cache.get_layer(layer).expect("layer was just written");
-        let last = k.shape()[0] - 1;
-        self.rows[layer].keys.push(k.row(last).to_vec());
-        self.rows[layer].values.push(v.row(last).to_vec());
+        let width = k.shape()[1];
+        let (Some(keys), Some(values)) = (k.as_slice(), v.as_slice()) else {
+            // push_row on axis 0 keeps these row-major; anything else is a
+            // cache this adapter did not build, and copying it would be the
+            // mirror CONTINUATION-VIEW-1 removed.
+            panic!("canonical K/V matrices at layer {layer} are not row-major");
+        };
+        KvView::contiguous(0, width, keys, values).expect("a matrix is whole rows from 0")
     }
-
-    fn keys(&self, layer: usize) -> &[Vec<f32>] {
-        &self.rows[layer].keys
-    }
-
-    fn values(&self, layer: usize) -> &[Vec<f32>] {
-        &self.rows[layer].values
-    }
+    fn prepare_layer(&mut self, _layer: usize) {}
 
     fn position(&self) -> usize {
         self.cache.next_position
@@ -331,6 +331,12 @@ impl KvState for CanonicalKvState {
 
     fn set_position(&mut self, position: usize) {
         self.cache.next_position = position;
+    }
+    fn invalidate(&mut self, reason: &str) {
+        self.invalid = Some(reason.to_string());
+    }
+    fn invalidated(&self) -> Option<&str> {
+        self.invalid.as_deref()
     }
 
     /// The layer's durable recurrent buffers (SERVE-HYBRID) — allocated

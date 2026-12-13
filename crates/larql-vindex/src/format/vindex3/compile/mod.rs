@@ -23,7 +23,11 @@
 //!   policy decision this rung does not take;
 //! - an overridden object that carries alternate variants — the
 //!   catalogue's other physical encodings would go stale;
-//! - the legacy `.lyrw` bank layout (encode-layout containers only).
+//! - the legacy `.lyrw` bank layout (encode-layout containers only);
+//! - a weight-patched source whose ledger describes a representation this
+//!   bake would rewrite — the ledger's digests would no longer be the
+//!   container's. A bake that leaves those representations alone carries
+//!   the ledger with them, unchanged.
 
 #[cfg(test)]
 mod tests;
@@ -52,10 +56,82 @@ pub struct BakeReport {
 /// Safetensors dtype label for the widened representation rewritten
 /// tensors are stored in.
 const DTYPE_F32: &str = "F32";
+const MOE_MANIFEST_JSON: &str = "moe_manifest.json";
+const TOKENIZER_JSON: &str = "tokenizer.json";
+
+/// The representations a weight-patched source's ledger describes: the edited canonical one and every
+/// representation re-derived from it. Empty for a source with no ledger. A ledger that is named but cannot be
+/// read is an error: its container is already incoherent.
+fn ledgered_representations(
+    src: &Path,
+    index: &Vindex3Index,
+) -> Result<BTreeSet<String>, VindexError> {
+    let Some(name) = index.weight_patches.as_deref() else {
+        return Ok(BTreeSet::new());
+    };
+    let text = std::fs::read_to_string(src.join(name))
+        .map_err(|e| VindexError::Parse(format!("weight-patch ledger `{name}`: {e}")))?;
+    let ledger = super::weight_patch::parse_ledger(&text)
+        .map_err(|e| VindexError::Parse(format!("weight-patch ledger `{name}`: {e}")))?;
+    Ok(ledger
+        .targets
+        .iter()
+        .map(|t| t.representation.clone())
+        .chain(
+            ledger
+                .result
+                .derived
+                .iter()
+                .map(|d| d.representation.clone()),
+        )
+        .collect())
+}
 
 /// Bake `overrides` over the container at `src` into a clean container
 /// at `out`.
+///
+/// `out` must be a fresh destination — absent or an empty directory,
+/// and neither the source nor nested with it
+/// ([`crate::format::fresh_output`]). The bake is staged beside `out`
+/// and promoted whole: a refusal or a failed bake leaves nothing there.
 pub fn bake_container(
+    src: &Path,
+    overrides: &OperandOverrides,
+    out: &Path,
+) -> Result<BakeReport, VindexError> {
+    bake_container_with(src, overrides, out, |_| Ok(()))
+}
+
+/// [`bake_container`], with `finish` run against the baked directory
+/// before it is promoted to `out`.
+///
+/// A compiled container can carry files the bake does not derive (the
+/// session's KNN store). Writing them here keeps the result whole: if
+/// `finish` fails, nothing reaches `out`.
+pub fn bake_container_with(
+    src: &Path,
+    overrides: &OperandOverrides,
+    out: &Path,
+    finish: impl FnOnce(&Path) -> Result<(), VindexError>,
+) -> Result<BakeReport, VindexError> {
+    crate::format::fresh_output::write_fresh_directory_validated(
+        src,
+        out,
+        |staging| {
+            let report = bake_into(src, overrides, staging)?;
+            finish(staging)?;
+            Ok(report)
+        },
+        // Before publication, the staged container must open, and every
+        // segment, the hard-linked ones included, must hash to what its
+        // directory entry seals (Gate B, B6 §3.4).
+        |staging, _| crate::format::vindex3::verify::check_container_structure(staging, true),
+    )
+}
+
+/// The bake itself, writing into a directory that already exists and is
+/// this call's alone.
+fn bake_into(
     src: &Path,
     overrides: &OperandOverrides,
     out: &Path,
@@ -68,7 +144,7 @@ pub fn bake_container(
     let store = OperandStore::open(src, &inspection)?;
     let source = OperandSource::overlaid(&store, overrides);
 
-    std::fs::create_dir_all(out)?;
+    let ledgered = ledgered_representations(src, &index)?;
 
     let mut report = BakeReport {
         rewritten_segments: 0,
@@ -80,10 +156,7 @@ pub fn bake_container(
     for rep_id in rep_ids {
         let entry = index.representations.get(&rep_id).unwrap().clone();
         let src_segment = src.join(&entry.segment);
-        let out_segment = out.join(&entry.segment);
-        if let Some(parent) = out_segment.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
+        let out_segment = super::container_path::prepare_write(out, &entry.segment)?;
 
         let (header, payload_start) = read_segment_header(&src_segment)?;
         let overridden: BTreeSet<String> = header
@@ -110,6 +183,14 @@ pub fn bake_container(
             continue;
         }
 
+        if ledgered.contains(&rep_id) {
+            return Err(VindexError::Parse(format!(
+                "the source is a weight-patched container and its ledger describes `{rep_id}`, \
+                 which this compile would rewrite — the ledger would no longer describe the \
+                 stored weights. Compile the knowledge into the unpatched base first, then \
+                 apply the weight edits to that container; the compile was not performed"
+            )));
+        }
         if !index.variants.is_empty() {
             return Err(VindexError::Parse(format!(
                 "the container carries alternate representation variants and object `{}` \
@@ -184,13 +265,20 @@ pub fn bake_container(
     }
 
     // The programme manifest and capability files travel with the
-    // container unchanged.
-    for aux in [SYSTEM_GRAPH_JSON, "moe_manifest.json", "tokenizer.json"] {
+    // container unchanged. So does a weight-patch ledger: every
+    // representation it describes was linked above, byte for byte, or
+    // the bake refused.
+    let aux_files = [SYSTEM_GRAPH_JSON, MOE_MANIFEST_JSON, TOKENIZER_JSON]
+        .into_iter()
+        .chain(index.weight_patches.as_deref());
+    for aux in aux_files {
         let from = src.join(aux);
         if from.exists() {
-            std::fs::copy(&from, out.join(aux))?;
+            std::fs::copy(&from, super::container_path::prepare_write(out, aux)?)?;
         }
     }
+
+    index.seal_graph_in(out)?;
 
     // Index last: a crash mid-bake leaves a directory that is not yet
     // a container (the encode writer's ordering contract).

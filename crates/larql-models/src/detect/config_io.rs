@@ -111,26 +111,31 @@ pub(super) fn require_config_fields(
         .or_else(|| config.get("model_type"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    // GPT-2 doesn't ship `n_inner`; HF derives intermediate_size as
-    // `4 * n_embd` at the model boundary. Skip the intermediate_size check
-    // for that model_type — the parser performs the same derivation when
-    // `intermediate_size` and `n_inner` are both absent.
-    //
-    // Mamba2 has no FFN at all — the mixer is the whole block — so an
-    // `intermediate_size` genuinely does not exist to require; the
-    // family's own validation judges the SSM geometry instead
-    // (`validation::validate_mamba2`).
-    let skip_intermediate =
-        model_type == "gpt2" || model_type == crate::architectures::mamba2::MAMBA2_MODEL_TYPE;
+    // A family that derives its FFN width (GPT-2) or has no FFN at all
+    // (Mamba2) does not require `intermediate_size` to be declared.
+    let skip_intermediate = super::registry::find_architecture(model_type).is_some_and(|e| {
+        e.config_defaults.intermediate_size != super::registry::IntermediateSize::Required
+    });
     let missing: Vec<&'static str> = REQUIRED_CONFIG_FIELDS
         .iter()
         .filter_map(|aliases| {
             if skip_intermediate && aliases == &CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES {
                 return None;
             }
-            let present = aliases.iter().any(|alias| {
-                text_config.get(*alias).and_then(|v| v.as_u64()).is_some()
-                    || config.get(*alias).and_then(|v| v.as_u64()).is_some()
+            // A family's own spelling of the same field (GPT-Neo's
+            // `num_layers` / `num_heads`) counts for it.
+            let family_key = super::registry::find_architecture(model_type).and_then(|e| {
+                if aliases == &CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES {
+                    e.config_defaults.layer_count_key
+                } else if aliases == &CONFIG_KEY_NUM_ATTENTION_HEADS_ALIASES {
+                    e.config_defaults.head_count_key
+                } else {
+                    None
+                }
+            });
+            let present = aliases.iter().copied().chain(family_key).any(|alias| {
+                text_config.get(alias).and_then(|v| v.as_u64()).is_some()
+                    || config.get(alias).and_then(|v| v.as_u64()).is_some()
             });
             if present {
                 None

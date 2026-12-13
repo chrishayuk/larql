@@ -39,8 +39,8 @@ use super::{CHAT_COMPLETION_OBJECT, DEFAULT_MAX_TOKENS};
          body = crate::openapi::schemas::OpenAiChatResponse),
         (status = 200, description = "SSE stream when `stream: true`. Each event is `data: <ChatCompletionChunk JSON>\\n\\n`, terminated by `data: [DONE]`.",
          content_type = "text/event-stream", body = String),
-        (status = 400, body = crate::routes::openai::error::OpenAIErrorBody),
-        (status = 500, body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 400, description = "Bad request", body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 500, description = "Internal server error", body = crate::routes::openai::error::OpenAIErrorBody),
     ),
 )]
 pub async fn handle_chat_completions(
@@ -137,10 +137,12 @@ pub async fn handle_chat_completions(
         }
     }
 
-    let max_tokens = req
-        .max_completion_tokens
-        .or(req.max_tokens)
-        .unwrap_or(DEFAULT_MAX_TOKENS);
+    let max_tokens = crate::routes::limits::generation_tokens(
+        "max_completion_tokens",
+        req.max_completion_tokens.or(req.max_tokens),
+        DEFAULT_MAX_TOKENS,
+    )
+    .map_err(OpenAIError::invalid_request)?;
     let stop_strings: Vec<String> = req
         .stop
         .as_ref()

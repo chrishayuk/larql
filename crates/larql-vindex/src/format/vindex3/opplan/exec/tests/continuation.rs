@@ -17,7 +17,7 @@ use super::super::continuation::{
     StateInitialization,
 };
 use super::super::kv::try_plan_kv_geometry;
-use super::super::kv::LayerKvGeometry;
+use super::super::kv::{HistoryRange, LayerKvGeometry};
 use crate::format::vindex3::opplan::{ComponentOpPlan, GatedDeltaOp, LayerAttention};
 use larql_models::inventory::report::RecurrentStateDtype;
 
@@ -398,7 +398,9 @@ fn two_region_geometry() -> LayerContinuationGeometry {
     LayerContinuationGeometry::KvAndRecurrent {
         kv: LayerKvGeometry {
             kv_dim: 4,
+            head_dim: 4,
             window: None,
+            history: HistoryRange::Full,
         },
         recurrent: RecurrentGeometry::single(RecurrentBufferGeometry {
             shape: vec![16, 2],
@@ -423,7 +425,9 @@ fn a_two_region_layer_grows_on_one_side_only() {
     // And the pure variants keep their own answers beside it.
     let kv = LayerContinuationGeometry::Kv(LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     });
     assert_eq!(kv.elements_at(10), 80);
     assert_eq!(LayerContinuationGeometry::Stateless.elements_at(10), 0);
@@ -459,7 +463,9 @@ fn the_kv_accessor_refuses_what_the_kv_side_accessor_serves() {
     // A pure KV layer answers both spellings identically.
     let kv = LayerContinuationGeometry::Kv(LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     });
     assert_eq!(kv.kv().map(|k| k.kv_dim), Some(4));
     assert_eq!(kv.kv_side().map(|k| k.kv_dim), Some(4));
@@ -478,16 +484,19 @@ fn a_kv_only_provider_refuses_the_two_region_layer() {
     impl ContinuationProvider for RowsOnly {
         fn prepare(&mut self, _layers: &[LayerKvGeometry]) {}
         fn append(&mut self, _layer: usize, _key: Vec<f32>, _value: Vec<f32>) {}
-        fn keys(&self, _layer: usize) -> &[Vec<f32>] {
-            &[]
+        fn rows(&self, _layer: usize) -> crate::format::vindex3::opplan::exec::kv_view::KvView<'_> {
+            crate::format::vindex3::opplan::exec::kv_view::KvView::empty()
         }
-        fn values(&self, _layer: usize) -> &[Vec<f32>] {
-            &[]
-        }
+        fn prepare_layer(&mut self, _layer: usize) {}
         fn position(&self) -> usize {
             0
         }
         fn set_position(&mut self, _position: usize) {}
+        // Holds no state a failed advance could leave behind.
+        fn invalidate(&mut self, _reason: &str) {}
+        fn invalidated(&self) -> Option<&str> {
+            None
+        }
         fn recurrent_state(
             &mut self,
             layer: usize,
@@ -514,7 +523,9 @@ fn a_kv_only_provider_refuses_the_two_region_layer() {
     let layers = [
         LayerContinuationGeometry::Kv(LayerKvGeometry {
             kv_dim: 4,
+            head_dim: 4,
             window: None,
+            history: HistoryRange::Full,
         }),
         two_region_geometry(),
     ];
@@ -548,7 +559,9 @@ fn a_kv_only_provider_refuses_a_latent_layer_and_names_that_region() {
     let layers = [
         LayerContinuationGeometry::Kv(LayerKvGeometry {
             kv_dim: 4,
+            head_dim: 4,
             window: None,
+            history: HistoryRange::Full,
         }),
         LayerContinuationGeometry::LatentKv(LayerLatentKvGeometry { width: 7 }),
     ];
@@ -558,16 +571,19 @@ fn a_kv_only_provider_refuses_a_latent_layer_and_names_that_region() {
     impl ContinuationProvider for RowsOnlyLatent {
         fn prepare(&mut self, _layers: &[LayerKvGeometry]) {}
         fn append(&mut self, _layer: usize, _key: Vec<f32>, _value: Vec<f32>) {}
-        fn keys(&self, _layer: usize) -> &[Vec<f32>] {
-            &[]
+        fn rows(&self, _layer: usize) -> crate::format::vindex3::opplan::exec::kv_view::KvView<'_> {
+            crate::format::vindex3::opplan::exec::kv_view::KvView::empty()
         }
-        fn values(&self, _layer: usize) -> &[Vec<f32>] {
-            &[]
-        }
+        fn prepare_layer(&mut self, _layer: usize) {}
         fn position(&self) -> usize {
             0
         }
         fn set_position(&mut self, _position: usize) {}
+        // Holds no state a failed advance could leave behind.
+        fn invalidate(&mut self, _reason: &str) {}
+        fn invalidated(&self) -> Option<&str> {
+            None
+        }
         fn recurrent_state(
             &mut self,
             layer: usize,
@@ -717,7 +733,9 @@ fn every_continuation_species_names_itself() {
     };
     let kv = LayerKvGeometry {
         kv_dim: 4,
+        head_dim: 4,
         window: None,
+        history: HistoryRange::Full,
     };
     let cases = [
         (LayerContinuationGeometry::Kv(kv), "KV rows"),

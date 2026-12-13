@@ -488,8 +488,59 @@ pub(super) fn workers_from(reported: Option<usize>) -> usize {
 /// threshold read the machine through one path — they are two questions
 /// about the same hardware, and two spellings of the query is how they
 /// start disagreeing about which machine they are on.
+///
+/// Read once per name and process: the hardware does not change while a
+/// process runs, and selection asks for every operand of every image, so
+/// a resident runtime that re-derives its identity per call would
+/// otherwise start one `sysctl` process per operand per call.
+///
+/// The lock is held across the first read, so threads that ask for a name
+/// at the same moment start one process between them, not one each.
 #[cfg(target_os = "macos")]
 pub(super) fn sysctl_usize(name: &str) -> Option<usize> {
+    use std::sync::PoisonError;
+    let mut read = sysctl_reads()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    *read
+        .entry(name.to_string())
+        .or_insert_with(|| read_sysctl_usize(name))
+}
+
+/// Every name read so far, with what it answered.
+#[cfg(target_os = "macos")]
+fn sysctl_reads() -> &'static std::sync::Mutex<std::collections::BTreeMap<String, Option<usize>>> {
+    static READ: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::BTreeMap<String, Option<usize>>>,
+    > = std::sync::OnceLock::new();
+    READ.get_or_init(Default::default)
+}
+
+/// How many `sysctl` processes this process has started for `name`.
+#[cfg(all(test, target_os = "macos"))]
+pub(super) fn sysctl_processes_for(name: &str) -> usize {
+    SYSCTL_PROCESSES
+        .lock()
+        .unwrap()
+        .get(name)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+static SYSCTL_PROCESSES: std::sync::Mutex<std::collections::BTreeMap<String, usize>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+#[cfg(target_os = "macos")]
+fn read_sysctl_usize(name: &str) -> Option<usize> {
+    #[cfg(test)]
+    {
+        *SYSCTL_PROCESSES
+            .lock()
+            .unwrap()
+            .entry(name.to_string())
+            .or_default() += 1;
+    }
     std::process::Command::new("sysctl")
         .args(["-n", name])
         .output()

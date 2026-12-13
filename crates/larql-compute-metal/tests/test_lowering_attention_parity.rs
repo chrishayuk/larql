@@ -358,6 +358,7 @@ fn run_lowered(
         gated: &gated,
         attn_out: &attn_out,
         inv_freq: &inv_freq,
+        splitk: None,
     };
     let shape = AttnShape {
         hidden: HIDDEN,
@@ -377,6 +378,7 @@ fn run_lowered(
         softcap: None,
         position_index: POS,
         kv_len: T,
+        residual_scale: None,
     };
 
     let cmd = gpu.new_lowering_command_buffer();
@@ -424,10 +426,9 @@ fn assert_control(what: &str, perturbed: &[f32], got: &[f32], parity: f64) {
 
 #[test]
 fn lowered_attention_executes_the_ordered_program() {
-    let Some(gpu) = larql_compute_metal::MetalBackend::new() else {
-        eprintln!("no Metal device; skipping");
-        return;
-    };
+    let gpu = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     let f = fixture();
     let post_w = det(HIDDEN, 42);
     let scale = 1.0 / (HEAD_DIM as f32).sqrt();

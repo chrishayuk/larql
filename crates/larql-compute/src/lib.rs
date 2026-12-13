@@ -118,7 +118,7 @@ pub use pipeline::{
     MoeGateRule, MoeInputSource, MoeLayerWeights, MoePostExpertNormPolicy, MoeRouterNormPolicy,
     MoeRoutingPolicy, MoeSpec, MoeTopKWeightPolicy, MoeWeightLayout, NormType,
     PositionEncodingType, QuantAux, QuantFormat, QuantWeight, RemoteFfnSpec, ScaleStorage,
-    RMSNORM_EPSILON_DEFAULT, ROPE_BASE_DEFAULT, ROPE_BASE_GLOBAL,
+    UnsupportedRouting, RMSNORM_EPSILON_DEFAULT, ROPE_BASE_DEFAULT, ROPE_BASE_GLOBAL,
 };
 
 // ── Re-exports: backend ──
@@ -126,7 +126,7 @@ pub use pipeline::{
 pub use backend::{
     backend_from_spec, dot_proj_gpu, matmul_gpu, BackendCtor, BackendKind, BackendSelectError,
     Capability, ComputeBackend, DecodeBackend, DecodeHeadPlan, DecodeStateDump, MatMul, MatMulOp,
-    ProfileTimings, QuantMatVec, StateDumpMask,
+    ProfileTimings, QuantMatVec, StateDumpMask, SubmissionClock,
 };
 
 /// Bring every backend sub-trait into scope at once.

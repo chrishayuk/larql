@@ -1,7 +1,5 @@
 //! `USE` — point the session at a vindex, model weights, or remote server.
 
-use std::path::PathBuf;
-
 use crate::ast::UseTarget;
 use crate::error::LqlError;
 use crate::executor::helpers::{dir_size, format_number};
@@ -12,6 +10,7 @@ use larql_vindex::format::filenames::KNN_STORE_BIN;
 
 impl Session {
     pub(crate) fn exec_use(&mut self, target: &UseTarget) -> Result<Vec<String>, LqlError> {
+        self.refuse_rebind_over_unsaved_recording("USE")?;
         match target {
             UseTarget::Vindex(path_str) => {
                 // Resolve hf:// paths to local cache
@@ -19,7 +18,11 @@ impl Session {
                     larql_vindex::resolve_hf_vindex(path_str)
                         .map_err(|e| LqlError::exec("HuggingFace download failed", e))?
                 } else {
-                    let p = PathBuf::from(path_str);
+                    let p = super::super::model_resolver::resolve_use_literal(
+                        path_str,
+                        self.model_resolver.as_ref(),
+                    )
+                    .map_err(LqlError::Execution)?;
                     if !p.exists() {
                         return Err(LqlError::Execution(format!(
                             "vindex not found: {}",
@@ -80,7 +83,7 @@ impl Session {
                 if knn_path.exists() {
                     match larql_vindex::KnnStore::load(&knn_path) {
                         Ok(store) => {
-                            patched.knn_store = store;
+                            patched.bind_base_knn(store);
                         }
                         Err(e) => {
                             eprintln!("warning: failed to load knn_store.bin: {e}");
@@ -109,9 +112,7 @@ impl Session {
                     router,
                     memit_store,
                 };
-                // Reset any previous patch session
-                self.patch_recording = None;
-                self.auto_patch = false;
+                self.reset_binding_state();
                 Ok(out)
             }
             UseTarget::Model {
@@ -140,8 +141,7 @@ impl Session {
                     weights,
                     tokenizer,
                 };
-                self.patch_recording = None;
-                self.auto_patch = false;
+                self.reset_binding_state();
                 Ok(out)
             }
             UseTarget::Remote(url) => self.exec_use_remote(url),
@@ -155,9 +155,10 @@ impl Session {
         &mut self,
         path: std::path::PathBuf,
     ) -> Result<Vec<String>, LqlError> {
-        let (runtime, tokenizer, knowledge) = crate::executor::vindex3::bind(&path)?;
+        let source = self.representation_source;
+        let (runtime, tokenizer, knowledge) = crate::executor::vindex3::bind(&path, source)?;
         let plan_layers = runtime.plan().layers.len();
-        let out = vec![
+        let mut out = vec![
             format!(
                 "Using: {} (VINDEX3, model: {}, component {}, {} layers, \
                  execution closed)",
@@ -168,7 +169,7 @@ impl Session {
             ),
             format!(
                 "Supported: {}. Tokenizer: {}.",
-                crate::executor::vindex3::SUPPORTED,
+                crate::executor::vindex3::supported(),
                 if tokenizer.is_some() {
                     "present"
                 } else {
@@ -176,6 +177,17 @@ impl Session {
                 },
             ),
         ];
+        if tokenizer.is_none() {
+            out.push(format!(
+                "Refused without a tokenizer: {}.",
+                crate::help::render::vindex3_needs_tokenizer()
+            ));
+        }
+        out.push("Syntax: HELP; lists every statement. HELP <statement>; prints one page.".into());
+        out.push(format!(
+            "Execution: representation source {}.",
+            crate::executor::vindex3::describe_source(source)
+        ));
         // A compiled container carries its L0 knowledge as
         // `knn_store.bin` (the same file V2 binds) — load it into the
         // overlay's store, exactly as the V2 arm does.
@@ -183,13 +195,13 @@ impl Session {
         let knn_path = path.join(KNN_STORE_BIN);
         if knn_path.exists() {
             match larql_vindex::KnnStore::load(&knn_path) {
-                Ok(store) => overlay.knn_store = store,
+                Ok(store) => overlay.bind_base_knn(store),
                 Err(e) => {
                     eprintln!("warning: failed to load knn_store.bin: {e}");
                 }
             }
         }
-        let bos_token = crate::executor::vindex3::declared_bos_token(&path);
+        let bos_token = larql_inference::vindex3::declared_prompt_bos(&path);
         self.backend = Backend::Vindex3 {
             path,
             runtime,
@@ -197,9 +209,9 @@ impl Session {
             knowledge,
             overlay,
             bos_token,
+            patch_files: Vec::new(),
         };
-        self.patch_recording = None;
-        self.auto_patch = false;
+        self.reset_binding_state();
         Ok(out)
     }
 }

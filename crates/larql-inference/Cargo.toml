@@ -5,7 +5,7 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Transformer inference engine — forward pass, attention, FFN, layer norm from safetensors weights"
+description = "LARQL runtime composition: sessions, generation, FFN routing and VINDEX3 execution records."
 keywords = ["transformer", "inference", "llm", "interpretability"]
 categories = ["science"]
 
@@ -25,9 +25,11 @@ larql-core = { path = "../larql-core" }
 larql-vindex = { path = "../larql-vindex" }
 larql-execution = { path = "../larql-execution" }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# `float_roundtrip`: the run record (V3-STREAM-1) replays floats
+# bit-exactly, and the default parser is not correctly rounded.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
 thiserror = { workspace = true }
-zip = { version = "2", default-features = false }
 rand = "0.8"
 rand_distr = "0.4"
 
@@ -60,7 +62,7 @@ minijinja = { version = "2", features = ["loader"] }
 minijinja-contrib = { version = "2", features = ["pycompat"] }
 
 # Remote FFN backend (RemoteWalkBackend → POST /v1/walk-ffn)
-reqwest = { version = "0.12", features = ["blocking", "json"] }
+reqwest = { workspace = true, features = ["blocking", "json"] }
 half = "2"
 
 # gRPC expert client (RemoteMoeBackend → ExpertService via tonic)
@@ -119,6 +121,11 @@ assert_approx_eq = "1"
 tempfile = "3"
 criterion = { version = "0.5", features = ["html_reports"] }
 larql-kv = { path = "../larql-kv" }
+# The hyper-connected container fixture, for the routed block session's
+# construction refusals.
+larql-vindex = { path = "../larql-vindex", features = ["test-utils"] }
+# map7_kshape_capture example: corpus/container digests (capture spec §2/§7)
+sha2 = "0.10"
 
 [[bench]]
 name = "wire_codec"

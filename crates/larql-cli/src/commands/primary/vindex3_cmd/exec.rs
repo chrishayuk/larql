@@ -31,22 +31,29 @@ use std::time::Instant;
 
 use larql_vindex::error::VindexError;
 use larql_vindex::format::vindex3::opplan::exec::backend::PlanBackend;
+use larql_vindex::format::vindex3::opplan::exec::continuation_registry::BoxedContinuation;
+use larql_vindex::format::vindex3::opplan::exec::cpu::gemv_witness;
+use larql_vindex::format::vindex3::opplan::exec::cpu::physical::kquant_execution;
 use larql_vindex::format::vindex3::opplan::exec::operands::OperandStore;
+use larql_vindex::format::vindex3::opplan::exec::portability::{carrier_form_of, ensure_portable};
 use larql_vindex::format::vindex3::opplan::exec::prepared::ExecutionSlice;
 use larql_vindex::format::vindex3::opplan::exec::{
-    execute_plan_streaming, execute_slice, ExecutionTrace, Plane, PlaneEvent, ResumePoint,
+    execute_plan_streaming, execute_plan_streaming_in, execute_slice, execute_slice_in,
+    ExecutionTrace, FinalOutput, Plane, PlaneEvent, ResumePoint,
 };
+
+use crate::commands::primary::continuation::one_shot_state;
 use larql_vindex::format::vindex3::opplan::ComponentOpPlan;
 use ndarray::Array2;
+use sha2::{Digest, Sha256};
 
 use super::super::shannon_trace::dump::{
     plane_name, write_plane, LayerDumpManifest, MANIFEST_NAME, PLANE_DTYPE,
 };
 use larql_inference::vindex3::OpenedComponent;
 
-use super::prepare::{
-    parse_representation_source, prepare, with_plan_backend, BackendVisitor, ENGINE_PREFIX,
-};
+use super::plugins::Plugins;
+use super::prepare::{prepare, with_plan_backend, BackendVisitor, ENGINE_PREFIX};
 use super::ExecArgs;
 
 /// Extra planes beyond the layer table, matching
@@ -72,17 +79,49 @@ pub(super) struct ResumeSidecar {
 }
 
 pub fn run_exec(args: ExecArgs) -> Result<(), Box<dyn std::error::Error>> {
+    // A refused or failed run must leave nothing at a dump path, not a
+    // previous run's output that would read as this one's (#744): clear it,
+    // and the logit dump's sidecar, before any work. The writers then
+    // create their file only once it is complete.
+    for out in [&args.logit_dump, &args.prefill_logit_dump]
+        .into_iter()
+        .flatten()
+    {
+        super::pending_output::remove_stale(out)?;
+    }
+    if let Some(out) = &args.logit_dump {
+        super::pending_output::remove_stale(
+            &out.with_extension(super::teacher_force::META_EXTENSION),
+        )?;
+    }
+    #[cfg(all(feature = "gpu", target_os = "macos"))]
+    let lowered = super::prepare::lowered_formats(args.backend).is_some();
+    #[cfg(not(all(feature = "gpu", target_os = "macos")))]
+    let lowered = false;
+    super::generate::admission::refuse_evidence_outside_the_curve(&args, lowered)?;
+    refuse_rope_angles_outside_the_logit_arms(&args, lowered)?;
     let tokens = parse_tokens(&args.tokens)?;
-    let source = parse_representation_source(&args.representation_source)?;
+    let source = args.representation_source()?;
+    let witness = match &args.gemv_witness {
+        Some(dir) => Some(begin_gemv_witness(dir, &args)?),
+        None => None,
+    };
+    let plugins = Plugins::load(&args.plugin)?;
     let OpenedComponent {
         plan, store, want, ..
-    } = prepare(&args.container, &args.component, args.backend, source)?;
+    } = prepare(
+        &args.container,
+        &args.component,
+        args.backend,
+        source,
+        &plugins,
+    )?;
 
     let from_pack = store.selection().values().filter(|s| s.stored).count();
     if let Some(want) = &want {
         println!(
             "representation: {want}  source: {}  objects from a compiled pack: {}/{}",
-            args.representation_source,
+            super::prepare::representation_source_flag(source),
             from_pack,
             store.selection().len()
         );
@@ -91,6 +130,21 @@ pub fn run_exec(args: ExecArgs) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(all(feature = "gpu", target_os = "macos"))]
     {
         if let Some((formats, label)) = super::prepare::lowered_formats(args.backend) {
+            if args.gemv_witness.is_some() {
+                return Err(format!(
+                    "--gemv-witness records the CPU Q8_0 kernel, and `{:?}` runs on the device",
+                    args.backend
+                )
+                .into());
+            }
+            if plugins.select.is_some() || plugins.want.is_some() {
+                return Err(format!(
+                    "--lowering and --representation do not apply to `{:?}`: a lowered arm \
+                     executes its own formats, not through a lowering provider",
+                    args.backend
+                )
+                .into());
+            }
             let r = super::lowered::run_lowered(&args, &tokens, &plan, &store, formats, label);
             report_representation_work(&store, want.as_deref(), r.is_ok());
             return r;
@@ -98,6 +152,7 @@ pub fn run_exec(args: ExecArgs) -> Result<(), Box<dyn std::error::Error>> {
     }
     let outcome = with_plan_backend(
         args.backend,
+        &plugins,
         ExecVisitor {
             args: &args,
             tokens: &tokens,
@@ -106,7 +161,168 @@ pub fn run_exec(args: ExecArgs) -> Result<(), Box<dyn std::error::Error>> {
         },
     );
     report_representation_work(&store, want.as_deref(), outcome.is_ok());
-    outcome
+    if outcome.is_err() && witness.is_some() {
+        gemv_witness::finish();
+    }
+    outcome?;
+    if let (Some(dir), Some(start)) = (&args.gemv_witness, &witness) {
+        write_gemv_witness(dir, &args, &tokens, want.as_deref(), start)?;
+    }
+    Ok(())
+}
+
+/// What the witness binds from before anything loads.
+struct WitnessStart {
+    binary_sha256: String,
+    container_index_sha256: String,
+}
+
+/// Open the capture, refusing a run it couldn't describe. A plugin or lowering provider can change
+/// what executes without the backend's name changing, so a witness of one would misdescribe itself.
+fn begin_gemv_witness(
+    dir: &Path,
+    args: &ExecArgs,
+) -> Result<WitnessStart, Box<dyn std::error::Error>> {
+    if !args.plugin.plugins.is_empty()
+        || args.plugin.lowering.is_some()
+        || args.plugin.representation.is_some()
+    {
+        return Err(
+            "--gemv-witness can't describe a run with --plugin, --lowering or --representation: \
+             they can change what executes without the backend's name changing"
+                .into(),
+        );
+    }
+    gemv_witness::check_target(dir)?;
+    let start = WitnessStart {
+        binary_sha256: sha256_hex(&std::fs::read(std::env::current_exe()?)?),
+        container_index_sha256: sha256_hex(&std::fs::read(args.container.join("index.json"))?),
+    };
+    // Before anything loads, so that each operand's name is noted.
+    gemv_witness::start(args.gemv_witness_max_operands);
+    Ok(start)
+}
+
+/// PREC-DIAG-1 E0b: `--rope-angles` other than the default reaches only
+/// the two logit arms PREC-DIAG-1 measures — the cached `--logit-dump`
+/// and the batched `--prefill-logit-dump` — on an interpreter backend.
+/// Anywhere else it would be silently ignored, so it is refused.
+fn refuse_rope_angles_outside_the_logit_arms(
+    args: &ExecArgs,
+    lowered: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if args.rope_angles == super::args::RopeAnglesArg::Larql {
+        return Ok(());
+    }
+    let batched_prefill = args.prefill_logit_dump.is_some()
+        && args.prefill_method == super::prefill_dump::PrefillMethod::Batched;
+    if lowered || !(args.logit_dump.is_some() || batched_prefill) || args.bank.is_some() {
+        return Err(
+            "--rope-angles hf-f32 is accepted only with --logit-dump or a batched \
+             --prefill-logit-dump, on the reference or production backend"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// PREC-DIAG-1 E0a: what produced a capture, bound before anything
+/// loads. A plugin or lowering provider can change what executes without
+/// the backend's name changing, so a capture under one is refused, as the
+/// gemv witness refuses.
+fn capture_identity(
+    args: &ExecArgs,
+    engine: &str,
+    tokens: &[u32],
+) -> Result<super::site_capture_dump::CaptureIdentity, Box<dyn std::error::Error>> {
+    if !args.plugin.plugins.is_empty()
+        || args.plugin.lowering.is_some()
+        || args.plugin.representation.is_some()
+    {
+        return Err(
+            "--capture-sites can't describe a run with --plugin, --lowering or --representation: \
+             they can change what executes without the backend's name changing"
+                .into(),
+        );
+    }
+    Ok(super::site_capture_dump::CaptureIdentity {
+        build_commit: super::generate::residency_record::build_commit(),
+        binary_sha256: sha256_hex(&std::fs::read(std::env::current_exe()?)?),
+        container: std::fs::canonicalize(&args.container)?,
+        container_index_sha256: sha256_hex(&std::fs::read(args.container.join("index.json"))?),
+        component: args.component.clone(),
+        engine: engine.to_string(),
+        backend: format!("{:?}", args.backend),
+        representation_source: args.representation_source_flag()?.to_string(),
+        tokens_sha256: super::site_capture_dump::tokens_sha256(tokens),
+        rope_angles: args.rope_angles.angles().name().to_string(),
+        draft_depth: args.draft_depth,
+        environment: std::env::vars()
+            .filter(|(k, _)| k.starts_with("LARQL_") || k == "RAYON_NUM_THREADS")
+            .collect(),
+        platform: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+    })
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Write what the run's kernel calls were, bound to what this process knows of itself.
+fn write_gemv_witness(
+    dir: &Path,
+    args: &ExecArgs,
+    tokens: &[u32],
+    want: Option<&str>,
+    start: &WitnessStart,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let capture = gemv_witness::finish();
+    let commit = super::generate::residency_record::build_commit();
+    let logit_dump = args
+        .logit_dump
+        .as_deref()
+        .ok_or("--gemv-witness requires --logit-dump")?;
+    let environment: Vec<(String, String)> = std::env::vars()
+        .filter(|(k, _)| k.starts_with("LARQL_") || k == "RAYON_NUM_THREADS")
+        .collect();
+    let projection_plans: Vec<(String, u64)> =
+        larql_vindex::format::vindex3::opplan::exec::cpu::ledger()
+            .all()
+            .iter()
+            .filter(|(_, t)| t.calls > 0)
+            .map(|(plan, t)| (format!("{plan:?}"), t.calls))
+            .collect();
+    gemv_witness::write(
+        &capture,
+        &gemv_witness::Binding {
+            build_commit: commit.as_deref(),
+            binary_sha256: &start.binary_sha256,
+            container: &std::fs::canonicalize(&args.container)?,
+            container_index_sha256: &start.container_index_sha256,
+            component: &args.component,
+            backend: &format!("{:?}", args.backend),
+            representation: want.unwrap_or("none"),
+            representation_source: args.representation_source_flag()?,
+            execution_arm: &format!("{:?}", kquant_execution()),
+            tokens,
+            draft_depth: args.draft_depth,
+            logit_dump: &std::fs::canonicalize(logit_dump)?,
+            environment: &environment,
+            platform: &format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+            projection_plans: &projection_plans,
+        },
+        dir,
+    )?;
+    println!(
+        "gemv witness: {} operand(s) of {} call(s) observed, written to {}",
+        capture.records.len(),
+        capture.calls_observed,
+        dir.display()
+    );
+    Ok(())
 }
 
 /// The exec verb's work, once the backend is a concrete type.
@@ -218,8 +434,39 @@ fn run_on<B: PlanBackend>(
         None => ExecutionSlice::Full,
     };
     if let Some(out) = &args.logit_dump {
-        return super::teacher_force::run_teacher_force(
-            backend, &engine, tokens, plan, store, out, slice,
+        let capture =
+            super::site_capture_dump::CaptureTarget::open(&args.capture, tokens.len(), || {
+                capture_identity(args, &engine, tokens)
+            })?;
+        let ran = super::teacher_force::run_teacher_force(
+            backend,
+            &engine,
+            tokens,
+            plan,
+            store,
+            out,
+            slice,
+            capture.as_ref(),
+            args.rope_angles.angles(),
+        );
+        if let (Err(error), Some(target)) = (&ran, &capture) {
+            target.record_run_failure(error.as_ref());
+        }
+        return ran;
+    }
+    if let Some(out) = &args.prefill_logit_dump {
+        let lengths =
+            super::prefill_dump::parse_lengths(args.prefill_lengths.as_deref(), tokens.len())?;
+        return super::prefill_dump::run_prefill_dump(
+            backend,
+            tokens,
+            &lengths,
+            plan,
+            store,
+            out,
+            slice,
+            args.prefill_method,
+            args.rope_angles.angles(),
         );
     }
     match (&args.dump_layers, args.generate) {
@@ -237,13 +484,37 @@ fn run_on<B: PlanBackend>(
                     args.warmup,
                     args.unquiet_ok,
                     &args.expert_access,
+                    &args.container,
+                    super::generate::admission::EvidenceRequest {
+                        campaign: args.residency_campaign,
+                        regions: args.residency_regions.as_deref(),
+                        sealed_latency: args.sealed_latency.as_deref(),
+                        manifest: args.verification_manifest.as_deref(),
+                        threshold_bytes: args.admission_threshold_bytes,
+                        basis: args.admission_basis.as_deref(),
+                        execution: super::generate::execution_evidence::ExecutionRequest {
+                            component: args.component.clone(),
+                            backend: super::prepare::backend_flag_name(args.backend),
+                            wanted_encoding: super::prepare::wanted_encoding(
+                                args.backend,
+                                args.plugin.representation.as_deref(),
+                            ),
+                            plugins: args.plugin.plugins.clone(),
+                            lowering: args.plugin.lowering.clone(),
+                            representation: args.plugin.representation.clone(),
+                        },
+                    },
                 );
             }
-            super::generate::run_generate(backend, &engine, tokens, new_tokens, plan, store)
+            let stop = super::generate::stop_ids(args)?;
+            super::generate::run_generate(backend, &engine, tokens, new_tokens, plan, store, &stop)
                 .map(|_generated| ())
         }
         (None, None) => {
-            let trace = execute_slice(plan, store, tokens, backend, slice)?;
+            let trace = match one_shot_state(plan)? {
+                Some(state) => execute_slice_in(plan, store, tokens, backend, slice, state)?,
+                None => execute_slice(plan, store, tokens, backend, slice)?,
+            };
             summarise(&engine, &trace);
             Ok(())
         }
@@ -261,6 +532,10 @@ fn run_dump<B: PlanBackend>(
     store: &OperandStore,
     backend: &B,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    // Plane files are read back by another process (`--resume`), so the
+    // carrier must be portable (RESIDUAL-BUS-2 A3). Refused before any
+    // file is written, rather than at plane 000.
+    ensure_portable(carrier_form_of(plan.residual_topology))?;
     std::fs::create_dir_all(dir)?;
     let hidden = plan
         .embedding
@@ -292,7 +567,8 @@ fn run_dump<B: PlanBackend>(
 
     let started = Instant::now();
     let mut layer_started = Instant::now();
-    let out = execute_plan_streaming(plan, store, tokens, backend, resume, &mut |event| {
+    let state = one_shot_state(plan)?;
+    let out = stream_plan(plan, store, tokens, backend, resume, state, &mut |event| {
         match event {
             PlaneEvent::Embedded(plane) => {
                 write_rows(&dir.join(plane_name(0)), plane.try_rows()?)?;
@@ -314,6 +590,9 @@ fn run_dump<B: PlanBackend>(
                     started.elapsed().as_secs_f64(),
                 );
             }
+            // A per-write event arrives mid-layer; it must not restart the
+            // layer's stopwatch.
+            PlaneEvent::CarrierWrite(_) | PlaneEvent::Transition { .. } => return Ok(()),
             PlaneEvent::HyperConnectionSite(_)
             | PlaneEvent::AttentionResidualSite(_)
             | PlaneEvent::AttentionResidualBoundary(_) => {}
@@ -518,5 +797,22 @@ fn summarise(engine: &str, trace: &ExecutionTrace) {
             None => println!("logits: empty"),
         },
         None => println!("logits: none (plan carries no output head)"),
+    }
+}
+
+/// [`execute_plan_streaming`], or its `_in` form when the plan needs
+/// continuation state ([`one_shot_state`]).
+fn stream_plan<B: PlanBackend>(
+    plan: &ComponentOpPlan,
+    store: &OperandStore,
+    tokens: &[u32],
+    backend: &B,
+    resume: Option<ResumePoint>,
+    state: Option<BoxedContinuation>,
+    sink: &mut dyn FnMut(PlaneEvent) -> Result<(), VindexError>,
+) -> Result<FinalOutput, VindexError> {
+    match state {
+        Some(state) => execute_plan_streaming_in(plan, store, tokens, backend, resume, sink, state),
+        None => execute_plan_streaming(plan, store, tokens, backend, resume, sink),
     }
 }

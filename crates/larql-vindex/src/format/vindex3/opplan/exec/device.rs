@@ -62,7 +62,7 @@ use larql_compute::cpu::ops::geglu::{geglu_silu_alloc, silu};
 use ndarray::ArrayView2;
 use rayon::prelude::*;
 
-use super::lowering::LoweringIdentity;
+use super::lowering::{LoweringError, LoweringIdentity, LoweringRegistry};
 use super::production::unsupported_activation;
 use super::realization::{
     class_of, common_selection, resident_profile, RealizationBackend, RealizationForm,
@@ -104,6 +104,23 @@ pub struct DevicePlanBackend<M: MatMul + Send> {
     /// arithmetic, so it cannot change a result.
     device_nanos: std::sync::atomic::AtomicU64,
     submissions: std::sync::atomic::AtomicU64,
+}
+
+/// Engine name of the f16 device realisation — the arm `vindex3 exec
+/// --backend metal` and VINDEX3 serving both run. Names the realisation
+/// so a dump can never be mistaken for the f32 r1 lowering.
+pub const DEVICE_F16_ENGINE: &str = "metal-r3-f16";
+
+impl<M: MatMul + Send + 'static> DevicePlanBackend<M> {
+    /// The shipped providers plus the f16 device realisation on `device`,
+    /// and the identity to run it under. f16 weights keep the model
+    /// resident in the device's buffer cache. The one construction of
+    /// this arm: the CLI and the server each held a copy.
+    pub fn f16_lowerings(device: M) -> Result<(LoweringRegistry, LoweringIdentity), LoweringError> {
+        let provider = Self::new(device, DEVICE_F16_ENGINE, WeightFormat::F16);
+        let registry = LoweringRegistry::shipped().register(Box::new(provider))?;
+        Ok((registry, LoweringIdentity::device_matmul()))
+    }
 }
 
 impl<M: MatMul + Send> DevicePlanBackend<M> {
@@ -163,7 +180,8 @@ impl<M: MatMul + Send> DevicePlanBackend<M> {
             | WeightSlice::Q8 { .. }
             | WeightSlice::Q4 { .. }
             | WeightSlice::KQuant { .. }
-            | WeightSlice::Fp8Block { .. } => {
+            | WeightSlice::Fp8Block { .. }
+            | WeightSlice::CodecOwned { .. } => {
                 return Err(VindexError::Parse(format!(
                     "the device backend has no {} kernel; declare F16 or F32 for it",
                     weight.representation()
@@ -208,10 +226,13 @@ impl<M: MatMul + Send> DevicePlanBackend<M> {
                          geometry, or out of memory"
                     ))
                 }),
+            // The device kernel reads the codes; the activation binding is a
+            // CPU realization, and no device class table ever pins it.
             WeightSlice::Nvfp4 {
                 packed,
                 scales,
                 tensor_scale,
+                ..
             } => device
                 .nvfp4_gemv(packed, scales, tensor_scale, x, out_dim, in_dim)
                 .ok_or_else(|| {
@@ -290,6 +311,7 @@ impl<M: MatMul + Send> DevicePlanBackend<M> {
                     packed,
                     scales,
                     tensor_scale,
+                    ..
                 } => Some((packed, scales, tensor_scale, n, k)),
                 _ => None,
             })
@@ -365,9 +387,15 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
 
     fn dispatch_stats(&self) -> Option<DispatchStats> {
         use std::sync::atomic::Ordering;
+        let device_clock = self
+            .device
+            .lock()
+            .expect("device dispatch lock")
+            .submission_clock();
         Some(DispatchStats {
             device_nanos: self.device_nanos.load(Ordering::Relaxed),
             submissions: self.submissions.load(Ordering::Relaxed),
+            device_clock,
         })
     }
 
@@ -413,7 +441,20 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
         }
         // This backend's class table is its own declaration for its own
         // target: the one candidate it offers, named as such.
-        let format = self.formats.for_class(class);
+        let asked = self.formats.for_class(class);
+        // An NVFP4 class format over an operand the container holds at
+        // source precision binds at f16 — the loader's rule, read from the
+        // same fact — so the pin names what will actually be resident.
+        // And the mirror: an f16 class format over an operand the container
+        // stores compiled to NVFP4 binds the compiled image, since no source
+        // bytes exist to narrow.
+        let (format, reason) = if asked == WeightFormat::Nvfp4 && facts.nvfp4_at_source {
+            (WeightFormat::F16, SelectionReason::SourcePrecisionHeld)
+        } else if asked == WeightFormat::F16 && facts.nvfp4_compiled {
+            (WeightFormat::Nvfp4, SelectionReason::CompiledPrecisionHeld)
+        } else {
+            (asked, SelectionReason::DeviceClassTable)
+        };
         let id = RealizationId {
             backend: RealizationBackend::Device,
             form: RealizationForm::DeviceResident(format),
@@ -421,7 +462,7 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
         Ok(Selection {
             realization: id,
             residency: resident_profile(format),
-            reason: SelectionReason::DeviceClassTable,
+            reason,
             candidates: vec![id],
         })
     }
@@ -442,7 +483,8 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
                 | WeightSlice::Q8 { .. }
                 | WeightSlice::Q4 { .. }
                 | WeightSlice::KQuant { .. }
-                | WeightSlice::Fp8Block { .. } => continue,
+                | WeightSlice::Fp8Block { .. }
+                | WeightSlice::CodecOwned { .. } => continue,
                 WeightSlice::F16(bytes) => streams.push(bytes),
                 WeightSlice::Mxfp4 { packed, scales }
                 | WeightSlice::Nvfp4 { packed, scales, .. } => {
@@ -582,14 +624,14 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
                 if p == step.position {
                     k.as_slice()
                 } else {
-                    step.keys[p].as_slice()
+                    step.rows().key(p)
                 }
             },
             |p| {
                 if p == step.position {
                     v.as_slice()
                 } else {
-                    step.values[p].as_slice()
+                    step.rows().value(p)
                 }
             },
         );
@@ -666,6 +708,13 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
 
     fn ffn(&self, call: FfnCall<'_>) -> Result<Vec<f32>, VindexError> {
         super::production::require_executable_gate("device", call.gate_policy)?;
+        if call.up_bias.is_some() || call.down_bias.is_some() {
+            return Err(VindexError::Parse(
+                "device backend: FFN projection biases are not lowered on this backend; \
+                 run the reference or production backend"
+                    .to_string(),
+            ));
+        }
         let inner = match call.gate {
             Some(gate_weight) => {
                 // Up and gate read the same input: one submission.

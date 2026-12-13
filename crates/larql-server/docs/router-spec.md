@@ -1,5 +1,7 @@
 # larql-router — Layer-Sharding FFN Proxy
 
+**Class: ARCHIVE.** This versioned router design retains its original scope. Current proxy, grid and transport behavior is described by the [router README](../../larql-router/README.md) and its source links.
+
 **Version:** 0.2  
 **Status:** Implemented (static sharding + self-assembling grid, Phase 1)  
 **Implementation:** `crates/larql-router`, `crates/larql-router-protocol`  
@@ -48,7 +50,9 @@ larql-router \
 ### Grid mode (self-assembling)
 
 ```bash
-# Router — grid gRPC on 50052, HTTP on 9090
+# Router — grid gRPC on 50052, HTTP on 9090, both on loopback (the
+# default). A non-loopback --host needs --grid-key (see below) or
+# --insecure-public.
 larql-router --grid-port 50052 --port 9090
 
 # Servers connect to the router on startup, no router restart needed
@@ -69,6 +73,7 @@ larql-server output/gemma3-4b-q4k.vindex \
 
 ```bash
 larql-router \
+  --host 0.0.0.0 \
   --grid-port 50052 \
   --grid-key "$(cat /run/secrets/grid_key)" \
   --port 9090
@@ -90,9 +95,10 @@ larql-server output/gemma3-4b-q4k.vindex \
 |------|---------|-------------|
 | `--shards <SPEC>` | — | Static shard map: `"START-END=URL[,...]"`. Optional when `--grid-port` is set. |
 | `--grid-port <PORT>` | — | Enable self-assembling grid gRPC server on this port. |
-| `--grid-key <SECRET>` | — | Shared secret. Servers must present the same key. Also read from `LARQL_GRID_KEY` env var. If not set, the grid is open (dev only). |
+| `--grid-key <SECRET>` | — | Shared secret. Servers must present the same key. Also read from `LARQL_GRID_KEY` env var. If not set, the grid is open, so the router refuses a non-loopback `--host` unless `--insecure-public` is given. |
 | `--port <PORT>` | 9090 | HTTP listen port. |
-| `--host <ADDR>` | 0.0.0.0 | Bind address. |
+| `--host <ADDR>` | 127.0.0.1 | Bind address for every listener (HTTP, grid gRPC, QUIC). A non-loopback address with `--grid-port` needs `--grid-key`; otherwise the router refuses to start unless `--insecure-public` is given. |
+| `--insecure-public` | off | Accept a non-loopback `--host` without a grid key (or, with no `--grid-port`, at all). |
 | `--timeout-secs <N>` | 120 | Per-request timeout to backend shards. |
 | `--target-replicas <N>` | 1 | Phase 4 replication target per shard range. `>1` enables auto-replication from the available pool. |
 | `--rebalance-interval <SECS>` | 30 | GT6 rebalancer tick cadence. `0` disables dynamic rebalancing entirely. |
@@ -208,6 +214,13 @@ live replica of the range; the spare appends
   streaming body (chunked) containing the on-disk vindex directory
   packaged as a tar archive. Symlinks are followed during archive
   creation so the spare receives a self-contained slice.
+- **Deterministic encoding**: the tar is built by
+  `shard_archive::write_shard_tar` — entries in sorted name order,
+  relative paths, `HeaderMode::Deterministic` headers (fixed mtime,
+  uid/gid 0) — so its bytes depend only on file names and contents. The
+  donor hashes the same encoding at startup and announces the SHA-256 as
+  `AnnounceMsg.shard_sha256`; the streamed body hashes to exactly that
+  value. A symlink back to an ancestor directory is refused as a cycle.
 - **Layer range semantics**: `start` and `end` are inclusive and
   validated (400 on `start > end` or malformed range). The server
   ships its full vindex directory in the tar; the receiver applies
@@ -219,12 +232,38 @@ live replica of the range; the spare appends
 Client side: `larql-server` calls `shard_loader::download_and_load_shard()`
 (in `crates/larql-server/src/shard_loader.rs`) on every `AssignMsg`.
 The call is idempotent (skips download if the unpacked path already
-exists), verifies SHA-256 against `AssignMsg.expected_hash` when set,
-and unpacks atomically into `{store}/{model_id}/layers-{start}-{end}/`
-via a temp-dir-then-rename. End-to-end integration test:
-`crates/larql-server/tests/test_grid_mode_b.rs::mode_b_full_vertical_handoff`
-spawns a real donor and exercises the download → unpack → ReadyMsg
-path against the live HTTP endpoint.
+exists), streams the body to a temp file while hashing it, verifies the
+SHA-256 against `AssignMsg.shard_sha256`, and unpacks atomically into
+`{store}/{model_id}/layers-{start}-{end}/` via a temp-dir-then-rename.
+The downloaded tar is removed whether or not the load succeeds.
+
+#### Mode B hash contract
+
+Two hashes travel on the grid, in separate fields, and never substitute
+for each other:
+
+| Field | Kind | Meaning |
+|---|---|---|
+| `AnnounceMsg.vindex_hash` | identity | `hash(model_id, num_layers)`; names the model, never checked against bytes |
+| `AnnounceMsg.shard_sha256` | content | lowercase-hex SHA-256 of the donor's `/v1/shard` tar; empty when the donor could not hash its directory |
+| `AssignMsg.shard_sha256` | content | the chosen origin's announced `shard_sha256` (or the operator's `AssignRangeRequest.explicit_origin_sha256`) |
+| `ReadyMsg.shard_sha256` | content | the hash the spare verified its download against; empty after an unverified load |
+
+The router prefers an origin whose content hash is known. The receiver:
+
+- refuses a download whose SHA-256 differs from `AssignMsg.shard_sha256`;
+- refuses an empty or all-zero `shard_sha256` **before downloading**,
+  unless the server runs with `--allow-unverified-shards`, in which case
+  it loads the shard with a warning and reports an empty
+  `ReadyMsg.shard_sha256`;
+- always refuses a value that is not a 64-hex digest (an identity hash
+  sent in the content field), with or without the flag.
+
+`AssignMsg` field 5 (`shard_hash`, which carried the origin's identity
+hash and so could never verify) is reserved. Integration tests:
+`crates/larql-server/tests/test_grid_mode_b.rs` (verified handoff,
+production `try_once_available` loop, missing hash refused / accepted with
+the flag, mismatched hash refused) and `tests/test_shard_loader.rs`.
 
 ---
 
@@ -310,10 +349,13 @@ If `--grid-key` is not set, the grid is open — appropriate for local developme
 
 ### Vindex identity hash
 
-Each server computes `hash(model_id, num_layers)` and sends it in `AnnounceMsg`.
-The router logs the hash on every registration. A server claiming to serve a
-different model version is immediately visible in logs. This is not a cryptographic
-check — the grid key provides authentication; the hash provides version visibility.
+Each server computes `hash(model_id, num_layers)` and sends it in
+`AnnounceMsg.vindex_hash`. The router logs the hash on every registration. A
+server claiming to serve a different model version is immediately visible in
+logs. This is not a cryptographic check — the grid key provides
+authentication; the hash provides version visibility. It is never used to
+verify shard bytes: that is the content hash, `AnnounceMsg.shard_sha256`
+(see the Mode B hash contract above).
 
 ---
 
@@ -330,7 +372,7 @@ larql-router --shards "0-16=http://127.0.0.1:8080,17-33=http://127.0.0.1:8081"
 ### Grid with 3× redundancy across 10 servers
 
 ```bash
-larql-router --grid-port 50052 --grid-key "$KEY" --port 9090
+larql-router --host 0.0.0.0 --grid-port 50052 --grid-key "$KEY" --port 9090
 
 # Range A: layers 0-10, 4 replicas
 for port in 8080 8081 8082 8083; do
@@ -347,8 +389,8 @@ done
 
 ```bash
 # Two routers — servers connect to both
-larql-router --grid-port 50052 --grid-key "$KEY" --port 9090  # router-a
-larql-router --grid-port 50052 --grid-key "$KEY" --port 9090  # router-b
+larql-router --host 0.0.0.0 --grid-port 50052 --grid-key "$KEY" --port 9090  # router-a
+larql-router --host 0.0.0.0 --grid-port 50052 --grid-key "$KEY" --port 9090  # router-b
 
 larql-server model.vindex --ffn-only --layers 0-16 \
   --join "http://router-a:50052,http://router-b:50052" \

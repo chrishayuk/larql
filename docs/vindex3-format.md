@@ -1,17 +1,17 @@
 # VINDEX3 — Model-System Container Format
 
-Status: **living spec** — the implementation-tracking companion to the
-[VINDEX3 3.0 Candidate Specification](../crates/larql-vindex/docs/vindex3-format-spec.md),
-which owns the normative container model and the contract stack. As of
-2026-08-30: §1–§7 are implemented and gated; §8's execution contract is
-implemented through 5b-3 (surface, operand closure, reference executor,
-golden parity, causal controls, `larql vindex3 exec`), and the runtime
-above it landed through VI3-SERVE-1 with chat/responses arms
-(`docs/vindex3-runtime.md`) — five model families encode, verify and
-execute end to end. The experimental programme, gates and run order live
-in `docs/vindex3-experiments.md`; the LYRW v2 routed-layer physical
-layout lives in `docs/lyrw-v2.md` and is incorporated by reference as one
-segment codec (candidate spec §5.6, §6).
+Status: **implementation guide** — graph, admission and encoding details.
+The [CURRENT overview](vindex3/what-is-vindex3.md),
+[architecture](vindex3/architecture.md) and [status](vindex3/status.md) describe
+the full system, including representation, execution and observation.
+[Generated facts](generated/current-facts.md) own current schema and planner
+version values. The [candidate specification](../crates/larql-vindex/docs/vindex3-format-spec.md)
+owns the normative container model and contract stack.
+
+The G0–G5 narrative below records the original implementation ladder, not the
+boundary of today's runtime. Experimental gates retain their historical scope
+in [vindex3-experiments.md](vindex3-experiments.md); the routed-layer physical
+layout is described in [lyrw-v2.md](lyrw-v2.md).
 
 > Older `spec §N` citations in `format/vindex3/{index,lyrw2,…}` code
 > comments refer to the pre-G2 draft of this spec; where they conflict,
@@ -137,7 +137,9 @@ from safetensors *headers only* (no payload I/O).
 
 ### 3.1 Position policy
 
-`PositionPolicy = Rope { theta } | None`. Absence of positional rotation
+`PositionPolicy` is the per-layer rotary policy (`Rope`, `Linear`,
+`Llama3`, `Yarn`, `PartialRope`, `MRope`, `Relative`, `None` — see
+`larql_models::config::position`). Absence of positional rotation
 is an intentional per-layer execution property, not a parameter value.
 The HF `layer_rope_theta` spelling uses `0.0` as a NoPE sentinel; that
 sentinel is interpreted at **exactly one boundary**
@@ -146,12 +148,47 @@ may circulate internally — `1/0^(i/d)` is degenerate, and a resolver
 storing `0.0` where it means "none" has re-invented the magic value the
 type exists to remove.
 
+**Input position encoding is a separate, component-level fact**
+(`InputPositionEncoding`, carried as `ExecutionSurface.head.input_position`).
+GPT-2's lineage adds a learned absolute table row `table[p]` to the token
+embedding at position `p` (`LearnedAbsolute { max_positions }`, the
+`wpe` table, `n_positions` rows) and rotates nothing: its layers resolve
+to `PositionPolicy::None`. The two are never folded together — they
+happen at different sites. A family that has a learned table
+(`TensorKeys::position_embed_key`) and declares **no** rotary key
+(`ModelConfig::declares_rotary`) is graded `None` on every layer; before
+this rule GPT-2 resolved to `Rope { theta: 10000 }` off the parser's
+default base. A declared rotary base is still read as rotary.
+
+### 3.2 Storage-layout normalisation
+
+Some checkpoints store projections in a layout the generic operations do
+not read: `transformers.Conv1D` (GPT-2) stores weights `[in, out]`, and
+fused projections (GPT-2's `c_attn` = `q | k | v`) hold several logical
+operands in one tensor. A family declares this as a
+`SourceLayout` (`TensorKeys::source_layout`), and the inventory applies
+it once (`inventory::derive`): every input-major weight is listed at its
+canonical `[out, in]` shape, every fused projection is listed as its
+parts (`self_attn.{q,k,v}_proj.{weight,bias}`), and each such tensor
+records a `TensorDerivation` (source tensor, optional axis slice,
+optional transpose). Registered buffers the family names (GPT-2's
+`attn.bias` causal mask, `attn.masked_bias`) are moved to
+`TensorInventory.excluded` with their reason and reported by the plan —
+never dropped silently, and never unchecked: each declares what it holds
+(`BufferKind::CausalMask` / `MaskFill`), and its stored contents are held
+to the layer's declared span (`j <= i` full, `i - window < j <= i`
+sliding; a fill at or below `-1e3`) before any container is written and
+again at G4 (`encode::masks`). A mask the declaration does not reproduce
+refuses the encode. Everything downstream — roles, closure, encode,
+every backend — sees canonical operands; no executor carries a
+transposed or fused path. Inventory schema 6.
+
 ---
 
 ## 4. G1/G2 — the representability plan
 
 `larql vindex3 plan <artifact>…` → `SystemPlan`
-(`larql-vindex/src/format/vindex3/plan/`), schema `PLAN_SCHEMA = 4`.
+(`larql-vindex/src/format/vindex3/plan/`), `PLAN_SCHEMA` (see [generated facts](generated/current-facts.md)).
 Artifacts are checkpoint dirs, saved inventory JSONs and/or `hf://` specs,
 treated as one model system. Exit is non-zero when the plan is
 inadmissible.
@@ -206,7 +243,7 @@ blocking clean dense models fails there first.
 
 ## 5. G2 — the system graph
 
-`larql-vindex/src/format/vindex3/graph/`, schema `GRAPH_SCHEMA = 1`.
+`larql-vindex/src/format/vindex3/graph/`, `GRAPH_SCHEMA` (see [generated facts](generated/current-facts.md)).
 
 ```text
 SystemGraph
@@ -338,6 +375,17 @@ them would be a regression.
 - Every canonical representation records a **source payload hash**
   (SHA-256, computed while copying) and the encoded segment records its
   own hash. These are G4's byte-equivalence inputs.
+- A tensor the inventory records as **derived** (§3.2) is materialised by
+  its recorded transform — slice, then transpose, a byte permutation
+  exact for every dtype — through one function
+  (`encode::source::stream_inventory_tensor`) shared by the encoder and
+  the source-side re-hash, so its source payload hash is the hash of the
+  derived bytes and the two sides cannot disagree about them. Because that
+  agreement only proves both ends ran one transform, G4 also audits every
+  derived tensor from the CONTAINER side (`verify_system::derived`): each
+  encoded element is the stored element the declared slice/transpose maps
+  it to, by the index arithmetic alone, and the parts derived from one
+  stored tensor tile its output axis exactly once.
 - `Vindex3Index.system_graph` is optional in the schema: absence means
   "no graph recorded", never "single-component assumed". A container with
   no graph but a `moe_manifest` is the other physical shape — the
@@ -485,6 +533,26 @@ while shipping four norms per layer):
   outranks a family/default assumption. Count is not semantics —
   placement is: under two norms, `post_attention_layernorm` *is* the
   pre-FFN norm; under four it normalises the attention output.
+- **Norm and FFN biases are declarations, held by closure.**
+  `NormSurface.bias` (LayerNorm's affine bias at every weighted norm
+  site, the final norm included) and `FfnSurface.bias` (the dense FFN's
+  up and down biases) are judged per family — no config key states
+  either — and closure requires the bias operands when they are `true`
+  and refuses any it finds otherwise. The op plan carries them as
+  `NormOp.bias`, `FfnOp.{up,down}_bias`; the reference and production
+  backends add them (the up bias before the activation), the device and
+  Metal-lowered backends refuse them by name.
+- **Attention biases come in three declared forms**: all four
+  projections (`attention_bias`, GPT-OSS and GPT-2), Q/K/V only
+  (`qkv_bias`, Qwen2), and the output projection only (`output_bias`,
+  GPT-Neo). Each is a surface declaration closure holds the shipped
+  operands to; declaring two forms is a contradiction, never a choice.
+- **The learned input position table is its own object**
+  (`ObjectKind::PositionEmbedding`, GPT-2's `wpe`), bound as
+  `EmbeddingOp.position` and added after the embedding's scale and norm,
+  at each row's absolute position; a position past the table's rows
+  refuses. A table with no declaration, or a declaration with no table,
+  fails closure.
 - **Attention output gating is a generic primitive**
   (`AttentionSurface.output_gate` + `OperandRole::AttnOutputGate`), not
   a family feature. Its judged semantics stay `None` until a model's
@@ -694,7 +762,9 @@ graph carries the same kinds executes with zero runtime edits.
   graph-encoded representation emits `.lyrw` segments — LYRW files are
   written only by the bank-shape import path, whose containers carry a
   `moe_manifest.json` and no graph. The two writers are disjoint;
-  unifying them is a named gate for 3.0 Final.
+  unifying them is a named gate for 3.0 Final, decided by
+  [ADR-0027](adr/0027-vindex3-single-container-shape.md): the graph shape is
+  the only normative one and LYRW v2 is kept as an import codec.
 - The **MoE manifest** (`moe_manifest.json`) describes routed programmes
   on bank-shape containers. A graph-encoded container carries none —
   routed or not (`encode` sets `moe_manifest: null` unconditionally);

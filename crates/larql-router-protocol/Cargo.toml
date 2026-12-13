@@ -5,12 +5,15 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "gRPC protocol types for the larql-router self-assembling grid"
+description = "Grid, expert and shard wire contracts with optional QUIC and HTTP/3 transports."
 
 [dependencies]
+serde = { workspace = true, features = ["derive"] }
+# Provider-call diagnostics records (`provider_calls`) are JSON values.
+serde_json = { workspace = true }
 tonic = "0.13"
 prost = "0.13"
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "macros", "net"] }
 tokio-stream = "0.1"
 tracing = "0.1"
 
@@ -65,8 +68,6 @@ http3 = [
     "dep:futures",
 ]
 
-[dev-dependencies]
-serde_json = { workspace = true }
 
 [build-dependencies]
 prost-build = "0.14.4"

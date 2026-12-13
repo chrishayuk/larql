@@ -177,8 +177,8 @@ pub struct CompletionsResponse {
          body = crate::openapi::schemas::OpenAiCompletionsResponse),
         (status = 200, description = "SSE stream when `stream: true`. Each event is `data: <CompletionsChunk JSON>\\n\\n`, terminated by `data: [DONE]`.",
          content_type = "text/event-stream", body = String),
-        (status = 400, body = crate::routes::openai::error::OpenAIErrorBody),
-        (status = 500, body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 400, description = "Bad request", body = crate::routes::openai::error::OpenAIErrorBody),
+        (status = 500, description = "Internal server error", body = crate::routes::openai::error::OpenAIErrorBody),
     ),
 )]
 pub async fn handle_completions(
@@ -213,7 +213,9 @@ pub async fn handle_completions(
         return Err(OpenAIError::invalid_request("prompt is empty"));
     }
 
-    let max_tokens = req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
+    let max_tokens =
+        crate::routes::limits::generation_tokens("max_tokens", req.max_tokens, DEFAULT_MAX_TOKENS)
+            .map_err(OpenAIError::invalid_request)?;
     let sampling_params = super::util::SamplingParams {
         temperature: req.temperature,
         top_p: req.top_p,
@@ -372,6 +374,92 @@ fn stream_completions(
 
     tokio::task::spawn_blocking(move || {
         let _gen_guard = runtime.clone().enter_generation();
+
+        // BitNet (--keep-quant) vindexes take the native-ternary
+        // streaming path: skips the dense weights write-lock (which
+        // serialises all generation) and runs
+        // generate_streaming_bitnet against the pre-loaded
+        // BitnetModel at ~1.4 GB resident instead of ~5 GB.
+        if model.is_bitnet() {
+            let bitnet_guard = match model.get_or_load_bitnet() {
+                Ok(g) => g,
+                Err(e) => {
+                    let _ = tx.blocking_send(error_chunk(&e));
+                    return;
+                }
+            };
+            let bitnet: &larql_inference::ternary::BitnetModel = &bitnet_guard;
+            let encoding = match model.tokenizer.encode(prompt.as_str(), true) {
+                Ok(e) => e,
+                Err(e) => {
+                    let _ = tx.blocking_send(error_chunk(&format!("tokenize: {e}")));
+                    return;
+                }
+            };
+            let prompt_ids: Vec<u32> = encoding.get_ids().to_vec();
+            if prompt_ids.is_empty() {
+                let _ = tx.blocking_send(error_chunk("prompt tokenises to empty"));
+                return;
+            }
+
+            let (sampling, eos) = super::util::build_sampling_eos(sampling_params, &stop_strings);
+
+            let cmpl_id_cb = cmpl_id.clone();
+            let model_id_cb = model_id.clone();
+            let tx_cb = tx.clone();
+            let stop_strings_cb = stop_strings.clone();
+            let mut completion_text = String::new();
+            let mut early_stop = false;
+            let mut emitted = 0usize;
+            let _ = larql_inference::ternary::generate_streaming_bitnet(
+                bitnet,
+                &model.tokenizer,
+                &prompt_ids,
+                max_tokens,
+                sampling,
+                &eos,
+                |_id, text, _ms| {
+                    if early_stop {
+                        return;
+                    }
+                    let chunk =
+                        build_text_completion_chunk(&cmpl_id_cb, &model_id_cb, Some(text), None);
+                    if tx_cb.blocking_send(chunk).is_err() {
+                        early_stop = true;
+                        return;
+                    }
+                    completion_text.push_str(text);
+                    emitted += 1;
+                    if !stop_strings_cb.is_empty()
+                        && contains_any(&completion_text, &stop_strings_cb)
+                    {
+                        early_stop = true;
+                    }
+                },
+            );
+
+            // Record the generation the same way the dense path does,
+            // or `/v1/stats` would report BitNet traffic as zero
+            // throughput. `add_v3` takes plain counts, which is all the
+            // ternary path produces (no GenerateResult); the split
+            // between prefill and decode is not separately measured
+            // here, so the whole span is attributed to decode.
+            let mut tally = crate::runtime_stats::GenerationTally::new();
+            let elapsed = crate::state::elapsed_ms(call_started);
+            tally.add_v3(prompt_ids.len(), emitted, 0.0, elapsed);
+            runtime.record(tally.into_sample(elapsed));
+
+            let finish_reason: &'static str = if early_stop || emitted < max_tokens {
+                FINISH_REASON_STOP
+            } else {
+                FINISH_REASON_LENGTH
+            };
+            let final_chunk =
+                build_text_completion_chunk(&cmpl_id, &model_id, None, Some(finish_reason));
+            let _ = tx.blocking_send(final_chunk);
+            return;
+        }
+
         let mut weights_guard = match model.lock_weights_for_gen() {
             Ok(w) => w,
             Err(e) => {
@@ -644,102 +732,4 @@ fn build_completion_logprobs(tokens: &[(String, f64)]) -> CompletionLogprobs {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn deserialize_single_string_prompt() {
-        let json = serde_json::json!({"prompt": "hello"});
-        let req: CompletionsRequest = serde_json::from_value(json).unwrap();
-        match req.prompt {
-            CompletionPrompt::Single(s) => assert_eq!(s, "hello"),
-            _ => panic!(),
-        }
-    }
-
-    #[test]
-    fn deserialize_string_array_prompt() {
-        let json = serde_json::json!({"prompt": ["a", "b"]});
-        let req: CompletionsRequest = serde_json::from_value(json).unwrap();
-        match req.prompt {
-            CompletionPrompt::Batch(v) => assert_eq!(v, vec!["a", "b"]),
-            _ => panic!(),
-        }
-    }
-
-    fn toks(parts: &[&str]) -> Vec<(String, f64)> {
-        parts.iter().map(|s| (s.to_string(), 1.0)).collect()
-    }
-
-    #[test]
-    fn build_text_completion_chunk_shapes_token_and_final_events() {
-        // Per-token chunk: text present, finish_reason null.
-        let mid = build_text_completion_chunk("cmpl-1", "synthetic", Some(" Paris"), None);
-        let v: serde_json::Value = serde_json::from_str(&mid).unwrap();
-        assert_eq!(v["object"], TEXT_COMPLETION_OBJECT);
-        assert_eq!(v["model"], "synthetic");
-        assert_eq!(v["choices"][0]["text"], " Paris");
-        assert!(v["choices"][0]["finish_reason"].is_null());
-        assert!(v["choices"][0]["logprobs"].is_null());
-
-        // Final chunk: no text (defaults to ""), finish_reason set.
-        let last =
-            build_text_completion_chunk("cmpl-1", "synthetic", None, Some(FINISH_REASON_STOP));
-        let v: serde_json::Value = serde_json::from_str(&last).unwrap();
-        assert_eq!(v["choices"][0]["text"], "");
-        assert_eq!(v["choices"][0]["finish_reason"], "stop");
-    }
-
-    #[test]
-    fn finalize_completion_plain_run_is_length_and_keeps_all_tokens() {
-        let (text, kept, reason) = finalize_completion(&toks(&["Par", "is"]), &[]);
-        assert_eq!(text, "Paris");
-        assert_eq!(kept.len(), 2);
-        assert_eq!(reason, "length");
-    }
-
-    #[test]
-    fn finalize_completion_stops_and_truncates_on_end_of_turn_token() {
-        // The `<eos>` marker ends the turn: it's included, anything after is
-        // dropped, finish_reason flips to "stop".
-        let (text, kept, reason) = finalize_completion(&toks(&["hi", "<eos>", "ignored"]), &[]);
-        assert_eq!(text, "hi<eos>");
-        assert_eq!(kept.len(), 2);
-        assert_eq!(reason, "stop");
-    }
-
-    #[test]
-    fn finalize_completion_trims_at_stop_string_and_realigns_tokens() {
-        // "STOP" is a stop string; text is trimmed at it and the token list
-        // is truncated to stay byte-aligned with the trimmed text.
-        let (text, kept, reason) =
-            finalize_completion(&toks(&["foo", "STOP", "bar"]), &["STOP".to_string()]);
-        assert_eq!(text, "foo");
-        assert_eq!(reason, "stop");
-        // Only the "foo" token survives the byte-boundary retention.
-        assert_eq!(kept.len(), 1);
-        assert_eq!(kept[0].0, "foo");
-    }
-
-    #[test]
-    fn finalize_completion_no_stop_match_is_unchanged() {
-        let (text, kept, reason) = finalize_completion(&toks(&["a", "b"]), &["zzz".to_string()]);
-        assert_eq!(text, "ab");
-        assert_eq!(kept.len(), 2);
-        assert_eq!(reason, "length");
-    }
-
-    #[test]
-    fn build_completion_logprobs_aligns_offsets_and_arrays() {
-        let toks = vec![("Paris".to_string(), 1.0), (" is".to_string(), 1.0)];
-        let lp = build_completion_logprobs(&toks);
-        assert_eq!(lp.tokens, vec!["Paris".to_string(), " is".to_string()]);
-        assert_eq!(lp.token_logprobs.len(), 2);
-        assert_eq!(lp.text_offset, vec![0, 5]);
-        assert_eq!(lp.top_logprobs.len(), 2);
-        // prob=1.0 → logprob=0.0.
-        assert!((lp.token_logprobs[0] - 0.0).abs() < 1e-6);
-        // top_logprobs[i] currently contains just the picked token.
-        assert!(lp.top_logprobs[0].contains_key("Paris"));
-    }
-}
+mod tests;

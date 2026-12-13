@@ -389,16 +389,21 @@ impl EncoderRecipe {
 
     /// LARQL's own K-quant encoders. Legal, correctly-laid-out bytes
     /// with LARQL's choice of values — measured against ggml at
-    /// Q8_0 0.9967, Q4_K 1.0326, Q6_K 1.1146 reconstruction RMS.
+    /// Q8_0 1.0000, Q4_K 1.0326, Q6_K 1.1146 reconstruction RMS.
+    ///
+    /// The revision is per encoding, because it says which bytes this build
+    /// would choose. Q8_0 is at revision 2: its scales are rounded to nearest
+    /// and keep f16 subnormals, where revision 1 truncated them and flushed
+    /// subnormals to zero. The other encodings' bytes have not changed.
     ///
     /// Fine for a self-contained artifact; NOT the encoder a comparison
     /// against a llama.cpp-derived artifact may use, because a
     /// bit-width-dependent codec deficit would be indistinguishable from
     /// an allocation difference.
-    pub fn kquant_native_v1() -> Self {
+    pub fn kquant_native(encoding: &str) -> Self {
         Self {
             algorithm: "kquant-larql-native".into(),
-            revision: 1,
+            revision: if encoding == "Q8_0" { 2 } else { 1 },
             source: None,
         }
     }
@@ -418,17 +423,45 @@ impl EncoderRecipe {
         }
     }
 
+    /// A registered codec's own encoder
+    /// (`RepresentationEncoder::encode_packed`). The codec chooses the
+    /// values, so its family and revision are the upstream identity: a
+    /// pack is reproducible only by that codec, never by this build's
+    /// recipes.
+    pub fn codec(codec: &CodecIdentity) -> Self {
+        Self {
+            algorithm: "codec-encoder".into(),
+            revision: 1,
+            source: Some(format!("{}/r{}", codec.family, codec.revision)),
+        }
+    }
+
+    /// A registered codec's encoder run under input-feature weights
+    /// (`RepresentationEncoder::encode_packed_weighted`). The weights
+    /// change the chosen values, so the digest of the artifact they came
+    /// from is part of the identity.
+    pub fn codec_weighted(codec: &CodecIdentity, weights_digest: &str) -> Self {
+        Self {
+            algorithm: "codec-encoder-weighted".into(),
+            revision: 1,
+            source: Some(format!(
+                "{}/r{} weights:{weights_digest}",
+                codec.family, codec.revision
+            )),
+        }
+    }
+
     /// `nvfp4-nearest-v1`, for reports and CLI output.
     pub fn name(&self) -> String {
         format!("{}-v{}", self.algorithm, self.revision)
     }
 
-    /// Whether this build would reproduce a pack compiled by `self`
-    /// byte-for-byte.
+    /// Whether the default transient nearest path reproduces this recipe
+    /// byte-for-byte without calibration.
     ///
     /// The parity gate's precondition. `false` is not a defect — it means
-    /// the artifact predates an encoder change and must be compared by
-    /// behaviour rather than by bytes.
+    /// the artifact needs another recipe (and potentially calibration) to
+    /// reproduce. Execution still depends only on its codec.
     pub fn is_reproducible_by_this_build(&self) -> bool {
         *self == Self::current()
     }

@@ -133,6 +133,9 @@ pub struct MetalBackend {
     /// signatures don't grow an extra arg for a feature only Gemma 4 E2B
     /// uses today.
     pub(crate) ple_inputs: std::sync::Mutex<Option<PleInputBuffer>>,
+    /// Commit-to-done and GPU time of every buffer `commit_and_wait`
+    /// submitted, cumulative for this instance.
+    pub(crate) submission_counters: crate::submission_clock::SubmissionCounters,
     // (rms_norm_q8 / residual_norm{,_q8,_store} — moved into
     //  `NormKernels` (the `norms` field).)
     /// Dedicated row-per-simdgroup f32 gemv for the LM head. Used in
@@ -148,6 +151,11 @@ pub struct MetalBackend {
     /// weight matrix. Halves bandwidth for tied-embedding models whose
     /// lm_head would otherwise live as a 5.6 GB f32 clone on 31B.
     pub f16_gemv_pipeline: KernelHandle,
+    /// VERIFY-N: f16 multi-RHS arms, in `shaders::f16_gemv::MATMUL_ARMS`
+    /// order.
+    pub f16_matmul_pipelines: [KernelHandle; 3],
+    /// VERIFY-N: tiled simdgroup-matrix f16 matmul (`f16_matmul_sg`).
+    pub f16_matmul_sg_pipeline: KernelHandle,
     /// Same layout as [`Self::f16_gemv_pipeline`], but the weight
     /// matrix holds **bf16** codes — the top 16 bits of each f32, which
     /// is what Kimi Linear's checkpoint stores for every tensor. A
@@ -363,6 +371,13 @@ impl MetalBackend {
             get_shader_pipeline::<shaders::f32_gemv::TopKKernel>(&device, &library)?;
         let f16_gemv_pipeline =
             KernelHandle::from_kernel::<shaders::f16_gemv::Kernel>(&device, &library)?;
+        let f16_matmul_pipelines = [
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulR2>(&device, &library)?,
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulR4>(&device, &library)?,
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulR8>(&device, &library)?,
+        ];
+        let f16_matmul_sg_pipeline =
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulSg>(&device, &library)?;
         let bf16_gemv_pipeline =
             KernelHandle::from_kernel::<shaders::bf16_gemv::Kernel>(&device, &library)?;
         let bf16_grouped_experts_pipeline =
@@ -435,10 +450,13 @@ impl MetalBackend {
             moe_scratch: std::sync::Mutex::new(None),
             moe_descriptor_tables: std::sync::Mutex::new(std::collections::HashMap::new()),
             ple_inputs: std::sync::Mutex::new(None),
+            submission_counters: Default::default(),
             f32_gemv_pipeline,
             f32_argmax_partial_pipeline,
             f32_topk_partial_pipeline,
             f16_gemv_pipeline,
+            f16_matmul_pipelines,
+            f16_matmul_sg_pipeline,
             bf16_gemv_pipeline,
             bf16_grouped_experts_pipeline,
             bf16_grouped_variants,

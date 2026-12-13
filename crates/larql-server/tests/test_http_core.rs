@@ -383,6 +383,7 @@ async fn http_warmup_no_model_returns_404() {
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models: vec![],
             v3_models: Vec::new(),
+            aliases: Default::default(),
         }),
         router_topology: larql_server::state::RouterTopology::SingleModel,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -392,6 +393,7 @@ async fn http_warmup_no_model_returns_404() {
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(0),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,

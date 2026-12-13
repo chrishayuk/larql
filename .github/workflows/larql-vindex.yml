@@ -12,6 +12,10 @@ on:
     branches: [main]
     paths:
       - 'crates/larql-vindex/**'
+      # tests/weight_patch/vlp_numerics{,_v2}.rs include the frozen VLP numerics vectors
+      - 'conformance/vlp-numerics/**'
+      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
+      - 'crates/larql-compute-metal/**'
       - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
       - 'crates/larql-compute/src/cpu/ops/q4k_q8k_dot.rs'
       - 'Cargo.toml'
@@ -22,6 +26,10 @@ on:
     branches: [main]
     paths:
       - 'crates/larql-vindex/**'
+      # tests/weight_patch/vlp_numerics{,_v2}.rs include the frozen VLP numerics vectors
+      - 'conformance/vlp-numerics/**'
+      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
+      - 'crates/larql-compute-metal/**'
       - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
       - 'crates/larql-compute/src/cpu/ops/q4k_q8k_dot.rs'
       - 'Cargo.toml'
@@ -64,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-15]
 
     steps:
       - uses: actions/checkout@v7
@@ -95,8 +103,7 @@ jobs:
       # (added in #96 for MLA absorption integration tests).
       - name: Install protoc (Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install protoc -y --no-progress
+        uses: ./.github/actions/install-protoc-windows
 
       - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
@@ -158,8 +165,20 @@ jobs:
       - name: E0 - VINDEX2 preservation (generation boundary)
         run: cargo test -p larql-vindex --test e0_generation_boundary
 
+      # macOS runs the suite WITH `gpu`, a superset of the default one: the
+      # gpu-gated modules carry device-free unit tests that no other job
+      # runs — the Metal lowered session's (`opplan::exec::metal_lowered`,
+      # moved here from larql-cli, whose default features used to run
+      # them) plus 51 fixture-gated Metal tests that skip without their
+      # fixtures. Replacing the macOS test run rather than adding a second
+      # keeps the job's cost where it was.
       - name: Tests
+        if: runner.os != 'macOS'
         run: cargo test -p larql-vindex
+
+      - name: Tests (with gpu feature, macOS)
+        if: runner.os == 'macOS'
+        run: cargo test -p larql-vindex --features gpu
 
       # Linux only. These are generic criterion targets with no
       # platform-specific code path, so compiling them a second and third

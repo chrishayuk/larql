@@ -1,11 +1,18 @@
 //! LQL Parser — recursive descent from token stream to AST.
 
+mod attention;
+mod capture;
+mod expected;
+mod export;
+mod help;
 mod helpers;
 mod introspection;
 mod lifecycle;
 mod mutation;
 mod patch;
 mod query;
+mod residual;
+mod site;
 mod trace;
 
 #[cfg(test)]
@@ -76,16 +83,31 @@ impl Parser {
             Token::Keyword(Keyword::Rebalance) => self.parse_rebalance(),
             Token::Keyword(Keyword::Show) => self.parse_show(),
             Token::Keyword(Keyword::Stats) => self.parse_stats(),
+            Token::Keyword(Keyword::Verify) => self.parse_verify(),
             Token::Keyword(Keyword::Begin) => self.parse_begin(),
             Token::Keyword(Keyword::Save) => self.parse_save(),
             Token::Keyword(Keyword::Apply) => self.parse_apply(),
             Token::Keyword(Keyword::Remove) => self.parse_remove(),
             Token::Keyword(Keyword::Trace) => self.parse_trace(),
             Token::Keyword(Keyword::Compact) => self.parse_compact(),
-            _ => Err(ParseError(format!(
-                "expected statement keyword, got {:?}",
-                self.peek()
-            ))),
+            Token::Keyword(Keyword::Attention) => self.parse_attention(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("LET") => self.parse_let(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("INDUCTION") => self.parse_induction(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("PREVIOUS") => {
+                self.parse_previous_token()
+            }
+            Token::Keyword(Keyword::Compare) => self.parse_compare_residual(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("LENS") => self.parse_lens(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("IMPORT") => self.parse_import_capture(),
+            // `ADD` is a word in this position, not a reserved keyword.
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("ADD") => self.parse_add_low_rank(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("DISCARD") => {
+                self.parse_discard_weight_edits()
+            }
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("EXPORT") => self.parse_export_weight(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("CAPTURE") => self.parse_capture(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("HELP") => self.parse_help(),
+            _ => Err(self.unknown_statement()),
         }
     }
 }

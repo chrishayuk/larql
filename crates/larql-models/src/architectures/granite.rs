@@ -59,7 +59,9 @@ impl GraniteArch {
     }
 }
 
-impl ModelArchitecture for GraniteArch {
+use crate::config::architecture_prelude::*;
+
+impl ArchitectureCore for GraniteArch {
     fn family(&self) -> &str {
         &self.config.model_type
     }
@@ -75,7 +77,9 @@ impl ModelArchitecture for GraniteArch {
             None
         }
     }
+}
 
+impl Position for GraniteArch {
     /// `granitemoehybrid` rotates only when it says so.
     ///
     /// `GraniteMoeHybridConfig` documents `position_embedding_type` as
@@ -115,8 +119,9 @@ impl ModelArchitecture for GraniteArch {
         }
         default_position_policy_for_layer(self, layer)
     }
+}
 
-    // ── MoE (granitemoe) ──
+impl FeedForward for GraniteArch {
     //
     // GraniteMoE stacks its experts into three tensors per layer rather than
     // storing them per-expert, so it uses the PACKED keys — the same shape
@@ -234,6 +239,13 @@ impl ModelArchitecture for GraniteArch {
     }
 }
 
+impl TensorKeys for GraniteArch {}
+impl Norms for GraniteArch {}
+impl Attention for GraniteArch {}
+impl LatentAttention for GraniteArch {}
+impl Embeddings for GraniteArch {}
+impl ModelArchitecture for GraniteArch {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,6 +296,9 @@ mod tests {
             qk_nope_head_dim: None,
             qk_rope_head_dim: None,
             v_head_dim: None,
+            index_topk: None,
+            index_n_heads: None,
+            index_head_dim: None,
             rope_scaling: None,
             attn_logit_softcapping: None,
             final_logit_softcapping: None,
@@ -306,6 +321,12 @@ mod tests {
             output_multiplier: None,
             post_norm_eps: None,
             attention_bias: None,
+            qkv_bias: None,
+            declares_rotary: false,
+            scale_attn_weights: None,
+            scale_attn_by_inverse_layer_idx: None,
+            reorder_and_upcast_attn: None,
+            add_cross_attention: None,
             mlp_bias: None,
             hidden_act: None,
             activation_situ_beta: None,

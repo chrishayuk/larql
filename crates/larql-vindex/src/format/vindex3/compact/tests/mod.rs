@@ -77,3 +77,29 @@ fn compact_refuses_a_container_missing_a_referenced_segment() {
         .expect_err("a broken container must refuse");
     assert!(err.to_string().contains("missing"), "{err}");
 }
+
+/// The name an index gives its weight-patch ledger. The test below names one the container lacks: its
+/// absence is refused. That a real ledger travels through compaction is shown in the weight-patch tests
+/// (`tests/weight_patch/lifecycle.rs`), where the ledger comes from an applied patch: since Gate B, B6, a
+/// compacted container must open before it is published, and a stand-in ledger does not.
+const LEDGER: &str = "weight_patches.json";
+
+/// Make the fixture's index name a ledger.
+fn name_a_ledger(container: &std::path::Path) {
+    let path = container.join("index.json");
+    let mut index: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    index["weight_patches"] = serde_json::json!(LEDGER);
+    std::fs::write(&path, serde_json::to_string_pretty(&index).unwrap()).unwrap();
+}
+
+#[test]
+fn compact_refuses_a_container_missing_the_ledger_its_index_names() {
+    let container = fixture();
+    name_a_ledger(container.path());
+
+    let out = tempfile::tempdir().unwrap();
+    let err = compact_container(container.path(), out.path())
+        .expect_err("an index naming a ledger the container lacks must refuse");
+    assert!(err.to_string().contains("weight-patch ledger"), "{err}");
+}

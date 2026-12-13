@@ -5,10 +5,10 @@
 //! detection is conservative: known families map to their canonical template,
 //! everything else falls back to [`ChatTemplate::Plain`] (pass-through).
 //!
-//! Resolution precedence used by [`ChatTemplate::for_model_id`]:
-//!
-//!   1. Substring match on common family tokens (`gemma`, `mistral`, …).
-//!   2. Fallback to `Plain` (no wrapping).
+//! Which family uses which format is the architecture registry's fact
+//! (`larql_models::detect::ChatFormat` on each row); this module only maps it
+//! to format strings. [`ChatTemplate::for_model_id`] matches an id against
+//! the registry's family tokens; anything unmatched is `Plain`.
 //!
 //! When you have a loaded model, prefer [`ChatTemplate::for_family`] with the
 //! string returned by [`larql_models::ModelArchitecture::family`] — that's the
@@ -36,12 +36,19 @@
 //! aligned with the [`TurnRenderer`](crate::layer_graph::TurnRenderer) impls
 //! when adjusting either side.
 
+use larql_models::detect::{find_architecture, ChatFormat, ARCHITECTURE_REGISTRY};
+
 /// Chat-template format for instruction-tuned models.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChatTemplate {
-    /// Gemma 2/3/4 turn format:
+    /// Gemma 1/2/3 turn format:
     /// `<start_of_turn>user\n{}\n<end_of_turn>\n<start_of_turn>model\n`
     Gemma,
+    /// Gemma 4 turn format: `<|turn>user\n{}<turn|>\n<|turn>model\n`.
+    /// The common syntax only — see
+    /// [`ChatFormat::Gemma4Turns`](larql_models::detect::ChatFormat::Gemma4Turns)
+    /// for why the model turn's opening is left to the checkpoint.
+    Gemma4,
     /// Mistral / Mixtral instruction format: `[INST] {} [/INST]`.
     ///
     /// The official HF template prefixes `<s>`, but `encode_prompt` calls the
@@ -51,7 +58,7 @@ pub enum ChatTemplate {
     Mistral,
     /// Llama 3 chat format using `<|begin_of_text|>` and header tags.
     Llama,
-    /// ChatML used by Qwen, DeepSeek, and others:
+    /// ChatML used by Qwen:
     /// `<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n`.
     ChatML,
     /// Pass-through — returns the prompt verbatim. Default for unknown
@@ -59,41 +66,45 @@ pub enum ChatTemplate {
     Plain,
 }
 
+impl From<ChatFormat> for ChatTemplate {
+    fn from(format: ChatFormat) -> Self {
+        match format {
+            ChatFormat::GemmaTurns => Self::Gemma,
+            ChatFormat::Gemma4Turns => Self::Gemma4,
+            ChatFormat::MistralInst => Self::Mistral,
+            ChatFormat::Llama3Headers => Self::Llama,
+            ChatFormat::ChatMl => Self::ChatML,
+        }
+    }
+}
+
 impl ChatTemplate {
     /// Heuristic resolution from a model id like `"google/gemma-3-4b-it"`.
     ///
     /// Use this when you only have a string identifier (CLI flag, HF id).
     /// When a `ModelArchitecture` is in scope, prefer [`Self::for_family`].
+    /// Matches the id against the families the architecture registry
+    /// declares a chat format for, in registry order; anything else is
+    /// [`Self::Plain`].
     pub fn for_model_id(model_id: &str) -> Self {
         let id = model_id.to_ascii_lowercase();
-        // Order matters: more-specific patterns first.
-        if id.contains("gemma") {
-            Self::Gemma
-        } else if id.contains("mixtral") || id.contains("mistral") {
-            Self::Mistral
-        } else if id.contains("llama") {
-            Self::Llama
-        } else if id.contains("qwen") || id.contains("deepseek") || id.contains("chatml") {
-            Self::ChatML
-        } else {
-            Self::Plain
-        }
+        ARCHITECTURE_REGISTRY
+            .iter()
+            .filter(|entry| id.contains(entry.model_type))
+            .find_map(|entry| entry.chat_format)
+            .map_or(Self::Plain, Self::from)
     }
 
     /// Resolution from a model-architecture family string (the value returned
-    /// by `ModelArchitecture::family()`).
-    ///
-    /// Recognised values: `gemma2`, `gemma3`, `gemma4`, `mistral`, `mixtral`,
-    /// `llama`, `qwen`, `qwen2`, `qwen3`, `deepseek`, `gpt_oss`. Anything else
-    /// (`generic`, `tinymodel`, `starcoder2`, …) falls back to `Plain`.
+    /// by `ModelArchitecture::family()`): the chat format that family's
+    /// registry row declares, or [`Self::Plain`] when it declares none —
+    /// a family without one agreed format (DeepSeek, gpt-oss) must be
+    /// rendered from its own checkpoint template ([`crate::chat`]), never
+    /// guessed.
     pub fn for_family(family: &str) -> Self {
-        match family {
-            "gemma2" | "gemma3" | "gemma4" => Self::Gemma,
-            "mistral" | "mixtral" => Self::Mistral,
-            "llama" => Self::Llama,
-            "qwen" | "qwen2" | "qwen3" | "deepseek" | "gpt_oss" => Self::ChatML,
-            _ => Self::Plain,
-        }
+        find_architecture(family)
+            .and_then(|entry| entry.chat_format)
+            .map_or(Self::Plain, Self::from)
     }
 
     /// Wrap `user_prompt` in the template. The output is ready to feed to the
@@ -104,6 +115,7 @@ impl ChatTemplate {
             Self::Gemma => {
                 format!("<start_of_turn>user\n{user_prompt}\n<end_of_turn>\n<start_of_turn>model\n")
             }
+            Self::Gemma4 => format!("<|turn>user\n{user_prompt}<turn|>\n<|turn>model\n"),
             Self::Mistral => format!("[INST] {user_prompt} [/INST]"),
             Self::Llama => format!(
                 "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\n\
@@ -121,6 +133,7 @@ impl ChatTemplate {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Gemma => "gemma",
+            Self::Gemma4 => "gemma4",
             Self::Mistral => "mistral",
             Self::Llama => "llama",
             Self::ChatML => "chatml",
@@ -147,6 +160,7 @@ impl ChatTemplate {
             .collect();
         match self {
             Self::Gemma => render_via_renderer(&crate::layer_graph::GemmaRenderer, &messages),
+            Self::Gemma4 => render_via_renderer(&crate::layer_graph::Gemma4Renderer, &messages),
             Self::Llama => render_via_renderer(&crate::layer_graph::Llama3Renderer, &messages),
             Self::ChatML => render_via_renderer(&crate::layer_graph::ChatMLRenderer, &messages),
             Self::Mistral => render_mistral(&messages),
@@ -350,7 +364,7 @@ mod tests {
         );
         assert_eq!(
             ChatTemplate::for_model_id("deepseek-ai/DeepSeek-V2"),
-            ChatTemplate::ChatML
+            ChatTemplate::Plain
         );
     }
 
@@ -367,15 +381,15 @@ mod tests {
     fn for_family_recognises_all_canonical_strings() {
         assert_eq!(ChatTemplate::for_family("gemma2"), ChatTemplate::Gemma);
         assert_eq!(ChatTemplate::for_family("gemma3"), ChatTemplate::Gemma);
-        assert_eq!(ChatTemplate::for_family("gemma4"), ChatTemplate::Gemma);
+        assert_eq!(ChatTemplate::for_family("gemma4"), ChatTemplate::Gemma4);
         assert_eq!(ChatTemplate::for_family("mistral"), ChatTemplate::Mistral);
         assert_eq!(ChatTemplate::for_family("mixtral"), ChatTemplate::Mistral);
         assert_eq!(ChatTemplate::for_family("llama"), ChatTemplate::Llama);
         assert_eq!(ChatTemplate::for_family("qwen"), ChatTemplate::ChatML);
         assert_eq!(ChatTemplate::for_family("qwen2"), ChatTemplate::ChatML);
         assert_eq!(ChatTemplate::for_family("qwen3"), ChatTemplate::ChatML);
-        assert_eq!(ChatTemplate::for_family("deepseek"), ChatTemplate::ChatML);
-        assert_eq!(ChatTemplate::for_family("gpt_oss"), ChatTemplate::ChatML);
+        assert_eq!(ChatTemplate::for_family("qwen3_moe"), ChatTemplate::ChatML);
+        assert_eq!(ChatTemplate::for_family("gemma"), ChatTemplate::Gemma);
     }
 
     #[test]
@@ -383,6 +397,10 @@ mod tests {
         assert_eq!(ChatTemplate::for_family("generic"), ChatTemplate::Plain);
         assert_eq!(ChatTemplate::for_family("tinymodel"), ChatTemplate::Plain);
         assert_eq!(ChatTemplate::for_family("starcoder2"), ChatTemplate::Plain);
+        // No single agreed format: rendered from the checkpoint's own
+        // template, never ChatML-by-default (gpt-oss is Harmony).
+        assert_eq!(ChatTemplate::for_family("deepseek"), ChatTemplate::Plain);
+        assert_eq!(ChatTemplate::for_family("gpt_oss"), ChatTemplate::Plain);
         assert_eq!(ChatTemplate::for_family(""), ChatTemplate::Plain);
     }
 
@@ -434,5 +452,25 @@ mod tests {
         assert_eq!(ChatTemplate::Llama.name(), "llama");
         assert_eq!(ChatTemplate::ChatML.name(), "chatml");
         assert_eq!(ChatTemplate::Plain.name(), "plain");
+    }
+
+    /// Gemma 4's own turn markers, not Gemma 1–3's `<start_of_turn>`.
+    #[test]
+    fn gemma4_uses_its_own_turn_markers() {
+        assert_eq!(
+            ChatTemplate::Gemma4.wrap("hi"),
+            "<|turn>user\nhi<turn|>\n<|turn>model\n"
+        );
+        assert_eq!(
+            ChatTemplate::Gemma4.render_messages([
+                ("system", "s"),
+                ("user", "hi"),
+                ("assistant", "a"),
+                ("user", "q"),
+            ]),
+            "<|turn>system\ns<turn|>\n<|turn>user\nhi<turn|>\n\
+             <|turn>model\na<turn|>\n<|turn>user\nq<turn|>\n<|turn>model\n"
+        );
+        assert_eq!(ChatTemplate::Gemma4.name(), "gemma4");
     }
 }

@@ -12,8 +12,6 @@
 //! fixture. This file is excluded from per-file coverage gating in
 //! `coverage-policy.json` until a MoE-shard test fixture lands.
 
-use larql_vindex::PatchOverrides;
-
 use crate::error::ServerError;
 use crate::state::LoadedModel;
 
@@ -224,8 +222,6 @@ pub(crate) fn run_full_output_core(
     let x = Array2::from_shape_vec((seq_len, hidden), req.residual.clone())
         .map_err(|e| ServerError::Internal(format!("reshape residual: {e}")))?;
 
-    let use_l2_cache = seq_len == 1;
-
     let mut entries = Vec::with_capacity(scan_layers.len());
     for &layer in scan_layers {
         if layer >= model.config.num_layers {
@@ -234,27 +230,6 @@ pub(crate) fn run_full_output_core(
                 model.config.num_layers
             )));
         }
-
-        let l2_key = if use_l2_cache
-            && !(*patched).has_overrides_at(layer)
-            && req.top_k > 0
-            && patched.gate_vectors_at(layer).is_some()
-        {
-            let x_1d = x.row(0).to_owned();
-            let hits = patched.gate_knn(layer, &x_1d, req.top_k);
-            let feat_ids: Vec<usize> = hits.iter().map(|(f, _)| *f).collect();
-            let key = crate::ffn_l2_cache::FfnL2Cache::key(&feat_ids);
-            if let Some(cached) = model.ffn_l2_cache.get(layer, key) {
-                entries.push(FfnEntry {
-                    layer,
-                    output: (*cached).clone(),
-                });
-                continue;
-            }
-            Some(key)
-        } else {
-            None
-        };
 
         let layer_t0 = std::time::Instant::now();
         let out = if let Some(ref wf) = walk_ffn {
@@ -272,10 +247,6 @@ pub(crate) fn run_full_output_core(
 
         let output: Vec<f32> = out.into_iter().collect();
         debug_assert_eq!(output.len(), seq_len * hidden);
-
-        if let Some(key) = l2_key {
-            model.ffn_l2_cache.insert(layer, key, output.clone());
-        }
 
         entries.push(FfnEntry { layer, output });
     }

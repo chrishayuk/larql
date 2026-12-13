@@ -1,4 +1,4 @@
-.PHONY: build release test test-fast test-full test-integration test-models check clean fmt lint demos bench bench-core bench-inference bench-compute bench-wire bench-routing bench-grid bench-all bench-vindex bench-vindex-scaling bench-save bench-check coverage coverage-summary larql-core-ci larql-core-test larql-core-fmt-check larql-core-lint larql-core-feature-test larql-core-bench-test larql-core-bench larql-core-examples larql-core-coverage larql-core-coverage-html larql-models-ci larql-models-test larql-models-fmt-check larql-models-lint larql-models-coverage larql-models-coverage-summary larql-models-coverage-html larql-models-coverage-policy larql-models-bench-test larql-vindex-ci larql-vindex-test larql-vindex-fmt-check larql-vindex-lint larql-vindex-examples larql-vindex-bench-test larql-vindex-bench larql-vindex-coverage larql-vindex-coverage-summary larql-vindex-coverage-html larql-vindex-coverage-policy larql-factory-ci larql-factory-test larql-factory-fmt-check larql-factory-lint larql-factory-coverage larql-factory-coverage-summary larql-factory-coverage-html larql-factory-coverage-policy larql-compute-test larql-compute-test-fast larql-compute-test-integration larql-compute-check-fast larql-compute-check-tests larql-compute-check-all larql-compute-test-metal-decode larql-compute-test-metal-lib larql-compute-fmt-check larql-compute-lint larql-compute-coverage larql-compute-coverage-summary larql-compute-coverage-html larql-compute-coverage-policy larql-compute-ci larql-compute-metal-test larql-compute-metal-test-tests larql-compute-metal-check larql-compute-metal-check-tests larql-compute-metal-check-all larql-compute-metal-fmt-check larql-compute-metal-lint larql-compute-metal-coverage larql-compute-metal-coverage-summary larql-compute-metal-coverage-html larql-compute-metal-coverage-policy larql-compute-metal-ci larql-boundary-ci larql-boundary-test larql-boundary-fmt-check larql-boundary-lint larql-boundary-bench-test larql-boundary-examples larql-kv-ci larql-kv-test larql-kv-fmt-check larql-kv-lint larql-kv-examples larql-kv-bench-test larql-kv-bench larql-kv-coverage larql-kv-coverage-summary larql-kv-coverage-html larql-kv-coverage-policy larql-server-ci larql-server-test larql-server-fmt-check larql-server-lint larql-server-coverage larql-server-coverage-summary larql-server-coverage-html larql-server-coverage-policy larql-router-ci larql-router-test larql-router-fmt-check larql-router-lint larql-router-coverage larql-router-coverage-summary larql-router-coverage-html larql-router-coverage-policy larql-lql-ci larql-lql-test larql-lql-fmt-check larql-lql-lint larql-lql-examples larql-lql-bench-test larql-lql-coverage-summary larql-cli-ci larql-cli-test larql-cli-fmt-check larql-cli-lint larql-cli-coverage larql-cli-coverage-summary larql-cli-coverage-html larql-cli-coverage-policy larql-inference-ci larql-inference-test larql-inference-fmt-check larql-inference-lint larql-inference-bench-test larql-inference-coverage-summary
+.PHONY: build release test test-fast test-full test-integration test-models check clean fmt lint demos bench bench-core bench-inference bench-compute bench-wire bench-routing bench-grid bench-all bench-vindex bench-vindex-scaling bench-save bench-check coverage coverage-summary larql-core-ci larql-core-test larql-core-fmt-check larql-core-lint larql-core-feature-test larql-core-bench-test larql-core-bench larql-core-examples larql-core-coverage larql-core-coverage-html larql-models-ci larql-models-test larql-models-fmt-check larql-models-lint larql-models-coverage larql-models-coverage-summary larql-models-coverage-html larql-models-coverage-policy larql-models-bench-test larql-vindex-ci larql-vindex-test larql-vindex-fmt-check larql-vindex-lint larql-vindex-examples larql-vindex-bench-test larql-vindex-bench larql-vindex-coverage larql-vindex-coverage-summary larql-vindex-coverage-html larql-vindex-coverage-policy larql-factory-ci larql-factory-test larql-factory-fmt-check larql-factory-lint larql-factory-coverage larql-factory-coverage-summary larql-factory-coverage-html larql-factory-coverage-policy larql-compute-test larql-compute-test-fast larql-compute-test-integration larql-compute-check-fast larql-compute-check-tests larql-compute-check-all larql-compute-test-metal-decode larql-compute-test-metal-lib larql-compute-fmt-check larql-compute-lint larql-compute-coverage larql-compute-coverage-summary larql-compute-coverage-html larql-compute-coverage-policy larql-compute-ci larql-compute-metal-test larql-compute-metal-test-tests larql-compute-metal-check larql-compute-metal-check-tests larql-compute-metal-check-all larql-compute-metal-fmt-check larql-compute-metal-lint larql-compute-metal-coverage larql-compute-metal-coverage-summary larql-compute-metal-coverage-html larql-compute-metal-coverage-policy larql-compute-metal-ci larql-boundary-ci larql-boundary-test larql-boundary-fmt-check larql-boundary-lint larql-boundary-bench-test larql-boundary-examples larql-kv-ci larql-kv-test larql-kv-fmt-check larql-kv-lint larql-kv-examples larql-kv-bench-test larql-kv-bench larql-kv-coverage larql-kv-coverage-summary larql-kv-coverage-html larql-kv-coverage-policy larql-server-ci larql-server-test larql-server-fmt-check larql-server-lint larql-server-coverage larql-server-coverage-summary larql-server-coverage-html larql-server-coverage-policy larql-router-ci larql-router-test larql-router-fmt-check larql-router-lint larql-router-coverage larql-router-coverage-summary larql-router-coverage-html larql-router-coverage-policy larql-lql-ci larql-lql-test larql-lql-fmt-check larql-lql-lint larql-lql-examples larql-lql-bench-test larql-lql-coverage-summary larql-lql-coverage-policy larql-cli-ci larql-cli-test larql-cli-fmt-check larql-cli-lint larql-cli-coverage larql-cli-coverage-summary larql-cli-coverage-html larql-cli-coverage-policy larql-inference-ci larql-inference-test larql-inference-fmt-check larql-inference-lint larql-inference-bench-test larql-inference-coverage-summary
 
 # Build
 build:
@@ -28,7 +28,7 @@ test-models:
 	cargo test -p larql-inference --test test_logits_goldens -- --ignored
 	cargo test -p larql-inference --test test_gemma3_smoke -- --ignored
 	cargo test -p larql-inference --test test_generate_q4k_cpu -- --ignored
-	cargo test -p larql-inference --test bench_probe_latency -- --ignored --nocapture
+	cargo test -p larql-kv --test bench_probe_latency -- --ignored --nocapture
 	cargo test -p larql-inference --test test_llm_dispatch -- --ignored --nocapture
 	cargo test -p larql-inference --test test_constrained_dispatch -- --ignored --nocapture
 	cargo test -p larql-inference --test test_trie_dispatch -- --ignored --nocapture
@@ -620,7 +620,7 @@ larql-server-coverage-html:
 	$(MAKE) larql-server-coverage-policy
 	@echo "Report: coverage/larql-server/html/index.html"
 
-larql-server-ci: larql-server-fmt-check larql-server-lint larql-server-test
+larql-server-ci: larql-server-fmt-check larql-server-lint larql-server-test larql-server-coverage-summary
 
 # larql-router — self-assembling grid router + protocol crate.
 # 2026-05-14 measured baseline:
@@ -720,6 +720,17 @@ larql-router-protocol-ci: larql-router-protocol-fmt-check larql-router-protocol-
 
 # larql-lql — LQL parser, executor, REPL. Crate has no metal default;
 # Remote-backend tests use `mockito`, no real model weights required.
+LARQL_LQL_COVERAGE_POLICY ?= crates/larql-lql/coverage-policy.json
+LARQL_LQL_COVERAGE_REPORT ?= coverage/larql-lql/summary.json
+
+larql-lql-coverage-policy:
+	@if [ ! -f "$(LARQL_LQL_COVERAGE_REPORT)" ]; then \
+		echo "Coverage report not found: $(LARQL_LQL_COVERAGE_REPORT)"; \
+		echo "Run: make larql-lql-coverage-summary"; \
+		exit 1; \
+	fi
+	python3 scripts/check_coverage_policy.py $(LARQL_LQL_COVERAGE_REPORT) $(LARQL_LQL_COVERAGE_POLICY)
+
 larql-lql-test:
 	cargo test -p larql-lql
 
@@ -742,12 +753,16 @@ larql-lql-coverage-summary:
 		exit 1; \
 	fi
 	cargo llvm-cov --package larql-lql --summary-only
+	@mkdir -p coverage/larql-lql
+	cargo llvm-cov report --package larql-lql --json --summary-only --output-path $(LARQL_LQL_COVERAGE_REPORT)
+	$(MAKE) larql-lql-coverage-policy
 
-larql-lql-ci: larql-lql-fmt-check larql-lql-lint larql-lql-test larql-lql-examples larql-lql-bench-test
+larql-lql-ci: larql-lql-fmt-check larql-lql-lint larql-lql-test larql-lql-examples larql-lql-bench-test larql-lql-coverage-summary
 
-# larql-cli — top-level `larql` binary. Default features pull in Metal
-# on every member crate; CPU-only matrix uses `--no-default-features`.
-LARQL_CLI_DEFAULT_FEATURES ?= --no-default-features
+# larql-cli — top-level `larql` binary. Default features are `gpu` (Metal
+# on every member crate) + `research`; the CPU-only matrix keeps `research`
+# on so the research tooling stays tested and measured, as in CI.
+LARQL_CLI_DEFAULT_FEATURES ?= --no-default-features --features research
 
 larql-cli-test:
 	cargo test -p larql-cli $(LARQL_CLI_DEFAULT_FEATURES)
@@ -755,12 +770,11 @@ larql-cli-test:
 larql-cli-fmt-check:
 	cargo fmt -p larql-cli -- --check
 
-# Lint disabled: 2026-05-10 `larql-cli` carries ~82 pre-existing clippy
-# errors under default features and ~112 under `--no-default-features`
-# (mostly `large_enum_variant` and `dead_code` on metal-only paths).
-# Re-enable `-- -D warnings` after that backlog is cleared.
+# Both shapes CI lints on every platform: `research` on, as developers build,
+# and off, as the release binaries ship.
 larql-cli-lint:
-	cargo clippy -p larql-cli --bins --tests $(LARQL_CLI_DEFAULT_FEATURES) --no-deps
+	cargo clippy -p larql-cli --bins --tests $(LARQL_CLI_DEFAULT_FEATURES) --no-deps -- -D warnings
+	cargo clippy -p larql-cli --bins --tests --no-default-features --no-deps -- -D warnings
 
 LARQL_CLI_COVERAGE_MIN ?= 7
 LARQL_CLI_COVERAGE_POLICY ?= crates/larql-cli/coverage-policy.json
@@ -805,7 +819,7 @@ larql-cli-coverage-html:
 	$(MAKE) larql-cli-coverage-policy
 	@echo "Report: coverage/larql-cli/html/index.html"
 
-larql-cli-ci: larql-cli-fmt-check larql-cli-test
+larql-cli-ci: larql-cli-fmt-check larql-cli-lint larql-cli-test larql-cli-coverage-summary
 
 # larql-inference — transformer inference engine. Tests requiring real
 # model weights are gated `#[ignore]` (test_arch_golden, test_logits_goldens,
@@ -829,6 +843,9 @@ larql-inference-bench-test:
 # live-shard / mmap-backed surface. See
 # crates/larql-inference/coverage-policy.json for the policy_note.
 LARQL_INFERENCE_COVERAGE_MIN ?= 70
+# The Metal backend is what a developer machine measures with. CI measures on
+# Linux, where it does not build, and overrides this to empty.
+LARQL_INFERENCE_COVERAGE_FEATURES ?= --features gpu
 LARQL_INFERENCE_COVERAGE_POLICY ?= crates/larql-inference/coverage-policy.json
 LARQL_INFERENCE_COVERAGE_REPORT ?= coverage/larql-inference/summary.json
 
@@ -857,7 +874,7 @@ larql-inference-coverage-summary:
 		echo "  cargo install cargo-llvm-cov"; \
 		exit 1; \
 	fi
-	cargo llvm-cov --package larql-inference --features gpu --summary-only --fail-under-lines $(LARQL_INFERENCE_COVERAGE_MIN)
+	cargo llvm-cov --package larql-inference $(LARQL_INFERENCE_COVERAGE_FEATURES) --summary-only --fail-under-lines $(LARQL_INFERENCE_COVERAGE_MIN)
 	@mkdir -p coverage/larql-inference
 	cargo llvm-cov report --package larql-inference --json --summary-only --output-path $(LARQL_INFERENCE_COVERAGE_REPORT)
 	$(MAKE) larql-inference-coverage-policy

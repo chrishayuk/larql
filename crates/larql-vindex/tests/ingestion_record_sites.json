@@ -1,12 +1,57 @@
 [
   [
-    "larql-cli/src/commands/primary/vindex3_cmd/lowered/step.rs",
+    "larql-cli/src/commands/primary/session_service/server.rs",
+    "reject_waiting",
+    "record"
+  ],
+  [
+    "larql-cli/src/commands/primary/session_service/server.rs",
+    "serve_with",
+    "record"
+  ],
+  [
+    "larql-cli/src/commands/primary/session_service/server.rs",
+    "serve_with",
+    "record"
+  ],
+  [
+    "larql-cli/src/commands/primary/session_service/service.rs",
+    "Service::stop",
+    "record"
+  ],
+  [
+    "larql-cli/src/commands/primary/shannon_trace/block_norms.rs",
+    "run_block_norms",
+    "record"
+  ],
+  [
+    "larql-vindex/src/format/vindex3/opplan/exec/metal_lowered/step.rs",
     "LoweredSession::step_impl",
     "record"
   ],
   [
-    "larql-compute-metal/src/decode/token.rs",
-    "MetalBackend::decode_token_with_moe_split_fn",
+    "larql-vindex/src/format/vindex3/opplan/exec/metal_lowered/verify.rs",
+    "LoweredSession::verify",
+    "record"
+  ],
+  [
+    "larql-compute-metal/src/decode/token/finish.rs",
+    "MetalBackend::finish_token",
+    "record"
+  ],
+  [
+    "larql-compute-metal/src/submission_clock.rs",
+    "MetalBackend::commit_and_wait",
+    "record"
+  ],
+  [
+    "larql-compute/src/ffn/expert_weight/block_contrib_trace.rs",
+    "record_into",
+    "record"
+  ],
+  [
+    "larql-compute/src/ffn/expert_weight/mod.rs",
+    "ExpertWeightFfn::moe_block",
     "record"
   ],
   [
@@ -165,6 +210,11 @@
     "record"
   ],
   [
+    "larql-router-protocol/src/provider_calls.rs",
+    "record_provider_call",
+    "record"
+  ],
+  [
     "larql-router/src/tasks/rebalancer/imbalance.rs",
     "check_imbalance",
     "record"
@@ -225,6 +275,11 @@
     "record"
   ],
   [
+    "larql-server/src/routes/openai/chat/stream.rs",
+    "stream_chat_completion",
+    "record"
+  ],
+  [
     "larql-server/src/routes/openai/chat/v3.rs",
     "respond",
     "record"
@@ -237,6 +292,11 @@
   [
     "larql-server/src/routes/openai/completions.rs",
     "handle_completions",
+    "record"
+  ],
+  [
+    "larql-server/src/routes/openai/completions.rs",
+    "stream_completions",
     "record"
   ],
   [
@@ -286,17 +346,17 @@
   ],
   [
     "larql-vindex/src/format/vindex3/opplan/exec/cpu/executor.rs",
-    "CpuExecutor::project_inner",
-    "record"
-  ],
-  [
-    "larql-vindex/src/format/vindex3/opplan/exec/cpu/executor.rs",
-    "CpuExecutor::project_inner",
-    "record"
-  ],
-  [
-    "larql-vindex/src/format/vindex3/opplan/exec/cpu/executor.rs",
     "CpuExecutor::project_many",
+    "record"
+  ],
+  [
+    "larql-vindex/src/format/vindex3/opplan/exec/cpu/executor.rs",
+    "CpuExecutor::project_inner",
+    "record"
+  ],
+  [
+    "larql-vindex/src/format/vindex3/opplan/exec/cpu/executor.rs",
+    "CpuExecutor::project_inner",
     "record"
   ],
   [
@@ -320,8 +380,13 @@
     "record"
   ],
   [
-    "larql-vindex/src/format/vindex3/opplan/exec/production.rs",
-    "ProductionBackend::routed_ffn",
+    "larql-vindex/src/format/vindex3/opplan/exec/production/plan_backend.rs",
+    "ProductionBackend::routed_ffn_impl",
+    "record"
+  ],
+  [
+    "larql-vindex/src/format/vindex3/opplan/exec/production/plan_backend.rs",
+    "ProductionBackend::routed_ffn_placed_rows",
     "record"
   ],
   [
@@ -340,8 +405,23 @@
     "record"
   ],
   [
+    "larql-vindex/src/format/vindex3/represent/measure/teacher_forced/run.rs",
+    "measure_teacher_forced",
+    "record"
+  ],
+  [
+    "larql-vindex/src/format/vindex3/represent/observation_stream/mod.rs",
+    "write_stream",
+    "record"
+  ],
+  [
     "larql-vindex/src/format/vindex3/represent/state/key.rs",
     "MeasurementRegistry::record",
     "record_validated"
+  ],
+  [
+    "larql-vindex/src/format/vindex3/opplan/exec/cpu/kernels.rs",
+    "FusedKQuant::project_rows",
+    "record"
   ]
 ]

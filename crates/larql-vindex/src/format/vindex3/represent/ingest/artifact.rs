@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use super::super::actuate::executor::Observed;
 use super::super::actuate::prepare::PreparedExperiment;
 use super::super::compile::hash_bytes;
-use super::super::measure::outcome::VerifiedFacts;
-use super::super::quality::QualityBank;
+use super::super::reading::Observation;
+use super::super::reading::RunFacts;
 use super::super::state::key::MeasurementKey;
 use super::state_evidence::EstablishedState;
 
@@ -60,11 +60,11 @@ pub struct MeasurementArtifact {
     source_semantic_digest: String,
     /// Independently read artifact binding captured with the observation.
     candidate_authority_digest: String,
-    observation: QualityBank,
+    observation: Observation,
     /// Every validity condition the run checked. The executor's own
     /// account of itself: evidence to be re-derived against, never an
     /// authority to be trusted.
-    verified: VerifiedFacts,
+    verified: RunFacts,
     /// What the executor did, in its own vocabulary. A provenance line
     /// for a reader, never read as authority.
     execution_note: String,
@@ -80,8 +80,8 @@ struct Sealed<'a> {
     procedure: &'a str,
     source_semantic_digest: &'a str,
     candidate_authority_digest: &'a str,
-    observation: &'a QualityBank,
-    verified: &'a VerifiedFacts,
+    observation: &'a Observation,
+    verified: &'a RunFacts,
     execution_note: &'a str,
 }
 
@@ -145,8 +145,8 @@ impl MeasurementArtifact {
         procedure: impl Into<String>,
         source_semantic_digest: impl Into<String>,
         candidate_authority_digest: &str,
-        observation: QualityBank,
-        verified: VerifiedFacts,
+        observation: Observation,
+        verified: RunFacts,
         execution_note: impl Into<String>,
     ) -> Result<Self, ArtifactRefusal> {
         let procedure = procedure.into();
@@ -282,11 +282,11 @@ impl MeasurementArtifact {
         &self.candidate_authority_digest
     }
 
-    pub fn observation(&self) -> &QualityBank {
+    pub fn observation(&self) -> &Observation {
         &self.observation
     }
 
-    pub fn verified(&self) -> &VerifiedFacts {
+    pub fn verified(&self) -> &RunFacts {
         &self.verified
     }
 

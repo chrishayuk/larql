@@ -29,7 +29,7 @@ pub(crate) const SESSION_BY_ID: &str = "/v1/sessions/{session_id}";
 pub(crate) const PATCHES_APPLY: &str = "/v1/patches/apply";
 pub(crate) const PATCHES: &str = "/v1/patches";
 pub(crate) const PATCH_BY_NAME: &str = "/v1/patches/{name}";
-pub(crate) const WALK_FFN: &str = "/v1/walk-ffn";
+pub(crate) const WALK_FFN: &str = larql_router_protocol::walk_ffn::PATH;
 pub(crate) const WALK_FFN_Q8K: &str = "/v1/walk-ffn-q8k";
 pub(crate) const EXPERT_TOPOLOGY: &str = "/v1/expert/topology";
 pub(crate) const EXPERT_BATCH: &str = "/v1/expert/batch";
@@ -105,3 +105,16 @@ pub(crate) const RESIDENCY: &str = "/v1/residency";
 /// server will and will not do, enforced here rather than guessed by
 /// the client from a hostname.
 pub(crate) const CAPABILITIES: &str = "/v1/capabilities";
+
+pub const VINDEX3_LAYERS: &str = larql_router_protocol::vindex3::PATH;
+
+pub const VINDEX3_FFN_OPEN: &str = larql_router_protocol::vindex3_ffn::binary::OPEN_PATH;
+pub const VINDEX3_FFN_BINARY: &str = larql_router_protocol::vindex3_ffn::binary::PATH;
+pub const VINDEX3_FFN: &str = larql_router_protocol::vindex3_ffn::PATH;
+
+pub const VINDEX3_FFN_STREAM: &str = larql_router_protocol::vindex3_ffn::binary::STREAM_PATH;
+
+pub const VINDEX3_EXPERTS: &str = larql_router_protocol::vindex3_experts::PATH;
+pub const VINDEX3_EXPERTS_OPEN: &str = larql_router_protocol::vindex3_experts::OPEN_PATH;
+pub const VINDEX3_EXPERTS_BINARY: &str = larql_router_protocol::vindex3_experts::BINARY_PATH;
+pub const VINDEX3_EXPERTS_ROWS: &str = larql_router_protocol::vindex3_expert_rows::ROWS_PATH;

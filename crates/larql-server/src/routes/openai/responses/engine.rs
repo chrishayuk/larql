@@ -17,6 +17,7 @@ use std::sync::Arc;
 use crate::error::ServerError;
 use crate::state::LoadedModel;
 use crate::vindex3::{generate_v3_request, V3KvHandoff, V3Model};
+use larql_vindex::format::vindex3::opplan::exec::continuation_handoff::ResumeRefusal;
 
 use super::super::chat::ChatMessage;
 use super::super::prompt::{pick_template, render};
@@ -25,6 +26,7 @@ use super::super::token_tap::{EmitFailure, TokenTap};
 use super::super::util::{
     build_sampling_eos, build_sampling_eos_from, contains_any, trim_at_stop, SamplingParams,
 };
+use super::super::v3_prompt::encode_v3_conversation;
 
 /// The resolved runtime binding for one request, cloned out of
 /// `AppState` so generation can move onto a blocking thread.
@@ -62,6 +64,9 @@ pub(super) struct GenerationOutcome {
     pub kv_handoff: Option<V3KvHandoff>,
     /// Prompt tokens served from a resumed KV instead of re-prefill.
     pub reused_prompt_tokens: usize,
+    /// V3 only (C4): the offered handoff's authority refused to resume
+    /// and this generation recovered by a fresh prefill.
+    pub continuation_refused: Option<ResumeRefusal>,
     /// This generation's measured performance, for the caller to feed
     /// into `RuntimeRecorder::record` — see [`crate::runtime_stats`].
     pub tally: crate::runtime_stats::GenerationTally,
@@ -193,6 +198,7 @@ fn generate_v2(
         completion_tokens,
         kv_handoff: None,
         reused_prompt_tokens: 0,
+        continuation_refused: None,
         tally,
     })
 }
@@ -208,12 +214,9 @@ fn generate_on_v3(
     resume: Option<V3KvHandoff>,
     on_token: &mut dyn FnMut(&str) -> bool,
 ) -> Result<GenerationOutcome, ServerError> {
-    // No `ModelWeights` on the V3 path — the container binds as an
-    // executable program — so template choice falls to the id
-    // container's declared family, then the id heuristic.
-    let template = model.chat_template();
-    let prompt = render(template, messages);
-    let prompt_ids = encode(&model.tokenizer, &prompt)?;
+    // The container's own chat template — the derivation the chat
+    // route and `larql run` share.
+    let prompt_ids = encode_v3_conversation(model, messages)?;
 
     let (sampling, eos) = build_sampling_eos_from(model.eos.clone(), params, stop_strings);
     let mut tap = TokenTap::new(stop_strings, EmitFailure::StopEmitting);
@@ -257,6 +260,7 @@ fn generate_on_v3(
         completion_tokens: generation.texts.len(),
         kv_handoff: Some(handoff),
         reused_prompt_tokens: generation.reused_prompt_tokens,
+        continuation_refused: generation.continuation_refused,
         tally,
     })
 }

@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
-use larql_server::ffn_l2_cache::FfnL2Cache;
 use larql_server::state::LoadedModel;
 use larql_vindex::{ndarray::Array2, PatchedVindex};
 use tempfile::TempDir;
@@ -38,8 +37,9 @@ fn model_with_path(id: &str, path: PathBuf) -> Arc<LoadedModel> {
         release_mmap_after_request: false,
         weights: std::sync::OnceLock::new(),
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels: std::collections::HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -167,4 +167,12 @@ async fn shard_endpoint_streams_tar_of_directory() {
     assert_eq!(index, b"{\"hello\":\"world\"}");
     let data = std::fs::read(unpack_dir.path().join("layer-0/data.bin")).unwrap();
     assert_eq!(data, &[1u8, 2, 3, 4]);
+
+    // H9: the streamed bytes hash to exactly the content hash the donor
+    // announces, so a receiver's verification can pass.
+    let streamed = larql_server::shard_archive::sha256_hex(
+        <sha2::Sha256 as sha2::Digest>::new_with_prefix(&body),
+    );
+    let announced = larql_server::shard_archive::shard_content_sha256(tmp.path()).unwrap();
+    assert_eq!(streamed, announced);
 }

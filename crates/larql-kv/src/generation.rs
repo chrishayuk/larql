@@ -258,7 +258,7 @@ where
 
     let mut generated = Vec::with_capacity(max_new_tokens);
     generated.push(first.0);
-    if is_stop_token_str(&first.1) {
+    if is_stop(first.0, &first.1, tokenizer) {
         return generated;
     }
     if max_new_tokens == 1 {
@@ -278,7 +278,7 @@ where
         };
         on_token(id, &tok_str);
         generated.push(id);
-        if is_stop_token_str(&tok_str) {
+        if is_stop(id, &tok_str, tokenizer) {
             break;
         }
         current_id = id;
@@ -297,6 +297,10 @@ where
 /// lets `ffn` borrow the same `&weights` concurrently (the moe-shards path's
 /// `RemoteMoeFfn`). With `LARQL_Q4K_DIRECT_ATTN` unset, the backend ignores the
 /// index and runs the f32 path — output is identical to [`generate_with_engine`].
+///
+/// An engine failure ends the stream silently here. A caller whose FFN can
+/// fail mid-generation (a remote expert shard) must use
+/// [`generate_with_engine_resident_checked`], which returns the failure.
 #[allow(clippy::too_many_arguments)]
 pub fn generate_with_engine_resident<F>(
     engine: &mut crate::AnyEngine,
@@ -306,51 +310,100 @@ pub fn generate_with_engine_resident<F>(
     index: &larql_inference::larql_vindex::VectorIndex,
     prompt_ids: &[u32],
     max_new_tokens: usize,
-    mut on_token: F,
+    on_token: F,
 ) -> Vec<u32>
 where
     F: FnMut(u32, &str),
 {
+    generate_with_engine_resident_checked(
+        engine,
+        weights,
+        tokenizer,
+        ffn,
+        index,
+        prompt_ids,
+        max_new_tokens,
+        on_token,
+    )
+    .tokens
+}
+
+/// What a checked generation produced.
+///
+/// `tokens` is every token emitted before the stream ended; `error` is why it
+/// ended early, when an engine step failed. A stream with `error: Some` is not
+/// a complete answer — the tokens are what came out before the failure, and a
+/// caller must not present them as the model's continuation.
+#[derive(Debug)]
+pub struct EngineGeneration {
+    pub tokens: Vec<u32>,
+    pub error: Option<larql_inference::kv_engine::EngineError>,
+}
+
+/// [`generate_with_engine_resident`], returning the engine failure that ended
+/// the stream instead of swallowing it.
+///
+/// A prefill failure yields no tokens; a decode failure yields the tokens
+/// emitted before it. Either way `error` carries the engine's error — for a
+/// strict remote-MoE FFN, the failed shard, layer, experts and cause.
+#[allow(clippy::too_many_arguments)]
+pub fn generate_with_engine_resident_checked<F>(
+    engine: &mut crate::AnyEngine,
+    weights: &ModelWeights,
+    tokenizer: &larql_inference::tokenizers::Tokenizer,
+    ffn: &dyn FfnBackend,
+    index: &larql_inference::larql_vindex::VectorIndex,
+    prompt_ids: &[u32],
+    max_new_tokens: usize,
+    mut on_token: F,
+) -> EngineGeneration
+where
+    F: FnMut(u32, &str),
+{
+    let mut generated = Vec::new();
     if max_new_tokens == 0 || prompt_ids.is_empty() {
-        return Vec::new();
+        return EngineGeneration {
+            tokens: generated,
+            error: None,
+        };
     }
+    let finish = |tokens: Vec<u32>, error| EngineGeneration { tokens, error };
 
     let last_hidden = match engine.prefill_resident(weights, ffn, index, prompt_ids) {
         Ok(h) => h,
-        Err(_) => return Vec::new(),
+        Err(e) => return finish(generated, Some(e)),
     };
 
-    let first = match argmax_next_token_resident(weights, tokenizer, index, &last_hidden) {
-        Some(t) => t,
-        None => return Vec::new(),
+    let Some(first) = argmax_next_token_resident(weights, tokenizer, index, &last_hidden) else {
+        return finish(generated, None);
     };
     on_token(first.0, &first.1);
 
-    let mut generated = Vec::with_capacity(max_new_tokens);
+    generated.reserve(max_new_tokens);
     generated.push(first.0);
-    if is_stop_token_str(&first.1) || max_new_tokens == 1 {
-        return generated;
+    if is_stop(first.0, &first.1, tokenizer) || max_new_tokens == 1 {
+        return finish(generated, None);
     }
 
     let mut current_id = first.0;
     for _step in 1..max_new_tokens {
         let h_step = match engine.decode_step_resident(weights, ffn, index, current_id) {
             Ok(h) => h,
-            Err(_) => break,
+            Err(e) => return finish(generated, Some(e)),
         };
-        let (id, tok_str) = match argmax_next_token_resident(weights, tokenizer, index, &h_step) {
-            Some(t) => t,
-            None => break,
+        let Some((id, tok_str)) = argmax_next_token_resident(weights, tokenizer, index, &h_step)
+        else {
+            break;
         };
         on_token(id, &tok_str);
         generated.push(id);
-        if is_stop_token_str(&tok_str) {
+        if is_stop(id, &tok_str, tokenizer) {
             break;
         }
         current_id = id;
     }
 
-    generated
+    finish(generated, None)
 }
 
 /// Multi-modal-capable peer of [`generate_with_engine`]. Same shape;
@@ -412,7 +465,7 @@ where
 
     let mut generated = Vec::with_capacity(max_new_tokens);
     generated.push(first.0);
-    if is_stop_token_str(&first.1) {
+    if is_stop(first.0, &first.1, tokenizer) {
         return generated;
     }
     if max_new_tokens == 1 {
@@ -433,7 +486,7 @@ where
         };
         on_token(id, &tok_str);
         generated.push(id);
-        if is_stop_token_str(&tok_str) {
+        if is_stop(id, &tok_str, tokenizer) {
             break;
         }
         current_id = id;
@@ -479,7 +532,7 @@ fn generate_cached_hooked_inner(
 
     let mut generated = Vec::with_capacity(max_new_tokens);
     generated.push(first.0);
-    if is_stop_token_str(&first.1) {
+    if is_stop(first.0, &first.1, tokenizer) {
         return generated;
     }
     if max_new_tokens == 1 {
@@ -498,7 +551,7 @@ fn generate_cached_hooked_inner(
         };
         on_token(id, &tok_str);
         generated.push(id);
-        if is_stop_token_str(&tok_str) {
+        if is_stop(id, &tok_str, tokenizer) {
             break;
         }
         current_id = id;
@@ -573,19 +626,14 @@ fn argmax_next_token_resident(
     argmax_next_token(weights, tokenizer, h_single)
 }
 
-fn is_stop_token_str(s: &str) -> bool {
-    matches!(
-        s,
-        "<eos>"
-            | "</s>"
-            | "<|endoftext|>"
-            | "<|im_end|>"
-            | "<|end_of_turn|>"
-            | "<end_of_turn>"
-            | "<|end_of_text|>"
-            | "<|eom_id|>"
-            | "<|eot_id|>"
-    )
+/// Whether `id` ends generation, by the shared EOS config's built-in stops.
+/// Matched on the raw token when the clean decode dropped it as a special
+/// token — the case a string-only check misses (`<end_of_turn>`,
+/// `<|eot_id|>` decode to `""` with `skip_special_tokens`).
+fn is_stop(id: u32, decoded: &str, tokenizer: &larql_inference::tokenizers::Tokenizer) -> bool {
+    static EOS: std::sync::OnceLock<larql_inference::EosConfig> = std::sync::OnceLock::new();
+    EOS.get_or_init(larql_inference::EosConfig::builtin)
+        .is_eos_with_tokenizer(id, decoded, tokenizer)
 }
 
 /// Autoregressive generation where a caller-supplied closure can mask the raw
@@ -652,7 +700,7 @@ where
     };
     on_token(first_id, &first_str);
     generated.push(first_id);
-    if is_stop_token_str(&first_str) || max_new_tokens == 1 {
+    if is_stop(first_id, &first_str, tokenizer) || max_new_tokens == 1 {
         return generated;
     }
 
@@ -694,7 +742,7 @@ where
         };
         on_token(id, &tok_str);
         generated.push(id);
-        if is_stop_token_str(&tok_str) {
+        if is_stop(id, &tok_str, tokenizer) {
             break;
         }
         current_id = id;
@@ -718,963 +766,4 @@ fn masked_argmax(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use larql_inference::ffn::WeightFfn;
-    use larql_inference::test_utils::{make_test_tokenizer, make_test_weights};
-
-    #[test]
-    fn generate_cached_returns_token_ids() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut decoded_tokens: Vec<String> = Vec::new();
-        let ids = generate_cached(&weights, &tokenizer, &ffn, &[0u32, 1], 3, |_id, text| {
-            decoded_tokens.push(text.to_string())
-        });
-        assert!(ids.len() <= 3, "should generate at most 3 tokens");
-        assert_eq!(
-            ids.len(),
-            decoded_tokens.len(),
-            "callback called once per token"
-        );
-    }
-
-    #[test]
-    fn generate_cached_with_window_limits_cache() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let ids =
-            generate_cached_with_window(&weights, &tokenizer, &ffn, &[0u32], 4, Some(2), |_, _| {});
-        assert!(ids.len() <= 4);
-    }
-
-    // ── generate_with_engine coverage ─────────────────────────────────────
-    //
-    // Synthetic engine that returns deterministic hidden states to drive
-    // the helper through each branch: empty inputs, max_new_tokens=0,
-    // max_new_tokens=1, normal multi-step generation, prefill failure,
-    // decode failure.
-
-    struct StubEngine {
-        cache: Option<KvCache>,
-        fail_prefill: bool,
-        fail_decode_after: Option<usize>,
-        decode_count: usize,
-    }
-
-    impl crate::KvEngine for StubEngine {
-        fn name(&self) -> &str {
-            "stub"
-        }
-        fn info(&self) -> crate::EngineInfo {
-            crate::EngineInfo {
-                name: "stub".into(),
-                description: "test fixture".into(),
-                backend: "cpu".into(),
-                config: String::new(),
-            }
-        }
-        fn prefill(
-            &mut self,
-            weights: &ModelWeights,
-            ffn: &dyn FfnBackend,
-            token_ids: &[u32],
-        ) -> Result<Array2<f32>, larql_inference::kv_engine::EngineError> {
-            if self.fail_prefill {
-                return Err(larql_inference::kv_engine::EngineError::BackendFailure {
-                    details: "test stub: fail_prefill set".into(),
-                });
-            }
-            let (hidden, cache) = kv_prefill_run(
-                larql_inference::WeightsView::dense(weights),
-                ffn,
-                token_ids,
-                None,
-                None,
-                &mut NoopHook,
-            )?;
-            self.cache = Some(cache);
-            Ok(hidden)
-        }
-        fn decode_step(
-            &mut self,
-            weights: &ModelWeights,
-            ffn: &dyn FfnBackend,
-            token_id: u32,
-        ) -> Result<Array2<f32>, larql_inference::kv_engine::EngineError> {
-            self.decode_count += 1;
-            if let Some(limit) = self.fail_decode_after {
-                if self.decode_count > limit {
-                    return Err(larql_inference::kv_engine::EngineError::BackendFailure {
-                        details: "test stub: fail_decode_after exceeded".into(),
-                    });
-                }
-            }
-            let cache = self.cache.as_mut().ok_or_else(|| {
-                larql_inference::kv_engine::EngineError::InvariantViolation {
-                    what: "decode_step called before prefill".into(),
-                }
-            })?;
-            kv_decode_step_run(weights, ffn, cache, token_id, None, &mut NoopHook)
-        }
-        // MM support: drive `generate_with_engine_from_hidden`. We can't
-        // recover the original tokens from a pre-built hidden state, so the
-        // stub seeds a fresh cache from synthetic ids `0..nrows`. That's a
-        // valid populated cache (the from-hidden tests assert control flow
-        // — break arms, EOS, max-tokens budget — not bit-parity with a
-        // real embed).
-        fn supports_multimodal(&self) -> bool {
-            true
-        }
-        fn prefill_from_hidden(
-            &mut self,
-            weights: &ModelWeights,
-            ffn: &dyn FfnBackend,
-            initial_hidden: &Array2<f32>,
-        ) -> Result<Array2<f32>, larql_inference::kv_engine::EngineError> {
-            if self.fail_prefill {
-                return Err(larql_inference::kv_engine::EngineError::BackendFailure {
-                    details: "test stub: fail_prefill set".into(),
-                });
-            }
-            let ids: Vec<u32> = (0..initial_hidden.nrows() as u32).collect();
-            let (hidden, cache) = kv_prefill_run(
-                larql_inference::WeightsView::dense(weights),
-                ffn,
-                &ids,
-                None,
-                None,
-                &mut NoopHook,
-            )?;
-            self.cache = Some(cache);
-            Ok(hidden)
-        }
-        // Resident-weights path: drive `generate_with_engine_resident`. The
-        // stub ignores `index` and reuses the f32 prefill/decode bodies —
-        // enough to exercise the wrapper's prefill/decode/break arms.
-        fn prefill_resident(
-            &mut self,
-            weights: &ModelWeights,
-            ffn: &dyn FfnBackend,
-            _index: &larql_inference::larql_vindex::VectorIndex,
-            token_ids: &[u32],
-        ) -> Result<Array2<f32>, larql_inference::kv_engine::EngineError> {
-            self.prefill(weights, ffn, token_ids)
-        }
-        fn decode_step_resident(
-            &mut self,
-            weights: &ModelWeights,
-            ffn: &dyn FfnBackend,
-            _index: &larql_inference::larql_vindex::VectorIndex,
-            token_id: u32,
-        ) -> Result<Array2<f32>, larql_inference::kv_engine::EngineError> {
-            self.decode_step(weights, ffn, token_id)
-        }
-        fn memory_bytes(&self) -> usize {
-            0
-        }
-    }
-
-    fn fresh_stub() -> StubEngine {
-        StubEngine {
-            cache: None,
-            fail_prefill: false,
-            fail_decode_after: None,
-            decode_count: 0,
-        }
-    }
-
-    #[test]
-    fn generate_with_engine_empty_prompt_returns_empty() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine(&mut eng, &weights, &tokenizer, &ffn, &[], 5, |_, _| {});
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn generate_with_engine_zero_max_returns_empty() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32, 1],
-            0,
-            |_, _| {},
-        );
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn generate_with_engine_max_one_returns_single_token() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32, 1],
-            1,
-            |_, _| {},
-        );
-        assert_eq!(out.len(), 1);
-    }
-
-    #[test]
-    fn generate_with_engine_multi_step_fires_callback_per_token() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let mut callbacks = 0usize;
-        let out = generate_with_engine(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32, 1],
-            4,
-            |_, _| callbacks += 1,
-        );
-        assert_eq!(out.len(), callbacks);
-        assert!(out.len() <= 4);
-    }
-
-    #[test]
-    fn generate_with_engine_prefill_failure_returns_empty() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut stub = fresh_stub();
-        stub.fail_prefill = true;
-        let mut eng = crate::AnyEngine::Kv(Box::new(stub));
-        let out = generate_with_engine(&mut eng, &weights, &tokenizer, &ffn, &[0u32], 3, |_, _| {});
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn generate_with_engine_decode_failure_breaks_loop_early() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let mut stub = fresh_stub();
-        stub.fail_decode_after = Some(1);
-        let mut eng = crate::AnyEngine::Kv(Box::new(stub));
-        let out = generate_with_engine(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32, 1],
-            5,
-            |_, _| {},
-        );
-        assert!(
-            out.len() <= 2,
-            "should break after decode failure, got {} tokens",
-            out.len()
-        );
-    }
-
-    #[test]
-    fn generate_cached_backend_cpu() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let ids = generate_cached_backend(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[2u32, 3],
-            2,
-            None,
-            None,
-            |_, _| {},
-        );
-        assert!(ids.len() <= 2);
-    }
-
-    #[test]
-    fn generate_cached_constrained_restricts_tokens() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let allowed: std::collections::HashSet<u32> = (0u32..8).collect();
-        let ids = generate_cached_constrained(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32],
-            3,
-            |_generated, logits| {
-                for (id, logit) in logits.iter_mut().enumerate() {
-                    if !allowed.contains(&(id as u32)) {
-                        *logit = f32::NEG_INFINITY;
-                    }
-                }
-            },
-            |_, _| {},
-        );
-        for &id in &ids {
-            assert!(
-                allowed.contains(&id),
-                "generated token {id} outside allowed set"
-            );
-        }
-    }
-
-    #[test]
-    fn generate_cached_empty_prompt() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let ids = generate_cached(&weights, &tokenizer, &ffn, &[], 2, |_, _| {});
-        assert!(ids.len() <= 2);
-    }
-
-    // ── generate_cached_hooked ────────────────────────────────────────────────
-
-    // The unhooked and hooked decode paths are mathematically equivalent
-    // under NoopHook, but BLAS reduction order can drift call-to-call on
-    // Windows OpenBLAS — observed argmax flipping after the first decode
-    // step. Linux/macOS BLAS implementations are bit-stable enough for
-    // this assertion to hold, so we keep the coverage there.
-    #[cfg(not(windows))]
-    #[test]
-    fn generate_cached_hooked_with_noop_matches_baseline() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-
-        let baseline = generate_cached(&weights, &tokenizer, &ffn, &[0u32, 1, 2], 4, |_, _| {});
-
-        let hooked = generate_cached_hooked(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32, 1, 2],
-            4,
-            None,
-            None,
-            &mut NoopHook,
-            |_, _| {},
-        );
-
-        assert_eq!(baseline, hooked, "noop hook must not change generated ids");
-    }
-
-    #[test]
-    fn generate_cached_hooked_record_fires_during_prefill_and_decode() {
-        struct CountHook {
-            calls: std::collections::HashMap<usize, usize>,
-        }
-        impl LayerHook for CountHook {
-            fn on_post_layer(&mut self, layer: usize, _h: &mut Array2<f32>) {
-                *self.calls.entry(layer).or_insert(0) += 1;
-            }
-        }
-
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let max_new = 3usize;
-        let mut hook = CountHook {
-            calls: std::collections::HashMap::new(),
-        };
-
-        let _ = generate_cached_hooked(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &[0u32, 1],
-            max_new,
-            None,
-            None,
-            &mut hook,
-            |_, _| {},
-        );
-
-        for layer in 0..weights.num_layers {
-            let count = *hook.calls.get(&layer).unwrap_or(&0);
-            assert!(
-                count >= 1,
-                "hook should fire at least once per layer (got {count} for layer {layer})"
-            );
-            assert!(
-                count <= max_new,
-                "hook fires at most max_new times per layer (got {count} for layer {layer})"
-            );
-        }
-    }
-
-    #[test]
-    fn generate_cached_hooked_steer_changes_output() {
-        use larql_inference::forward::SteerHook;
-        use ndarray::Array1;
-
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let prompt = vec![1u32, 2, 3];
-
-        let baseline = generate_cached(&weights, &tokenizer, &ffn, &prompt, 4, |_, _| {});
-
-        let v = Array1::from_vec(
-            (0..weights.hidden_size)
-                .map(|i| (i as f32 + 1.0) * 0.1)
-                .collect(),
-        );
-        let mut steer = SteerHook::new().add(0, v, 5.0);
-
-        let steered = generate_cached_hooked(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &prompt,
-            4,
-            None,
-            None,
-            &mut steer,
-            |_, _| {},
-        );
-
-        if !baseline.is_empty() && !steered.is_empty() {
-            assert_ne!(
-                baseline, steered,
-                "steering with α=5 must change generated tokens"
-            );
-        }
-    }
-
-    // ── Gemma-4 PLE arch coverage (regression test for issue #98) ──
-    //
-    // Before this PR, `kv_prefill_run` and `kv_decode_step_run` called
-    // `run_attention*` + `run_ffn` directly, skipping the
-    // `apply_per_layer_embedding` and `apply_layer_scalar` steps that
-    // `run_layer_with_ffn` performs. On Gemma-4 (`gemma-4-E4B-it`),
-    // the missing PLE contribution compounded across decode steps and
-    // produced garbage (`ッケッケTobchal的存在` after a correct first
-    // token). These tests pin both phases through the synthetic E2B-like
-    // fixture so any future regression that drops PLE / layer_scalar
-    // from the cached path fails locally rather than at the user's
-    // terminal.
-
-    /// `kv_prefill_run` must execute cleanly on a PLE arch — the
-    /// fixture's PLE keys + projection tensors / norms / gates must be
-    /// reachable from the prefill loop without dimension mismatch or
-    /// panic. Value-level pins live in `tests/dispatch_parity.rs` (PLE
-    /// parity vs the dispatch helpers, bit-exact); this test asserts
-    /// finiteness + correct hidden-dim shape.
-    #[test]
-    fn kv_prefill_run_works_on_synthetic_e2b_ple_arch() {
-        let weights = larql_inference::test_utils::make_synthetic_e2b_like_weights();
-        let ffn = WeightFfn { weights: &weights };
-        let prompt = [0u32, 1, 2];
-        let (last_hidden, cache) = kv_prefill_run(
-            larql_inference::WeightsView::dense(&weights),
-            &ffn,
-            &prompt,
-            None,
-            None,
-            &mut NoopHook,
-        )
-        .expect("PLE-arch prefill should not fail");
-        assert_eq!(last_hidden.shape(), &[1, weights.hidden_size]);
-        assert!(
-            last_hidden.iter().all(|v| v.is_finite()),
-            "prefill output must be finite"
-        );
-        assert_eq!(cache.next_position, prompt.len());
-    }
-
-    /// `kv_decode_step_run` must execute cleanly on a PLE arch for at
-    /// least three successive steps. Issue #98's signature was: step 1
-    /// looks fine, steps 2+ degrade. Driving three steps exercises the
-    /// per-decode-step PLE recompute (`precompute_per_layer_inputs(..,
-    /// &[token_id])`) under the same code path that produced the
-    /// regression.
-    #[test]
-    fn kv_decode_step_run_works_for_multiple_steps_on_synthetic_e2b_ple_arch() {
-        let weights = larql_inference::test_utils::make_synthetic_e2b_like_weights();
-        let ffn = WeightFfn { weights: &weights };
-        let prompt = [0u32, 1];
-        let (_h_prefill, mut cache) = kv_prefill_run(
-            larql_inference::WeightsView::dense(&weights),
-            &ffn,
-            &prompt,
-            None,
-            None,
-            &mut NoopHook,
-        )
-        .expect("PLE-arch prefill should not fail");
-
-        for step in 0..3 {
-            let h_step = kv_decode_step_run(&weights, &ffn, &mut cache, 0u32, None, &mut NoopHook)
-                .unwrap_or_else(|e| panic!("decode step {step} failed: {e:?}"));
-            assert_eq!(h_step.shape(), &[1, weights.hidden_size]);
-            assert!(
-                h_step.iter().all(|v| v.is_finite()),
-                "decode step {step} output must be finite"
-            );
-        }
-        assert_eq!(cache.next_position, prompt.len() + 3);
-    }
-
-    /// `generate_cached_constrained` carries its own inline prefill +
-    /// decode loops (it cannot reuse `kv_prefill_run` because of the
-    /// mask hook), so those loops must run the same per-layer sequence
-    /// — attention → FFN → PLE → layer_scalar. With a no-op mask the
-    /// token stream must match `generate_cached` (which drives the
-    /// oracle loops) exactly; on the E2B fixture a constrained path
-    /// that drops PLE / layer_scalar computes different logits and
-    /// diverges.
-    #[cfg(not(windows))]
-    #[test]
-    fn generate_cached_constrained_matches_generate_cached_on_ple_arch() {
-        let weights = larql_inference::test_utils::make_synthetic_e2b_like_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let prompt = [0u32, 1, 2];
-        const MAX_NEW_TOKENS: usize = 6;
-
-        let mut toks_oracle: Vec<u32> = Vec::new();
-        generate_cached(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &prompt,
-            MAX_NEW_TOKENS,
-            |id, _| toks_oracle.push(id),
-        );
-        let mut toks_constrained: Vec<u32> = Vec::new();
-        generate_cached_constrained(
-            &weights,
-            &tokenizer,
-            &ffn,
-            &prompt,
-            MAX_NEW_TOKENS,
-            |_, _| {},
-            |id, _| toks_constrained.push(id),
-        );
-        assert!(
-            !toks_oracle.is_empty(),
-            "oracle generation must emit tokens"
-        );
-        assert_eq!(
-            toks_oracle, toks_constrained,
-            "no-op-mask constrained generation must match generate_cached"
-        );
-    }
-
-    // ─── Phase 1d.3b: generate_with_engine_from_hidden contracts ─────────
-    //
-    // Two pins:
-    //   1. Bit-identity: a single-Tokens-chunk plan run through
-    //      embed_plan → generate_with_engine_from_hidden produces the
-    //      same token stream as generate_with_engine(tokens). This is
-    //      the analog of the dispatch-level bit-identity test, applied
-    //      one layer up. If they diverge, something in the wrapper
-    //      silently dropped a flag/callback/state vs the original.
-    //   2. max_tokens accounting independent of initial_hidden.nrows().
-    //      The contract is "max_new_tokens counts decoded tokens only,
-    //      never prefill rows" — this catches the off-by-one risk that
-    //      would manifest as captions being one token short, or vision
-    //      tokens being counted against the user's --max-tokens budget.
-
-    #[test]
-    fn wrapper_text_only_plan_matches_generate_with_engine() {
-        use crate::engines::standard::StandardEngine;
-        use crate::AnyEngine;
-        use larql_compute::forward::{embed_plan, EmbeddingPlan};
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let tokens = [0u32, 1, 2, 3];
-        let max_new = 4usize;
-
-        // Path A: text path. Post kv-engine-retrieval-trait-split,
-        // engines are wrapped in AnyEngine for uniform dispatch.
-        let mut engine_a = AnyEngine::Kv(Box::new(StandardEngine::new(None)));
-        let mut emitted_a: Vec<(u32, String)> = Vec::new();
-        let ids_a = generate_with_engine(
-            &mut engine_a,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &tokens,
-            max_new,
-            |id, s| emitted_a.push((id, s.to_string())),
-        );
-
-        // Path B: single-Tokens-chunk plan → embed_plan → wrapper.
-        let mut engine_b = AnyEngine::Kv(Box::new(StandardEngine::new(None)));
-        let plan = EmbeddingPlan::from_tokens(&tokens);
-        let initial_hidden = embed_plan(&weights, &plan);
-        let mut emitted_b: Vec<(u32, String)> = Vec::new();
-        let ids_b = generate_with_engine_from_hidden(
-            &mut engine_b,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &initial_hidden,
-            max_new,
-            |id, s| emitted_b.push((id, s.to_string())),
-        );
-
-        assert_eq!(
-            ids_a, ids_b,
-            "text path and from-hidden wrapper must produce identical token streams \
-             on a single-Tokens-chunk plan"
-        );
-        assert_eq!(
-            emitted_a, emitted_b,
-            "streaming callback must fire identically across paths \
-             (same id + same decoded text per token)"
-        );
-    }
-
-    #[test]
-    fn wrapper_max_tokens_independent_of_hidden_rows() {
-        // Build a hidden state with MORE rows than max_new_tokens to
-        // confirm the budget isn't accidentally tangled with prefill
-        // length. If it were, generation would terminate early (or not
-        // at all) depending on the off-by-one's direction.
-        use crate::engines::standard::StandardEngine;
-        use larql_compute::forward::{embed_plan, EmbeddingPlan};
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-
-        let prefill_rows = 7usize;
-        let max_new = 3usize;
-        let tokens: Vec<u32> = (0u32..prefill_rows as u32).collect();
-        let plan = EmbeddingPlan::from_tokens(&tokens);
-        let initial_hidden = embed_plan(&weights, &plan);
-        assert_eq!(initial_hidden.nrows(), prefill_rows);
-
-        let mut engine = crate::AnyEngine::Kv(Box::new(StandardEngine::new(None)));
-        let ids = generate_with_engine_from_hidden(
-            &mut engine,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &initial_hidden,
-            max_new,
-            |_, _| {},
-        );
-
-        // Wrapper may terminate early on EOS (stop-token in the
-        // synthetic stream), but must NEVER exceed max_new even though
-        // initial_hidden has more rows than max_new.
-        assert!(
-            ids.len() <= max_new,
-            "wrapper decoded {} tokens but max_new_tokens={max_new}; \
-             prefill rows ({prefill_rows}) leaked into the token budget",
-            ids.len(),
-        );
-    }
-
-    #[test]
-    fn wrapper_zero_hidden_rows_returns_empty() {
-        use crate::engines::standard::StandardEngine;
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let empty = Array2::<f32>::zeros((0, weights.hidden_size));
-        let mut engine = crate::AnyEngine::Kv(Box::new(StandardEngine::new(None)));
-        let ids = generate_with_engine_from_hidden(
-            &mut engine,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &empty,
-            5,
-            |_, _| {},
-        );
-        assert!(ids.is_empty(), "zero-row hidden should yield empty stream");
-    }
-
-    // ── generate_with_engine_from_hidden break-arm coverage ────────────────
-    //
-    // The from-hidden wrapper duplicates the prefill→sample→decode loop of
-    // `generate_with_engine`, including the early-return / break arms:
-    // zero-max budget, prefill failure, max_new=1, and decode failure
-    // mid-loop. These mirror the `generate_with_engine_*` stub tests above
-    // but drive the from-hidden code path (engine.prefill_from_hidden +
-    // engine.decode_step). The StubEngine seeds a fresh cache from
-    // synthetic ids, so the assertions are on control flow, not parity.
-
-    fn hidden_for(weights: &ModelWeights, rows: usize) -> Array2<f32> {
-        let mut h = Array2::<f32>::zeros((rows, weights.hidden_size));
-        for r in 0..rows {
-            for c in 0..weights.hidden_size {
-                h[[r, c]] = ((r * 7 + c * 3) % 11) as f32 * 0.01 - 0.05;
-            }
-        }
-        h
-    }
-
-    #[test]
-    fn from_hidden_zero_max_returns_empty() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let h = hidden_for(&weights, 3);
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine_from_hidden(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &h,
-            0,
-            |_, _| {},
-        );
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn from_hidden_prefill_failure_returns_empty() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let h = hidden_for(&weights, 3);
-        let mut stub = fresh_stub();
-        stub.fail_prefill = true;
-        let mut eng = crate::AnyEngine::Kv(Box::new(stub));
-        let out = generate_with_engine_from_hidden(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &h,
-            4,
-            |_, _| {},
-        );
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn from_hidden_max_one_returns_single_token() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let h = hidden_for(&weights, 2);
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine_from_hidden(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &h,
-            1,
-            |_, _| {},
-        );
-        assert_eq!(out.len(), 1);
-    }
-
-    #[test]
-    fn from_hidden_decode_failure_breaks_loop_early() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let h = hidden_for(&weights, 2);
-        let mut stub = fresh_stub();
-        stub.fail_decode_after = Some(1);
-        let mut eng = crate::AnyEngine::Kv(Box::new(stub));
-        let out = generate_with_engine_from_hidden(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &h,
-            5,
-            |_, _| {},
-        );
-        assert!(
-            out.len() <= 2,
-            "should break after decode failure, got {} tokens",
-            out.len()
-        );
-    }
-
-    #[test]
-    fn from_hidden_multi_step_fires_callback_per_token() {
-        let weights = make_test_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let ffn = WeightFfn { weights: &weights };
-        let h = hidden_for(&weights, 2);
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let mut callbacks = 0usize;
-        let out = generate_with_engine_from_hidden(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &h,
-            4,
-            |_, _| callbacks += 1,
-        );
-        assert_eq!(out.len(), callbacks);
-        assert!(out.len() <= 4);
-    }
-
-    // ── generate_with_engine_resident coverage ─────────────────────────────
-    //
-    // The resident wrapper drives `engine.prefill_resident` /
-    // `engine.decode_step_resident`, threading the `index`. With
-    // `LARQL_Q4K_DIRECT_ATTN` unset (default), the CPU backend ignores the
-    // index and runs the f32 path, so a StandardEngine over f32 test
-    // weights + a Q4K vindex exercises the full happy path. The stub drives
-    // the zero-max / prefill-failure / max-one / decode-failure break arms.
-
-    #[test]
-    fn resident_happy_path_via_standard_engine() {
-        use crate::engines::standard::StandardEngine;
-        use larql_inference::ffn::NullFfn;
-        use larql_inference::test_utils::{make_test_q4k_vindex, make_test_q4k_weights};
-        let weights = make_test_q4k_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let index = make_test_q4k_vindex(&weights);
-        let ffn = NullFfn;
-        let mut engine = crate::AnyEngine::Kv(Box::new(StandardEngine::new(None)));
-        let mut callbacks = 0usize;
-        let out = generate_with_engine_resident(
-            &mut engine,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &index,
-            &[0u32, 1, 2],
-            4,
-            |_, _| callbacks += 1,
-        );
-        assert_eq!(out.len(), callbacks, "callback fires once per token");
-        assert!(out.len() <= 4);
-    }
-
-    #[test]
-    fn resident_zero_max_returns_empty() {
-        use larql_inference::test_utils::{make_test_q4k_vindex, make_test_q4k_weights};
-        let weights = make_test_q4k_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let index = make_test_q4k_vindex(&weights);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine_resident(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &index,
-            &[0u32, 1],
-            0,
-            |_, _| {},
-        );
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn resident_empty_prompt_returns_empty() {
-        use larql_inference::test_utils::{make_test_q4k_vindex, make_test_q4k_weights};
-        let weights = make_test_q4k_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let index = make_test_q4k_vindex(&weights);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine_resident(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &index,
-            &[],
-            4,
-            |_, _| {},
-        );
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn resident_prefill_failure_returns_empty() {
-        use larql_inference::test_utils::{make_test_q4k_vindex, make_test_q4k_weights};
-        let weights = make_test_q4k_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let index = make_test_q4k_vindex(&weights);
-        let ffn = WeightFfn { weights: &weights };
-        let mut stub = fresh_stub();
-        stub.fail_prefill = true;
-        let mut eng = crate::AnyEngine::Kv(Box::new(stub));
-        let out = generate_with_engine_resident(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &index,
-            &[0u32],
-            3,
-            |_, _| {},
-        );
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn resident_max_one_returns_single_token() {
-        use larql_inference::test_utils::{make_test_q4k_vindex, make_test_q4k_weights};
-        let weights = make_test_q4k_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let index = make_test_q4k_vindex(&weights);
-        let ffn = WeightFfn { weights: &weights };
-        let mut eng = crate::AnyEngine::Kv(Box::new(fresh_stub()));
-        let out = generate_with_engine_resident(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &index,
-            &[0u32, 1],
-            1,
-            |_, _| {},
-        );
-        assert_eq!(out.len(), 1);
-    }
-
-    #[test]
-    fn resident_decode_failure_breaks_loop_early() {
-        use larql_inference::test_utils::{make_test_q4k_vindex, make_test_q4k_weights};
-        let weights = make_test_q4k_weights();
-        let tokenizer = make_test_tokenizer(weights.vocab_size);
-        let index = make_test_q4k_vindex(&weights);
-        let ffn = WeightFfn { weights: &weights };
-        let mut stub = fresh_stub();
-        stub.fail_decode_after = Some(1);
-        let mut eng = crate::AnyEngine::Kv(Box::new(stub));
-        let out = generate_with_engine_resident(
-            &mut eng,
-            &weights,
-            &tokenizer,
-            &ffn,
-            &index,
-            &[0u32, 1],
-            5,
-            |_, _| {},
-        );
-        assert!(
-            out.len() <= 2,
-            "should break after decode failure, got {} tokens",
-            out.len()
-        );
-    }
-}
+mod tests;

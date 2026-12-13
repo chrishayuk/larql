@@ -3,7 +3,7 @@
 
 use super::super::physical::{
     compact_threshold_bytes, project_matrix, project_rows, project_rows_many, ExecutorProjections,
-    PhysicalProjectionPlan, BF16_BYTES, F32_BYTES,
+    PhysicalProjectionPlan, BF16_BYTES, DEFAULT_L2_BYTES, F32_BYTES,
 };
 use super::super::projector::WeightRows;
 use crate::format::vindex3::opplan::exec::backend::{WeightFormat, WeightSlice};
@@ -184,9 +184,16 @@ fn a_checkpoint_without_stored_bf16_stays_f32() {
 /// stops fitting cache — the f32 image for bf16, the bf16 image for Q8.
 /// Qwen3.8 puts real matrices on every side of both, so a policy that
 /// answered uniformly would be wrong three different ways.
+///
+/// Pinned to the 16 MiB L2 the crossovers were measured on. The
+/// boundaries are read from the host, and a CI runner reporting a larger
+/// L2 fits `k_proj`'s 21 MB f32 image and moves it to BLAS — the
+/// populations are a fact about that machine, not every machine.
 #[test]
 fn the_real_model_splits_into_three_populations() {
-    let plan_of = |elements| PhysicalProjectionPlan::choose(elements, STORED_BF16);
+    let plan_of = |elements| {
+        PhysicalProjectionPlan::choose_for_l2(None, elements, STORED_BF16, DEFAULT_L2_BYTES)
+    };
     let named = |want| {
         REAL_MATRICES
             .iter()
@@ -219,6 +226,27 @@ fn the_real_model_splits_into_three_populations() {
     );
     assert!(q8.contains(&"output_head"));
     assert!(q8.contains(&"mlp.gate_proj"));
+}
+
+/// The populations are a host fact: the same matrix lands differently on
+/// a larger L2, which is why the test above pins the measured one. On a
+/// 24 MiB L2 `k_proj`'s 21 MB f32 image fits cache and BLAS wins.
+#[test]
+fn a_larger_l2_moves_k_proj_to_blas() {
+    const LARGER_L2_BYTES: usize = 24 * 1024 * 1024;
+    let k_proj = REAL_MATRICES
+        .iter()
+        .find(|(n, _)| *n == "self_attn.k_proj")
+        .map(|(_, e)| *e)
+        .unwrap();
+    assert_eq!(
+        PhysicalProjectionPlan::choose_for_l2(None, k_proj, STORED_BF16, DEFAULT_L2_BYTES),
+        PhysicalProjectionPlan::FusedBf16
+    );
+    assert_eq!(
+        PhysicalProjectionPlan::choose_for_l2(None, k_proj, STORED_BF16, LARGER_L2_BYTES),
+        PhysicalProjectionPlan::BlasF32
+    );
 }
 
 /// Each boundary is bracketed on both sides, at its own alternative's
@@ -717,4 +745,51 @@ fn fine_grained_fp8_is_priced_as_stored() {
         "the checkpoint's own bytes are not a re-quantisation"
     );
     assert_eq!(profile.bytes_per_weight, 1.0, "E4M3 is one byte, exactly");
+}
+
+/// **`CodecOwned` describes the codec's arithmetic by deferring to it.**
+///
+/// An external `PlanBackend` pins this plan and runs its own kernel, so
+/// every half of the arithmetic — weight, activation, accumulator — must
+/// name the codec rather than a representation this crate never saw. The
+/// residency it asks the loader for is the stored bytes themselves.
+#[test]
+fn the_codec_owned_plan_names_the_codec_for_every_half() {
+    use super::super::projector::CpuParallelism;
+    use crate::format::vindex3::opplan::exec::cpu::arithmetic::{
+        AccumulatorRep, ActivationRep, WeightRep,
+    };
+
+    let p = PhysicalProjectionPlan::CodecOwned;
+    assert_eq!(p.format(), WeightFormat::CodecOwned);
+    let a = p.arithmetic();
+    assert_eq!(a.weight, WeightRep::CodecOwned);
+    assert_eq!(a.activation, ActivationRep::CodecOwned);
+    assert_eq!(a.accumulator, AccumulatorRep::CodecOwned);
+    assert_eq!(p.weight_rep(), WeightRep::CodecOwned);
+    // The kernel slot exists so `kernel()` stays total; it claims nothing.
+    assert_eq!(p.kernel().parallelism(), CpuParallelism::Serial);
+}
+
+/// Reaching `CodecOwned`'s kernel slot is an interpreter bug, and it says
+/// so instead of returning a plausible zero.
+#[test]
+#[should_panic(expected = "has no in-tree kernel")]
+fn the_codec_owned_kernel_slot_refuses_to_run() {
+    let w = vec![0.0f32; Q8_BLOCK];
+    let x = vec![0.0f32; Q8_BLOCK];
+    let mut out = vec![0.0f32; 1];
+    PhysicalProjectionPlan::CodecOwned
+        .kernel()
+        .project_rows(WeightRows::F32(&w), &x, &mut out);
+}
+
+/// An NVFP4 pack bound for a Q8 activation asks for its own residency and
+/// is consumed by its own kernel, not the f32-activation NVFP4 one.
+#[test]
+fn the_nvfp4_q8_plan_asks_for_its_own_residency() {
+    let p = PhysicalProjectionPlan::FusedNvfp4Q8;
+    assert_eq!(p.format(), WeightFormat::Nvfp4Q8);
+    assert_ne!(p.format(), PhysicalProjectionPlan::FusedNvfp4.format());
+    let _ = p.kernel().parallelism();
 }

@@ -75,6 +75,9 @@ pub struct LoadModelRequest {
     /// resolution yet (`docs/runtime-lifecycle-design.md`'s explicit
     /// non-goals for this rung).
     pub path: String,
+    /// VINDEX3 backend; defaults to CPU. Refused for V2 when set to Metal.
+    #[serde(default)]
+    pub backend: crate::vindex3::V3Backend,
 }
 
 fn model_id_of(model: &ServedModel) -> &str {
@@ -174,14 +177,30 @@ async fn load_model(
         let mut lifecycle = state.lifecycle.lock().unwrap_or_else(|p| p.into_inner());
         match crate::state::decide_load(&lifecycle, &requested_path) {
             LoadDecision::Refuse(msg) => return Err(ServerError::Conflict(msg)),
-            LoadDecision::AlreadyBound => return Ok(Json(runtime_snapshot(state))),
+            LoadDecision::AlreadyBound => {
+                let current = state.served(None);
+                let same_backend = match current {
+                    Some(ServedModel::V3(ref model)) => model.backend == req.backend,
+                    _ => req.backend == crate::vindex3::V3Backend::Cpu,
+                };
+                if !same_backend {
+                    return Err(ServerError::Conflict("model is already bound with a different backend; unload it before changing backend".into()));
+                }
+                return Ok(Json(runtime_snapshot(state)));
+            }
             LoadDecision::Proceed => *lifecycle = LifecycleState::Loading,
         }
     }
 
     let load_path = req.path.clone();
     let load_result = tokio::task::spawn_blocking(move || {
-        load_artifact(&load_path, LoadVindexOptions::default())
+        load_artifact(
+            &load_path,
+            LoadVindexOptions {
+                v3_backend: req.backend,
+                ..Default::default()
+            },
+        )
     })
     .await;
 
@@ -294,6 +313,7 @@ async fn unload_model(
     // — every successful unload, not only a reload.
     state.sessions.drop_sessions_bound_to(&model_id).await;
     state.v3_kv.drop_owned_by_model(&model_id);
+    state.describe_cache.invalidate();
 
     // Step 4: report idle.
     *state.lifecycle.lock().unwrap_or_else(|p| p.into_inner()) = LifecycleState::Idle;
@@ -363,8 +383,9 @@ mod tests {
             release_mmap_after_request: false,
             weights: std::sync::OnceLock::new(),
             weights_init: std::sync::Mutex::new(()),
+            bitnet_model: std::sync::OnceLock::new(),
+            bitnet_init: std::sync::Mutex::new(()),
             probe_labels: std::collections::HashMap::new(),
-            ffn_l2_cache: crate::ffn_l2_cache::FfnL2Cache::new(1),
             layer_latency_tracker: Arc::new(crate::metrics::LayerLatencyTracker::new()),
             requests_in_flight: Arc::new(std::sync::atomic::AtomicU32::new(0)),
             requests_total: Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -472,6 +493,7 @@ mod tests {
             model_set: std::sync::RwLock::new(ModelSet {
                 models,
                 v3_models: Vec::new(),
+                aliases: Default::default(),
             }),
             router_topology: topology,
             lifecycle: std::sync::Mutex::new(lifecycle),
@@ -486,6 +508,7 @@ mod tests {
             ),
             describe_cache: crate::cache::DescribeCache::new(0),
             infer_timeout: Duration::from_secs(60),
+            patch_sources: Default::default(),
             runtime: Arc::new(crate::runtime_stats::RuntimeRecorder::new()),
         }
     }
@@ -499,7 +522,10 @@ mod tests {
         );
         let result = load_model(
             &state,
-            LoadModelRequest { path: "/a".into() },
+            LoadModelRequest {
+                path: "/a".into(),
+                backend: Default::default(),
+            },
             Duration::from_secs(1),
         )
         .await;
@@ -515,7 +541,10 @@ mod tests {
         );
         let result = load_model(
             &state,
-            LoadModelRequest { path: "/a".into() },
+            LoadModelRequest {
+                path: "/a".into(),
+                backend: Default::default(),
+            },
             Duration::from_secs(1),
         )
         .await;
@@ -537,6 +566,7 @@ mod tests {
         let result = load_model(
             &state,
             LoadModelRequest {
+                backend: Default::default(),
                 path: "/definitely/does/not/exist-runtime-lifecycle-test".into(),
             },
             Duration::from_secs(1),
@@ -584,8 +614,19 @@ mod tests {
             },
             vec![Arc::clone(&model)],
         );
-        state.sessions.get_or_create("sess1", &model).await;
+        state
+            .sessions
+            .get_or_create("sess1", &model)
+            .await
+            .expect("overlay");
         assert_eq!(state.sessions.session_count().await, 1);
+
+        let describe_key = || {
+            state
+                .describe_cache
+                .key("m1", "France", "knowledge", 1, 0.0, false)
+        };
+        let before_unload = describe_key();
 
         let result = unload_model(&state, Duration::from_secs(1)).await;
         assert!(result.is_ok(), "{result:?}");
@@ -596,6 +637,11 @@ mod tests {
             0,
             "a session bound to the unloaded model's id must not survive unload \
              (docs/runtime-lifecycle-design.md §1's id-reuse trap)"
+        );
+        assert_ne!(
+            before_unload,
+            describe_key(),
+            "a describe answer from the unloaded model must not answer for a reload"
         );
     }
 

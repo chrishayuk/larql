@@ -12,7 +12,7 @@ use larql_server::session::SessionManager;
 #[tokio::test]
 async fn session_manager_list_empty_for_unknown_session() {
     let sm = SessionManager::new(3600);
-    let patches = sm.list_patches("session-xyz").await;
+    let patches = sm.list_patches("session-xyz", None).await;
     assert!(patches.is_empty());
 }
 
@@ -40,11 +40,14 @@ async fn session_manager_apply_patch_and_list() {
         }],
     };
 
-    let (op_count, active) = sm.apply_patch("sess-1", &m, patch).await;
+    let (op_count, active) = sm
+        .apply_patch("sess-1", &m, patch)
+        .await
+        .expect("patch applies");
     assert_eq!(op_count, 1);
     assert_eq!(active, 1);
 
-    let list = sm.list_patches("sess-1").await;
+    let list = sm.list_patches("sess-1", None).await;
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["name"], "my-patch");
 }
@@ -67,9 +70,11 @@ async fn session_manager_remove_nonexistent_patch_returns_err() {
             reason: None,
         }],
     };
-    sm.apply_patch("sess-1", &m, patch).await;
+    sm.apply_patch("sess-1", &m, patch)
+        .await
+        .expect("patch applies");
 
-    let err = sm.remove_patch("sess-1", "nonexistent").await;
+    let err = sm.remove_patch("sess-1", None, "nonexistent").await;
     assert!(err.is_err());
     assert!(err.unwrap_err().contains("not found"));
 }
@@ -94,13 +99,15 @@ async fn session_manager_remove_patch_by_name() {
                 reason: None,
             }],
         };
-        sm.apply_patch("sess-2", &m, patch).await;
+        sm.apply_patch("sess-2", &m, patch)
+            .await
+            .expect("patch applies");
     }
 
-    let remaining = sm.remove_patch("sess-2", "patch-a").await.unwrap();
+    let remaining = sm.remove_patch("sess-2", None, "patch-a").await.unwrap();
     assert_eq!(remaining, 1);
 
-    let list = sm.list_patches("sess-2").await;
+    let list = sm.list_patches("sess-2", None).await;
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["name"], "patch-b");
 }
@@ -108,7 +115,7 @@ async fn session_manager_remove_patch_by_name() {
 #[tokio::test]
 async fn session_manager_remove_from_unknown_session_returns_err() {
     let sm = SessionManager::new(3600);
-    let err = sm.remove_patch("no-such-session", "any-patch").await;
+    let err = sm.remove_patch("no-such-session", None, "any-patch").await;
     assert!(err.is_err());
     assert!(err.unwrap_err().contains("not found"));
 }
@@ -160,7 +167,7 @@ async fn apply_patch_slow_path_makes_progress_with_held_patched_reader() {
     .await
     .expect("apply_patch must finish within 5s — REV3 deadlock canary");
 
-    assert_eq!(result, (1, 1));
+    assert_eq!(result.expect("patch applies"), (1, 1));
     holder.await.unwrap();
 }
 
@@ -196,8 +203,12 @@ async fn concurrent_apply_patch_same_session_finishes() {
 
     assert_eq!(outcomes.len(), 16);
     // Every call applies one operation; final active count should equal 16.
-    let final_active = outcomes.iter().map(|(_, n)| *n).max().unwrap();
+    let final_active = outcomes
+        .iter()
+        .map(|outcome| outcome.as_ref().expect("patch applies").1)
+        .max()
+        .unwrap();
     assert_eq!(final_active, 16);
-    let list = sm.list_patches("contended").await;
+    let list = sm.list_patches("contended", None).await;
     assert_eq!(list.len(), 16);
 }

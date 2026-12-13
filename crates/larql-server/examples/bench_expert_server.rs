@@ -121,6 +121,7 @@ fn make_app_state(model: LoadedModel) -> Arc<AppState> {
         model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
             models: vec![Arc::new(model)],
             v3_models: Vec::new(),
+            aliases: Default::default(),
         }),
         router_topology: larql_server::state::RouterTopology::SingleModel,
         lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
@@ -130,6 +131,7 @@ fn make_app_state(model: LoadedModel) -> Arc<AppState> {
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(60),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
         responses: larql_server::response_store::ResponseStore::new(),
         v3_kv: larql_server::response_kv::ResponseKvCache::new(
             larql_server::response_kv::DEFAULT_MAX_ENTRIES,
@@ -271,6 +273,7 @@ fn main() {
 
     // ── Load primary shard ────────────────────────────────────────────────────
     let opts_a = LoadVindexOptions {
+        v3_backend: Default::default(),
         no_infer: false,
         ffn_only,
         embed_only: false,
@@ -623,7 +626,7 @@ fn main() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: experts_gate_up_local,
         experts_down: experts_down_local,
-        routing_policy: larql_compute::MoeRoutingPolicy::gemma4_hybrid(),
+        routing_policy: larql_compute::MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: larql_compute::MoeWeightLayout::default(),
         router_proj: &router_proj,
         router_scale: &router_scale,
