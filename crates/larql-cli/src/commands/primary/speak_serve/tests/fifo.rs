@@ -244,4 +244,36 @@ mod unix {
         assert!(check_tokens_target(&path).is_err());
         assert!(check_tokens_target(Path::new("/dev/null")).is_err());
     }
+
+    /// mkfifo's own failure is reported with the path.
+    #[test]
+    fn listen_fifo_in_an_unwritable_directory_is_reported() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let locked = dir.path().join("locked");
+        std::fs::create_dir(&locked).expect("mkdir");
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).expect("chmod");
+        let result = ensure_listen_fifo(&locked.join("requests.fifo"));
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+        let error = result.expect_err("read-only parent");
+        assert!(error.to_string().contains("mkfifo"), "{error}");
+    }
+
+    /// An open failure other than "no reader yet" is returned at once.
+    #[test]
+    fn client_end_that_cannot_be_opened_is_reported() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("reply.log");
+        std::fs::write(&path, "").expect("write");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o400)).expect("chmod");
+        assert!(open_client_end(&path, SHORT_WAIT).is_err());
+    }
+
+    /// A tokens path whose parent is a file cannot even be stat'ed.
+    #[test]
+    fn tokens_target_under_a_file_is_reported() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("plain");
+        std::fs::write(&file, "").expect("write");
+        assert!(check_tokens_target(&file.join("child")).is_err());
+    }
 }

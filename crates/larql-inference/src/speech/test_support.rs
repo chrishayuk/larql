@@ -51,8 +51,96 @@ fn filled(rows: usize, cols: usize, seed: u64, scale: f32) -> Array2<f32> {
 /// Build the synthetic speech model. Deterministic: two calls produce
 /// identical weights.
 pub fn synth_speech_model() -> SynthSpeechModel {
-    let backbone = make_test_weights();
-    let depth_weights = make_test_weights();
+    synth_speech_model_from(make_test_weights(), make_test_weights())
+}
+
+/// The synthetic speech model at dimensions that divide into Q4_K
+/// super-blocks, so the Q4_K packers accept it (the default toy
+/// dimensions are refused). Slower than [`synth_speech_model`]; use it
+/// only where quantisation is the point.
+pub fn synth_q4k_speech_model() -> SynthSpeechModel {
+    synth_speech_model_from(
+        q4k_divisible_weights(Q4K_BACKBONE_SEED),
+        q4k_divisible_weights(Q4K_DEPTH_SEED),
+    )
+}
+
+/// Hidden, intermediate and attention widths of the Q4_K-divisible
+/// variant: one Q4_K super-block (256 elements) each.
+const Q4K_WIDTH: usize = 256;
+const Q4K_HEAD_DIM: usize = 64;
+const Q4K_NUM_Q_HEADS: usize = Q4K_WIDTH / Q4K_HEAD_DIM;
+const Q4K_NUM_KV_HEADS: usize = 2;
+const Q4K_VOCAB: usize = 32;
+const Q4K_BACKBONE_SEED: u64 = 0x4000;
+const Q4K_DEPTH_SEED: u64 = 0x5000;
+/// Weight magnitude: small enough that activations stay tame.
+const Q4K_WEIGHT_SCALE: f32 = 0.05;
+
+/// A one-layer gated-SiLU model whose every projection is Q4_K-packable.
+fn q4k_divisible_weights(seed: u64) -> ModelWeights {
+    use std::collections::HashMap;
+
+    let arch = larql_models::detect_from_json(&serde_json::json!({
+        "model_type": "tinymodel",
+        "hidden_size": Q4K_WIDTH,
+        "num_hidden_layers": 1,
+        "intermediate_size": Q4K_WIDTH,
+        "head_dim": Q4K_HEAD_DIM,
+        "num_attention_heads": Q4K_NUM_Q_HEADS,
+        "num_key_value_heads": Q4K_NUM_KV_HEADS,
+        "vocab_size": Q4K_VOCAB,
+    }));
+    let mut next_seed = seed;
+    let mut mat = |rows: usize, cols: usize| {
+        next_seed += 1;
+        filled(rows, cols, next_seed, Q4K_WEIGHT_SCALE).into_shared()
+    };
+    let q_dim = Q4K_NUM_Q_HEADS * Q4K_HEAD_DIM;
+    let kv_dim = Q4K_NUM_KV_HEADS * Q4K_HEAD_DIM;
+    let mut tensors = HashMap::new();
+    tensors.insert(arch.attn_q_key(0), mat(q_dim, Q4K_WIDTH));
+    tensors.insert(arch.attn_k_key(0), mat(kv_dim, Q4K_WIDTH));
+    tensors.insert(arch.attn_v_key(0), mat(kv_dim, Q4K_WIDTH));
+    tensors.insert(arch.attn_o_key(0), mat(Q4K_WIDTH, q_dim));
+    tensors.insert(arch.ffn_gate_key(0), mat(Q4K_WIDTH, Q4K_WIDTH));
+    tensors.insert(arch.ffn_up_key(0), mat(Q4K_WIDTH, Q4K_WIDTH));
+    tensors.insert(arch.ffn_down_key(0), mat(Q4K_WIDTH, Q4K_WIDTH));
+    let embed = mat(Q4K_VOCAB, Q4K_WIDTH);
+    tensors.insert(arch.embed_key().to_string(), embed.clone());
+    let mut vectors = HashMap::new();
+    vectors.insert(arch.final_norm_key().to_string(), vec![1.0; Q4K_WIDTH]);
+    vectors.insert(arch.input_layernorm_key(0), vec![1.0; Q4K_WIDTH]);
+    vectors.insert(arch.post_attention_layernorm_key(0), vec![1.0; Q4K_WIDTH]);
+    ModelWeights {
+        tensors,
+        vectors,
+        raw_bytes: HashMap::new(),
+        packed_mmaps: HashMap::new(),
+        skipped_tensors: Vec::new(),
+        packed_byte_ranges: HashMap::new(),
+        per_layer_ffn_format: Default::default(),
+        per_layer_ffn_arrangement: Default::default(),
+        lm_head: mat(Q4K_VOCAB, Q4K_WIDTH),
+        embed,
+        position_embed: None,
+        arch,
+        num_layers: 1,
+        hidden_size: Q4K_WIDTH,
+        intermediate_size: Q4K_WIDTH,
+        vocab_size: Q4K_VOCAB,
+        head_dim: Q4K_HEAD_DIM,
+        num_q_heads: Q4K_NUM_Q_HEADS,
+        num_kv_heads: Q4K_NUM_KV_HEADS,
+        rope_base: 10_000.0,
+    }
+}
+
+/// The speech bundle around a given backbone and depth transformer.
+fn synth_speech_model_from(
+    backbone: ModelWeights,
+    depth_weights: ModelWeights,
+) -> SynthSpeechModel {
     let hidden = backbone.hidden_size;
     assert_eq!(
         depth_weights.hidden_size, hidden,

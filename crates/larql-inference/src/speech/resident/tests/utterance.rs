@@ -141,3 +141,45 @@ fn quantisation_refusal_leaves_the_model_dense() {
     let prepared = speech.prepare(&utterance("hello", true)).expect("prepare");
     speech.generate(&prepared, |_, _| {}).expect("still dense");
 }
+
+/// On Q4_K-divisible weights quantisation succeeds once, and every later
+/// utterance runs on the packed weights.
+#[test]
+fn quantised_model_serves_utterances() {
+    let model = crate::speech::test_support::synth_q4k_speech_model();
+    let mut speech = ResidentSpeech::from_parts(
+        SpeechBackend::Cpu,
+        model.backbone,
+        model.audio_tables,
+        model.depth,
+        model.config,
+        synth_moss_tokenizer(),
+    );
+    let seconds = speech.quantize_q4().expect("divisible dims");
+    assert!(seconds >= 0.0);
+    assert!(speech.is_quantised());
+    let prepared = speech.prepare(&utterance("hello", true)).expect("prepare");
+    let spoken = speech.generate(&prepared, |_, _| {});
+    // Packed weights may legitimately reach EOS on the first frame of a
+    // random model; anything else is a failure.
+    match spoken {
+        Ok(spoken) => assert!(!spoken.emitted().is_empty()),
+        Err(error) => assert!(matches!(error, ResidentSpeechError::NoFrames), "{error}"),
+    }
+}
+
+/// The default backend composition constructs (Metal when built with the
+/// `gpu` feature on macOS, CPU otherwise).
+#[test]
+fn default_backend_constructs() {
+    let model = synth_speech_model();
+    let speech = ResidentSpeech::from_parts(
+        SpeechBackend::Default,
+        model.backbone,
+        model.audio_tables,
+        model.depth,
+        model.config,
+        synth_moss_tokenizer(),
+    );
+    assert_eq!(speech.config().rvq, crate::speech::test_support::SYNTH_RVQ);
+}
