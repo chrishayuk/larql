@@ -557,5 +557,8 @@ pub(super) fn render_verify(v: &Value) {
             "NO"
         },
     );
+    for gap in v["not_covered"].as_array().into_iter().flatten() {
+        kv("not covered", gap.as_str().unwrap_or("?").to_string());
+    }
     kv("scope", v["scope"].as_str().unwrap_or(""));
 }

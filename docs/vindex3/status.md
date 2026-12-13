@@ -32,7 +32,7 @@ execution contract and parity gates.
 | Planned | Current behaviour |
 |---|---|
 | **Partial execution / sharding** | CPU layer workers and dense FFN workers are supported; see the current capabilities above. Routed-expert ownership, remote Metal/KDA/MLA workers and grid placement remain open. V3 still refuses `--experts`, `--units`, `--moe-remote`, `--embed-only` and `--no-infer`. |
-| **Multimodal embedding handoff** | `larql run` refuses `--image` and `--mm-weights` on a VINDEX3 container. Perception towers can be admitted as components, but no V3 execution path accepts externally produced embeddings. Text generation is scoped so that it does not depend on the tower. |
+| **Multimodal embedding handoff** | Partly available. `larql run --image` with `--mm-weights` runs on CPU when the vision checkpoint is of the container's own family, has a fixed number of tokens per image and uses sequential positions; other cases are refused. A general handoff, with the identity and provenance of the embedding's producer, is still planned. Text generation does not depend on the tower. |
 
 Partial execution comes first: the multimodal handoff should reuse its
 boundary, identity and provenance rules rather than add a special-case path.

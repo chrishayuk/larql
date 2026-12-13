@@ -89,6 +89,18 @@ pub trait PlanBackend: Sync {
     /// pin them together.
     fn attention(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError>;
 
+    /// [`Self::attention`] when only the last position's output is read.
+    ///
+    /// Returns every position's K/V rows and exactly one output, and both
+    /// must be bit-identical to what [`Self::attention`] returns for the
+    /// same call. The default computes every output and drops the unread
+    /// ones; a backend overrides it to skip computing them.
+    fn attention_last_row(&self, call: AttentionCall<'_>) -> Result<AttentionOut, VindexError> {
+        let mut out = self.attention(call)?;
+        super::super::exit_demand::keep_last(&mut out.outputs);
+        Ok(out)
+    }
+
     /// One position's attention against cached K/V — the decode step.
     ///
     /// Must realise exactly the arithmetic its own [`Self::attention`]
@@ -144,6 +156,32 @@ pub trait PlanBackend: Sync {
         )))
     }
 
+    /// GRAPH-EDGE-1: whether this backend can execute a softmax head as a
+    /// fixed edge ([`super::super::fixed_edge`]) — skipping its query (and,
+    /// when its KV head is wholly edged, key) projection rows and its
+    /// scoring. `false` by default; a plan declaring an edge against a
+    /// backend that says so is refused before the step executes.
+    fn serves_fixed_edge(&self) -> bool {
+        false
+    }
+
+    /// [`Self::attention_step`] with `edges` (all at this step's layer)
+    /// executed as fixed edges, any `ctx_h` intervention still applied
+    /// after aggregation. Returns one [`super::super::fixed_edge::EdgeFiring`]
+    /// per edged head. The default refuses, matching
+    /// [`Self::serves_fixed_edge`].
+    fn attention_step_edged(
+        &self,
+        _call: AttentionStepCall<'_>,
+        _edges: &[super::super::fixed_edge::ResolvedEdge],
+        _head_intervene: Option<&mut HeadIntervene<'_>>,
+    ) -> Result<(AttentionStepOut, Vec<super::super::fixed_edge::EdgeFiring>), VindexError> {
+        Err(VindexError::Parse(format!(
+            "fixed-edge head execution is not served by the {} backend",
+            self.name()
+        )))
+    }
+
     /// Fallible for the same reason as [`Self::attention`]: a backend
     /// with no kernel for a judged variant must say so, not borrow
     /// another backend's arithmetic to fill the gap.
@@ -188,6 +226,8 @@ pub trait PlanBackend: Sync {
                     down: call.down,
                     activation: call.activation,
                     gate_policy: call.gate_policy,
+                    up_bias: call.up_bias,
+                    down_bias: call.down_bias,
                 })
             })
             .collect()

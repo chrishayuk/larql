@@ -45,6 +45,9 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     base: usize,
     sink: &mut dyn FnMut(PlaneEvent) -> Result<(), VindexError>,
     mutation: Mutation,
+    // Only the last position's output of this layer is read: every row
+    // still fills the continuation state, then the plane keeps one row.
+    last_row_only: bool,
 ) -> Result<LayerTrace, VindexError> {
     // ── Attention site: enter ──
     //
@@ -188,7 +191,7 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     // attention block's output for every position, and the residual and
     // FFN below are shared — the operator changes what attention IS, not
     // what a decoder layer does around it.
-    let attn_out = match &prepared.attention {
+    let mut attn_out = match &prepared.attention {
         PreparedAttention::GatedDelta(ops) => {
             let Some((provider, layer_index)) = kv else {
                 return Err(VindexError::Parse(format!(
@@ -329,12 +332,12 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
                 .expect("prepared softmax operands imply a softmax op");
             match kv {
                 Some((kv, layer_index)) if kv.position() == 0 => {
-                    let out = backend.attention(ops.call(
-                        attention_op,
-                        &inputs,
-                        layer.declared_norm_eps,
-                        hidden,
-                    ))?;
+                    let call = ops.call(attention_op, &inputs, layer.declared_norm_eps, hidden);
+                    let out = if last_row_only {
+                        backend.attention_last_row(call)?
+                    } else {
+                        backend.attention(call)?
+                    };
                     for (key, value) in out.keys.into_iter().zip(out.values) {
                         kv.append(layer_index, key, value);
                     }
@@ -365,6 +368,21 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
                 }
             }
         }
+    };
+    // ── The exit row ──
+    //
+    // The layer's continuation state is complete: every row's K/V (or
+    // recurrence) is in the provider. From here on this layer only
+    // produces residuals, and the request reads the last one.
+    let base = if last_row_only {
+        let unread = inputs.len().saturating_sub(1);
+        exit_demand::keep_last(&mut attn_out);
+        if let Plane::Rows(rows) = h {
+            exit_demand::keep_last(rows);
+        }
+        base + unread
+    } else {
+        base
     };
     // The tail every position shares: post-norm and residual scaling,
     // then the site's update — the residual add on rows, stage five on

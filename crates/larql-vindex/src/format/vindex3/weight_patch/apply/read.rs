@@ -9,6 +9,7 @@ use super::locate::locate;
 use super::{DeclaredPatch, ResultEdit, ResultPatch, BF16_BYTES};
 use crate::format::filenames::INDEX_JSON;
 use crate::format::vindex3::graph::{ObjectKind, SystemGraph};
+use crate::format::vindex3::graph_seal::read_graph;
 use crate::format::vindex3::index::Vindex3Index;
 
 /// The `[rows, cols]` of BF16 matrix `tensor` of the container at `src`, from its segment header alone (no
@@ -54,7 +55,7 @@ pub(in crate::format::vindex3::weight_patch) fn tensor_object_kind(
         .system_graph
         .as_deref()
         .ok_or_else(|| undetermined("the container declares no system graph".into()))?;
-    let graph_text = std::fs::read_to_string(src.join(graph_name))?;
+    let graph_text = read_graph(src, graph_name, index.system_graph_sha256.as_deref())?;
     let graph: SystemGraph = serde_json::from_str(&graph_text)
         .map_err(|e| crate::error::VindexError::Parse(format!("parse {graph_name}: {e}")))?;
     graph

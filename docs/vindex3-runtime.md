@@ -88,6 +88,12 @@ container.
   decode over the **same** provider via `session_with_kv`. A provider
   already holding state is extended from its logical position, so a long
   prompt can prefill in chunks.
+  Its final layer computes attention outputs and the FFN for the last
+  position only: every position still stores its K/V, and nothing else in
+  that layer is read when the request is the last position's logits. Any
+  entry that reports planes, events or per-position exits computes every
+  row (`exit_demand.rs`). `--example prefill_exit_row` in `larql-vindex`
+  checks the two bit for bit on a container.
 - `Vindex3Runtime::plan()` / `Vindex3Runtime::backend()` — the
   model-meaning authority and the arithmetic it executes with.
 
@@ -184,6 +190,25 @@ conversation state can cross the `larql-kv` boundary intact:
 cache as V3 continuation state, `cache()` / `into_cache()` hand it back
 to the existing KV machinery, and `geometry()` exposes what the plan
 declared.
+
+### 4.1 Three identities, and what each one settles
+
+Keep these apart. Each answers a different question, and none can stand in for another.
+
+| Identity | Names | Today |
+|---|---|---|
+| **Artifact** | the stored model and its contents | `artifact_identity`: the index, with its payload digests, the graph and the plan |
+| **Execution** | the computation actually run: the artifact, the ordered edits, the representation chosen, the numerical policy and the backend | `ExecutionIdentity`: the model authority, the slice, each operand's pinned realization and the process's arithmetic settings. It has two known gaps. It doesn't name edits, so an edited image is recorded as unanchored and refused for exact claims. It doesn't record CPU features or the settings read outside the executor. `SourceStamp` names one load and its edits, but only within a process |
+| **Continuation** | the execution and the input history that produced a mutable state | the provider's identity and configuration (`ContinuationAuthority`), the `SourceStamp` that wrote the state, and the ids it absorbed |
+
+State resumes only when its continuation identity matches: the provider can read it, this
+load of the model wrote it, and the new prompt extends what it absorbed. A model id is none of the
+three; it is a name that can point to other weights after a reload.
+
+Nothing in a continuation identity may assume that the state is attention keys and values. A
+provider decides what it holds: KV rows and recurrent state today, and possibly a working
+graph or a program's state later. Geometry is therefore the provider's to check, not part of
+the identity.
 
 ---
 

@@ -1,8 +1,6 @@
 //! POST /v1/walk-ffn — decoupled inference protocol.
 //!
-//! L2 FFN cache: single-position (`seq_len == 1`) requests with `full_output`
-//! check the per-model L2 cache before running WalkFfn. Cache key is derived
-//! from the gate-KNN feature IDs for that layer (same scheme as L1).
+//! Every request is computed: the server keeps no FFN outputs.
 //!
 //! Client sends a residual vector, server runs either (a) gate KNN only, or
 //! (b) the full FFN compute, and returns the result. This enables distributed

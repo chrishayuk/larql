@@ -204,7 +204,8 @@ pub struct InputTokensDetails {
 /// refusal's kind and reason, and the recovery the server took.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ContinuationRefusal {
-    /// `provider_absent`, `revision_changed` or `configuration_changed`.
+    /// `provider_absent`, `revision_changed`, `configuration_changed` or
+    /// `model_changed`.
     pub kind: &'static str,
     /// The refusal as the resume contract stated it, naming both sides.
     pub reason: String,

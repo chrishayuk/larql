@@ -44,7 +44,7 @@ fn mutate_graph(container: &std::path::Path, mutate: impl FnOnce(&mut serde_json
         .find(|c| c["id"] == "target")
         .unwrap();
     mutate(target);
-    std::fs::write(&path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&path, graph.to_string());
 }
 
 /// C1 — scalar authority: a mutated persisted `query_scale` must change

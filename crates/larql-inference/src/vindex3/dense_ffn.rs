@@ -373,7 +373,7 @@ impl<'a, B: PlanBackend> DenseFfnSession<'a, B> {
         if self.failed {
             return Err(InferenceError::Parse("dense FFN session is invalid after a failed step; create a fresh session and replay committed input".into()));
         }
-        super::input::validate_inputs(self.plan, self.ops, self.backend, inputs)?;
+        super::input::validate_inputs(self.plan, self.ops, self.backend, self.committed, inputs)?;
         let result = (|| {
             let mut session =
                 larql_vindex::format::vindex3::opplan::exec::decode::DecodeSession::over_prepared(
