@@ -6,6 +6,13 @@ The format follows the conventions of [Keep a Changelog](https://keepachangelog.
 with dated entries (`YYYY-MM-DD`) instead of semantic versions during the
 pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 
+## [2026-12-12] — saved K/V resumes only on the weights that produced it
+
+A saved V3 K/V state is now refused when the model has since been replaced, reloaded,
+or loaded from other weights under the same id. The refusal is `model_changed`.
+Before this, the state was accepted if its shape fitted, and generation continued from
+another model's K/V. A state that doesn't record its source is refused too.
+
 ## [2026-12-12] — FFN output cache removed
 
 The process-wide cache behind `POST /v1/walk-ffn` keyed an output on which features fired, not on how strongly, so
