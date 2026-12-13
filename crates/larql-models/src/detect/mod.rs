@@ -5,31 +5,13 @@
 //!   topology fields that have no defensible architecture-class default.
 //! - [`parser`] turns a parsed JSON value into a [`ModelConfig`], honouring
 //!   both multimodal nesting (`text_config`) and flat layouts.
-//! - This file owns [`ModelError`] and the public entry points, including
-//!   the family-routing dispatch that maps `model_type` → concrete
-//!   [`ModelArchitecture`].
+//! - [`registry`] is the family table: the one place a `model_type` is
+//!   bound to a concrete [`ModelArchitecture`].
+//! - This file owns [`ModelError`] and the public entry points.
 
 use std::path::Path;
 
-use crate::architectures::bitnet::BitnetArch;
-use crate::architectures::deepseek::DeepSeekArch;
-use crate::architectures::deepseek_v4::DeepSeekV4Arch;
-use crate::architectures::gemma2::Gemma2Arch;
-use crate::architectures::gemma3::Gemma3Arch;
-use crate::architectures::gemma4::Gemma4Arch;
 use crate::architectures::generic::GenericArch;
-use crate::architectures::gpt2::Gpt2Arch;
-use crate::architectures::gpt_oss::GptOssArch;
-use crate::architectures::granite::GraniteArch;
-use crate::architectures::llama::LlamaArch;
-use crate::architectures::mistral::MistralArch;
-use crate::architectures::mixtral::MixtralArch;
-use crate::architectures::moss_tts_realtime::{MossTtsRealtimeArch, MOSS_TTS_REALTIME_MODEL_TYPE};
-use crate::architectures::muse_glimmer::MuseGlimmerArch;
-use crate::architectures::olmoe::OlmoeArch;
-use crate::architectures::qwen::QwenArch;
-use crate::architectures::starcoder2::StarCoder2Arch;
-use crate::architectures::tinymodel::TinyModelArch;
 use crate::config::ModelArchitecture;
 use crate::validation::ConfigValidationError;
 
@@ -38,13 +20,14 @@ mod parser;
 pub mod registry;
 
 use config_io::{
-    config_path, read_config_json, require_config_fields, CONFIG_FILE_NAME,
-    CONFIG_KEY_LANGUAGE_CONFIG, CONFIG_KEY_TEXT_CONFIG,
+    config_path, read_config_json, require_config_fields, CONFIG_FILE_NAME, CONFIG_KEY_TEXT_CONFIG,
 };
 use parser::parse_model_config;
 
 pub use registry::{
-    find_architecture, ArchitectureEntry, AttentionKind, ModelTypeMatch, ARCHITECTURE_REGISTRY,
+    find_architecture, find_gguf_architecture, find_layer_band_split, gguf_model_type,
+    ArchitectureConstructor, ArchitectureEntry, AttentionKind, ChatFormat, GgufConfigHook,
+    GgufTranslation, LayerBandSplit, ModelTypeMatch, ARCHITECTURE_REGISTRY,
 };
 
 /// Error from model detection/config parsing.
@@ -113,66 +96,9 @@ pub fn detect_architecture_validated(
 /// missing required fields.
 pub fn detect_from_json(config: &serde_json::Value) -> Box<dyn ModelArchitecture> {
     let model_config = parse_model_config(config);
-    let model_type = model_config.model_type.as_str();
-
-    match model_type {
-        // Gemma family
-        t if t.starts_with("gemma4") => Box::new(Gemma4Arch::from_config(model_config)),
-        t if t.starts_with("gemma3") => Box::new(Gemma3Arch::from_config(model_config)),
-        t if t.starts_with("gemma2") || t == "gemma" => {
-            Box::new(Gemma2Arch::from_config(model_config))
-        }
-        // Llama family
-        t if t.starts_with("llama") => Box::new(LlamaArch::from_config(model_config)),
-        // Mistral (dense)
-        "mistral" => Box::new(MistralArch::from_config(model_config)),
-        // Muse-Glimmer target: config-driven defaults plus the judged
-        // gate/QK-norm semantics. The assistant is deliberately excluded
-        // (weighted QK norms, no gate, unjudged) and stays generic.
-        "muse_glimmer" | "muse_glimmer_text" => {
-            Box::new(MuseGlimmerArch::from_config(model_config))
-        }
-        // Mixtral (MoE) — block_sparse_moe pattern
-        "mixtral" => Box::new(MixtralArch::from_config(model_config)),
-        // GPT-2 (non-gated FFN, LayerNorm, learned positional embeddings)
-        "gpt2" => Box::new(Gpt2Arch::from_config(model_config)),
-        // GPT-OSS (MoE, MXFP4 packed experts)
-        "gpt_oss" => Box::new(GptOssArch::from_config(model_config)),
-        // MOSS-TTS-Realtime — a stock Qwen3 backbone nested under
-        // `language_config`, whose output is a hidden state for a
-        // side-loaded audio depth transformer, never text. The nested
-        // object is a complete Qwen3 config carrying its own
-        // `model_type: "qwen3"`, so it is parsed directly and rebranded;
-        // the flat fallback keeps in-memory test configs terse.
-        t if t == MOSS_TTS_REALTIME_MODEL_TYPE => {
-            let nested = config.get(CONFIG_KEY_LANGUAGE_CONFIG).unwrap_or(config);
-            let mut nested_config = parse_model_config(nested);
-            nested_config.model_type = MOSS_TTS_REALTIME_MODEL_TYPE.to_string();
-            Box::new(MossTtsRealtimeArch::from_config(nested_config))
-        }
-        // Qwen family (dense and MoE share same keys)
-        t if t.starts_with("qwen") => Box::new(QwenArch::from_config(model_config)),
-        // OLMoE — Qwen3-MoE tensor layout, but sizes experts from
-        // `intermediate_size` (no `moe_intermediate_size` field) and does not
-        // renormalize top-k router probabilities.
-        "olmoe" => Box::new(OlmoeArch::from_config(model_config)),
-        // DeepSeek-V4 (MoE + MLA + MXFP4 + HCA attention; new tensor naming)
-        "deepseek_v4" => Box::new(DeepSeekV4Arch::from_config(model_config)),
-        // DeepSeek V2/V3 family (MoE + MLA, model.* prefixed keys)
-        t if t.starts_with("deepseek") => Box::new(DeepSeekArch::from_config(model_config)),
-        // StarCoder 2
-        "starcoder2" => Box::new(StarCoder2Arch::from_config(model_config)),
-        // Granite family (dense and MoE share same base keys)
-        t if t.starts_with("granite") => Box::new(GraniteArch::from_config(model_config)),
-        // TinyModel — research-scale decoder used for LARQL compile/walk work
-        "tinymodel" => Box::new(TinyModelArch::from_config(model_config)),
-        // BitNet b1.58 (HF "bitnet", GGUF "bitnet-b1.58"). Recognised
-        // explicitly so a BitNet config can't silently collapse to the
-        // generic fallback; native-ternary inference is served by the
-        // larql-inference ternary path, not this trait. See BitnetArch docs.
-        t if t.starts_with("bitnet") => Box::new(BitnetArch::from_config(model_config)),
-        // Unknown — generic fallback
-        _ => Box::new(GenericArch::from_config(model_config)),
+    match find_architecture(&model_config.model_type) {
+        Some(entry) => (entry.construct)(model_config, config),
+        None => Box::new(GenericArch::from_config(model_config)),
     }
 }
 

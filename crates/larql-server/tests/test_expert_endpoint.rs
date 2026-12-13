@@ -34,7 +34,6 @@ use larql_vindex::{
 
 use larql_server::{
     cache::DescribeCache,
-    ffn_l2_cache::FfnL2Cache,
     routes::single_model_router,
     session::SessionManager,
     state::{AppState, LoadedModel},
@@ -63,6 +62,7 @@ impl TestMoeArch {
                 num_layers: 1,
                 hidden_size: HIDDEN,
                 intermediate_size: 16,
+                ffn_intermediate_size_by_layer: None,
                 head_dim: 4,
                 num_q_heads: 2,
                 num_kv_heads: 2,
@@ -71,19 +71,38 @@ impl TestMoeArch {
                 layer_rope_theta: None,
                 rope_local_base: None,
                 sliding_window: None,
+                use_sliding_window: None,
+                position_embedding_type: None,
+                no_rope_layers: None,
+                no_rope_layer_interval: None,
+                rope_interleaved: None,
+                use_mrope: None,
+                ffn_shape_name: None,
+                is_llama_config: None,
+                max_window_layers: None,
                 num_experts: Some(NUM_EXPERTS),
                 num_experts_per_token: None,
                 num_shared_experts: None,
+                shared_expert_intermediate_size: None,
+                hc_streams: None,
+                hc_sinkhorn_iters: None,
+                hc_eps: None,
+                attn_res_block_size: None,
                 enable_moe_block: true,
                 top_k_experts: Some(TOP_K),
                 moe_intermediate_size: Some(INTER),
                 swiglu_limit: None,
                 norm_topk_prob: None,
+                routed_expert_hidden_size: None,
+                latent_moe_use_norm: None,
                 kv_lora_rank: None,
                 q_lora_rank: None,
                 qk_nope_head_dim: None,
                 qk_rope_head_dim: None,
                 v_head_dim: None,
+                index_topk: None,
+                index_n_heads: None,
+                index_head_dim: None,
                 rope_scaling: None,
                 attn_logit_softcapping: None,
                 final_logit_softcapping: None,
@@ -106,7 +125,16 @@ impl TestMoeArch {
                 output_multiplier: None,
                 post_norm_eps: None,
                 attention_bias: None,
+                qkv_bias: None,
+                declares_rotary: false,
+                scale_attn_weights: None,
+                scale_attn_by_inverse_layer_idx: None,
+                reorder_and_upcast_attn: None,
+                add_cross_attention: None,
+                mlp_bias: None,
                 hidden_act: None,
+                activation_situ_beta: None,
+                activation_situ_linear_beta: None,
                 max_position_embeddings: None,
                 image_token_id: None,
                 video_token_id: None,
@@ -116,46 +144,112 @@ impl TestMoeArch {
                 target_layer_ids: None,
                 draft_block_size: None,
                 mask_token_id: None,
+                use_double_wide_mlp: None,
+                vocab_size_per_layer_input: None,
+                linear_conv_kernel_dim: None,
+                linear_key_head_dim: None,
+                linear_value_head_dim: None,
+                linear_num_key_heads: None,
+                linear_num_value_heads: None,
+                linear_attn_interleave: larql_models::config::DeclaredInterleave::Absent,
+                mtp_interleave: larql_models::config::DeclaredInterleave::Absent,
+                kda_geometry: None,
+                kda_gate_lower_bound: None,
+                kda_safe_gate: None,
+                kda_use_full_rank_gate: None,
+                mla_use_output_gate: None,
+                router_activation: None,
+                routed_scaling_factor: None,
+                expert_groups: None,
+                topk_group: None,
+                use_grouped_topk: None,
+                moe_layer_freq: None,
+                first_k_dense_replace: None,
+                mla_use_nope: None,
+                model_max_length: None,
+                d_rel: None,
+                rel_extent: None,
+                mamba_ssm_dtype: None,
+                mamba2_geometry: None,
+                mamba2_provenance: None,
+                conv_qkv_attn: None,
+                conv_qkv_provenance: None,
+                attn_causal: None,
+                pad_vocab_size_multiple: None,
+                fused_add_norm: None,
+                mlp_intermediate_size: None,
+                mlp_padding_size: None,
+                use_mlp_bias: None,
+                residual_in_fp32: None,
+                attn_output_gate: None,
+                output_gate_type: None,
+                mtp_num_hidden_layers: None,
+                mtp_use_dedicated_embeddings: None,
+                mrope_interleaved: None,
+                mrope_section: None,
             },
         }
     }
 }
 
-impl ModelArchitecture for TestMoeArch {
+use larql_models::architecture_prelude::*;
+
+impl ArchitectureCore for TestMoeArch {
     fn family(&self) -> &str {
         "test-moe"
     }
+
     fn config(&self) -> &ModelConfig {
         &self.cfg
     }
-    fn is_hybrid_moe(&self) -> bool {
-        true
-    }
-    fn num_experts(&self) -> usize {
-        NUM_EXPERTS
-    }
-    fn num_experts_per_token(&self) -> usize {
-        TOP_K
-    }
-    fn moe_intermediate_size(&self) -> usize {
-        INTER
-    }
+}
+
+impl Norms for TestMoeArch {
     fn norm_eps(&self) -> f32 {
         1e-6
     }
+}
+
+impl FeedForward for TestMoeArch {
+    fn is_hybrid_moe(&self) -> bool {
+        true
+    }
+
+    fn num_experts(&self) -> usize {
+        NUM_EXPERTS
+    }
+
+    fn num_experts_per_token(&self) -> usize {
+        TOP_K
+    }
+
+    fn moe_intermediate_size(&self) -> usize {
+        INTER
+    }
+
     fn packed_experts_gate_up_key(&self, _: usize) -> Option<String> {
         Some("test.gate_up".into())
     }
+
     fn packed_experts_down_key(&self, _: usize) -> Option<String> {
         Some("test.down".into())
     }
+
     fn moe_router_key(&self, _: usize) -> Option<String> {
         Some("test.router".into())
     }
+
     fn moe_pre_experts_norm_key(&self, _: usize) -> Option<String> {
         Some("test.pre_norm".into())
     }
 }
+
+impl TensorKeys for TestMoeArch {}
+impl Position for TestMoeArch {}
+impl Attention for TestMoeArch {}
+impl LatentAttention for TestMoeArch {}
+impl Embeddings for TestMoeArch {}
+impl ModelArchitecture for TestMoeArch {}
 
 // ── BF16 packing helper ───────────────────────────────────────────────────────
 
@@ -301,8 +395,9 @@ fn make_loaded_model(
         release_mmap_after_request: false,
         weights: lock,
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -324,13 +419,26 @@ fn make_loaded_model(
 
 async fn spawn_server_with_model(model: LoadedModel) -> String {
     let state = Arc::new(AppState {
-        models: vec![Arc::new(model)],
+        model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
+            models: vec![Arc::new(model)],
+            v3_models: Vec::new(),
+            aliases: Default::default(),
+        }),
+        router_topology: larql_server::state::RouterTopology::SingleModel,
+        lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
         started_at: std::time::Instant::now(),
         requests_served: std::sync::atomic::AtomicU64::new(0),
         api_key: None,
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(60),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
+        responses: larql_server::response_store::ResponseStore::new(),
+        v3_kv: larql_server::response_kv::ResponseKvCache::new(
+            larql_server::response_kv::DEFAULT_MAX_ENTRIES,
+            larql_server::response_kv::DEFAULT_TTL_SECS,
+        ),
+        runtime: Arc::new(larql_server::runtime_stats::RuntimeRecorder::new()),
     });
 
     let router = single_model_router(state);
@@ -363,7 +471,7 @@ fn local_output(
             fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
             experts_gate_up,
             experts_down,
-            routing_policy: larql_compute::MoeRoutingPolicy::default(),
+            routing_policy: larql_compute::MoeRoutingPolicy::top_k_renorm_scaled(),
             weight_layout: larql_compute::MoeWeightLayout::default(),
             expert_data_format: larql_compute::QuantFormat::BF16,
             router_proj,
@@ -673,4 +781,50 @@ async fn expert_endpoint_no_shard_error() {
         matches!(err, Err(RemoteMoeError::NoShard { expert_id: 3 })),
         "expected NoShard(3), got {err:?}"
     );
+}
+
+/// An expert id whose byte offset wraps `usize` must be refused, not served.
+/// Without checked arithmetic `2^59 * stride` wraps to offset 0 in release
+/// builds (both packed strides here are multiples of 32), so the server
+/// would answer with expert 0's output for an expert that does not exist.
+#[tokio::test]
+async fn expert_endpoint_refuses_offset_overflowing_expert_id() {
+    let url = spawn_server_with_model(make_loaded_model(
+        make_gate_up_bytes(),
+        make_down_bytes(),
+        make_router_proj(),
+        make_pre_norm(),
+    ))
+    .await;
+
+    let wrapping_id: usize = 1 << 59;
+    let resp = reqwest::Client::new()
+        .post(format!("{url}/v1/expert/0/{wrapping_id}"))
+        .json(&serde_json::json!({ "residual": make_input() }))
+        .send()
+        .await
+        .expect("request");
+
+    assert_eq!(resp.status(), reqwest::StatusCode::BAD_REQUEST);
+}
+
+/// A plain out-of-table expert id is a client error too.
+#[tokio::test]
+async fn expert_endpoint_refuses_expert_past_table() {
+    let url = spawn_server_with_model(make_loaded_model(
+        make_gate_up_bytes(),
+        make_down_bytes(),
+        make_router_proj(),
+        make_pre_norm(),
+    ))
+    .await;
+
+    let resp = reqwest::Client::new()
+        .post(format!("{url}/v1/expert/0/{NUM_EXPERTS}"))
+        .json(&serde_json::json!({ "residual": make_input() }))
+        .send()
+        .await
+        .expect("request");
+
+    assert_eq!(resp.status(), reqwest::StatusCode::BAD_REQUEST);
 }

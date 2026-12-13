@@ -400,9 +400,12 @@ fn decode_token_q4k_moe_with_real_moe_layer_drives_gpu_dispatch() {
     let inter = 256;
     let top_k = 2;
     let num_experts = 4;
-    let q_dim = 128;
+    // 4 x 64 = 256 = one Q4_K superblock. `wo` reduces over q_dim, so at
+    // q_dim = 128 the O-projection dispatched zero superblocks and emitted
+    // zeros silently (issue #227).
+    let q_dim = 256;
     let kv_dim = 64;
-    let num_q_heads = 2;
+    let num_q_heads = 4;
     let num_kv_heads = 1;
     let head_dim = 64;
 
@@ -429,7 +432,7 @@ fn decode_token_q4k_moe_with_real_moe_layer_drives_gpu_dispatch() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: expert_gu.iter().map(|v| v.as_slice()).collect(),
         experts_down: expert_down.iter().map(|v| v.as_slice()).collect(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         expert_data_format: QuantFormat::Q4_K,
         router_proj: &router_w,
@@ -528,6 +531,7 @@ fn decode_token_q4k_moe_with_real_moe_layer_drives_gpu_dispatch() {
                 expert_down[expert_idx].as_slice(),
             ))
         },
+        None, // head — this test asserts on the hidden state, not the top-K
     );
     let out = out.expect("decode_token_q4k_moe should return Some when MoE layer present");
     assert_eq!(out.len(), hidden);
@@ -586,7 +590,7 @@ fn zero_copy_expert_dispatch_matches_staged_path() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: expert_gu.iter().map(|v| v.as_slice()).collect(),
         experts_down: expert_down.iter().map(|v| v.as_slice()).collect(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         expert_data_format: QuantFormat::Q4_K,
         router_proj: &router_w,
@@ -704,7 +708,7 @@ fn zero_copy_grouped_q6k_dispatch_matches_staged_path() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: expert_gu.iter().map(|v| v.as_slice()).collect(),
         experts_down: expert_down.iter().map(|v| v.as_slice()).collect(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         expert_data_format: QuantFormat::Q6_K,
         router_proj: &router_w,

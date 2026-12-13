@@ -45,14 +45,11 @@ use super::cpu::{count_nonzero_weights, run_experts_cpu_batch};
 fn compute_semaphore() -> &'static Semaphore {
     static SEM: OnceLock<Semaphore> = OnceLock::new();
     SEM.get_or_init(|| {
-        let n = std::env::var("LARQL_COMPUTE_CONCURRENCY")
-            .ok()
-            .and_then(|s| s.parse::<usize>().ok())
-            .unwrap_or_else(|| {
-                std::thread::available_parallelism()
-                    .map(|n| n.get())
-                    .unwrap_or(8)
-            });
+        let n = env_flags::compute_concurrency().unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(8)
+        });
         Semaphore::new(n)
     })
 }
@@ -69,7 +66,7 @@ fn compute_semaphore() -> &'static Semaphore {
     responses(
         (status = 200, content_type = "application/x-larql-ffn",
          description = "Weighted-sum f32 output", body = Vec<u8>),
-        (status = 400, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_experts_layer_batch(
@@ -166,7 +163,7 @@ pub async fn handle_experts_layer_batch(
     responses(
         (status = 200, content_type = "application/x-larql-ffn",
          description = "Weighted-sum f32 output", body = Vec<u8>),
-        (status = 400, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_experts_layer_batch_f16(

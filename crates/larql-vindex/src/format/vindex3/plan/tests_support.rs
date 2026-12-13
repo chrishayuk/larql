@@ -7,6 +7,13 @@ use std::path::Path;
 
 use larql_models::inventory::{build_inventory, ArchitectureInventory};
 
+mod flat_gemma3;
+mod known_dense;
+mod shaped_targets;
+pub use flat_gemma3::*;
+pub use known_dense::*;
+pub use shaped_targets::*;
+
 /// Number of layers in the fixture target model.
 pub const FIXTURE_LAYERS: usize = 8;
 
@@ -129,13 +136,25 @@ pub fn glimmer_shaped_target_with(
             "output_multiplier": 0.196,
             "post_norm_eps": 1e-8
         },
+        // The vision tower declares its own interleave and rope base.
+        // Both were absent from this fixture until the carriage gate
+        // found them dropped on the real checkpoint — the fixture could
+        // not see a hole it did not declare, so the nested-component
+        // policy gap passed every test while failing the actual model.
         "vision_config": {
             "hidden_size": 32,
-            "num_hidden_layers": 2,
+            "num_hidden_layers": 4,
             "num_attention_heads": 4,
             "intermediate_size": 128,
             "hidden_act": "gelu",
-            "layer_norm_eps": 1e-6
+            "layer_norm_eps": 1e-6,
+            "layer_types": [
+                "window_attention",
+                "window_attention",
+                "window_attention",
+                "full_attention"
+            ],
+            "rope_parameters": { "rope_theta": 10000.0, "rope_type": "default" }
         }
     });
     mutate(&mut config);
@@ -231,136 +250,34 @@ pub fn glimmer_shaped_target_with(
     inventory_from(dir, &config, &serde_json::Value::Object(header))
 }
 
-/// A drafter-shaped artifact declaring `target_layer_ids` taps into a
-/// deeper producer.
-pub fn drafter_shaped(dir: &Path) -> ArchitectureInventory {
-    let config = serde_json::json!({
-        "architectures": ["MuseGlimmerAssistantModel"],
-        "dtype": "bfloat16",
-        "model_type": "muse_glimmer_assistant",
-        "hidden_size": 64,
-        "num_hidden_layers": 2,
-        "intermediate_size": 256,
-        "num_attention_heads": 8,
-        "num_key_value_heads": 4,
-        "sliding_window": 16,
-        "block_size": 4,
-        "mask_token_id": 99,
-        "target_layer_ids": [1, 3, 5]
-    });
-    // The first four tensors keep their historical offsets — encode tests
-    // slice the source pattern at [8320, 32896) for the projector. The
-    // appended estate mirrors the real assistant's two-norm + QK-norm
-    // layer anatomy (11 tensors per layer).
-    let mut header = serde_json::Map::new();
-    let mut offset = 0u64;
-    push_tensor(
-        &mut header,
-        &mut offset,
-        "layers.0.self_attn.q_proj.weight",
-        &[64, 64],
-    );
-    push_tensor(&mut header, &mut offset, "norm.weight", &[64]);
-    push_tensor(&mut header, &mut offset, "encoder.fc.weight", &[192, 64]);
-    push_tensor(
-        &mut header,
-        &mut offset,
-        "encoder.output_norm_enc.weight",
-        &[64],
-    );
-    for layer in 0..2 {
-        if layer > 0 {
-            push_tensor(
-                &mut header,
-                &mut offset,
-                &format!("layers.{layer}.self_attn.q_proj.weight"),
-                &[64, 64],
-            );
-        }
-        // 8 q-heads * head_dim 8 = 64 rows; 4 kv-heads * 8 = 32 rows.
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.self_attn.k_proj.weight"),
-            &[32, 64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.self_attn.v_proj.weight"),
-            &[32, 64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.self_attn.o_proj.weight"),
-            &[64, 64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.self_attn.q_norm.weight"),
-            &[8],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.self_attn.k_norm.weight"),
-            &[8],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.input_layernorm.weight"),
-            &[64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.post_attention_layernorm.weight"),
-            &[64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.mlp.gate_proj.weight"),
-            &[256, 64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.mlp.up_proj.weight"),
-            &[256, 64],
-        );
-        push_tensor(
-            &mut header,
-            &mut offset,
-            &format!("layers.{layer}.mlp.down_proj.weight"),
-            &[64, 256],
-        );
-    }
-    inventory_from(dir, &config, &serde_json::Value::Object(header))
-}
+/// Gemma 4 26B-A4B in miniature — the V3-F0 witness-3 family, one
+/// declared fact per hostile semantic: per-layer head geometry
+/// (`head_dim` 8 / 2 KV heads on sliding layers, `global_head_dim` 24 /
+/// 1 KV head on the full layer — 24 not 16, so kv_rows 24 ≠ 16 and no
+/// product collides), per-layer-type rope (`proportional` + partial
+/// rotary on full, plain on sliding), K≡V on the full layer (no `v_proj`
+/// there), a hybrid dense+routed FFN with router scales, five FFN norms
+/// and `layer_scalar`, tied softcapped head, the PLE/double-wide/KV-shared
+/// knobs declared OFF, the multimodal interface at the root, and a vision
+/// tower without `layer_types`. Tensor names and shapes follow the real
+/// checkpoint's `model.language_model.…` spelling.
+pub const GEMMA4_FIXTURE_LAYERS: usize = 4;
+pub const GEMMA4_FULL_LAYER: usize = 3;
+pub const GEMMA4_HIDDEN: usize = 64;
+pub const GEMMA4_Q_HEADS: usize = 8;
+pub const GEMMA4_HEAD_DIM: usize = 8;
+pub const GEMMA4_KV_HEADS: usize = 2;
+pub const GEMMA4_GLOBAL_HEAD_DIM: usize = 24;
+pub const GEMMA4_GLOBAL_KV_HEADS: usize = 1;
+pub const GEMMA4_INTER: usize = 128;
+pub const GEMMA4_EXPERTS: usize = 4;
+pub const GEMMA4_TOP_K: usize = 2;
+pub const GEMMA4_MOE_INTER: usize = 32;
+pub const GEMMA4_VOCAB: usize = 128;
+pub const GEMMA4_FULL_THETA: f64 = 1_000_000.0;
+pub const GEMMA4_SLIDING_THETA: f64 = 10_000.0;
+pub const GEMMA4_PARTIAL_ROTARY: f64 = 0.25;
 
-/// A fully-known dense model: recognised family, no unconsumed keys beyond
-/// metadata, uniform attention.
-pub fn known_dense(dir: &Path) -> ArchitectureInventory {
-    let config = serde_json::json!({
-        "architectures": ["LlamaForCausalLM"],
-        "torch_dtype": "bfloat16",
-        "model_type": "llama",
-        "hidden_size": 64,
-        "num_hidden_layers": 2,
-        "intermediate_size": 256,
-        "num_attention_heads": 8,
-        "num_key_value_heads": 8,
-        "vocab_size": 128,
-        "rms_norm_eps": 1e-5,
-        "rope_theta": 10000.0
-    });
-    let header = serde_json::json!({
-        "model.embed_tokens.weight":
-            {"dtype": "BF16", "shape": [128, 64], "data_offsets": [0, 16384]}
-    });
-    inventory_from(dir, &config, &header)
+pub fn gemma4_shaped_target(dir: &Path) -> ArchitectureInventory {
+    gemma4_shaped_target_with(dir, |_| {}, |_| {})
 }

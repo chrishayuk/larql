@@ -36,7 +36,7 @@ impl Drop for RifGuard {
 /// that skips it is invisible to drain and can be reassigned mid-request
 /// (ROADMAP hardening item 13).
 pub(crate) fn track_model_request(state: &crate::state::AppState) -> Option<RifGuard> {
-    state.models.first().map(|m| {
+    state.first_model().map(|m| {
         use std::sync::atomic::Ordering;
         m.requests_in_flight.fetch_add(1, Ordering::Relaxed);
         m.requests_total.fetch_add(1, Ordering::Relaxed);
@@ -85,8 +85,16 @@ pub struct WalkFfnRequest {
 fn default_seq_len() -> usize {
     1
 }
+
+/// Default `top_k` for walk-ffn requests that omit the field.
+///
+/// NOTE: 8092 is suspiciously close to 8192 (2^13) and may be a historic
+/// typo, but it is the value clients have been served with — changing it
+/// changes served behavior, so it is kept as-is.
+pub(crate) const DEFAULT_WALK_FFN_TOP_K: usize = 8092;
+
 fn default_top_k() -> usize {
-    8092
+    DEFAULT_WALK_FFN_TOP_K
 }
 
 // ── Typed output structs (shared by JSON + binary encoders) ──────────────────

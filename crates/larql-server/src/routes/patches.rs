@@ -15,6 +15,61 @@ use crate::session::{extract_session_id, PATCH_UNNAMED};
 use crate::state::AppState;
 
 const PATCH_INLINE_NAME: &str = "inline-patch";
+/// File a `hf://` patch repository must carry.
+const HF_PATCH_FILE: &str = "patch.vlp";
+
+/// Where `POST /v1/patches {"url": …}` may load a patch from. The default
+/// is nowhere: only inline patches are accepted, so a client cannot make
+/// the server open files or start hub downloads.
+#[derive(Debug, Clone, Default)]
+pub struct PatchSources {
+    /// Directory local patch paths resolve inside (`--patch-dir`). A path
+    /// that escapes it after canonicalisation is refused.
+    pub dir: Option<std::path::PathBuf>,
+    /// Allow `hf://` references (`--allow-hf-patches`); each one starts a
+    /// hub download on the server.
+    pub allow_hf: bool,
+}
+
+impl PatchSources {
+    /// The on-disk patch `url` names, if this policy admits it.
+    pub fn resolve(&self, url: &str) -> Result<std::path::PathBuf, ServerError> {
+        if larql_vindex::is_hf_path(url) {
+            if !self.allow_hf {
+                return Err(ServerError::BadRequest(
+                    "hf:// patches are disabled on this server (--allow-hf-patches)".into(),
+                ));
+            }
+            let resolved = larql_vindex::resolve_hf_vindex(url).map_err(|e| {
+                tracing::warn!("hf patch {url} failed to resolve: {e}");
+                ServerError::BadRequest(format!("could not resolve {url}"))
+            })?;
+            let vlp_path = resolved.join(HF_PATCH_FILE);
+            if !vlp_path.exists() {
+                return Err(ServerError::BadRequest(format!(
+                    "no {HF_PATCH_FILE} found at {url}"
+                )));
+            }
+            return Ok(vlp_path);
+        }
+        let Some(dir) = &self.dir else {
+            return Err(ServerError::BadRequest(
+                "patch paths are disabled on this server; send the patch inline \
+                 or start it with --patch-dir"
+                    .into(),
+            ));
+        };
+        // One message for every refusal below, so a client cannot probe
+        // which paths exist.
+        let refused = || ServerError::BadRequest(format!("patch {url:?} is not available"));
+        let root = dir.canonicalize().map_err(|_| refused())?;
+        let path = root.join(url).canonicalize().map_err(|_| refused())?;
+        if !path.starts_with(&root) {
+            return Err(refused());
+        }
+        Ok(path)
+    }
+}
 
 #[derive(Deserialize)]
 pub struct ApplyPatchRequest {
@@ -26,6 +81,7 @@ pub struct ApplyPatchRequest {
 
 /// Resolve a patch from the request body (inline or URL).
 fn resolve_patch(
+    sources: &PatchSources,
     req: &ApplyPatchRequest,
 ) -> Result<(larql_vindex::VindexPatch, String), ServerError> {
     if let Some(ref patch) = req.patch {
@@ -38,22 +94,11 @@ fn resolve_patch(
     }
 
     if let Some(ref url) = req.url {
-        let path = if larql_vindex::is_hf_path(url) {
-            let resolved = larql_vindex::resolve_hf_vindex(url)
-                .map_err(|e| ServerError::Internal(format!("failed to resolve HF path: {e}")))?;
-            let vlp_path = resolved.join("patch.vlp");
-            if vlp_path.exists() {
-                vlp_path
-            } else {
-                return Err(ServerError::BadRequest(format!(
-                    "no patch.vlp found at {url}"
-                )));
-            }
-        } else {
-            std::path::PathBuf::from(url)
-        };
-        let patch = larql_vindex::VindexPatch::load(&path)
-            .map_err(|e| ServerError::Internal(format!("failed to load patch: {e}")))?;
+        let path = sources.resolve(url)?;
+        let patch = larql_vindex::VindexPatch::load(&path).map_err(|e| {
+            tracing::warn!("patch {} failed to load: {e}", path.display());
+            ServerError::BadRequest(format!("patch {url:?} could not be loaded"))
+        })?;
         return Ok((patch, url.clone()));
     }
 
@@ -63,9 +108,17 @@ fn resolve_patch(
 }
 
 /// Synthesise a gate vector from entity embedding when the client didn't provide one.
-fn enrich_patch_ops(model: &crate::state::LoadedModel, patch: &mut larql_vindex::VindexPatch) {
+///
+/// Returns the positions of the INSERT ops that asked the server to choose
+/// their slot: no gate vector and `feature == 0`. The slots are chosen later,
+/// by [`assign_requested_slots`], on the overlay the patch is applied to.
+fn enrich_patch_ops(
+    model: &crate::state::LoadedModel,
+    patch: &mut larql_vindex::VindexPatch,
+) -> Vec<usize> {
     let hidden = model.embeddings.shape()[1];
-    for op in &mut patch.operations {
+    let mut requested_slots = Vec::new();
+    for (position, op) in patch.operations.iter_mut().enumerate() {
         if let larql_vindex::PatchOp::Insert {
             entity,
             relation,
@@ -76,6 +129,9 @@ fn enrich_patch_ops(model: &crate::state::LoadedModel, patch: &mut larql_vindex:
         {
             // Synthesise gate vector if missing
             if gate_vector_b64.is_none() {
+                if *feature == 0 {
+                    requested_slots.push(position);
+                }
                 let encoding = model.tokenizer.encode(entity.as_str(), false);
                 if let Ok(enc) = encoding {
                     let ids = enc.get_ids();
@@ -105,15 +161,6 @@ fn enrich_patch_ops(model: &crate::state::LoadedModel, patch: &mut larql_vindex:
                             Some(larql_vindex::patch::core::encode_gate_vector(&embed));
                     }
                 }
-
-                // Assign a feature slot if unset
-                if *feature == 0 {
-                    // Use a deterministic slot based on layer + entity hash
-                    let hash = entity
-                        .bytes()
-                        .fold(0u64, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u64));
-                    *feature = (hash as usize % 10240) + 1;
-                }
             }
 
             // Register the relation label so DESCRIBE shows it
@@ -125,6 +172,59 @@ fn enrich_patch_ops(model: &crate::state::LoadedModel, patch: &mut larql_vindex:
             }
         }
     }
+    requested_slots
+}
+
+/// Give each INSERT op at `requested` a slot that is free on `target`, the
+/// overlay the patch is about to be applied to, and not given to another op
+/// of the same patch. A layer with no free slot refuses the whole patch.
+///
+/// This used to hash the entity into `1..=10240` whatever the layer's width,
+/// and never asked whether the slot was free: two entities could share a
+/// slot, and a slot could overwrite a feature the model or another patch had.
+fn assign_requested_slots(
+    target: &larql_vindex::PatchedVindex,
+    patch: &mut larql_vindex::VindexPatch,
+    requested: &[usize],
+) -> Result<(), larql_vindex::VindexError> {
+    let mut claimed: std::collections::HashMap<usize, std::collections::HashSet<usize>> =
+        std::collections::HashMap::new();
+    // Slots the patch states itself. A requested op's `0` is the request,
+    // not a slot, so it claims nothing.
+    for (position, op) in patch.operations.iter().enumerate() {
+        if let larql_vindex::PatchOp::Insert { layer, feature, .. } = op {
+            if !requested.contains(&position) {
+                claimed.entry(*layer).or_default().insert(*feature);
+            }
+        }
+    }
+    for &position in requested {
+        if let Some(larql_vindex::PatchOp::Insert {
+            layer,
+            feature,
+            entity,
+            ..
+        }) = patch.operations.get_mut(position)
+        {
+            let taken = claimed.entry(*layer).or_default();
+            let slot = target
+                .find_free_feature_excluding(*layer, taken)
+                .ok_or_else(|| {
+                    larql_vindex::VindexError::Parse(format!(
+                        "no free feature slot at layer {layer} for the INSERT of `{entity}`"
+                    ))
+                })?;
+            taken.insert(slot);
+            *feature = slot;
+        }
+    }
+    Ok(())
+}
+
+/// A patch the overlay refused. Nothing was applied, and the client is told
+/// so: this used to be answered `"applied"`.
+fn refused_patch(e: larql_vindex::VindexError) -> ServerError {
+    ServerError::BadRequest(format!("patch not applied: {e}"))
 }
 
 async fn apply_patch_to_model(
@@ -135,16 +235,29 @@ async fn apply_patch_to_model(
 ) -> Result<Json<serde_json::Value>, ServerError> {
     let model = state.model_or_err(model_id)?;
 
-    let (mut patch, name) = resolve_patch(&req)?;
+    let (mut patch, name) = resolve_patch(&state.patch_sources, &req)?;
+
+    // A patch is written against one model. This route used to apply any
+    // patch to any model, including one that names no model at all; local
+    // `APPLY PATCH` has always refused both.
+    patch
+        .check_base_model(&model.config.model)
+        .map_err(refused_patch)?;
 
     // Enrich INSERT ops with gate vectors if missing
-    enrich_patch_ops(model, &mut patch);
+    let requested_slots = enrich_patch_ops(&model, &mut patch);
 
     let op_count = patch.operations.len();
 
     // Session-scoped or global?
     if let Some(sid) = extract_session_id(headers) {
-        let (ops, active) = state.sessions.apply_patch(&sid, model, patch).await;
+        let (ops, active) = state
+            .sessions
+            .apply_patch_with(&sid, &model, patch, |overlay, patch| {
+                assign_requested_slots(overlay, patch, &requested_slots)
+            })
+            .await
+            .map_err(refused_patch)?;
         Ok(Json(serde_json::json!({
             "applied": name,
             "operations": ops,
@@ -153,7 +266,9 @@ async fn apply_patch_to_model(
         })))
     } else {
         let mut patched = model.patched.write().await;
-        patched.apply_patch(patch);
+        assign_requested_slots(&patched, &mut patch, &requested_slots).map_err(refused_patch)?;
+        patched.try_apply_patch(patch).map_err(refused_patch)?;
+        state.describe_cache.invalidate();
         let active = patched.num_patches();
         Ok(Json(serde_json::json!({
             "applied": name,
@@ -174,8 +289,8 @@ async fn apply_patch_to_model(
     ),
     responses(
         (status = 200, description = "Patch applied", body = crate::openapi::schemas::ApplyPatchResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_apply_patch(
@@ -194,9 +309,9 @@ pub async fn handle_apply_patch(
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     request_body(content = crate::openapi::schemas::ApplyPatchBody),
     responses(
-        (status = 200, body = crate::openapi::schemas::ApplyPatchResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::ApplyPatchResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_apply_patch_multi(
@@ -214,17 +329,17 @@ async fn list_patches_for_model(
     model_id: Option<&str>,
     headers: &HeaderMap,
 ) -> Result<Json<serde_json::Value>, ServerError> {
-    let _model = state.model_or_err(model_id)?;
+    let model = state.model_or_err(model_id)?;
 
     if let Some(sid) = extract_session_id(headers) {
-        let patches = state.sessions.list_patches(&sid).await;
+        let patches = state.sessions.list_patches(&sid, Some(&model.id)).await;
         return Ok(Json(serde_json::json!({
             "patches": patches,
             "session": sid,
         })));
     }
 
-    let model = state.model(model_id).unwrap();
+    let model = state.v2_or_unsupported(model_id)?;
     let patched = model.patched.read().await;
     let patches: Vec<serde_json::Value> = patched
         .patches
@@ -248,7 +363,7 @@ async fn list_patches_for_model(
     responses(
         (status = 200, description = "Active patches for the current session or global state",
          body = crate::openapi::schemas::ListPatchesResponse),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_list_patches(
@@ -265,8 +380,8 @@ pub async fn handle_list_patches(
     tag = "patches",
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     responses(
-        (status = 200, body = crate::openapi::schemas::ListPatchesResponse),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::ListPatchesResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_list_patches_multi(
@@ -285,9 +400,13 @@ async fn remove_patch_from_model(
     name: &str,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     if let Some(sid) = extract_session_id(headers) {
+        // A route that names a model removes only that model's patches.
+        let model = model_id
+            .map(|id| state.model_or_err(Some(id)))
+            .transpose()?;
         let remaining = state
             .sessions
-            .remove_patch(&sid, name)
+            .remove_patch(&sid, model.as_ref().map(|model| model.id.as_str()), name)
             .await
             .map_err(ServerError::NotFound)?;
         return Ok(Json(serde_json::json!({
@@ -308,6 +427,7 @@ async fn remove_patch_from_model(
         .ok_or_else(|| ServerError::NotFound(format!("patch '{}' not found", name)))?;
 
     patched.remove_patch(idx);
+    state.describe_cache.invalidate();
 
     Ok(Json(serde_json::json!({
         "removed": name,
@@ -324,7 +444,7 @@ async fn remove_patch_from_model(
     ),
     responses(
         (status = 200, description = "Patch removed", body = crate::openapi::schemas::RemovePatchResponse),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_remove_patch(
@@ -345,8 +465,8 @@ pub async fn handle_remove_patch(
         ("name" = String, Path, description = "Patch description/name."),
     ),
     responses(
-        (status = 200, body = crate::openapi::schemas::RemovePatchResponse),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::RemovePatchResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_remove_patch_multi(
@@ -357,3 +477,6 @@ pub async fn handle_remove_patch_multi(
     state.bump_requests();
     remove_patch_from_model(&state, Some(&model_id), &headers, &name).await
 }
+
+#[cfg(test)]
+mod tests;

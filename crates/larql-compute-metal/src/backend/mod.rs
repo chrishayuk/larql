@@ -133,6 +133,9 @@ pub struct MetalBackend {
     /// signatures don't grow an extra arg for a feature only Gemma 4 E2B
     /// uses today.
     pub(crate) ple_inputs: std::sync::Mutex<Option<PleInputBuffer>>,
+    /// Commit-to-done and GPU time of every buffer `commit_and_wait`
+    /// submitted, cumulative for this instance.
+    pub(crate) submission_counters: crate::submission_clock::SubmissionCounters,
     // (rms_norm_q8 / residual_norm{,_q8,_store} — moved into
     //  `NormKernels` (the `norms` field).)
     /// Dedicated row-per-simdgroup f32 gemv for the LM head. Used in
@@ -148,6 +151,52 @@ pub struct MetalBackend {
     /// weight matrix. Halves bandwidth for tied-embedding models whose
     /// lm_head would otherwise live as a 5.6 GB f32 clone on 31B.
     pub f16_gemv_pipeline: KernelHandle,
+    /// VERIFY-N: f16 multi-RHS arms, in `shaders::f16_gemv::MATMUL_ARMS`
+    /// order.
+    pub f16_matmul_pipelines: [KernelHandle; 3],
+    /// VERIFY-N: tiled simdgroup-matrix f16 matmul (`f16_matmul_sg`).
+    pub f16_matmul_sg_pipeline: KernelHandle,
+    /// Same layout as [`Self::f16_gemv_pipeline`], but the weight
+    /// matrix holds **bf16** codes — the top 16 bits of each f32, which
+    /// is what Kimi Linear's checkpoint stores for every tensor. A
+    /// separate pipeline rather than a flag on the f16 one because the
+    /// two decodes share a width and nothing else.
+    pub bf16_gemv_pipeline: KernelHandle,
+    /// Every selected expert's bf16 matvec in one 2-D launch, addressed
+    /// by a byte-offset table. Same reduction body as
+    /// [`Self::bf16_gemv_pipeline`], so it is bit-exact against N
+    /// separate dispatches — the difference is only how much
+    /// independent work one launch supplies.
+    pub bf16_grouped_experts_pipeline: KernelHandle,
+    /// The same kernel at every emitted row tiling, in
+    /// `shaders::bf16_grouped_experts::ROWS_PER_TG_VARIANTS` order.
+    ///
+    /// Not a diagnostic luxury: the cold measurement behind this kernel
+    /// found 171 GB/s at 1152 threadgroups against 339 at 2592, same
+    /// bytes and same body, so how finely rows are tiled is worth twice
+    /// the memory system on a skinny expert projection. The right tiling
+    /// depends on `N`, which is a property of the checkpoint, so the
+    /// choice belongs to the caller rather than to a constant.
+    pub bf16_grouped_variants: Vec<KernelHandle>,
+    /// KDA's non-projection stages — convolution, q/k norm, decay, beta,
+    /// the delta rule and the gated norm. Present so a KDA layer's
+    /// attention can be encoded end to end in one command buffer.
+    pub kda: crate::kernels::KdaKernels,
+    /// The router→expert-binding seam and the device-weighted combine —
+    /// what closes a decoder layer, so the host never learns which
+    /// experts ran.
+    pub kimi: crate::kernels::KimiLayerKernels,
+    /// MLA's per-position latent norm and its attention over the
+    /// resident compressed cache.
+    pub mla: crate::kernels::MlaKernels,
+    /// Fused gate+up in one dispatch, writing both projections — prices
+    /// the shared input traversal against two separate dispatches.
+    /// Indexed by `shaders::bf16_grouped_gate_up::ROWS_PER_TG_VARIANTS`.
+    pub bf16_gate_up_variants: Vec<KernelHandle>,
+    /// Fused gate+up+`silu(gate)*up` in one dispatch, writing only the
+    /// product — additionally removes the standalone activation dispatch
+    /// and two intermediate streams. Same indexing.
+    pub bf16_gate_up_silu_variants: Vec<KernelHandle>,
     /// MoE router projection (`logits = W·x + bias`), rung A of the
     /// GPU-dataflow routing ladder. Parity-gated against the CPU oracle
     /// `larql_compute::cpu::ops::moe::moe_router_logits`.
@@ -160,6 +209,8 @@ pub struct MetalBackend {
     /// `out[slot] = descs[selected_ids[slot]]` — rung C's single runtime
     /// indirection from route result to stored-expert descriptor.
     pub moe_descriptor_gather_pipeline: ComputePipelineState,
+    /// Device-side count of router ids the gather kernel refused (#229).
+    pub route_guard: crate::route_guard::RouteGuard,
     /// GPU replacement for the CPU bias-staging memcpy loop: gathers the
     /// selected experts' interleaved gate/up bias rows into slot-aligned
     /// scratch, driven by descriptors instead of host pointers.
@@ -180,6 +231,30 @@ pub struct MetalBackend {
 }
 
 impl MetalBackend {
+    /// The underlying device, for diagnostics that need to create
+    /// device-level objects (counter sample buffers).
+    pub fn device_ref(&self) -> metal::Device {
+        self.queue.device().to_owned()
+    }
+
+    /// Submit an empty command buffer and wait. The pure driver
+    /// round-trip floor — diagnostic only, computes nothing.
+    pub fn empty_roundtrip(&self) {
+        let cmd = self.queue.new_command_buffer();
+        cmd.commit();
+        crate::cb_status::wait_or_abort(cmd, "crates/larql-compute-metal/src/backend/mod.rs:196");
+    }
+
+    /// The same, with an empty compute encoder opened and closed, which
+    /// is the minimum shape any real dispatch pays.
+    pub fn empty_encoder_roundtrip(&self) {
+        let cmd = self.queue.new_command_buffer();
+        let enc = cmd.new_compute_command_encoder();
+        enc.end_encoding();
+        cmd.commit();
+        crate::cb_status::wait_or_abort(cmd, "crates/larql-compute-metal/src/backend/mod.rs:206");
+    }
+
     /// Create a Metal backend with default options derived from the
     /// process environment. Returns `None` if no Metal device is
     /// available.
@@ -296,6 +371,54 @@ impl MetalBackend {
             get_shader_pipeline::<shaders::f32_gemv::TopKKernel>(&device, &library)?;
         let f16_gemv_pipeline =
             KernelHandle::from_kernel::<shaders::f16_gemv::Kernel>(&device, &library)?;
+        let f16_matmul_pipelines = [
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulR2>(&device, &library)?,
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulR4>(&device, &library)?,
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulR8>(&device, &library)?,
+        ];
+        let f16_matmul_sg_pipeline =
+            KernelHandle::from_kernel::<shaders::f16_gemv::KernelMatmulSg>(&device, &library)?;
+        let bf16_gemv_pipeline =
+            KernelHandle::from_kernel::<shaders::bf16_gemv::Kernel>(&device, &library)?;
+        let bf16_grouped_experts_pipeline =
+            KernelHandle::from_kernel::<shaders::bf16_grouped_experts::Kernel>(&device, &library)?;
+        // Order matches `ROWS_PER_TG_VARIANTS`, pinned by
+        // `marker_names_match_the_generator` in the shader module.
+        // Order matches `bf16_grouped_gate_up::ROWS_PER_TG_VARIANTS`,
+        // pinned by `marker_names_match_the_generators`.
+        let bf16_gate_up_variants = vec![
+            KernelHandle::from_kernel::<shaders::bf16_grouped_gate_up::GateUpKernelR8>(
+                &device, &library,
+            )?,
+            KernelHandle::from_kernel::<shaders::bf16_grouped_gate_up::GateUpKernelR4>(
+                &device, &library,
+            )?,
+        ];
+        let bf16_gate_up_silu_variants = vec![
+            KernelHandle::from_kernel::<shaders::bf16_grouped_gate_up::GateUpSiluKernelR8>(
+                &device, &library,
+            )?,
+            KernelHandle::from_kernel::<shaders::bf16_grouped_gate_up::GateUpSiluKernelR4>(
+                &device, &library,
+            )?,
+        ];
+        let kda = crate::kernels::KdaKernels::build(&device, &library);
+        let kimi = crate::kernels::KimiLayerKernels::build(&device, &library);
+        let mla = crate::kernels::MlaKernels::build(&device, &library);
+        let bf16_grouped_variants = vec![
+            KernelHandle::from_kernel::<shaders::bf16_grouped_experts::KernelR8>(
+                &device, &library,
+            )?,
+            KernelHandle::from_kernel::<shaders::bf16_grouped_experts::KernelR4>(
+                &device, &library,
+            )?,
+            KernelHandle::from_kernel::<shaders::bf16_grouped_experts::KernelR2>(
+                &device, &library,
+            )?,
+            KernelHandle::from_kernel::<shaders::bf16_grouped_experts::KernelR1>(
+                &device, &library,
+            )?,
+        ];
         let moe_router_pipeline =
             KernelHandle::from_kernel::<shaders::moe_router::Kernel>(&device, &library)?;
         let moe_router_select_pipeline =
@@ -327,13 +450,25 @@ impl MetalBackend {
             moe_scratch: std::sync::Mutex::new(None),
             moe_descriptor_tables: std::sync::Mutex::new(std::collections::HashMap::new()),
             ple_inputs: std::sync::Mutex::new(None),
+            submission_counters: Default::default(),
             f32_gemv_pipeline,
             f32_argmax_partial_pipeline,
             f32_topk_partial_pipeline,
             f16_gemv_pipeline,
+            f16_matmul_pipelines,
+            f16_matmul_sg_pipeline,
+            bf16_gemv_pipeline,
+            bf16_grouped_experts_pipeline,
+            bf16_grouped_variants,
+            kda,
+            kimi,
+            mla,
+            bf16_gate_up_variants,
+            bf16_gate_up_silu_variants,
             moe_router_pipeline,
             moe_router_select_pipeline,
             moe_descriptor_gather_pipeline,
+            route_guard: crate::route_guard::RouteGuard::new(&device),
             moe_bias_stage_pipeline,
             moe_down_bias_stage_pipeline,
             flop_threshold: AtomicUsize::new(calibration::DEFAULT_FLOP_THRESHOLD),

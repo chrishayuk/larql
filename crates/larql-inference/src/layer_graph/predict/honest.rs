@@ -77,7 +77,10 @@ pub fn predict_honest(
                     q4_ffn_mmap,
                     q4_ffn_per_matrix,
                     ffn_format,
-                );
+                )
+                // Not a skip to the CPU walk below: that would run the model
+                // without the MoE block this pipeline cannot build.
+                .expect("the model declares a MoE routing rule the pipeline cannot execute");
 
                 let softcap = arch.attn_logit_softcapping().unwrap_or(0.0);
                 let qk_norm = arch.attn_q_norm_key(layer_range.start).is_some();
@@ -123,7 +126,7 @@ pub fn predict_honest(
                     // Prefill path (seq>1): GPU Q4 pipeline for pre-norm models (Llama, Mistral)
                     // Post-norm models (Gemma3) fall through to CPU — prefill.rs post-norm
                     // handling needs further work (see ADR-009).
-                    let x: Vec<f32> = h.as_slice().unwrap_or(&[]).to_vec();
+                    let x: Vec<f32> = crate::row_major::row_major(&h).into_owned();
 
                     if let Some(result) = backend.prefill_kquant(
                         &layers,
@@ -170,8 +173,10 @@ pub fn predict_honest(
                             .unwrap();
 
                         if backend.has_kv_cache() {
-                            let k_flat = k_rope.as_slice().unwrap_or(&[]);
-                            let v_flat = v.as_slice().unwrap_or(&[]);
+                            let k_flat_rows = crate::row_major::row_major(&k_rope);
+                            let k_flat: &[f32] = &k_flat_rows;
+                            let v_flat_rows = crate::row_major::row_major(&v);
+                            let v_flat: &[f32] = &v_flat_rows;
                             backend.populate_kv_layer(
                                 rel_idx,
                                 k_flat,

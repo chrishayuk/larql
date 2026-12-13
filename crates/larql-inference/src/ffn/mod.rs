@@ -13,6 +13,7 @@
 //! All trait impls (`WeightFfn`, `SparseFfn`, `RemoteWalkBackend`, MoE
 //! backends) stay here because they pull in inference-side topology.
 
+pub mod expert_fold;
 pub mod graph_backend;
 pub mod local_moe;
 pub mod moe_backend;
@@ -20,6 +21,7 @@ pub mod moe_bound;
 pub mod moe_container;
 pub mod moe_remote;
 pub mod remote;
+pub mod shard_auth;
 pub mod sparse;
 pub mod sparse_compute;
 #[cfg(test)]

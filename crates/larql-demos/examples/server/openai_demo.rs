@@ -117,32 +117,31 @@ async fn post_json(app: &Router, path: &str, body: &Value) -> (StatusCode, Value
 
 fn make_app_state(model: LoadedModel) -> Arc<AppState> {
     Arc::new(AppState {
-        models: vec![Arc::new(model)],
+        model_set: std::sync::RwLock::new(larql_server::state::ModelSet {
+            models: vec![Arc::new(model)],
+            v3_models: Vec::new(),
+            aliases: Default::default(),
+        }),
+        router_topology: larql_server::state::RouterTopology::SingleModel,
+        lifecycle: std::sync::Mutex::new(larql_server::state::LifecycleState::Idle),
         started_at: Instant::now(),
         requests_served: AtomicU64::new(0),
         api_key: None,
         sessions: SessionManager::new(3600),
         describe_cache: DescribeCache::new(60),
         infer_timeout: std::time::Duration::from_secs(60),
+        patch_sources: Default::default(),
+        responses: larql_server::response_store::ResponseStore::new(),
+        v3_kv: larql_server::response_kv::ResponseKvCache::new(
+            larql_server::response_kv::DEFAULT_MAX_ENTRIES,
+            larql_server::response_kv::DEFAULT_TTL_SECS,
+        ),
+        runtime: Arc::new(larql_server::runtime_stats::RuntimeRecorder::new()),
     })
 }
 
 fn load_default(path: &str) -> Result<LoadedModel, Box<dyn std::error::Error + Send + Sync>> {
-    let opts = LoadVindexOptions {
-        no_infer: false,
-        ffn_only: false,
-        embed_only: false,
-        layer_range: None,
-        max_gate_cache_layers: 0,
-        max_q4k_cache_layers: 0,
-        hnsw: None,
-        warmup_hnsw: false,
-        release_mmap_after_request: false,
-        expert_filter: None,
-        unit_filter: None,
-        moe_remote: None,
-    };
-    load_single_vindex(path, opts)
+    load_single_vindex(path, LoadVindexOptions::default())
 }
 
 // ── Demos ─────────────────────────────────────────────────────────────────────

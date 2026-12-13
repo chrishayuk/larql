@@ -3,11 +3,8 @@
 //! Covers Llama, Mistral, Qwen, and other Llama-compatible models.
 //! Uses all trait defaults (which are Llama-style).
 
-use crate::config::{Llama3RopeScaling, ModelArchitecture, ModelConfig};
-use crate::defaults::{
-    LLAMA3_HIGH_FREQ_FACTOR_DEFAULT, LLAMA3_LOW_FREQ_FACTOR_DEFAULT,
-    LLAMA3_ORIGINAL_MAX_POSITION_EMBEDDINGS_DEFAULT,
-};
+use crate::config::{ModelArchitecture, ModelConfig};
+use crate::detect::LayerBandSplit;
 
 pub struct LlamaArch {
     config: ModelConfig,
@@ -19,7 +16,9 @@ impl LlamaArch {
     }
 }
 
-impl ModelArchitecture for LlamaArch {
+use crate::config::architecture_prelude::*;
+
+impl ArchitectureCore for LlamaArch {
     fn family(&self) -> &str {
         "llama"
     }
@@ -27,33 +26,36 @@ impl ModelArchitecture for LlamaArch {
     fn config(&self) -> &ModelConfig {
         &self.config
     }
-
-    /// Honour `rope_scaling = {rope_type: llama3, ...}` from config.json.
-    /// Returns the full wavelength-band parameter set when the loader
-    /// parsed all four fields; `None` otherwise (no scaling applied).
-    /// Default values fall back to the canonical Llama-3 settings if a
-    /// freq factor is omitted — Llama-3.x configs always populate them
-    /// in practice, but we keep the fallback so a partial config doesn't
-    /// silently degrade to no scaling.
-    fn llama3_rope_scaling(&self) -> Option<Llama3RopeScaling> {
-        let rs = self.config.rope_scaling.as_ref()?;
-        if !rs
-            .scaling_type
-            .eq_ignore_ascii_case(crate::ROPE_TYPE_LLAMA3)
-        {
-            return None;
-        }
-        Some(Llama3RopeScaling {
-            factor: rs.factor,
-            low_freq_factor: rs
-                .llama3_low_freq_factor
-                .unwrap_or(LLAMA3_LOW_FREQ_FACTOR_DEFAULT),
-            high_freq_factor: rs
-                .llama3_high_freq_factor
-                .unwrap_or(LLAMA3_HIGH_FREQ_FACTOR_DEFAULT),
-            original_max_position_embeddings: rs
-                .llama3_original_max_position_embeddings
-                .unwrap_or(LLAMA3_ORIGINAL_MAX_POSITION_EMBEDDINGS_DEFAULT),
-        })
-    }
 }
+
+impl TensorKeys for LlamaArch {}
+impl Norms for LlamaArch {}
+impl Position for LlamaArch {}
+impl Attention for LlamaArch {}
+impl FeedForward for LlamaArch {}
+impl LatentAttention for LlamaArch {}
+impl Embeddings for LlamaArch {}
+impl ModelArchitecture for LlamaArch {}
+
+/// DESCRIBE layer bands for this family at the depths they were set for.
+/// Exact `model_type` only: a lookalike falls back to the proportional split.
+pub(crate) const LLAMA_LAYER_BANDS: &[LayerBandSplit] = &[
+    LayerBandSplit {
+        model_type: "llama",
+        num_layers: 32,
+        syntax_last: 12,
+        knowledge_last: 25,
+    },
+    LayerBandSplit {
+        model_type: "llama",
+        num_layers: 40,
+        syntax_last: 15,
+        knowledge_last: 32,
+    },
+    LayerBandSplit {
+        model_type: "llama",
+        num_layers: 80,
+        syntax_last: 31,
+        knowledge_last: 63,
+    },
+];

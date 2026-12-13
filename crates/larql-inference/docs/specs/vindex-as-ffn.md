@@ -1,6 +1,7 @@
 # Vindex-as-FFN Lookup — Specification
 
-**Status:** Draft.
+**Status:** Draft. Where it mentions an L2 cache: the server's was removed in December 2026, because its key did not
+determine the output ([FFN output cache](../../../../docs/ffn-cache.md)). Only the optional, approximate L1 is left.
 **Source experiments:** Shannon Exp 51 (FFN-remote/attention-local split),
 Exp 52 (vindex-as-FFN decision boundary), Exp 53 (sharded vindex deployment).
 **Crates touched:** `larql-inference` (FFN backend, `WalkFfn` decorator),

@@ -6,7 +6,10 @@ target/
 # a source module — from `git add`. Keep the leading slash.
 /coverage/
 **/*.rs.bk
-.cargo/
+# `.cargo/*`, not `.cargo/`: an ignored directory cannot have files
+# re-included, and the cargo-audit policy below must be tracked.
+.cargo/*
+!.cargo/audit.toml
 
 # Python / maturin
 .venv/
@@ -44,10 +47,21 @@ build/
 *.pth
 *.ckpt
 *.bin
+# the cross-language golden is compiled container segments; the test compares them byte for byte, so they must be tracked
+!verifier/conformance/structured_patch/**/segments/*.bin
+!verifier/conformance/weight_patches_v4/**/segments/*.bin
 *.pkl
 *.h5
 *.hdf5
 *.vindex
+
+# ...except safetensors HEADER STUBS under a test fixtures directory. A
+# stub is a real upstream header with its payload truncated away — tens
+# of KB standing in for gigabytes — and it has to be in the repo, because
+# a range source's gates are only meaningful against metadata that came
+# from an actual checkpoint. `granite_tied_weights` asserts each stub is
+# under 100 KB, so this exception cannot quietly grow into real weights.
+!crates/larql-vindex/src/format/vindex3/encode/source/tests/fixtures/**/*.safetensors
 
 # Nix
 result
@@ -76,3 +90,15 @@ bench/dec0/dec0_*.json
 # quant-obs calibration captures — regenerable via `larql dec-bench capture`
 bench/quant-obs/residuals-*/
 bench/quant-obs/*.log
+
+# SENSITIVITY moment captures: ~114 MB each, dominated by the strided
+# `ffn_samples` the down_proj reconstruction needs. Not banked — they are
+# reproducible from the container plus the frozen token bank, and every
+# consequence record carries the capture's `moment_artifact_digest`, so
+# provenance survives without the bytes.
+bench/prompts/quality-bank-1/*-moments-*.json
+# R4.0-CAL-A's downloaded Gutenberg source cache — not banked. Each
+# source is sha256-pinned in r4_cal_a_build.py, so `verify` re-downloads
+# and checks rather than trusting a vendored copy; the ~3MB of raw text
+# adds nothing a re-fetch-and-check doesn't already guarantee.
+bench/prompts/quality-bank-1/.r4-cal-a-source-cache/

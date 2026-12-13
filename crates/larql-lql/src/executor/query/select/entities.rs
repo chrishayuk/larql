@@ -6,8 +6,9 @@
 //! to catch sentence-initial English function words and small
 //! numerals that look like proper nouns by accident.
 
-use crate::ast::{Condition, Value};
+use crate::ast::Condition;
 use crate::error::LqlError;
+use crate::executor::predicate::{EdgePredicate, PredicateScope};
 use crate::executor::Session;
 
 use super::format::ENTITIES_DEFAULT_LIMIT;
@@ -60,28 +61,17 @@ impl Session {
         conditions: &[Condition],
         limit: Option<u32>,
     ) -> Result<Vec<String>, LqlError> {
-        let (_path, config, patched) = self.require_vindex()?;
+        let ctx = self.browse()?;
 
-        let layer_filter = conditions
-            .iter()
-            .find(|c| c.field == "layer")
-            .and_then(|c| match c.value {
-                Value::Integer(n) if n >= 0 => Some(n as usize),
-                _ => None,
-            });
-        let entity_filter = conditions
-            .iter()
-            .find(|c| c.field == "entity" || c.field == "token")
-            .and_then(|c| match &c.value {
-                Value::String(s) => Some(s.as_str()),
-                _ => None,
-            });
+        let predicate = EdgePredicate::parse(conditions, PredicateScope::ENTITIES)?;
+        let layer_filter = predicate.layer;
+        let entity_filter = predicate.entity;
         let limit = limit.unwrap_or(ENTITIES_DEFAULT_LIMIT) as usize;
 
         let scan_layers: Vec<usize> = if let Some(l) = layer_filter {
             vec![l]
         } else {
-            (0..config.num_layers).collect()
+            (0..ctx.num_layers).collect()
         };
 
         // Aggregate: token → (occurrence count, max c_score across layers).
@@ -89,9 +79,9 @@ impl Session {
             std::collections::HashMap::new();
 
         for layer in &scan_layers {
-            let nf = patched.num_features(*layer);
+            let nf = ctx.source.num_features(*layer);
             for feat in 0..nf {
-                if let Some(meta) = patched.feature_meta(*layer, feat) {
+                if let Some(meta) = ctx.source.feature_meta(*layer, feat) {
                     let tok = meta.top_token.trim().to_string();
                     if !looks_like_entity(&tok) {
                         continue;

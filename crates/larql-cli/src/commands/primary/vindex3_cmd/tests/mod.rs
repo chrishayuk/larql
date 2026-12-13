@@ -1,11 +1,66 @@
 //! CLI-level gates for the vindex3 verbs.
 
+mod auto_rep;
+mod calibration_digest;
+mod continuation_plugin;
+mod decode;
+mod exec_args;
+mod exec_resume;
+mod execution_evidence;
+mod generate;
+mod instance_evidence;
+mod intervention_rows;
+mod lowerings;
+mod measure;
+mod model_names;
+mod observe;
+mod pending_output;
+mod prefill_dump;
+mod realizations;
+mod representation_source_default;
+mod residency_admission;
+mod residency_faults;
+mod residency_record;
+mod rope_angles;
+mod site_capture_dump;
+mod sizes;
+mod stop_at_eos;
+mod token_bank;
+
 use super::*;
 use std::io::Write;
+use std::path::PathBuf;
+
+/// Write a word-level `tokenizer.json` into `dir` (created if absent):
+/// `[UNK]` is id 0 and `words[i]` is id `i + 1`. Enough tokenizer for a
+/// token bank, with ids a small fixture model's vocabulary contains.
+fn write_word_tokenizer(dir: &std::path::Path, words: &[&str]) {
+    use std::collections::HashMap;
+    use tokenizers::models::wordlevel::WordLevel;
+    use tokenizers::pre_tokenizers::whitespace::Whitespace;
+    std::fs::create_dir_all(dir).unwrap();
+    let vocab: HashMap<String, u32> = std::iter::once("[UNK]")
+        .chain(words.iter().copied())
+        .enumerate()
+        .map(|(i, w)| (w.to_string(), i as u32))
+        .collect();
+    let model = WordLevel::builder()
+        .vocab(vocab.into_iter().collect())
+        .unk_token("[UNK]".into())
+        .build()
+        .unwrap();
+    let mut tk = tokenizers::Tokenizer::new(model);
+    tk.with_pre_tokenizer(Some(Whitespace {}));
+    tk.save(
+        dir.join(larql_vindex::format::vindex3::represent::token_bank::TOKENIZER_FILE),
+        false,
+    )
+    .unwrap();
+}
 
 /// `judged` controls whether the config carries a key no registry has
 /// seen — the difference between an admissible and a blocked plan.
-fn fixture_dir(judged: bool) -> tempfile::TempDir {
+pub(crate) fn fixture_dir(judged: bool) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let mut text_config = serde_json::json!({
         "model_type": "muse_glimmer_text",
@@ -101,6 +156,7 @@ fn inadmissible_plan_is_an_error_and_still_writes_the_report() {
     let dir = fixture_dir(false);
     let out = dir.path().join("plan.json");
     let result = run(Vindex3Command::Plan(PlanArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: Some(out.clone()),
     }));
@@ -116,6 +172,7 @@ fn admissible_plan_exits_clean() {
     let dir = fixture_dir(true);
     let out = dir.path().join("plan.json");
     let result = run(Vindex3Command::Plan(PlanArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: Some(out.clone()),
     }));
@@ -137,6 +194,7 @@ fn accepts_a_saved_inventory_json() {
     std::fs::write(&saved, serde_json::to_string(&inventory).unwrap()).unwrap();
     let out = dir.path().join("plan.json");
     let result = run(Vindex3Command::Plan(PlanArgs {
+        capability: None,
         artifacts: vec![saved],
         output: Some(out.clone()),
     }));
@@ -149,6 +207,7 @@ fn verify_round_trips_an_encoded_fixture() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -166,6 +225,7 @@ fn verify_exits_nonzero_on_a_corrupted_container() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -194,6 +254,7 @@ fn execution_complete_gate_passes_then_refuses_a_stripped_graph() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -214,7 +275,7 @@ fn execution_complete_gate_passes_then_refuses_a_stripped_graph() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let err = run(Vindex3Command::Inspect(inspect_args(&out))).unwrap_err();
     assert!(err.to_string().contains("not executable"), "{err}");
 }
@@ -224,6 +285,7 @@ fn ops_emits_a_closed_plan_for_an_encoded_fixture() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -233,6 +295,11 @@ fn ops_emits_a_closed_plan_for_an_encoded_fixture() {
         component: "target".to_string(),
         layer: Some(0),
         json: false,
+        realizations: false,
+        budget_gib: None,
+        bind: false,
+        bandwidth_gbs: None,
+        target_tok_s: 20.0,
     }))
     .expect("a closable estate must plan");
     run(Vindex3Command::Ops(OpsArgs {
@@ -240,6 +307,11 @@ fn ops_emits_a_closed_plan_for_an_encoded_fixture() {
         component: "target".to_string(),
         layer: None,
         json: true,
+        realizations: false,
+        budget_gib: None,
+        bind: false,
+        bandwidth_gbs: None,
+        target_tok_s: 20.0,
     }))
     .expect("json summary must also close");
     run(Vindex3Command::Ops(OpsArgs {
@@ -247,6 +319,11 @@ fn ops_emits_a_closed_plan_for_an_encoded_fixture() {
         component: "target".to_string(),
         layer: None,
         json: false,
+        realizations: false,
+        budget_gib: None,
+        bind: false,
+        bandwidth_gbs: None,
+        target_tok_s: 20.0,
     }))
     .expect("per-layer summary must also close");
 }
@@ -255,6 +332,7 @@ fn ops_emits_a_closed_plan_for_an_encoded_fixture() {
 fn plan_without_an_output_path_prints_to_stdout() {
     let dir = fixture_dir(true);
     run(Vindex3Command::Plan(PlanArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: None,
     }))
@@ -266,6 +344,7 @@ fn verify_prints_semantic_failures_on_a_tampered_graph() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -274,7 +353,7 @@ fn verify_prints_semantic_failures_on_a_tampered_graph() {
     let mut graph: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap()).unwrap();
     graph["components"][0]["hidden_size"] = serde_json::json!(9999);
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let err = run(Vindex3Command::Verify(VerifyArgs {
         artifacts: vec![dir.path().to_path_buf()],
         container: out,
@@ -289,6 +368,7 @@ fn ops_refusals_and_bad_layer_exit_nonzero() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -298,6 +378,11 @@ fn ops_refusals_and_bad_layer_exit_nonzero() {
         component: "target".to_string(),
         layer: Some(99),
         json: false,
+        realizations: false,
+        budget_gib: None,
+        bind: false,
+        bandwidth_gbs: None,
+        target_tok_s: 20.0,
     }))
     .unwrap_err();
     assert!(err.to_string().contains("no layer 99"), "{err}");
@@ -309,12 +394,17 @@ fn ops_refusals_and_bad_layer_exit_nonzero() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let err = run(Vindex3Command::Ops(OpsArgs {
         container: out,
         component: "target".to_string(),
         layer: None,
         json: false,
+        realizations: false,
+        budget_gib: None,
+        bind: false,
+        bandwidth_gbs: None,
+        target_tok_s: 20.0,
     }))
     .unwrap_err();
     assert!(err.to_string().contains("operand closure failed"), "{err}");
@@ -325,6 +415,7 @@ fn inspect_exits_nonzero_on_an_incoherent_container() {
     let dir = fixture_dir(true);
     let out = dir.path().join("container");
     run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
         artifacts: vec![dir.path().to_path_buf()],
         output: out.clone(),
     }))
@@ -353,8 +444,71 @@ fn inspect_exits_nonzero_on_an_incoherent_container() {
 #[test]
 fn missing_artifact_errors_before_planning() {
     let result = run(Vindex3Command::Plan(PlanArgs {
+        capability: None,
         artifacts: vec![PathBuf::from("/nonexistent/model")],
         output: None,
     }));
     assert!(result.is_err());
+}
+
+// ── plan --capability: the gate encode --capability applies ───────────
+
+#[test]
+fn a_scoped_plan_passes_exactly_when_the_scoped_encode_gate_would() {
+    use larql_vindex::format::vindex3::plan::capability::Capability;
+    for judged in [true, false] {
+        let dir = fixture_dir(judged);
+        let out = dir.path().join("plan.json");
+        let result = run(Vindex3Command::Plan(PlanArgs {
+            capability: Some(EncodeCapability::TextGeneration),
+            artifacts: vec![dir.path().to_path_buf()],
+            output: Some(out.clone()),
+        }));
+        let plan: larql_vindex::format::vindex3::plan::SystemPlan =
+            serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        let gate = larql_vindex::format::vindex3::plan::admission::admit(
+            &plan,
+            Some(Capability::TextGeneration),
+        );
+        assert_eq!(result.is_ok(), gate.is_ok(), "judged={judged}: {result:?}");
+        if let Err(err) = result {
+            let message = err.to_string();
+            assert!(
+                message.contains("refusing to encode for TextGeneration"),
+                "{message}"
+            );
+            assert!(message.contains("\n  - ["), "blockers listed: {message}");
+        }
+    }
+}
+
+#[test]
+fn the_admitted_line_says_what_the_whole_model_verdict_still_is() {
+    use larql_vindex::format::vindex3::plan::capability::Capability;
+    let dir = fixture_dir(true);
+    let inventory = larql_models::inventory::build_inventory(dir.path()).unwrap();
+    let mut plan =
+        larql_vindex::format::vindex3::plan::plan_system(&[("fixture".to_string(), inventory)]);
+    let status = plan
+        .capabilities
+        .iter()
+        .find(|c| c.capability == Capability::TextGeneration)
+        .cloned();
+    let line = plan::admitted_line(&plan, Capability::TextGeneration, status.as_ref());
+    assert!(
+        line.starts_with("admissible for TextGeneration: 0 of "),
+        "{line}"
+    );
+    assert!(line.ends_with("whole model admissible too"), "{line}");
+
+    plan.admissible = false;
+    plan.summary.blocking = 1;
+    let line = plan::admitted_line(&plan, Capability::TextGeneration, None);
+    assert!(line.contains("0 of 0 finding(s)"), "{line}");
+    assert!(
+        line.ends_with(
+            "whole-model completeness NOT asserted (1 blocking finding(s) outside this closure)"
+        ),
+        "{line}"
+    );
 }

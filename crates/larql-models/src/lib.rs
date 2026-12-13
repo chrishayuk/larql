@@ -17,11 +17,15 @@ pub mod vectors;
 pub mod weights;
 
 pub use config::{
+    architecture_prelude, ArchitectureCore, Attention, Embeddings, FeedForward, LatentAttention,
+    Norms, Position, TensorKeys,
+};
+pub use config::{
     Activation, ExpertFormat, ExpertGatePolicy, ExpertRoutingPolicy, FfnType, GateUpBranch,
     GateUpLayout, Llama3RopeScaling, ModelArchitecture, ModelConfig, MoeRouterKind, NormType,
     QkNormScope, RopeScaling, YarnRopeScaling, LAYER_TYPE_FULL_ATTENTION,
-    LAYER_TYPE_SLIDING_ATTENTION, ROPE_TYPE_DEFAULT, ROPE_TYPE_LINEAR, ROPE_TYPE_LLAMA3,
-    ROPE_TYPE_YARN,
+    LAYER_TYPE_SLIDING_ATTENTION, LAYER_TYPE_WINDOW_ATTENTION, ROPE_TYPE_DEFAULT, ROPE_TYPE_LINEAR,
+    ROPE_TYPE_LLAMA3, ROPE_TYPE_YARN,
 };
 pub use detect::{
     detect_architecture, detect_architecture_validated, detect_from_json,
@@ -39,6 +43,7 @@ pub use architectures::gemma3::Gemma3Arch;
 pub use architectures::gemma4::Gemma4Arch;
 pub use architectures::generic::GenericArch;
 pub use architectures::gpt2::Gpt2Arch;
+pub use architectures::gpt_neo::GptNeoArch;
 pub use architectures::gpt_oss::GptOssArch;
 pub use architectures::granite::GraniteArch;
 pub use architectures::llama::LlamaArch;

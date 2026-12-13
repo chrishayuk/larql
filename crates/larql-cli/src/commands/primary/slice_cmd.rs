@@ -24,6 +24,8 @@
 
 use larql_vindex::format::filenames::*;
 use std::collections::BTreeSet;
+
+use larql_vindex_spec::{SlicePreset, UnknownSlicePreset};
 use std::path::{Path, PathBuf};
 
 use clap::Args;
@@ -118,33 +120,36 @@ pub fn preset_parts(preset: &str) -> Result<BTreeSet<Part>, String> {
     // load time and pulls norms from `weight_manifest.json`. The server
     // doesn't run attention, but it still needs embed + norms to
     // instantiate a ModelWeights struct for the walk-ffn handler.
-    let set: &[Part] = match preset.to_ascii_lowercase().as_str() {
+    let preset: SlicePreset = preset
+        .parse()
+        .map_err(|e: UnknownSlicePreset| e.to_string())?;
+    let set: &[Part] = match preset {
         // Default 2-tier client (holds the embedding table locally).
         // Pairs with `larql run --ffn URL`.
-        "client" => &[Embed, Norms, Attn, Tokenizer, Manifest, Labels],
+        SlicePreset::Client => &[Embed, Norms, Attn, Tokenizer, Manifest, Labels],
         // 3-tier client (ADR-0008). Attention only — embeddings +
         // tokenizer are delegated to a remote embed server, FFN to the
         // remote FFN server. Smallest client footprint (~1 GB on 4B).
         // Pairs with `larql run --embed URL --ffn URL` (embed-URL flag
         // lands with the embed-server work).
-        "attn" | "attention" => &[Norms, Attn, Manifest, Labels],
+        SlicePreset::Attention => &[Norms, Attn, Manifest, Labels],
         // Embed-server slice. Pairs with `larql serve --embed-only`
         // (ADR-0008). No attention, no FFN — just the embedding table
         // + tokenizer. Memory-bound service; one server can fan out to
         // many attention workers.
-        "embed" | "embed-server" => &[Embed, Tokenizer, Labels],
-        "server" | "ffn" | "ffn-service" => &[
+        SlicePreset::Embed => &[Embed, Tokenizer, Labels],
+        SlicePreset::Server => &[
             Embed, Norms, Gate, DownMeta, Ffn, Tokenizer, Manifest, Labels,
         ],
-        "browse" => &[Embed, Gate, DownMeta, Tokenizer, Labels, Readme],
-        "router" => &[Router, Tokenizer, Manifest, Labels, Readme],
-        "expert-server" | "expert_server" | "moe-server" => {
+        SlicePreset::Browse => &[Embed, Gate, DownMeta, Tokenizer, Labels, Readme],
+        SlicePreset::Router => &[Router, Tokenizer, Manifest, Labels, Readme],
+        SlicePreset::ExpertServer => {
             // Embed + Norms + Ffn required: load_single_vindex opens embeddings.bin
             // and norms.bin unconditionally; get_or_load_weights (called by the expert
             // endpoint) needs interleaved_kquant.bin for architecture params + dense FFN.
             &[Embed, Norms, Ffn, ExpertLayers, Tokenizer, Manifest]
         }
-        "all" => &[
+        SlicePreset::All => &[
             Embed,
             Norms,
             Attn,
@@ -159,11 +164,6 @@ pub fn preset_parts(preset: &str) -> Result<BTreeSet<Part>, String> {
             Labels,
             Readme,
         ],
-        other => {
-            return Err(format!(
-                "unknown preset '{other}'. Expected: client, attn, embed, server, browse, router, expert-server, all"
-            ));
-        }
     };
     Ok(set.iter().copied().collect())
 }
@@ -351,6 +351,12 @@ pub fn slice_vindex(
             let mut new_cfg = cfg.clone();
             new_cfg.extract_level = new_level;
             new_cfg.has_model_weights = new_has_weights;
+            // A slice declares only what it carries: `larql verify` checks
+            // every checksum entry and fails one whose file was left
+            // behind, so an unpruned map made every slice fail to verify.
+            if let Some(sums) = new_cfg.checksums.as_mut() {
+                sums.retain(|name, _| outcome.copied.iter().any(|(kept, _)| kept == name));
+            }
             let json = serde_json::to_string_pretty(&new_cfg)?;
             std::fs::write(&dst_path, json)?;
         } else {
@@ -372,6 +378,19 @@ pub fn slice_vindex(
 pub fn run(args: SliceArgs) -> Result<(), Box<dyn std::error::Error>> {
     // 1. Resolve source through the cache shorthand.
     let src = cache::resolve_model(&args.source)?;
+
+    // Slicing selects files by VINDEX2 filename patterns. A VINDEX3
+    // container's payload lives in `segments/`, so those patterns match
+    // nothing and the copy would look like a success while producing a
+    // container missing its weights. Refuse, naming the generation.
+    if let Ok(found) = larql_vindex::format::generation::detect_generation(&src) {
+        if found != larql_vindex::format::generation::ContainerGeneration::V2 {
+            return Err(larql_vindex::format::generation::unsupported_generation(
+                "slice", &src, found,
+            )
+            .into());
+        }
+    }
 
     // 2. Build requested part set (parts ∪ preset expansion).
     let mut wanted: BTreeSet<Part> = BTreeSet::new();
@@ -680,5 +699,29 @@ mod tests {
         .collect();
         let lvl = effective_level(&parts, larql_vindex::ExtractLevel::Browse);
         assert_eq!(lvl, larql_vindex::ExtractLevel::Browse);
+    }
+
+    #[test]
+    fn a_slice_declares_only_the_files_it_carries() {
+        // A checksum for a file left behind fails `larql verify` on an
+        // intact slice.
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        let index = serde_json::json!({
+            "version": 2, "model": "m", "family": "f", "num_layers": 1,
+            "hidden_size": 4, "intermediate_size": 8, "vocab_size": 2,
+            "embed_scale": 1.0, "layers": [], "down_top_k": 1,
+            "checksums": {GATE_VECTORS_BIN: "g", EMBEDDINGS_BIN: "e"}
+        });
+        std::fs::write(src.join(INDEX_JSON), index.to_string()).unwrap();
+        std::fs::write(src.join(GATE_VECTORS_BIN), b"g").unwrap();
+        std::fs::write(src.join(EMBEDDINGS_BIN), b"e").unwrap();
+        let dst = tmp.path().join("dst");
+        let parts: BTreeSet<Part> = [Part::Embed].into_iter().collect();
+        slice_vindex(&src, &dst, parts, false, false).unwrap();
+        let sliced = larql_vindex::load_vindex_config(&dst).unwrap();
+        let declared: Vec<String> = sliced.checksums.unwrap().into_keys().collect();
+        assert_eq!(declared, [EMBEDDINGS_BIN]);
     }
 }

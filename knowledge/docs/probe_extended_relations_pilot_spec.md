@@ -67,9 +67,9 @@ The decision JSON includes a `notes` field with: "Canonical drift ~30% pooled (p
 
 ## Input
 
-`knowledge/data/wordnet_extended_relations.json` (produced by `fetch_wordnet_extended_relations.py`, draft already exists). Contains 6 relations × ~3000 pairs each. Subject filter: alpha + length ≥ 3. No multi-piece filter (1c tests relation coverage, not surface form). No canonical-skip (1c relations don't appear in canonical).
+`knowledge/data/wordnet_extended_relations.json` (gitignored build artifact -- `knowledge/data/` is untracked; regenerate it with `fetch_wordnet_extended_relations.py`, draft already exists locally). Contains 6 relations × ~3000 pairs each. Subject filter: alpha + length ≥ 3. No multi-piece filter (1c tests relation coverage, not surface form). No canonical-skip (1c relations don't appear in canonical).
 
-`knowledge/data/wordnet_extended_relations_provenance.json` records per-relation counts and the adjective/verb split.
+`knowledge/data/wordnet_extended_relations_provenance.json` (gitignored, same generator) records per-relation counts and the adjective/verb split.
 
 ---
 

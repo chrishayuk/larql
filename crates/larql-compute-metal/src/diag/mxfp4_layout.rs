@@ -256,9 +256,9 @@ pub fn race(
         .flat_map(|q| reference(q, &x, k, ORACLE_ROWS))
         .collect();
 
-    let bw_split = metal.bufs().get_bytes(&split_w);
-    let bs_split = metal.bufs().get_bytes(&split_s);
-    let bw_inter = metal.bufs().get_bytes(&inter);
+    let bw_split = metal.bufs().uncached_bytes(&split_w);
+    let bs_split = metal.bufs().uncached_bytes(&split_s);
+    let bw_inter = metal.bufs().uncached_bytes(&inter);
     let obytes = |v: &[u32]| -> Vec<u8> { v.iter().flat_map(|o| o.to_ne_bytes()).collect() };
     // Offset tables are ephemeral, so they must NOT go through the
     // address-keyed weight cache — see `BufferCache::uncached_bytes`.
@@ -377,7 +377,10 @@ pub fn race(
             }
             enc.end_encoding();
             cmd.commit();
-            cmd.wait_until_completed();
+            crate::cb_status::wait_or_abort(
+                cmd,
+                "crates/larql-compute-metal/src/diag/mxfp4_layout.rs:380",
+            );
             if i >= warmup {
                 times.push(t.elapsed().as_secs_f64() * 1e3 / batch as f64);
             }
@@ -547,9 +550,10 @@ mod tests {
     /// arm that stopped agreeing with the oracle.
     #[test]
     fn race_smoke_runs_every_arm_and_they_agree() {
-        if MetalBackend::new().is_none() {
-            return;
-        }
+        assert!(
+            MetalBackend::new().is_some(),
+            "Metal backend must build: the shader library failed to compile or no device exists"
+        );
         // K a multiple of the superblock, N not a multiple of the tile so the
         // row-remainder path runs too.
         let arms = race(260, GROUP * GROUPS_PER_SB, 2, 1, 0, 1);

@@ -1,12 +1,18 @@
+// tonic-generated services return `tonic::Status` (>128 bytes) by contract;
+// the error shape is prost/tonic's, not ours to box (clippy::result_large_err,
+// rust 1.98).
 pub mod proto {
+    #![allow(clippy::result_large_err)]
     tonic::include_proto!("larql.grid.v1");
 }
 
 pub mod expert_proto {
+    #![allow(clippy::result_large_err)]
     tonic::include_proto!("larql.expert.v1");
 }
 
 pub mod shard_proto {
+    #![allow(clippy::result_large_err)]
     tonic::include_proto!("larql.shard.v1");
 }
 
@@ -27,3 +33,17 @@ pub use proto::*;
 pub use shard_proto::shard_service_client::ShardServiceClient;
 pub use shard_proto::shard_service_server::{ShardService, ShardServiceServer};
 pub use shard_proto::{ShardQuery, ShardResult};
+
+pub mod vindex3;
+
+pub mod walk_ffn;
+
+pub mod vindex3_ffn;
+
+pub mod vindex3_experts;
+
+pub mod vindex3_expert_rows;
+
+pub mod vindex3_transport;
+
+pub mod provider_calls;

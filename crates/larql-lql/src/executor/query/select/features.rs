@@ -1,8 +1,9 @@
 //! `SELECT * FROM FEATURES` — list features (one row per slot)
 //! optionally filtered by layer / feature id / top token.
 
-use crate::ast::{Condition, Value};
+use crate::ast::Condition;
 use crate::error::LqlError;
+use crate::executor::predicate::{EdgePredicate, PredicateScope};
 use crate::executor::Session;
 
 use super::format::{also_display, banner, format_also, FEATURES_DEFAULT_LIMIT};
@@ -13,39 +14,22 @@ impl Session {
         conditions: &[Condition],
         limit: Option<u32>,
     ) -> Result<Vec<String>, LqlError> {
-        let (_path, config, patched) = self.require_vindex()?;
+        let ctx = self.browse()?;
         let classifier = self.relation_classifier();
 
-        let layer_filter = conditions
-            .iter()
-            .find(|c| c.field == "layer")
-            .and_then(|c| match c.value {
-                Value::Integer(n) if n >= 0 => Some(n as usize),
-                _ => None,
-            });
-        let feature_filter = conditions
-            .iter()
-            .find(|c| c.field == "feature")
-            .and_then(|c| match c.value {
-                Value::Integer(n) if n >= 0 => Some(n as usize),
-                _ => None,
-            });
-        let token_filter = conditions
-            .iter()
-            .find(|c| c.field == "token" || c.field == "entity")
-            .and_then(|c| match &c.value {
-                Value::String(s) => Some(s.as_str()),
-                _ => None,
-            });
+        let predicate = EdgePredicate::parse(conditions, PredicateScope::FEATURES)?;
+        let layer_filter = predicate.layer;
+        let feature_filter = predicate.feature;
+        let token_filter = predicate.entity;
 
         // Default LIMIT picking:
         //   - feature_filter set  → show that feature at every layer
         //   - layer_filter set    → show every feature at that layer
         //   - neither             → page-size default (FEATURES_DEFAULT_LIMIT)
         let default_limit = if feature_filter.is_some() {
-            config.num_layers
+            ctx.num_layers
         } else if layer_filter.is_some() {
-            config.intermediate_size
+            ctx.intermediate_size
         } else {
             FEATURES_DEFAULT_LIMIT
         };
@@ -54,7 +38,7 @@ impl Session {
         let scan_layers: Vec<usize> = if let Some(l) = layer_filter {
             vec![l]
         } else {
-            (0..config.num_layers).collect()
+            (0..ctx.num_layers).collect()
         };
 
         let mut out = Vec::new();
@@ -66,7 +50,7 @@ impl Session {
 
         let mut count = 0;
         'outer: for layer in &scan_layers {
-            let nf = patched.num_features(*layer);
+            let nf = ctx.source.num_features(*layer);
             for feat in 0..nf {
                 if count >= limit {
                     break 'outer;
@@ -76,7 +60,7 @@ impl Session {
                         continue;
                     }
                 }
-                if let Some(meta) = patched.feature_meta(*layer, feat) {
+                if let Some(meta) = ctx.source.feature_meta(*layer, feat) {
                     if let Some(tf) = token_filter {
                         if meta.top_token.to_lowercase() != tf.to_lowercase() {
                             continue;

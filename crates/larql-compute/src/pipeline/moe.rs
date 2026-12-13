@@ -22,6 +22,28 @@ pub enum MoeGateRule {
     /// sigmoid's argument, and the `(up + 1)` offset. None of it is SwiGLU;
     /// see `ffn::expert_weight::gate` for the full derivation.
     ClampedGlu { limit: f32, alpha: f32 },
+    /// Kimi-K3's SiTU-GLU, transcribed from `SituAndMul.forward`
+    /// (`modeling_kimi_linear.py` L75-82):
+    ///
+    /// ```text
+    /// situ_a = beta * tanh(g / beta) * sigmoid(g)
+    /// u      = linear_beta * tanh(u / linear_beta)   // only when declared
+    /// out    = situ_a * u
+    /// ```
+    ///
+    /// A softcapped SwiGLU, and it degenerates to SwiGLU as the bounds
+    /// grow — which is why substituting SiLU looks healthy and is not.
+    /// See `ffn::expert_weight::gate` for the oracle-pinned derivation.
+    SituGlu { beta: f32, linear_beta: Option<f32> },
+    /// GLM-5.3-Flash: GPT-OSS's clamp, then ORDINARY SwiGLU —
+    /// `act(g) * u`, with neither the `alpha` scaling nor the `(u + 1)`
+    /// offset. Its reference carries the comment "Simple swiglu instead
+    /// of alpha" over exactly this line.
+    ///
+    /// A separate rule and not a flag, because the two differ by the
+    /// arithmetic and not by the clamp. Serving one for the other on
+    /// GLM's real expert bank measures relative 31.7.
+    ClampedGated { limit: f32, activation: Activation },
 }
 
 impl MoeGateRule {
@@ -38,6 +60,13 @@ impl MoeGateRule {
             larql_models::ExpertGatePolicy::ClampedGlu { limit, alpha } => {
                 Self::ClampedGlu { limit, alpha }
             }
+            larql_models::ExpertGatePolicy::SituGlu { beta, linear_beta } => {
+                Self::SituGlu { beta, linear_beta }
+            }
+            larql_models::ExpertGatePolicy::ClampedGated { limit } => Self::ClampedGated {
+                limit,
+                activation: Activation::from(activation),
+            },
         }
     }
 
@@ -60,6 +89,31 @@ impl MoeGateRule {
                 let g = g.min(limit);
                 let u = u.clamp(-limit, limit);
                 (u + 1.0) * (g * sigmoid(g * alpha))
+            }
+            // The reference upcasts both branches to f32 before the
+            // nonlinearity and rounds once at the end (L77-78, L82).
+            // These inputs are already f32, so that contract is met by
+            // construction here; the bf16 arm of `situ_oracle.json`
+            // measures what the upcast is worth (rel-L2 3.2e-3 at K3's
+            // parameters) so the statement is priced rather than assumed.
+            Self::SituGlu { beta, linear_beta } => {
+                let situ_a = beta * (g / beta).tanh() * sigmoid(g);
+                let u = match linear_beta {
+                    Some(cap) => cap * (u / cap).tanh(),
+                    None => u,
+                };
+                situ_a * u
+            }
+            // The SAME clamp, and then the ordinary gated product — no
+            // `alpha`, no `(u + 1)`.
+            Self::ClampedGated { limit, activation } => {
+                let g = g.min(limit);
+                let u = u.clamp(-limit, limit);
+                if activation.gate_up_is_gelu_tanh() {
+                    crate::cpu::ops::moe::math::gelu_tanh(g) * u
+                } else {
+                    crate::cpu::ops::moe::math::silu(g) * u
+                }
             }
         }
     }
@@ -277,6 +331,27 @@ impl MoeFusedRowLayout {
     }
 }
 
+/// A declared MoE routing rule that no [`MoeRoutingPolicy`] computes.
+/// The layer cannot be built; substituting another policy would compute
+/// wrong expert weights, so the builders return this instead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnsupportedRouting {
+    pub kind: larql_models::MoeRouterKind,
+}
+
+impl std::fmt::Display for UnsupportedRouting {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "MoE router kind `{}` is represented but not executable on this path: no \
+             routing policy implements it",
+            self.kind.as_str()
+        )
+    }
+}
+
+impl std::error::Error for UnsupportedRouting {}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MoeRoutingPolicy {
     pub expert_input: MoeInputSource,
@@ -288,11 +363,11 @@ pub struct MoeRoutingPolicy {
 }
 
 impl MoeRoutingPolicy {
-    /// Gemma 4 A4B hybrid-MoE behavior validated by local CPU/Metal parity:
-    /// route and run experts from the pre-experts-normalized residual, apply
+    /// Route and run experts from the pre-experts-normalized residual, apply
     /// router RMSNorm/scale, renormalize selected top-k probabilities, apply
     /// learned per-expert scales, then post-normalize the expert branch.
-    pub const fn gemma4_hybrid() -> Self {
+    /// Gemma 4 A4B's hybrid MoE, validated by local CPU/Metal parity.
+    pub const fn top_k_renorm_scaled() -> Self {
         Self {
             expert_input: MoeInputSource::PreExpertsNorm,
             router_input: MoeInputSource::PreExpertsNorm,
@@ -301,6 +376,39 @@ impl MoeRoutingPolicy {
             expert_scale: MoeExpertScalePolicy::PerExpert,
             post_expert_norm: MoePostExpertNormPolicy::RmsNorm,
         }
+    }
+
+    /// The compute-side policy for an architecture's declared routing rule.
+    ///
+    /// **Exhaustive on purpose.** This was a `match` over raw strings with a
+    /// `_ =>` default, so `gpt_oss`'s router — which selects top-k *then*
+    /// softmaxes over just those — silently took the ordinary policy. A new
+    /// variant now fails to compile here instead of quietly computing the
+    /// wrong expert weights. See `docs/k3-funnel.md` §4.7.8 for the same
+    /// shape three times over. The one mapping every caller uses: the CLI's
+    /// VINDEX3 lowering and parity probe used to carry their own copies.
+    ///
+    /// A rule no policy computes is an error, never a panic and never a
+    /// substitute: the kind comes from `config.json`, and a stand-in would
+    /// compute plausible, wrong expert weights.
+    pub fn for_router_kind(kind: larql_models::MoeRouterKind) -> Result<Self, UnsupportedRouting> {
+        Ok(match kind {
+            larql_models::MoeRouterKind::TopKRenormScaled => Self::top_k_renorm_scaled(),
+            larql_models::MoeRouterKind::TopKSoftmax => Self::top_k_softmax(),
+            // Selected-then-normalised: the weights sum to 1 over the chosen
+            // experts. Distinct from `top_k_softmax`, which does not.
+            larql_models::MoeRouterKind::TopKThenSoftmax => Self::top_k_then_softmax(),
+            // Per-expert sigmoid gating. No policy here computes it, and every
+            // policy that does exist normalises across experts in a way
+            // sigmoid does not — so any of them would produce plausible,
+            // wrong expert weights, which is the exact failure this match was
+            // made exhaustive to prevent.
+            //
+            // Refusing loudly is the considered answer, not an oversight: the
+            // families that declare it (Kimi Linear, GLM-5.3-Flash,
+            // Inkling-Small) are not servable by this path at all yet.
+            larql_models::MoeRouterKind::Sigmoid => return Err(UnsupportedRouting { kind }),
+        })
     }
 
     /// Conventional sparse-MoE router behavior: route on the provided input,
@@ -352,11 +460,11 @@ impl MoeRoutingPolicy {
     }
 }
 
-impl Default for MoeRoutingPolicy {
-    fn default() -> Self {
-        Self::gemma4_hybrid()
-    }
-}
+// NOTE: deliberately no `Default` impl. A default here is a silent
+// family choice made in the substrate crate — the failure class this
+// project has hit repeatedly (`norm_topk_prob`, `rope_type: yarn`,
+// `layer_types`). The policy must arrive explicitly, derived from the
+// model's typed `larql_models::MoeRouterKind`.
 
 pub struct MoeLayerWeights<'a> {
     /// Per-expert gate+up weight bytes (`experts_gate_up[e]` is expert `e`'s

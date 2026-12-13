@@ -41,8 +41,8 @@ use super::validate::{collect_scan_layers, validate_owned, validate_residual};
          content_type = "application/json", body = Vec<u8>),
         (status = 200, description = "Binary packed output when the request was `application/x-larql-ffn`",
          content_type = "application/x-larql-ffn", body = Vec<u8>),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_walk_ffn(
@@ -64,7 +64,7 @@ pub async fn handle_walk_ffn(
     let in_format = crate::wire::request_wire_format(headers);
     let accept = crate::wire::accept_header(headers).map(str::to_owned);
 
-    let body = axum::body::to_bytes(request.into_body(), 64 * 1024 * 1024)
+    let body = axum::body::to_bytes(request.into_body(), crate::http::REQUEST_BODY_LIMIT_BYTES)
         .await
         .map_err(|e| ServerError::BadRequest(format!("read body: {e}")))?;
 
@@ -80,14 +80,12 @@ pub async fn handle_walk_ffn(
         let resp_ct = crate::wire::preferred_response_ct(accept.as_deref()).to_owned();
 
         let result = tokio::task::spawn_blocking(move || {
-            let model = state
-                .model(None)
-                .ok_or_else(|| ServerError::NotFound("no model loaded".into()))?;
+            let model = state.v2_or_unsupported(None)?;
             validate_residual(&req, model.config.hidden_size)?;
             let scan_layers = collect_scan_layers(&req)?;
-            validate_owned(model, &scan_layers)?;
+            validate_owned(&model, &scan_layers)?;
             let start = std::time::Instant::now();
-            let out = run_full_output_core(model, &req, &scan_layers, start)?;
+            let out = run_full_output_core(&model, &req, &scan_layers, start)?;
             if model.release_mmap_after_request {
                 let patched = model.patched.blocking_read();
                 patched.base().release_mmap_pages();

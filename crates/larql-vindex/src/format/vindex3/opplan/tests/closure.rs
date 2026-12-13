@@ -3,7 +3,7 @@
 //! primitive the surface's judged semantics do not carry.
 
 use super::encoded_fixture;
-use crate::format::vindex3::encode::encode_system;
+use crate::format::vindex3::encode::encode_system_unenforced as encode_system;
 use crate::format::vindex3::graph::OperandRole;
 use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::{plan_component_ops, ClosureDefect};
@@ -75,6 +75,57 @@ fn a_closed_estate_plans() {
     let plan = outcome.plan.unwrap();
     assert_eq!(plan.layers[0].operands_accounted, 9);
     assert!(plan.layers[0].post_attention_norm.is_none()); // two-norm
+}
+
+/// A checkpoint with no standalone `lm_head.weight` and no declared
+/// `tie_word_embeddings` — the near-universal tied-embeddings shape, and
+/// exactly Gemma 2's — still gets an output head, synthesised from the
+/// embedding object rather than left absent.
+#[test]
+fn a_missing_lm_head_falls_back_to_the_embedding_object_when_tied() {
+    let outcome = plan_variant(|tensors| {
+        tensors.retain(|(name, _)| *name != "lm_head.weight");
+    });
+    assert!(outcome.closed(), "{:?}", outcome.defects);
+    let plan = outcome.plan.unwrap();
+    let output = plan.output.expect("tied embeddings must synthesise a head");
+    assert_eq!(output.projection.object, "target.embedding");
+}
+
+/// The same missing tensor, but `tie_word_embeddings: false` — the
+/// GPT-OSS/OLMoE shape. The fallback must NOT fire: reusing the embedding
+/// here would silently serve the wrong projection for a checkpoint that
+/// lost its real one. It never guesses; and since #743 a text model with
+/// no head is not a closed plan either, but a named closure defect.
+#[test]
+fn a_missing_lm_head_stays_absent_when_explicitly_untied() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = dense_config();
+    config["tie_word_embeddings"] = serde_json::json!(false);
+    let mut tensors = dense_tensors();
+    tensors.retain(|(name, _)| *name != "lm_head.weight");
+    let borrowed: Vec<(&str, &[usize])> = tensors
+        .iter()
+        .map(|(name, shape)| (*name, shape.as_slice()))
+        .collect();
+    let inventory = custom_artifact(dir.path(), &config, &borrowed);
+    let named = vec![("dense-artifact".to_string(), inventory)];
+    let out = tempfile::tempdir().unwrap();
+    encode_system(&named, out.path()).unwrap();
+    let inspection = inspect_container(out.path(), false).unwrap();
+    let outcome = plan_component_ops(&inspection, out.path(), "target").unwrap();
+    assert!(!outcome.closed());
+    assert!(
+        outcome.plan.is_none(),
+        "no plan, so nothing reuses the embedding"
+    );
+    assert!(
+        outcome.defects.contains(&ClosureDefect::NoOutputHead {
+            component: "target".into()
+        }),
+        "{:?}",
+        outcome.defects
+    );
 }
 
 /// THE discovery gate: an attention-gate operand whose judged semantics
@@ -149,6 +200,57 @@ fn a_geometry_mismatch_blocks() {
     )));
 }
 
+/// Closure judges each layer against ITS OWN head geometry: a layer whose
+/// policy declares a different `head_dim` / KV-head count expects the
+/// matching projection shapes, and the mismatch names that layer's
+/// tensors with the per-layer expectation — the component surface's
+/// geometry is not what closure reads.
+#[test]
+fn closure_checks_shapes_against_the_layers_own_geometry() {
+    let dir = tempfile::tempdir().unwrap();
+    let tensors = dense_tensors();
+    let borrowed: Vec<(&str, &[usize])> = tensors
+        .iter()
+        .map(|(name, shape)| (*name, shape.as_slice()))
+        .collect();
+    let mut inventory = custom_artifact(dir.path(), &dense_config(), &borrowed);
+    // The config says head_dim 8 / 2 KV heads; declare layer 0 at four
+    // times the head width and one KV head, as a Gemma-4-style global
+    // layer would, without touching the stored tensors. (Not 16 / 1: that
+    // gives kv_rows 16 = 2 × 8, and a coincident product would hide the
+    // K/V check.)
+    let varied_head_dim = 32;
+    let varied_kv_heads = 1;
+    inventory.resolved.layers[0].head_dim = varied_head_dim;
+    inventory.resolved.layers[0].num_kv_heads = varied_kv_heads;
+    let named = vec![("dense-artifact".to_string(), inventory)];
+    let out = tempfile::tempdir().unwrap();
+    encode_system(&named, out.path()).unwrap();
+    let inspection = inspect_container(out.path(), false).unwrap();
+    let outcome = plan_component_ops(&inspection, out.path(), "target").unwrap();
+    assert!(outcome.plan.is_none());
+    let hidden = 64;
+    let q_heads = 8;
+    // q/o expect q_heads × 32 rows; k/v expect 1 × 32 rows.
+    let expect_q = vec![q_heads * varied_head_dim, hidden];
+    let expect_kv = vec![varied_kv_heads * varied_head_dim, hidden];
+    for (needle, expected) in [
+        ("q_proj", &expect_q),
+        ("k_proj", &expect_kv),
+        ("v_proj", &expect_kv),
+    ] {
+        assert!(
+            outcome.defects.iter().any(|d| matches!(
+                d,
+                ClosureDefect::GeometryMismatch { tensor, expected: e, actual: _ }
+                    if tensor.contains(needle) && e == expected
+            )),
+            "{needle} must be judged against the layer's geometry: {:?}",
+            outcome.defects
+        );
+    }
+}
+
 /// A single-sided QK-norm pair blocks with the missing half named.
 #[test]
 fn a_single_sided_qk_norm_blocks() {
@@ -199,7 +301,7 @@ fn tampered_surface_ops_turn_operands_unrepresented() {
     // The four-norm fixture claims two-norm placement and ungated FFN.
     target["execution"]["norm"]["placement"] = serde_json::json!("pre_only");
     target["execution"]["ffn"]["ffn_type"] = serde_json::json!("standard");
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
 
     let inspection = inspect_container(fixture.container.path(), false).unwrap();
     let outcome = plan_component_ops(&inspection, &fixture.root, "target").unwrap();
@@ -237,7 +339,7 @@ fn a_missing_attention_table_refuses() {
         .as_object_mut()
         .unwrap()
         .remove("attention");
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let inspection = inspect_container(fixture.container.path(), false).unwrap();
     let outcome = plan_component_ops(&inspection, &fixture.root, "target").unwrap();
     assert!(outcome.plan.is_none());
@@ -354,7 +456,7 @@ fn a_stripped_surface_refuses() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
     let inspection = inspect_container(fixture.container.path(), false).unwrap();
     let outcome = plan_component_ops(&inspection, &fixture.root, "target").unwrap();
     assert!(outcome.plan.is_none());

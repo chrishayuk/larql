@@ -24,8 +24,11 @@ pub struct InferRequest {
     pub mode: String,
 }
 
+/// Predictions/hits returned when a request omits `top`.
+pub(crate) const DEFAULT_INFER_TOP: usize = 5;
+
 fn default_top() -> usize {
-    5
+    DEFAULT_INFER_TOP
 }
 fn default_mode() -> String {
     INFER_MODE_WALK.into()
@@ -81,10 +84,118 @@ fn run_infer(
     req: &InferRequest,
     session_id: Option<&str>,
 ) -> Result<serde_json::Value, ServerError> {
+    crate::routes::limits::within("top", req.top, crate::routes::limits::MAX_RESULT_ROWS)
+        .map_err(ServerError::BadRequest)?;
     if model.infer_disabled {
         return Err(ServerError::InferenceUnavailable(
             "inference disabled (--no-infer)".into(),
         ));
+    }
+
+    // BitNet 1.58 (--keep-quant) vindex: take the native-ternary
+    // forward path.  Skips dense weight loading entirely (~5 GB
+    // saved on a 2 B BitNet) and runs predict_bitnet against the
+    // pre-loaded BitnetModel.  Walk-mode is supported via
+    // residual capture + KNN-store override (no sparse FFN — see
+    // larql_inference::ternary::infer_bitnet_walk for the
+    // architecture note).
+    //
+    // Checked before the `has_model_weights` gate below: a
+    // `--keep-quant` container carries ternary artifacts rather than
+    // the dense weight manifest that gate looks for, so a BitNet
+    // vindex would otherwise be refused as weightless.
+    if model.is_bitnet() {
+        let bitnet_guard = model
+            .get_or_load_bitnet()
+            .map_err(ServerError::InferenceUnavailable)?;
+        let bitnet: &larql_inference::ternary::BitnetModel = &bitnet_guard;
+
+        let encoding = model
+            .tokenizer
+            .encode(req.prompt.as_str(), true)
+            .map_err(|e| ServerError::Internal(format!("tokenize error: {e}")))?;
+        let token_ids: Vec<u32> = encoding.get_ids().to_vec();
+        if token_ids.is_empty() {
+            return Err(ServerError::BadRequest("empty prompt".into()));
+        }
+
+        let start = std::time::Instant::now();
+        let (is_compare, mut use_walk, mut use_dense) = infer_mode_flags(&req.mode);
+        // Dense-only BitNet vindexes (`--dense-only`) have no gate
+        // vectors / KNN store, so walk-mode would silently return
+        // nothing useful.  Coerce any walk request to dense so
+        // clients that omit `mode` (which defaults to walk) still
+        // get correct predictions.  Compare-mode also collapses to
+        // dense-only output here.
+        if model.is_dense_only() && (use_walk || is_compare) {
+            use_walk = false;
+            use_dense = true;
+        }
+        let mut result = serde_json::Map::new();
+        result.insert("prompt".into(), serde_json::json!(req.prompt));
+
+        if use_walk {
+            let run_bitnet_walk = |knn: &larql_vindex::patch::KnnStore| {
+                larql_inference::ternary::infer_bitnet_walk(
+                    bitnet,
+                    &model.tokenizer,
+                    Some(knn),
+                    &token_ids,
+                    req.top,
+                )
+            };
+            // Same view as the dense path below (see `view_blocking`).
+            let walk_pred = {
+                let patched = state.sessions.view_blocking(model, session_id);
+                run_bitnet_walk(&patched.knn_store)
+            };
+
+            let predictions = format_predictions(&walk_pred.predictions);
+            if let Some(ovr) = &walk_pred.knn_override {
+                result.insert(
+                    "knn_override".into(),
+                    format_knn_override(ovr, walk_pred.model_top1.as_ref()),
+                );
+            }
+            if is_compare {
+                result.insert(INFER_MODE_WALK.into(), serde_json::json!(predictions));
+                result.insert(
+                    "walk_ms".into(),
+                    serde_json::json!((walk_pred.walk_ms * 10.0).round() / 10.0),
+                );
+            } else {
+                result.insert("predictions".into(), serde_json::json!(predictions));
+                result.insert("mode".into(), serde_json::json!(INFER_MODE_WALK));
+            }
+        }
+
+        if use_dense {
+            let dense_start = std::time::Instant::now();
+            let pred = larql_inference::ternary::predict_bitnet(
+                bitnet,
+                &model.tokenizer,
+                &token_ids,
+                req.top,
+            );
+            let dense_ms = dense_start.elapsed().as_secs_f64() * 1000.0;
+
+            let pred_pairs: Vec<(String, f64)> =
+                pred.into_iter().map(|p| (p.token, p.probability)).collect();
+            let predictions = format_predictions(&pred_pairs);
+            if is_compare {
+                result.insert(INFER_MODE_DENSE.into(), serde_json::json!(predictions));
+                result.insert(
+                    "dense_ms".into(),
+                    serde_json::json!((dense_ms * 10.0).round() / 10.0),
+                );
+            } else {
+                result.insert("predictions".into(), serde_json::json!(predictions));
+                result.insert("mode".into(), serde_json::json!("bitnet"));
+            }
+        }
+
+        result.insert("latency_ms".into(), serde_json::json!(elapsed_ms(start)));
+        return Ok(serde_json::Value::Object(result));
     }
 
     if !model.config.has_model_weights
@@ -132,30 +243,13 @@ fn run_infer(
     };
 
     if use_walk {
-        let pred = if let Some(sid) = session_id {
-            // Session-scoped walk inference.
-            //
-            // Lock discipline: take a *reader* on the sessions map (not
-            // a writer) so concurrent sessioned `/v1/infer` requests do
-            // not serialize globally, and so an in-flight forward pass
-            // does not deadlock against a concurrent `apply_patch`
-            // arriving on another worker.  The previous implementation
-            // held `sessions.write()` across the multi-second
-            // `run_walk(&session.patched)` call, which on the
-            // multi-thread tokio runtime stalled every other handler
-            // touching `sessions` (including `GET /v1/stats` and
-            // `GET /v1/walk-ffn`).  This mirrors the fix already
-            // applied in `session.rs::apply_patch`.
-            let sessions = state.sessions.sessions_blocking_read();
-            if let Some(session) = sessions.get(sid) {
-                run_walk(&session.patched)
-            } else {
-                drop(sessions);
-                let patched = model.patched.blocking_read();
-                run_walk(&patched)
-            }
-        } else {
-            let patched = model.patched.blocking_read();
+        // Session-scoped or shared, through one rule (`view_blocking`): a
+        // *reader* on the sessions map, so concurrent sessioned requests do
+        // not serialise and a forward pass does not deadlock against an
+        // `apply_patch` on another worker; and a session's overlay only for
+        // the model it was bound to (it was built from that model's vindex).
+        let pred = {
+            let patched = state.sessions.view_blocking(model, session_id);
             run_walk(&patched)
         };
 
@@ -210,9 +304,9 @@ fn run_infer(
     request_body = InferRequest,
     responses(
         (status = 200, description = "Next-token predictions", body = crate::openapi::schemas::InferResponse),
-        (status = 400, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
         (status = 503, body = crate::error::ErrorBody, description = "Inference weights unavailable"),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_infer(
@@ -236,10 +330,10 @@ pub async fn handle_infer(
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     request_body = InferRequest,
     responses(
-        (status = 200, body = crate::openapi::schemas::InferResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
-        (status = 503, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::InferResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
+        (status = 503, description = "Service unavailable", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_infer_multi(
@@ -353,7 +447,7 @@ mod tests {
     /// ~eight.
     #[test]
     fn sessions_reader_does_not_serialize_concurrent_callers() {
-        use crate::session::{SessionManager, SessionState};
+        use crate::session::SessionManager;
         use std::sync::Arc;
         use std::time::Duration;
         use std::time::Instant;
@@ -364,13 +458,7 @@ mod tests {
         // through to slow-path session creation.
         {
             let mut sessions = mgr.sessions_blocking_write();
-            let hidden = 4;
-            let gate = larql_vindex::ndarray::Array2::<f32>::zeros((2, hidden));
-            let index = larql_vindex::VectorIndex::new(vec![Some(gate)], vec![None], 1, hidden);
-            sessions.insert(
-                "test-sid".to_string(),
-                SessionState::new(index, Instant::now()),
-            );
+            mgr.bind_in_guard(&mut sessions, "test-sid", "m-test", Instant::now());
         }
 
         // Eight threads simulating run_infer's sessioned branch:
@@ -384,7 +472,7 @@ mod tests {
             let mgr = Arc::clone(&mgr);
             handles.push(std::thread::spawn(move || {
                 let sessions = mgr.sessions_blocking_read();
-                let _patched = sessions.get("test-sid").map(|s| &s.patched);
+                let _patched = sessions.get("test-sid").and_then(|s| s.patched());
                 std::thread::sleep(Duration::from_millis(100));
                 drop(sessions);
             }));

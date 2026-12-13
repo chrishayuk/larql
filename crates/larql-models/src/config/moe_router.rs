@@ -16,22 +16,52 @@
 
 /// Wire value for [`MoeRouterKind::TopKSoftmax`].
 pub const ROUTER_WIRE_TOP_K_SOFTMAX: &str = "top_k_softmax";
-/// Wire value for [`MoeRouterKind::Gemma4Hybrid`].
+/// Wire value for per-expert sigmoid gating.
+const ROUTER_WIRE_SIGMOID: &str = "sigmoid";
+
+/// The `scoring_func` / `moe_router_activation_func` spelling that selects
+/// [`MoeRouterKind::Sigmoid`].
+pub const ROUTER_ACTIVATION_SIGMOID: &str = "sigmoid";
+/// Wire value for [`MoeRouterKind::TopKRenormScaled`].
 pub const ROUTER_WIRE_GEMMA4_TOP_K_SOFTMAX: &str = "gemma4_top_k_softmax";
 /// Wire value for [`MoeRouterKind::TopKThenSoftmax`].
 pub const ROUTER_WIRE_GPT_OSS_TOPK_THEN_SOFTMAX: &str = "gpt_oss_topk_then_softmax";
 
 /// The routing rule an architecture's MoE block uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+///
+/// Serialises to the same wire values as [`MoeRouterKind::as_str`] — one
+/// spelling per fact, whether it travels in a VINDEX2 `MoeConfig` or a
+/// VINDEX3 execution surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum MoeRouterKind {
     /// Softmax over all experts, then take the top-k weights as they are.
     #[default]
+    #[serde(rename = "top_k_softmax")]
     TopKSoftmax,
-    /// Gemma 4's hybrid: normalised softmax plus a per-expert scale.
-    Gemma4Hybrid,
+    /// Softmax over every expert, then the selected top-k renormalised to
+    /// sum to 1 and multiplied by a learned per-expert scale; the router
+    /// input is conditioned by an RMSNorm and a learned scale. Gemma 4
+    /// declares it, and its wire value keeps that name — the Rust name
+    /// says what is computed, as [`Self::TopKThenSoftmax`]'s does.
+    #[serde(rename = "gemma4_top_k_softmax")]
+    TopKRenormScaled,
     /// Select the top-k logits *first*, then softmax over just those — the
     /// selected weights sum to 1. GPT-OSS.
+    #[serde(rename = "gpt_oss_topk_then_softmax")]
     TopKThenSoftmax,
+    /// Per-expert **sigmoid** gating: each expert's score is independent,
+    /// so the selected weights do not sum to 1 and a renormalisation step
+    /// is a separate declared fact rather than implied.
+    ///
+    /// Its own variant because the rule differs from every softmax variant
+    /// above at the first operation, not in the ordering around it. Kimi
+    /// Linear, GLM-5.3-Flash and Inkling-Small all declare it; before this,
+    /// each resolved to the softmax default and the surface stated a
+    /// routing rule none of them uses.
+    ///
+    /// **Represented, not executable** — no backend implements it yet.
+    #[serde(rename = "sigmoid")]
+    Sigmoid,
 }
 
 impl MoeRouterKind {
@@ -40,8 +70,9 @@ impl MoeRouterKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::TopKSoftmax => ROUTER_WIRE_TOP_K_SOFTMAX,
-            Self::Gemma4Hybrid => ROUTER_WIRE_GEMMA4_TOP_K_SOFTMAX,
+            Self::TopKRenormScaled => ROUTER_WIRE_GEMMA4_TOP_K_SOFTMAX,
             Self::TopKThenSoftmax => ROUTER_WIRE_GPT_OSS_TOPK_THEN_SOFTMAX,
+            Self::Sigmoid => ROUTER_WIRE_SIGMOID,
         }
     }
 
@@ -50,8 +81,9 @@ impl MoeRouterKind {
     /// that silently computes a different rule.
     pub fn from_wire(s: &str) -> Option<Self> {
         match s {
+            ROUTER_WIRE_SIGMOID => Some(Self::Sigmoid),
             ROUTER_WIRE_TOP_K_SOFTMAX => Some(Self::TopKSoftmax),
-            ROUTER_WIRE_GEMMA4_TOP_K_SOFTMAX => Some(Self::Gemma4Hybrid),
+            ROUTER_WIRE_GEMMA4_TOP_K_SOFTMAX => Some(Self::TopKRenormScaled),
             ROUTER_WIRE_GPT_OSS_TOPK_THEN_SOFTMAX => Some(Self::TopKThenSoftmax),
             _ => None,
         }
@@ -68,7 +100,7 @@ mod tests {
     fn every_variant_round_trips_through_the_wire_form() {
         for k in [
             MoeRouterKind::TopKSoftmax,
-            MoeRouterKind::Gemma4Hybrid,
+            MoeRouterKind::TopKRenormScaled,
             MoeRouterKind::TopKThenSoftmax,
         ] {
             assert_eq!(MoeRouterKind::from_wire(k.as_str()), Some(k), "{k:?}");
@@ -80,7 +112,10 @@ mod tests {
     #[test]
     fn wire_values_are_pinned() {
         assert_eq!(MoeRouterKind::TopKSoftmax.as_str(), "top_k_softmax");
-        assert_eq!(MoeRouterKind::Gemma4Hybrid.as_str(), "gemma4_top_k_softmax");
+        assert_eq!(
+            MoeRouterKind::TopKRenormScaled.as_str(),
+            "gemma4_top_k_softmax"
+        );
         assert_eq!(
             MoeRouterKind::TopKThenSoftmax.as_str(),
             "gpt_oss_topk_then_softmax"

@@ -4,8 +4,10 @@
 //! We support reading unquantized (F32, F16, BF16) and quantized (Q4_0, Q4_1, Q8_0) tensors.
 //! All tensors are dequantized to f32 for use with ModelWeights.
 
-mod constants;
+mod bounded;
+pub(crate) mod constants;
 mod loader;
+mod metadata;
 mod orient;
 mod parser;
 mod reader;
@@ -16,7 +18,7 @@ pub use loader::{
     load_gguf, load_gguf_keep_quant, load_gguf_validated, normalize_gguf_key, I2S_SCALE_SUFFIX,
 };
 pub use types::{GgufFile, GgufTensorInfo, GgufValue, ShardInfo};
-pub use writer::{GgufTensor, GgufWriter};
+pub use writer::{write_streaming, GgufTensor, GgufTensorDescriptor, GgufWriter};
 
 // Preserve original pub(crate) API surface — some items are consumed only within
 // this module today but were pub(crate) in the monolith and may gain external

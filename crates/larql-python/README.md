@@ -1,245 +1,156 @@
-# larql — Python Bindings
+# larql-python
 
-Python interface to the LARQL knowledge graph engine and vindex model format. Rust-powered via PyO3, with numpy array interop and MLX integration.
+**Class: CURRENT.** [Stack architecture](../../docs/architecture-stack.md) ·
+[manifest-derived dependencies and features](../../docs/generated/workspace-facts.md).
 
-## Install
+PyO3 bindings packaged as `larql._native`, with Python convenience modules
+for graph operations, direct vindex arrays, LQL sessions, walks and traces.
+This is a native extension, not a subprocess wrapper around the CLI.
 
-Managed via [uv](https://docs.astral.sh/uv/):
+## Build from this checkout
 
 ```bash
 cd crates/larql-python
-uv sync --no-install-project --group dev     # creates .venv + installs dev deps
-uv run --no-sync maturin develop --release   # builds PyO3 extension into .venv
-uv run --no-sync pytest tests/               # run binding tests
+uv sync --no-install-project --group dev
+uv run --no-sync maturin develop --release
+uv run --no-sync pytest tests/
 ```
 
-Optional extras (Apple Silicon only): `uv sync --no-install-project --group dev --extra mlx`.
+The repository toolchain applies to the Rust extension. Use this source-build
+workflow when checking APIs against the current checkout; package metadata does
+not prove a matching wheel has been published.
 
-## Quickstart
+## What is exposed
+
+[python/larql/__init__.py](python/larql/__init__.py) exports the supported Python
+surface; [src/lib.rs](src/lib.rs) registers native types/functions. Direct
+`Vindex` access is implemented in [src/vindex.rs](src/vindex.rs), LQL sessions
+in [src/session.rs](src/session.rs), walks and traces in their respective modules.
 
 ```python
 import larql
 
-# Load a vindex
-vindex = larql.load("output/gemma3-4b-v2.vindex")
-
-# Knowledge queries — instant, no inference
-edges = vindex.describe("France")
-for e in edges[:5]:
-    print(f"  {e.relation} → {e.target}  score={e.gate_score:.0f}")
-
-# Full inference — Rust attention + walk FFN
-result = vindex.infer("The capital of France is")
-# [("Paris", 0.805), ...]
-
-# Insert knowledge — no training
-vindex.insert("Colchester", "country", "England")
-
-# Bulk gate vectors for research (SVD, PCA)
-gates = vindex.gate_vectors(layer=26)     # numpy (10240, 2560)
+graph = larql.Graph()
+graph.add_edge(larql.Edge("France", "capital", "Paris"))
 ```
 
-## Inference — Three Paths
-
-### 1. Pure Rust (`vindex.infer`)
-
-Full forward pass in Rust. No MLX, no GPU, no dependencies.
+`larql.session(path)` binds V2 or VINDEX3 through LQL. For example:
 
 ```python
-vindex = larql.load("model.vindex")
-result = vindex.infer("The capital of France is")
-# [("Paris", 0.805), ...]
+session = larql.session("model.vindex3")
+print(session.query_text("STATS"))
+print(session.query_text('INFER "Hello" GENERATE 16'))
 ```
 
-### 2. MLX Generation (`larql.mlx.load`)
+Direct `larql.load(...)` and `session.vindex` expose V2 `VectorIndex` arrays.
+The session loads that view lazily; accessing it on V3 raises
+`NotImplementedError` with guidance to use `query()` or the typed operations
+below. A successful `USE` changes which artifact the session refers to and
+invalidates its cached array view.
 
-MLX handles generation (KV cache, sampling, chat). Weights loaded from vindex.
+### VINDEX3 operations
+
+On a VINDEX3 binding the session also has typed methods. Each calls the same
+Rust operation as the LQL statement in the second column (see
+`larql_lql::operations`), so its result equals what the statement prints or
+writes: Python builds no LQL text and reads no console output.
+
+| Method | Statement | Returns |
+|---|---|---|
+| `s.tensors(filter=None)` | `SHOW TENSORS` | list of dicts: `name` (qualified), `representation`, `object`, `tensor`, `canonical`, `dtype`, `shape`, `bare` |
+| `s.tensor(name, rows=None, cols=None, bits=False)` | `EXPORT WEIGHT` | `Readout`: `.array` (float32, or uint16/uint32 stored bits) and `.provenance` |
+| `s.tokenize(text, raw=False)`, `s.decode(ids)` | the encoders `INFER` and `CAPTURE` use | ids, text |
+| `s.capture(site, prompt, layer=, layers=, continue_text=, continue_tokens=, generate=, positions="LAST")` | `CAPTURE` | `Readout` |
+| `s.infer(prompt, top=5)`, `s.generate(prompt, n)` | `INFER … TOP`, `INFER … GENERATE` | dicts of ids, tokens and probabilities, or generated ids and text |
+| `s.begin_patch(path)`, `s.save_patch()` | `BEGIN PATCH`, `SAVE PATCH` | `None`, a dict of counts |
+| `s.add_low_rank(tensor, a, b, columns, numerics)` | `ADD LOW RANK` | a dict: `digest`, `changed_elements`, `sham`, `pending_structured_ops`, `origin` |
+| `s.update_weights(tensor, row, cols, delta)` | `UPDATE WEIGHTS` | a dict: `digest`, `elements` (BF16 bits before and after), `pending_elements` |
+| `s.apply_patch(path)`, `s.remove_patch(path)`, `s.patches()` | `APPLY PATCH`, `REMOVE PATCH`, `SHOW PATCHES` | dicts |
+| `s.discard_weight_edits()` | `DISCARD WEIGHT EDITS` | a dict: `discarded`, `unrecorded`, `from_patches` |
 
 ```python
-import larql, mlx_lm
+import numpy as np
+import larql
 
-model, tokenizer = larql.mlx.load("model.vindex")
-response = mlx_lm.generate(model, tokenizer, prompt="...", max_tokens=20)
+s = larql.session("model.vindex3")
+logits = s.capture("logits", "The capital of France is").array   # [1, vocab]
+row = s.tensor("target.embedding@BF16::weight", rows=[9079])
+row.provenance["index_sha256"]
+
+a = np.full((64, 2), 0.125)          # rows x rank
+b = np.ones((2, 3))                  # rank x len(columns)
+with larql.recording(s, "edit.vlp"):
+    s.add_low_rank("1.self_attn.o_proj.weight", a, b, [8, 9, 10], numerics="f64-seq-rne1/v1")
 ```
 
-### 3. Walk FFN (`larql.walk_ffn.load`)
+- **Provenance** is the dict the statement's sidecar holds, with `statement`
+  `None` and `npy_sha256` the digest of the `.npy` file the statement would
+  write for the same values.
+- **Tokens.** `tokenize(text)` is INFER's raw-prompt encoder: the tokenizer's
+  own special tokens, plus the container's declared BOS where the tokenizer did
+  not add it; no chat template. `tokenize(text, raw=True)` is the text's tokens
+  alone, how `CAPTURE … CONTINUE "<text>"` encodes its continuation. `decode`
+  keeps special tokens, as a capture's per-position `token` does.
+- **Arrays out** are owned copies. `tensor` reads the container's stored bytes;
+  edits staged or applied in the session are not included. `capture`,
+  `infer` and `generate` execute the session's program, edits included.
+- **Arrays in.** `add_low_rank` takes `a` (`rows × rank`) and `b`
+  (`rank × len(columns)`) as float64 or float32 arrays and converts them, in
+  Rust, to the operand bits of `numerics`: an f64-working profile takes
+  float64 (float32 is widened exactly), the f32 profile takes float32 (float64
+  is refused). The op's origin records `python arrays` with each array's shape
+  and the SHA-256 of its bits, so the op is byte-identical to the operand-file
+  form of the same bits and origin.
+- `larql.recording(s, path)` is a context manager: `begin_patch` on entry,
+  `save_patch` on a normal exit (its result is the yielded dict's `saved`).
+- These methods are not judged by an LQL capability profile, which applies to
+  statements; a Python session runs under the full profile.
+- `larql._native._write_test_container(dir)` builds the tiny synthetic
+  container the tests run on.
 
-MLX attention + Rust sparse FFN. FFN weights mmap'd — only touched pages loaded.
-For models that don't fit in memory.
+`s.discard_weight_edits()` (`DISCARD WEIGHT EDITS`) drops the weight ops staged
+directly in the session and their copies in an open recording; ops an applied
+patch carries stay with it.
+
+### Out of process: `larql.connect`
+
+`larql.connect(socket_path)` talks to a `larql serve-session` process and
+returns an object with the same method names, arguments and return types as
+the session methods above (arrays come back as `Readout`s with `.array` and
+`.provenance`), plus `budget()`, the edited-model executions left. It is pure
+Python (standard library and NumPy) and does not import the native extension,
+so it works where `larql._native` is not installed; `import larql` then still
+succeeds and only the native names raise `ImportError`. Paths name files in the
+service's workdir. The service's refusals raise `larql.ServiceError` with its
+`kind` and `reason`. See [the session service](../../docs/lql-session-service.md),
+including what it does not enforce: it is not an OS sandbox.
 
 ```python
-from larql.walk_ffn import load
-import mlx_lm
-
-model, tokenizer = load("model.vindex", top_k=4096)
-response = mlx_lm.generate(model, tokenizer, prompt="...", max_tokens=20)
-# Walk FFN: 7.1 GB FFN weights handled by Rust (not in MLX memory)
+s = larql.connect("/path/to/larql.sock")
+s.capture("logits", "The capital of France is").array
+s.apply_patch("edit.vlp")
+s.budget()
 ```
 
-### 4. WalkModel (zero-copy mmap)
+`tests/test_session_service.py` runs the `larql` binary (`$LARQL_BIN`, or
+`target/{release,debug}/larql`; build it with `cargo build -p larql-cli`).
 
-Rust inference with mmap'd weights. Load RSS: ~450 MB for a 4B model (vs 18 GB heap).
-For 120B models: ~1 GB RSS instead of 220 GB.
+The full `Vindex3Runtime`, observation and intervention-record APIs remain
+available through Rust/CLI rather than separate Python wrappers.
 
-```python
-wm = larql.WalkModel("model.vindex", top_k=4096)
-result = wm.predict("The capital of France is")
-# [("Paris", 0.498), ...]
-```
+## Threads
 
-### Memory & Performance (Gemma 3 4B, f32)
+Loads, forward passes, generation, trace capture/projection, KNN, WALK,
+DESCRIBE, INSERT, LQL statements and the VINDEX3 operations release the GIL
+while they run, so
+other Python threads keep going. `Vindex`, `WalkModel`, `ResidualTrace` and
+`Session` can be shared between threads: a `Vindex`'s mutations (`insert`,
+`delete`, `set_*`) take a write lock and are atomic with respect to
+concurrent reads, concurrent `infer()` calls on one `Vindex` run one at a
+time, and one `Session` executes one statement at a time. `Graph` and its
+algorithms still hold the GIL. [tests/test_threading.py](tests/test_threading.py)
+measures the release.
 
-| Path | Load RSS | Inference | How |
-|---|---|---|---|
-| `WalkModel` / `vindex.infer()` | **+0 MB** (mmap) | 19s→13s (warms up) | Zero-copy mmap, OS pages on demand |
-| `larql.mlx.load()` | +22 GB | 0.9s (GPU) | All weights in MLX/GPU memory |
-| Native MLX | +8.6 GB | 0.9s (GPU) | Safetensors in GPU memory |
-
-`vindex.infer()` uses mmap'd weights (lazy-loaded on first call, reused after).
-The OS page cache warms up across calls — second call is faster, third faster still.
-
-For 120B models: `WalkModel` ~1 GB load RSS vs native 220 GB.
-With madvise prefetching, steady-state ~200-500ms/token after cache warms.
-
-## LQL Session
-
-```python
-session = larql.session("model.vindex")
-session.query("DESCRIBE 'France'")
-session.query("WALK 'The capital of France is' TOP 10")
-session.vindex.gate_vectors(layer=26)  # numpy access on same session
-```
-
-## API Reference
-
-### Loading
-
-| Function | Description |
-|---|---|
-| `larql.load(path)` | Load vindex, returns `Vindex` |
-| `larql.session(path)` | LQL session with `.query()` and `.vindex` |
-| `larql.mlx.load(path)` | MLX model from vindex (all weights in MLX) |
-| `larql.walk_ffn.load(path, top_k)` | MLX attention + Rust FFN (mmap'd) |
-| `larql.WalkModel(path, top_k)` | Rust inference with mmap'd weights |
-
-### Vindex — Inference
-
-| Method | Description |
-|---|---|
-| `infer(prompt, top_k_predictions=5)` | Full Rust forward pass, returns `[(token, prob)]`. Routes through `larql_inference::infer_patched` for byte-identical parity with LQL `SELECT ... INFER` (ADR 0001) |
-
-### Vindex — Knowledge Queries
-
-| Method | Description |
-|---|---|
-| `describe(entity, band="knowledge", verbose=False)` | Find all knowledge edges |
-| `has_edge(entity, relation=None)` | Check if entity has edges |
-| `get_target(entity, relation)` | Get target token for entity+relation |
-| `relations()` | List all relation types with counts |
-| `cluster_centre(relation)` | Relation direction vector as numpy |
-| `typical_layer(relation)` | Most common layer for a relation |
-| `stats()` | Model metadata as dict |
-
-### Vindex — Feature Access
-
-| Method | Returns |
-|---|---|
-| `embed(text)` | `numpy (hidden_size,)` — scaled, multi-token averaged |
-| `gate_vector(layer, feature)` | `numpy (hidden_size,)` |
-| `gate_vectors(layer)` | `numpy (num_features, hidden_size)` |
-| `embedding(token_id)` | `numpy (hidden_size,)` — unscaled |
-| `embedding_matrix()` | `numpy (vocab_size, hidden_size)` |
-| `feature_meta(layer, feature)` | `FeatureMeta` or `None` |
-| `feature(layer, feature)` | `dict` or `None` |
-| `feature_label(layer, feature)` | `str` or `None` |
-| `tokenize(text)` / `decode(ids)` | Tokenizer access |
-
-### Vindex — KNN & Walk
-
-| Method | Description |
-|---|---|
-| `gate_knn(layer, query_vector, top_k=10)` | Raw KNN with vector |
-| `entity_knn(entity, layer, top_k=10)` | Embed entity then KNN |
-| `walk(residual, layers=None, top_k=5)` | Walk with raw vector |
-| `entity_walk(entity, layers=None, top_k=5)` | Walk with entity string |
-
-### Vindex — Mutation
-
-| Method | Description |
-|---|---|
-| `insert(entity, relation, target, layer=None, confidence=0.8)` | Insert knowledge edge |
-| `delete(entity, relation=None, layer=None)` | Delete matching edges |
-
-### WalkModel
-
-| Method | Description |
-|---|---|
-| `WalkModel(path, top_k=8192)` | Load with mmap'd weights (zero-copy) |
-| `predict(prompt, top_k_predictions=5)` | Full forward pass, returns `[(token, prob)]` |
-| `ffn_layer(layer, x_bytes, seq_len)` | Per-layer sparse FFN (bytes in/out) |
-| `num_layers`, `hidden_size`, `top_k` | Properties |
-
-### Session
-
-| Method | Description |
-|---|---|
-| `query(lql)` | Execute LQL, returns `list[str]` |
-| `query_text(lql)` | Execute LQL, returns joined string |
-| `vindex` | Access underlying `Vindex` |
-
-### Types
-
-| Type | Key Fields |
-|---|---|
-| `DescribeEdge` | `relation`, `target`, `gate_score`, `layer`, `feature`, `source`, `confidence`, `also` |
-| `WalkHit` | `layer`, `feature`, `gate_score`, `top_token`, `target`, `meta` |
-| `FeatureMeta` | `top_token`, `top_token_id`, `c_score`, `top_k` |
-| `Relation` | `name`, `cluster_id`, `count`, `top_tokens` |
-
-## Project Structure
-
-```
-crates/larql-python/
-  src/
-    lib.rs              # Module registration, graph bindings
-    vindex.rs           # PyVindex: describe, insert, relations, infer
-    session.rs          # PySession (LQL queries)
-    walk.rs             # WalkModel: mmap'd weights, Rust walk FFN
-  python/larql/
-    __init__.py         # Clean Python API
-    mlx.py              # MLX model loading from vindex (mmap)
-    walk_ffn.py         # MLX attention + Rust walk FFN
-  tests/
-    test_bindings.py    # Synthetic vindex tests + real vindex integration
-  examples/
-    knowledge.py        # Describe, relations, steering
-    insert.py           # Insert knowledge, no training
-    session.py          # LQL session + numpy access
-    infer.py            # Rust inference (vindex.infer / WalkModel)
-    mlx_vindex.py       # MLX generation from vindex weights
-  bench/
-    bench_bindings.py   # Speed + memory benchmarks
-```
-
-### Running Tests
-
-```bash
-# Synthetic tests (run anywhere, no model files)
-pytest crates/larql-python/tests/ -v
-
-# With real vindex (integration tests for infer, WalkModel, MLX)
-REAL_VINDEX_PATH=output/gemma3-4b-v2.vindex pytest crates/larql-python/tests/ -v
-```
-
-### Extracting a Vindex
-
-```bash
-# Browse level (knowledge queries only)
-larql extract-index "google/gemma-3-4b-it" -o model.vindex
-
-# All weights (for inference + MLX)
-larql extract-index "google/gemma-3-4b-it" -o model.vindex --level all
-
-# Half precision (recommended for MLX)
-larql extract-index "google/gemma-3-4b-it" -o model.vindex --level all --f16
-```
+See the [Python interface guide](../../docs/larql-python.md),
+[tests](tests/) and [runtime surface map](../../docs/runtime-surfaces.md).
+Optional MLX/streaming helpers retain their own model and dependency requirements.

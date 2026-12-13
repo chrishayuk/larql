@@ -59,6 +59,15 @@ pub mod backend;
 pub mod buffers;
 #[cfg(target_os = "macos")]
 pub mod calibration;
+
+/// Command-buffer completion status (#229 instrumentation).
+#[cfg(target_os = "macos")]
+pub mod cb_status;
+
+/// Where `MatMul` submissions spend their time, per backend instance.
+#[cfg(target_os = "macos")]
+mod submission_clock;
+
 #[cfg(target_os = "macos")]
 pub mod decode;
 #[cfg(target_os = "macos")]
@@ -70,9 +79,16 @@ pub mod kv_dispatch_impl;
 #[cfg(target_os = "macos")]
 pub mod kv_residency_contract;
 #[cfg(target_os = "macos")]
+pub mod kv_seed_contract;
+#[cfg(target_os = "macos")]
+pub mod lowering;
+#[cfg(target_os = "macos")]
 pub mod ops;
 #[cfg(target_os = "macos")]
 pub mod options;
+/// Router-id bounds guard for the descriptor gather (#229).
+#[cfg(target_os = "macos")]
+pub mod route_guard;
 #[cfg(target_os = "macos")]
 pub mod shaders;
 #[cfg(target_os = "macos")]
@@ -88,6 +104,7 @@ mod direct_ops;
 mod f32_ops;
 #[cfg(target_os = "macos")]
 pub mod moe_descriptor;
+#[cfg(target_os = "macos")]
 mod moe_dispatch;
 #[cfg(target_os = "macos")]
 mod moe_gpu_route;
@@ -110,6 +127,8 @@ pub use decode::profile::{take_last_split_timings, ProfileTimings};
 pub use kernels::{AttentionKernels, FfnKernels, KernelHandle, NormKernels, QuantKernels};
 #[cfg(target_os = "macos")]
 pub use moe_dispatch::MoeScratch;
+#[cfg(target_os = "macos")]
+pub use moe_gpu_route::MoeBlockScratch;
 #[cfg(target_os = "macos")]
 pub use options::{BackendOptions, DecodeFlags};
 

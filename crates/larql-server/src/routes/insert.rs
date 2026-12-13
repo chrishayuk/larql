@@ -29,11 +29,21 @@ pub struct InsertRequest {
     pub confidence: f32,
 }
 
+/// Default `alpha` (down-vector scale on the target embedding) when the
+/// request omits it.
+const DEFAULT_INSERT_ALPHA: f32 = 0.25;
+/// Default `confidence` (stored as the feature's `c_score` and top-k logit)
+/// when the request omits it.
+const DEFAULT_INSERT_CONFIDENCE: f32 = 0.9;
+/// Max gate-matrix rows sampled when estimating the average gate-vector norm
+/// used to rescale a residual-derived gate vector.
+const GATE_NORM_SAMPLE_CAP: usize = 100;
+
 fn default_alpha() -> f32 {
-    0.25
+    DEFAULT_INSERT_ALPHA
 }
 fn default_confidence() -> f32 {
-    0.9
+    DEFAULT_INSERT_CONFIDENCE
 }
 
 /// Compute insert layers and residuals from a forward pass.
@@ -120,7 +130,7 @@ fn apply_insert(
             if let Some((_, ref residual)) = residuals.iter().find(|(l, _)| *l == layer) {
                 let mut gv = residual.clone();
                 if let Some(gate_matrix) = patched.base().gate_vectors_at(layer) {
-                    let sample = gate_matrix.nrows().min(100);
+                    let sample = gate_matrix.nrows().min(GATE_NORM_SAMPLE_CAP);
                     if sample > 0 {
                         let avg_norm: f32 = (0..sample)
                             .map(|i| gate_matrix.row(i).dot(&gate_matrix.row(i)).sqrt())
@@ -206,14 +216,18 @@ fn run_insert(
         let mut sessions = state.sessions.sessions_blocking_write();
         let now = std::time::Instant::now();
 
-        let session = sessions.entry(sid.to_string()).or_insert_with(|| {
-            let base = model.patched.blocking_read();
-            crate::session::SessionState::new(base.base().clone(), now)
-        });
-        session.touch(now);
+        let session = state
+            .sessions
+            .bind_in_guard(&mut sessions, sid, &model.id, now);
+        session
+            .admit_edit_for(&model.id)
+            .map_err(|e| ServerError::BadRequest(e.to_string()))?;
+        // Inserting writes to the overlay, so materialise it here if this
+        // is the session's first mutation.
+        let patched = session.overlay_mut(|| model.patched.blocking_read().base().clone());
 
-        let residuals = compute_residuals(model, &session.patched, req, &insert_layers);
-        apply_insert(model, &mut session.patched, req, &insert_layers, &residuals)
+        let residuals = compute_residuals(model, patched, req, &insert_layers);
+        apply_insert(model, patched, req, &insert_layers, &residuals)
     } else {
         // Global: read from global for residuals, write to global for insert
         let residuals = {
@@ -222,7 +236,9 @@ fn run_insert(
         };
 
         let mut patched = model.patched.blocking_write();
-        apply_insert(model, &mut patched, req, &insert_layers, &residuals)
+        let outcome = apply_insert(model, &mut patched, req, &insert_layers, &residuals);
+        state.describe_cache.invalidate();
+        outcome
     };
 
     Ok(serde_json::json!({
@@ -244,8 +260,8 @@ fn run_insert(
     request_body = InsertRequest,
     responses(
         (status = 200, description = "Constellation insert result", body = crate::openapi::schemas::InsertResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_insert(
@@ -254,7 +270,7 @@ pub async fn handle_insert(
     Json(req): Json<InsertRequest>,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     state.bump_requests();
-    let model = Arc::clone(state.model_or_err(None)?);
+    let model = state.model_or_err(None)?;
     let sid = extract_session_id(&headers);
     let state2 = Arc::clone(&state);
     let result =
@@ -271,9 +287,9 @@ pub async fn handle_insert(
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     request_body = InsertRequest,
     responses(
-        (status = 200, body = crate::openapi::schemas::InsertResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::InsertResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_insert_multi(
@@ -283,7 +299,7 @@ pub async fn handle_insert_multi(
     Json(req): Json<InsertRequest>,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     state.bump_requests();
-    let model = Arc::clone(state.model_or_err(Some(&model_id))?);
+    let model = state.model_or_err(Some(&model_id))?;
     let sid = extract_session_id(&headers);
     let state2 = Arc::clone(&state);
     let result =

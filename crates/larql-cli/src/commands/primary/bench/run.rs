@@ -17,8 +17,56 @@ use super::output::print_table;
 use super::remote_ffn_runtime::run_concurrent_ffn;
 use super::remote_moe_runtime::run_concurrent_moe;
 use super::row::{BenchJsonLatency, BenchJsonResult, BenchJsonRow, BenchJsonStages, BenchRow};
+use super::vindex3;
+use super::vindex3_runtime::run_vindex3;
+use crate::commands::primary::run_cmd_vindex3::is_vindex3_container;
 
 pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
+    // QUARANTINED — and NOT because `--repeat` causes anything. It does
+    // not; that attribution was made and falsified on 2026-08-16 and the
+    // correction is the point of this comment.
+    //
+    // gpt-oss-20b on Metal intermittently begins a process in a state
+    // where decode short-circuits to ~0.5 ms/token (~2000 tok/s, which a
+    // 20B MoE cannot do) and generates DIFFERENT text. Measured across
+    // fresh processes, same command, same prompt, `--repeat 1`:
+    //
+    //   run 1   0.50 ms/tok   fp=72f97535…   broken
+    //   run 2  17.69 ms/tok   fp=8a2986f7…   sane latency
+    //   run 3  18.65 ms/tok   fp=e9a47f8b…   sane latency, third output
+    //   run 4   0.64 ms/tok   fp=72f97535…   broken
+    //
+    // So the fault exists before `--repeat` enters the picture. Call it a
+    // process-scoped startup fault and no more: where it is selected --
+    // process start, backend construction, buffer acquisition, first
+    // encoding, first use of a stale allocation -- is NOT established, and
+    // only provenance can say. It was first seen under `--repeat 8` merely
+    // because every repeat inherits its process's state, which is why all
+    // eight repeats carried one fingerprint.
+    //
+    // THAT is the reason for the refusal: N repeats inside one process are
+    // N correlated observations of a single draw, not N independent
+    // samples. A process-scoped fault is precisely what repeats cannot
+    // sample, and they silently multiply one outcome into a row count that
+    // reads like replication. Any determinism or independent-sample claim
+    // needs one process per sample.
+    //
+    // Note runs 2 and 3 above: sane latency, different fingerprints. There
+    // are two distinct defects here — the catastrophic short-circuit and a
+    // lower-grade output nondeterminism — and a step-count gate certifies
+    // both, since the 0.50 ms run completed all its steps. See
+    // docs/kv-attention-scaling.md §Run hygiene for the validity gate that
+    // catches them.
+    if args.repeat > 1 {
+        return Err("`--repeat > 1` is quarantined: all repeats inherit one \
+             process's state, so they are correlated observations of a single \
+             draw rather than independent samples — and gpt-oss-20b on Metal \
+             intermittently starts a process in a broken state. Use one \
+             process per sample. See docs/kv-attention-scaling.md and the \
+             note in bench/run.rs."
+            .into());
+    }
+
     // Configure rayon's global thread pool up front. Auto-select picks
     // 8 on Apple silicon — empirically the sweet spot for Q4_K × Q8_K
     // matvec on M3 Max's LPDDR5 controllers (12-thread default
@@ -26,6 +74,11 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
     // `bench/baselines/cpu/DIAGNOSIS-2026-05-16-thread-scaling.md`).
     // `RAYON_NUM_THREADS` in the environment overrides everything.
     configure_rayon_threads(args.threads);
+
+    // The flags as the user gave them, before `--cpu` injects the V2
+    // `standard` engine below — the VINDEX3 arm refuses `--engine` by
+    // name and must not refuse one the user never passed.
+    let as_given = args.clone();
 
     // `--cpu` is shorthand for a CPU-only run. Two normalisations:
     //  1. Force `backends = "cpu"` so the engine path (which decides
@@ -96,7 +149,18 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
     let want_engine = args.engine.is_some();
     let want_ffn = args.ffn.is_some();
     let want_moe = args.moe_shards.is_some();
-    if !want_metal && !want_cpu && args.ollama.is_none() && !want_engine && !want_ffn && !want_moe {
+    // A VINDEX3 container names its backends in its own vocabulary
+    // (`production-q4k`, `metal-lowered`, …); `vindex3::resolve_backends`
+    // judges those, so the V2 emptiness check below is not its gate.
+    let is_v3 = is_vindex3_container(&vindex_path);
+    if !is_v3
+        && !want_metal
+        && !want_cpu
+        && args.ollama.is_none()
+        && !want_engine
+        && !want_ffn
+        && !want_moe
+    {
         return Err(
             "no backends selected: pass --backends metal,cpu, --ollama, --engine, --ffn, or --moe-shards".into(),
         );
@@ -124,6 +188,23 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
     );
     println!();
 
+    if is_v3 {
+        vindex3::refuse_inapplicable_flags(&as_given)?;
+        let mut rows = Vec::new();
+        for backend in vindex3::resolve_backends(&requested_backends)? {
+            rows.push(run_vindex3(&vindex_path, &args, backend)?);
+        }
+        if let Some(ref ollama_model) = args.ollama {
+            rows.push(run_ollama(
+                ollama_model,
+                &args.prompt,
+                args.tokens,
+                args.ollama_cpu.then(rayon::current_num_threads),
+            ));
+        }
+        return emit(&rows, &args, &vindex_path);
+    }
+
     let mut rows: Vec<BenchRow> = Vec::new();
 
     // GPU/CPU bench requires Q4K vindex. Skip silently when running engine-only
@@ -142,7 +223,7 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
 
     if want_metal {
         if is_q4k {
-            rows.push(run_larql(&vindex_path, &args, /* metal */ true)?);
+            rows.extend(run_larql(&vindex_path, &args, /* metal */ true)?);
         } else if !want_engine {
             return Err(format!(
                 "GPU bench requires a Q4K vindex (got quant={:?}). \
@@ -154,7 +235,7 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
     }
     if want_cpu && !arch_is_moe {
         if is_q4k {
-            rows.push(run_larql(&vindex_path, &args, /* metal */ false)?);
+            rows.extend(run_larql(&vindex_path, &args, /* metal */ false)?);
         } else if !want_engine {
             return Err(format!(
                 "CPU bench requires a Q4K vindex (got quant={:?}).",
@@ -354,7 +435,16 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    print_table(&rows);
+    emit(&rows, &args, &vindex_path)
+}
+
+/// Print the table and, when asked, the ADR-0012 JSON envelope.
+fn emit(
+    rows: &[BenchRow],
+    args: &BenchArgs,
+    vindex_path: &std::path::Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    print_table(rows);
 
     // JSON output (ADR-0012).
     let want_json = args

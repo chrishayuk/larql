@@ -27,6 +27,7 @@ fn server(
         layer_start,
         layer_end,
         vindex_hash: format!("hash-{server_id}"),
+        shard_sha256: String::new(),
         cpu_pct: 0.0,
         ram_used: 0,
         requests_in_flight: 0,
@@ -36,6 +37,7 @@ fn server(
         rtt_ms: None,
         expert_start: 0,
         expert_end: 0,
+        serves_openai: false,
     }
 }
 

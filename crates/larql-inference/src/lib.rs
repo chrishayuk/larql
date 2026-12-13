@@ -53,6 +53,7 @@ pub mod async_compute_backend;
 pub mod attention;
 pub mod capture;
 pub mod chat;
+pub mod constrained;
 pub mod decode_stages;
 pub mod error;
 pub mod experts;
@@ -60,6 +61,7 @@ pub mod ffn;
 pub mod ffn_policy;
 pub mod forward;
 pub mod forward_overrides;
+pub mod generation_capacity;
 pub mod kv_dispatch;
 pub mod kv_engine;
 pub mod kv_row_positions;
@@ -69,12 +71,15 @@ pub mod model;
 pub mod prompt;
 pub mod residual;
 pub mod residual_diff;
+pub mod row_major;
+pub mod speculation;
 pub mod speech;
 pub mod ternary;
 pub mod test_utils;
 pub mod tokenizer;
 pub mod trace;
 pub mod vindex;
+pub mod vindex3;
 
 // Re-export dependencies for downstream crates.
 pub use larql_models;
@@ -271,7 +276,9 @@ pub use layer_graph::{
     WalkLayerGraph,
 };
 pub use model::{load_model_dir, resolve_model_path, DequantScratch, ModelWeights, WeightsView};
-pub use tokenizer::{decode_token, decode_token_raw, encode_prompt, load_tokenizer};
+pub use tokenizer::{
+    decode_token, decode_token_raw, encode_prompt, load_tokenizer, maybe_prepend_bos,
+};
 pub use trace::{
     trace as trace_decomposed, trace_residuals, AnswerWaypoint, BoundaryStore, BoundaryWriter,
     ContextStore, ContextTier, ContextWriter, LayerSummary, ResidualTrace, TraceNode,
@@ -280,6 +287,15 @@ pub use trace::{
 pub use vindex::{
     generate_kquant_cpu_remote, open_inference_vindex, predict_kquant, FfnL1Cache, WalkFfn,
     WalkFfnConfig,
+};
+// The VINDEX3 runtime seam (VI3-INF-0): a container's executable plan
+// served through `LogitsSession` — no ModelWeights, no family
+// detection, no V2 fallback. Deliberately NOT folded into
+// `open_inference_vindex`: the two formats have different authority
+// models and converge only above the session trait.
+pub use vindex3::{
+    continue_session, generate_session, LogitsSession, SessionGeneration, Vindex3Runtime,
+    Vindex3Session,
 };
 
 /// Stable, application-facing inference imports.

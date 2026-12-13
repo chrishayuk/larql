@@ -36,6 +36,50 @@ pub struct VindexModelConfig {
     pub rope_base: f64,
     #[serde(default)]
     pub sliding_window: Option<usize>,
+    /// The window's explicit enable flag, persisted separately from the
+    /// window itself because they are separate declarations: Qwen2.5
+    /// ships a 32768 window beside `use_sliding_window: false`. Dropping
+    /// the flag on the way into a vindex would serve the window against
+    /// the checkpoint's instruction.
+    #[serde(default)]
+    pub use_sliding_window: Option<bool>,
+    /// How far up the stack an enabled window applies.
+    #[serde(default)]
+    pub max_window_layers: Option<usize>,
+    /// The declared positional scheme, verbatim.
+    ///
+    /// Persisted because on `granitemoehybrid` it is what turns rotation
+    /// on at all — a container that dropped it would rebuild the model as
+    /// a NoPE model, or as a rotating one, depending only on which side of
+    /// the boundary the question was asked.
+    #[serde(default)]
+    pub position_embedding_type: Option<String>,
+    /// The per-layer rotary schedule, in the checkpoint's own polarity:
+    /// `1` rotates, `0` is NoPE.
+    ///
+    /// Persisted because it decides which layers encode position at all.
+    /// Dropping it would rebuild SmolLM3 as a model that rotates
+    /// everywhere — fluent, and wrong on 9 of 36 layers.
+    #[serde(default)]
+    pub no_rope_layers: Option<Vec<i64>>,
+    /// The interval fallback, persisted so a container that carried no
+    /// explicit mask still knows the schedule it was compiled under.
+    #[serde(default)]
+    pub no_rope_layer_interval: Option<usize>,
+    /// The declared rotary pairing, persisted so the container records
+    /// what the checkpoint claimed rather than what this build does.
+    #[serde(default)]
+    pub rope_interleaved: Option<bool>,
+    /// The declared multi-axis flag, persisted for the same reason.
+    #[serde(default)]
+    pub use_mrope: Option<bool>,
+    /// Falcon's one-word FFN shape (`activation`), persisted so the
+    /// container records the claim the boundary checked.
+    #[serde(default)]
+    pub ffn_shape_name: Option<String>,
+    /// The declared `is_llama_config` flag, persisted for the same reason.
+    #[serde(default)]
+    pub is_llama_config: Option<bool>,
     /// MoE configuration (None for dense models).
     #[serde(default)]
     pub moe: Option<MoeConfig>,
@@ -69,6 +113,12 @@ pub struct VindexModelConfig {
     /// Per-layer embedding dimension (PLE). 0 or None = no PLE.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub per_layer_embed_dim: Option<usize>,
+    /// Gemma 3n/4-E: double-wide MLP on the KV-shared layers, verbatim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub use_double_wide_mlp: Option<bool>,
+    /// Gemma 3n/4-E: the per-layer-input embedding vocabulary, verbatim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocab_size_per_layer_input: Option<u64>,
     /// RoPE base for local/sliding window layers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rope_local_base: Option<f64>,
@@ -95,9 +145,31 @@ pub struct VindexModelConfig {
     /// Whether attention projections carry biases, when declared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attention_bias: Option<bool>,
+    /// Whether Q/K/V (not the output) carry biases, when declared
+    /// (`qkv_bias`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qkv_bias: Option<bool>,
     /// FFN activation name, verbatim (`hidden_act`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_act: Option<String>,
+    /// SiTU-GLU's two softcaps (`activation_situ_beta`,
+    /// `activation_situ_linear_beta`), verbatim.
+    ///
+    /// They are parameters of the combine `hidden_act: "situ"` names, and
+    /// a container that carried the name without them would rebuild the
+    /// FFN at the reference's `beta or 1.0` fallback — a different
+    /// function, with every shape still closing and no parity arm able to
+    /// see it, since both arms would read the same index.json.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activation_situ_beta: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activation_situ_linear_beta: Option<f64>,
+    /// One FFN intermediate width per layer (`larql_ffn_intermediate_size_by_layer`),
+    /// verbatim, for checkpoints whose gate/up/down projections were sliced
+    /// to different widths in different layers. A vindex that dropped it
+    /// would rebuild every layer at the dense width and refuse its own tensors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ffn_intermediate_size_by_layer: Option<Vec<usize>>,
     /// Declared context bound (`max_position_embeddings`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_position_embeddings: Option<usize>,
@@ -181,6 +253,14 @@ pub struct MoeConfig {
     /// Whether there's a shared expert always active (DeepSeek V2/V3).
     #[serde(default)]
     pub shared_expert: bool,
+    /// That branch's intermediate width, where the judgment declares one.
+    /// Carried beside the boolean rather than derived from
+    /// [`Self::moe_intermediate_size`]: the DeepSeek/Kimi lineage sizes
+    /// the branch as one wider FFN at `moe_intermediate_size * count`
+    /// while Qwen sizes it from its own key, and on Qwen1.5-MoE the two
+    /// answers differ fourfold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_expert_intermediate_size: Option<usize>,
     /// Router type (e.g., "top_k_softmax", "gemma4_top_k_softmax").
     #[serde(default = "default_router_type")]
     pub router_type: String,
@@ -211,11 +291,21 @@ impl VindexModelConfig {
             num_kv_heads: cfg.num_kv_heads,
             rope_base: cfg.rope_base,
             sliding_window: cfg.sliding_window,
+            use_sliding_window: cfg.use_sliding_window,
+            max_window_layers: cfg.max_window_layers,
+            position_embedding_type: cfg.position_embedding_type.clone(),
+            no_rope_layers: cfg.no_rope_layers.clone(),
+            no_rope_layer_interval: cfg.no_rope_layer_interval,
+            rope_interleaved: cfg.rope_interleaved,
+            use_mrope: cfg.use_mrope,
+            ffn_shape_name: cfg.ffn_shape_name.clone(),
+            is_llama_config: cfg.is_llama_config,
             moe: if arch.is_moe() {
                 Some(MoeConfig {
                     num_experts: arch.num_experts(),
                     top_k: arch.num_experts_per_token(),
                     shared_expert: arch.num_shared_experts() > 0,
+                    shared_expert_intermediate_size: arch.shared_expert_intermediate_size(),
                     router_type: arch.moe_router_type().into(),
                     moe_intermediate_size: if arch.moe_intermediate_size() > 0 {
                         Some(arch.moe_intermediate_size())
@@ -235,6 +325,8 @@ impl VindexModelConfig {
             attention_k_eq_v: cfg.attention_k_eq_v,
             num_kv_shared_layers: cfg.num_kv_shared_layers,
             per_layer_embed_dim: cfg.per_layer_embed_dim,
+            use_double_wide_mlp: cfg.use_double_wide_mlp,
+            vocab_size_per_layer_input: cfg.vocab_size_per_layer_input,
             rope_local_base: cfg.rope_local_base,
             layer_rope_theta: cfg.layer_rope_theta.clone(),
             query_pre_attn_scalar: cfg.query_pre_attn_scalar,
@@ -242,7 +334,11 @@ impl VindexModelConfig {
             output_multiplier: cfg.output_multiplier,
             post_norm_eps: cfg.post_norm_eps,
             attention_bias: cfg.attention_bias,
+            qkv_bias: cfg.qkv_bias,
             hidden_act: cfg.hidden_act.clone(),
+            activation_situ_beta: cfg.activation_situ_beta,
+            activation_situ_linear_beta: cfg.activation_situ_linear_beta,
+            ffn_intermediate_size_by_layer: cfg.ffn_intermediate_size_by_layer.clone(),
             max_position_embeddings: cfg.max_position_embeddings,
             final_logit_softcapping: cfg.final_logit_softcapping,
             attention_multiplier: cfg.attention_multiplier,
@@ -259,479 +355,4 @@ impl VindexModelConfig {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Inventory guard for the lossy projection this struct performs.
-    ///
-    /// `larql_models::ModelConfig` is the parsed checkpoint. Anything in
-    /// it that reaches the forward pass must either appear here or be
-    /// listed below with the reason it does not need to. The list is the
-    /// point: `rope_scaling` was missing for as long as this file
-    /// existed and nothing failed, because nothing was counting.
-    ///
-    /// If this test fails you added a field to `ModelConfig`. Decide
-    /// which bucket it is in — do not just add it to the exempt list to
-    /// get green.
-    #[test]
-    fn model_config_persists_every_forward_affecting_field() {
-        // Carried elsewhere in `VindexConfig`, not in `model_config`.
-        const CARRIED_AT_TOP_LEVEL: &[&str] = &[
-            "num_layers",
-            "hidden_size",
-            "intermediate_size",
-            "vocab_size",
-            // Round-trips as `VindexConfig.embed_scale`; duplicating it
-            // here would give one number two sources of truth.
-            "embedding_multiplier",
-        ];
-        // Carried inside the nested `moe` object.
-        const CARRIED_IN_MOE: &[&str] = &[
-            "num_experts",
-            "num_experts_per_token",
-            "num_shared_experts",
-            "enable_moe_block",
-            "top_k_experts",
-            "moe_intermediate_size",
-        ];
-        // Genuinely not persisted yet. Each entry is a known gap, not an
-        // exemption: no vindex-served model can use these today.
-        const KNOWN_GAPS: &[&str] = &[
-            // Multi-head latent attention (DeepSeek V2/V3). No MLA model
-            // is served from a vindex yet; serving one without these
-            // would silently rebuild the wrong attention geometry.
-            "kv_lora_rank",
-            "q_lora_rank",
-            "qk_nope_head_dim",
-            "qk_rope_head_dim",
-            "v_head_dim",
-            // Vision tower presence. The multimodal path loads its own
-            // config rather than reconstructing from the vindex.
-            "has_vision_config",
-            // Multimodal protocol + adapter geometry + drafter interface.
-            // These describe cross-component structure — which token ids
-            // stand in for other modalities, what the adapter projects,
-            // which target layers a drafter taps. Their home is the
-            // VINDEX3 system graph (format::vindex3, G2c), which carries
-            // components and interface edges explicitly; duplicating them
-            // in the per-model config would put the system topology in
-            // two places. No vindex-served model consumes them today.
-            "image_token_id",
-            "video_token_id",
-            "out_hidden_size",
-            "projector_hidden_size",
-            "projector_hidden_act",
-            "target_layer_ids",
-            "draft_block_size",
-            "mask_token_id",
-        ];
-
-        let src = include_str!("../../../larql-models/src/config/model_config.rs");
-        let start = src
-            .find("pub struct ModelConfig")
-            .expect("ModelConfig struct not found — did the file move?");
-        let body = &src[start..src[start..].find("\n}").unwrap() + start];
-        let model_fields: Vec<&str> = body
-            .lines()
-            .filter_map(|l| l.trim().strip_prefix("pub "))
-            .filter_map(|l| l.split(':').next())
-            .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
-            .collect();
-        assert!(
-            model_fields.len() > 30,
-            "parsed only {} ModelConfig fields — the scraper broke, which \
-             would make this guard silently vacuous",
-            model_fields.len()
-        );
-
-        // Scrape this struct from source rather than serialising an
-        // instance: every optional field carries
-        // `skip_serializing_if = "Option::is_none"`, so a `None`-valued
-        // instance serialises to almost nothing and the guard would
-        // report the entire struct as missing.
-        let own = include_str!("model.rs");
-        let vstart = own
-            .find("pub struct VindexModelConfig")
-            .expect("VindexModelConfig struct not found");
-        let vbody = &own[vstart..own[vstart..].find("\n}").unwrap() + vstart];
-        let persisted: Vec<&str> = vbody
-            .lines()
-            .filter_map(|l| l.trim().strip_prefix("pub "))
-            .filter_map(|l| l.split(':').next())
-            .filter(|n| !n.is_empty())
-            .collect();
-        assert!(
-            persisted.len() > 20,
-            "parsed only {} VindexModelConfig fields — the scraper broke",
-            persisted.len()
-        );
-
-        let mut unaccounted = Vec::new();
-        for f in &model_fields {
-            let known = persisted.contains(f)
-                || CARRIED_AT_TOP_LEVEL.contains(f)
-                || CARRIED_IN_MOE.contains(f)
-                || KNOWN_GAPS.contains(f)
-                // `model_type` / geometry share names across both structs.
-                || ["model_type", "head_dim", "num_q_heads", "num_kv_heads",
-                    "rope_base", "sliding_window", "norm_eps"].contains(f);
-            if !known {
-                unaccounted.push(*f);
-            }
-        }
-        assert!(
-            unaccounted.is_empty(),
-            "ModelConfig fields with no home in the vindex round-trip: {unaccounted:?}. \
-             A checkpoint declaring one of these is served without it — the defect is \
-             invisible to CPU-vs-Metal parity because both arms read the same index.json."
-        );
-    }
-
-    fn minimal_model_config() -> VindexModelConfig {
-        VindexModelConfig {
-            model_type: "gemma3".into(),
-            head_dim: 256,
-            num_q_heads: 8,
-            num_kv_heads: 4,
-            rope_base: 10000.0,
-            sliding_window: None,
-            moe: None,
-            global_head_dim: None,
-            num_global_kv_heads: None,
-            partial_rotary_factor: None,
-            sliding_window_pattern: None,
-            layer_types: None,
-            attention_k_eq_v: false,
-            num_kv_shared_layers: None,
-            per_layer_embed_dim: None,
-            layer_rope_theta: None,
-            rope_local_base: None,
-            query_pre_attn_scalar: None,
-            final_logit_softcapping: None,
-            attention_multiplier: None,
-            residual_multiplier: None,
-            logits_scaling: None,
-            norm_eps: None,
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn model_config_serde_round_trip() {
-        let cfg = minimal_model_config();
-        let j = serde_json::to_string(&cfg).unwrap();
-        let back: VindexModelConfig = serde_json::from_str(&j).unwrap();
-        assert_eq!(back.model_type, "gemma3");
-        assert_eq!(back.head_dim, 256);
-        assert_eq!(back.num_q_heads, 8);
-        assert_eq!(back.num_kv_heads, 4);
-    }
-
-    #[test]
-    fn optional_fields_absent_in_json_when_none() {
-        let cfg = minimal_model_config();
-        let j = serde_json::to_string(&cfg).unwrap();
-        assert!(
-            !j.contains("global_head_dim"),
-            "None optional should be omitted"
-        );
-        assert!(
-            !j.contains("sliding_window_pattern"),
-            "None optional should be omitted"
-        );
-    }
-
-    #[test]
-    fn model_config_with_softcap_round_trips() {
-        let mut cfg = minimal_model_config();
-        cfg.final_logit_softcapping = Some(30.0);
-        let j = serde_json::to_string(&cfg).unwrap();
-        let back: VindexModelConfig = serde_json::from_str(&j).unwrap();
-        assert_eq!(back.final_logit_softcapping, Some(30.0));
-    }
-
-    #[test]
-    fn model_config_with_moe() {
-        let mut cfg = minimal_model_config();
-        cfg.moe = Some(MoeConfig {
-            num_experts: 8,
-            top_k: 2,
-            shared_expert: false,
-            router_type: "top_k_softmax".into(),
-            moe_intermediate_size: Some(2048),
-            hybrid: false,
-        });
-        let j = serde_json::to_string(&cfg).unwrap();
-        let back: VindexModelConfig = serde_json::from_str(&j).unwrap();
-        let moe = back.moe.unwrap();
-        assert_eq!(moe.num_experts, 8);
-        assert_eq!(moe.top_k, 2);
-    }
-
-    #[test]
-    fn moe_config_default_router_type_via_serde() {
-        let json = r#"{"num_experts":4,"top_k":1,"shared_expert":false}"#;
-        let moe: MoeConfig = serde_json::from_str(json).unwrap();
-        assert_eq!(moe.router_type, "top_k_softmax");
-        assert!(!moe.hybrid);
-    }
-
-    #[test]
-    fn moe_shared_expert_default_false() {
-        let json = r#"{"num_experts":4,"top_k":2,"router_type":"custom"}"#;
-        let moe: MoeConfig = serde_json::from_str(json).unwrap();
-        assert!(!moe.shared_expert);
-        assert!(!moe.hybrid);
-    }
-
-    #[test]
-    fn granite_scalars_round_trip_through_from_arch() {
-        // Granite 4.1 3B exact config. The four scalars must survive
-        // arch detect → from_arch → JSON → deserialize so the vindex
-        // load path can hand them back to the forward pass.
-        let arch = larql_models::detect_from_json(&serde_json::json!({
-            "model_type": "granite",
-            "hidden_size": 2560,
-            "num_hidden_layers": 40,
-            "intermediate_size": 8192,
-            "num_attention_heads": 40,
-            "num_key_value_heads": 8,
-            "rms_norm_eps": 1e-05,
-            "attention_multiplier": 0.015625,
-            "embedding_multiplier": 12.0,
-            "logits_scaling": 10.0,
-            "residual_multiplier": 0.22,
-        }));
-        let vc = VindexModelConfig::from_arch(&*arch);
-        assert_eq!(vc.attention_multiplier, Some(0.015625));
-        assert_eq!(vc.residual_multiplier, Some(0.22));
-        assert_eq!(vc.logits_scaling, Some(10.0));
-        assert_eq!(vc.norm_eps, Some(1e-05));
-
-        let json = serde_json::to_string(&vc).unwrap();
-        // All four must serialise (regression: an earlier vindex format
-        // dropped them silently, so Granite 4.1 vindexes loaded with
-        // multipliers defaulted to 1.0 and the model emitted garbage).
-        assert!(json.contains("\"attention_multiplier\":0.015625"), "{json}");
-        assert!(json.contains("\"residual_multiplier\":0.22"), "{json}");
-        assert!(json.contains("\"logits_scaling\":10.0"), "{json}");
-        // `serde_json::to_string` emits this f64 as `0.00001`, not
-        // `1e-5`; numeric equality (not text equality) is what matters.
-        assert!(json.contains("\"norm_eps\":0.00001"), "{json}");
-
-        let back: VindexModelConfig = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.attention_multiplier, Some(0.015625));
-        assert_eq!(back.residual_multiplier, Some(0.22));
-        assert_eq!(back.logits_scaling, Some(10.0));
-        assert_eq!(back.norm_eps, Some(1e-05));
-    }
-
-    #[test]
-    fn moe_arch_populates_moe_field_via_from_arch() {
-        // Mixtral exercises the `if arch.is_moe()` Some-branch in
-        // from_arch — the Granite/Llama tests above only hit the
-        // None-branch.
-        let arch = larql_models::detect_from_json(&serde_json::json!({
-            "model_type": "mixtral",
-            "hidden_size": 4096,
-            "num_hidden_layers": 32,
-            "intermediate_size": 14336,
-            "num_attention_heads": 32,
-            "num_key_value_heads": 8,
-            "num_local_experts": 8,
-            "num_experts_per_tok": 2,
-        }));
-        let vc = VindexModelConfig::from_arch(&*arch);
-        let moe = vc.moe.expect("MoE arch must populate moe field");
-        assert_eq!(moe.num_experts, 8);
-        assert_eq!(moe.top_k, 2);
-    }
-
-    #[test]
-    fn gemma4_a4b_hybrid_moe_populates_intermediate_size_and_hybrid() {
-        // Gemma 4 A4B is hybrid MoE with a distinct
-        // moe_intermediate_size. Hits the from_arch branches:
-        //   - `Some(arch.moe_intermediate_size())` (the > 0 path)
-        //   - `hybrid: arch.is_hybrid_moe()` returning true
-        //   - `router_type: arch.moe_router_type().into()` for the
-        //     non-default gemma4 router
-        let arch = larql_models::detect_from_json(&serde_json::json!({
-            "model_type": "gemma4_text",
-            "hidden_size": 2048,
-            "num_hidden_layers": 30,
-            "intermediate_size": 8192,
-            "num_attention_heads": 8,
-            "num_key_value_heads": 2,
-            "head_dim": 256,
-            "num_experts": 128,
-            "num_experts_per_tok": 8,
-            "moe_intermediate_size": 768,
-            "enable_moe_block": true,
-        }));
-        let vc = VindexModelConfig::from_arch(&*arch);
-        {
-            let moe = vc.moe.as_ref().expect("Gemma 4 A4B must be MoE");
-            assert_eq!(moe.num_experts, 128);
-            assert_eq!(moe.top_k, 8);
-            assert_eq!(moe.moe_intermediate_size, Some(768));
-            assert!(moe.hybrid, "Gemma 4 A4B is hybrid MoE");
-        }
-
-        // Serialise and check hybrid + moe_intermediate_size land in JSON.
-        let json = serde_json::to_string(&vc).unwrap();
-        assert!(json.contains("\"hybrid\":true"), "{json}");
-        assert!(json.contains("\"moe_intermediate_size\":768"), "{json}");
-
-        let back: VindexModelConfig = serde_json::from_str(&json).unwrap();
-        let back_moe = back.moe.unwrap();
-        assert!(back_moe.hybrid);
-        assert_eq!(back_moe.moe_intermediate_size, Some(768));
-    }
-
-    #[test]
-    fn moe_config_with_shared_expert_round_trips() {
-        // shared_expert=true exercises the non-default branch of the
-        // bool field; existing tests only hit shared_expert=false.
-        let moe = MoeConfig {
-            num_experts: 64,
-            top_k: 6,
-            shared_expert: true,
-            router_type: "top_k_softmax".into(),
-            moe_intermediate_size: None,
-            hybrid: false,
-        };
-        let json = serde_json::to_string(&moe).unwrap();
-        assert!(json.contains("\"shared_expert\":true"), "{json}");
-        let back: MoeConfig = serde_json::from_str(&json).unwrap();
-        assert!(back.shared_expert);
-    }
-
-    #[test]
-    fn norm_eps_field_round_trips_independent_of_granite_scalars() {
-        // norm_eps lives under skip_serializing_if; cover the Some-branch
-        // standalone (no Granite multipliers).
-        let mut cfg = minimal_model_config();
-        cfg.norm_eps = Some(1e-6);
-        let json = serde_json::to_string(&cfg).unwrap();
-        assert!(json.contains("\"norm_eps\""), "{json}");
-        let back: VindexModelConfig = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.norm_eps, Some(1e-6));
-    }
-
-    #[test]
-    fn gemma4_per_layer_attn_geometry_round_trips() {
-        // Gemma 4 sets the optional per-layer attention fields
-        // (global_head_dim, sliding_window_pattern, partial_rotary_factor,
-        // layer_types). These fields exist in VindexModelConfig but
-        // the granite/llama tests don't exercise them — populate them
-        // directly via the struct so the serde derive macros and the
-        // skip_serializing_if branches all get coverage.
-        let mut cfg = minimal_model_config();
-        cfg.global_head_dim = Some(512);
-        cfg.num_global_kv_heads = Some(2);
-        cfg.partial_rotary_factor = Some(0.25);
-        cfg.sliding_window_pattern = Some(6);
-        cfg.layer_types = Some(vec!["sliding_attention".into(), "full_attention".into()]);
-        cfg.num_kv_shared_layers = Some(2);
-        cfg.per_layer_embed_dim = Some(256);
-        cfg.rope_local_base = Some(10_000.0);
-        cfg.query_pre_attn_scalar = Some(1.0);
-        cfg.final_logit_softcapping = Some(30.0);
-
-        let json = serde_json::to_string(&cfg).unwrap();
-        assert!(json.contains("global_head_dim"));
-        assert!(json.contains("sliding_window_pattern"));
-        assert!(json.contains("layer_types"));
-
-        let back: VindexModelConfig = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.global_head_dim, Some(512));
-        assert_eq!(back.num_global_kv_heads, Some(2));
-        assert_eq!(back.partial_rotary_factor, Some(0.25));
-        assert_eq!(back.sliding_window_pattern, Some(6));
-        assert_eq!(back.layer_types.as_ref().map(|v| v.len()), Some(2));
-        assert_eq!(back.num_kv_shared_layers, Some(2));
-        assert_eq!(back.per_layer_embed_dim, Some(256));
-        assert_eq!(back.rope_local_base, Some(10_000.0));
-        assert_eq!(back.query_pre_attn_scalar, Some(1.0));
-        assert_eq!(back.final_logit_softcapping, Some(30.0));
-    }
-
-    /// The G2b declared scalars must survive the vindex round trip — same
-    /// contract as every other forward-affecting field.
-    #[test]
-    fn declared_scaling_scalars_round_trip() {
-        let mut cfg = minimal_model_config();
-        cfg.qk_scale_factor = Some(3.87);
-        cfg.output_multiplier = Some(0.196);
-        cfg.post_norm_eps = Some(1e-8);
-        cfg.attention_bias = Some(false);
-        cfg.hidden_act = Some("silu".to_string());
-        cfg.max_position_embeddings = Some(131072);
-
-        let json = serde_json::to_string(&cfg).unwrap();
-        let back: VindexModelConfig = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.qk_scale_factor, Some(3.87));
-        assert_eq!(back.output_multiplier, Some(0.196));
-        assert_eq!(back.post_norm_eps, Some(1e-8));
-        assert_eq!(back.attention_bias, Some(false));
-        assert_eq!(back.hidden_act.as_deref(), Some("silu"));
-        assert_eq!(back.max_position_embeddings, Some(131072));
-    }
-
-    /// The per-layer position policy must survive the whole round trip:
-    /// checkpoint → arch → vindex `model_config` → reconstructed arch. A
-    /// NoPE layer (declared `layer_rope_theta[i] == 0`) that comes back
-    /// rotary is the served-with-full-rotation defect this field exists to
-    /// prevent — invisible to CPU-vs-Metal parity because both arms read
-    /// the same `index.json`.
-    #[test]
-    fn nope_position_policy_survives_the_vindex_round_trip() {
-        use larql_models::config::PositionPolicy;
-        let source = larql_models::detect_from_json(&serde_json::json!({
-            "model_type": "some_hybrid_nope_model",
-            "hidden_size": 64,
-            "num_hidden_layers": 4,
-            "intermediate_size": 256,
-            "num_attention_heads": 8,
-            "num_key_value_heads": 2,
-            "layer_rope_theta": [500000.0, 500000.0, 500000.0, 0.0]
-        }));
-        assert_eq!(
-            source.position_policy_for_layer(3),
-            PositionPolicy::None,
-            "precondition: the source arch resolves the sentinel"
-        );
-
-        let persisted = VindexModelConfig::from_arch(source.as_ref());
-        let json = serde_json::to_string(&persisted).unwrap();
-        let back: VindexModelConfig = serde_json::from_str(&json).unwrap();
-        assert_eq!(
-            back.layer_rope_theta,
-            Some(vec![500000.0, 500000.0, 500000.0, 0.0]),
-            "array must persist verbatim, sentinel included"
-        );
-    }
-
-    #[test]
-    fn granite_scalars_absent_for_non_granite_arch() {
-        // Llama and Mistral don't carry these multipliers; verify the
-        // serialised JSON omits the fields entirely so existing vindexes
-        // on those arches are byte-stable after a round trip.
-        let arch = larql_models::detect_from_json(&serde_json::json!({
-            "model_type": "llama",
-            "hidden_size": 4096,
-            "num_hidden_layers": 32,
-            "intermediate_size": 14336,
-            "num_attention_heads": 32,
-            "num_key_value_heads": 8,
-        }));
-        let vc = VindexModelConfig::from_arch(&*arch);
-        assert!(vc.attention_multiplier.is_none());
-        assert!(vc.residual_multiplier.is_none());
-        assert!(vc.logits_scaling.is_none());
-        let json = serde_json::to_string(&vc).unwrap();
-        assert!(!json.contains("attention_multiplier"));
-        assert!(!json.contains("residual_multiplier"));
-        assert!(!json.contains("logits_scaling"));
-    }
-}
+mod tests;

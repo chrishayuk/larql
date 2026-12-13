@@ -30,7 +30,7 @@ pub(super) const CONFIG_KEY_LANGUAGE_CONFIG: &str = "language_config";
 // The parser reads from either via the alias lists.
 
 /// Aliases for `hidden_size`. GPT-2 family uses `n_embd`.
-pub(super) const CONFIG_KEY_HIDDEN_SIZE_ALIASES: &[&str] = &["hidden_size", "n_embd"];
+pub(super) const CONFIG_KEY_HIDDEN_SIZE_ALIASES: &[&str] = &["hidden_size", "n_embd", "d_model"];
 
 /// Aliases for `num_hidden_layers`. GPT-2 family uses `n_layer`.
 pub(super) const CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES: &[&str] = &["num_hidden_layers", "n_layer"];
@@ -39,6 +39,13 @@ pub(super) const CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES: &[&str] = &["num_hidden_l
 /// doesn't, the parser fills in `4 * hidden_size` for `gpt2` model_type
 /// (HF's model-side fallback in `GPT2Config.n_inner`).
 pub(super) const CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES: &[&str] = &["intermediate_size", "n_inner"];
+/// A DERIVED checkpoint's per-layer dense-FFN width (E30 static shards):
+/// one entry per layer, each the row count of that layer's `gate_proj` /
+/// `up_proj` and the column count of its `down_proj`. LARQL's own key —
+/// no upstream config spells a per-layer dense width — read under
+/// `text_config` first, then at the top level, like every topology field.
+pub(super) const CONFIG_KEY_FFN_INTERMEDIATE_SIZE_BY_LAYER: &str =
+    "larql_ffn_intermediate_size_by_layer";
 
 /// Aliases for `num_attention_heads`. GPT-2 family uses `n_head`.
 pub(super) const CONFIG_KEY_NUM_ATTENTION_HEADS_ALIASES: &[&str] =
@@ -81,7 +88,9 @@ pub(super) fn read_config_json(config_path: &Path) -> Result<serde_json::Value, 
         return Err(ModelError::ConfigMissing(config_path.to_path_buf()));
     }
     let text = std::fs::read_to_string(config_path)?;
-    Ok(serde_json::from_str::<serde_json::Value>(&text)?)
+    // The judged non-finite boundary (config::nonfinite_json): bare
+    // Python `Infinity`/`NaN` literals parse as the strings they spell.
+    Ok(crate::config::nonfinite_json::parse_config_json(&text)?)
 }
 
 /// Fail loudly when a parsed config is missing any field whose silent
@@ -102,20 +111,31 @@ pub(super) fn require_config_fields(
         .or_else(|| config.get("model_type"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    // GPT-2 doesn't ship `n_inner`; HF derives intermediate_size as
-    // `4 * n_embd` at the model boundary. Skip the intermediate_size check
-    // for that model_type — the parser performs the same derivation when
-    // `intermediate_size` and `n_inner` are both absent.
-    let skip_intermediate = model_type == "gpt2";
+    // A family that derives its FFN width (GPT-2) or has no FFN at all
+    // (Mamba2) does not require `intermediate_size` to be declared.
+    let skip_intermediate = super::registry::find_architecture(model_type).is_some_and(|e| {
+        e.config_defaults.intermediate_size != super::registry::IntermediateSize::Required
+    });
     let missing: Vec<&'static str> = REQUIRED_CONFIG_FIELDS
         .iter()
         .filter_map(|aliases| {
             if skip_intermediate && aliases == &CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES {
                 return None;
             }
-            let present = aliases.iter().any(|alias| {
-                text_config.get(*alias).and_then(|v| v.as_u64()).is_some()
-                    || config.get(*alias).and_then(|v| v.as_u64()).is_some()
+            // A family's own spelling of the same field (GPT-Neo's
+            // `num_layers` / `num_heads`) counts for it.
+            let family_key = super::registry::find_architecture(model_type).and_then(|e| {
+                if aliases == &CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES {
+                    e.config_defaults.layer_count_key
+                } else if aliases == &CONFIG_KEY_NUM_ATTENTION_HEADS_ALIASES {
+                    e.config_defaults.head_count_key
+                } else {
+                    None
+                }
+            });
+            let present = aliases.iter().copied().chain(family_key).any(|alias| {
+                text_config.get(alias).and_then(|v| v.as_u64()).is_some()
+                    || config.get(alias).and_then(|v| v.as_u64()).is_some()
             });
             if present {
                 None

@@ -167,15 +167,7 @@ the same layer. For the demo this is acceptable — the per-layer dequant
 
 ## L2 Cache Interaction
 
-`FfnL2Cache` (ADR-0002) still applies on the q4k server path. The cache
-key is derived from gate-KNN feature IDs, which doesn't care about the
-weight representation. A hit short-circuits the dequant → FFN pipeline
-entirely. A miss populates the cache with the output computed via
-`q4k_ffn_forward_layer`.
-
-Patch safety (`has_overrides_at(layer)`) also works unchanged — if any
-INSERT patches the layer, the cache is bypassed and a fresh dequant
-happens every call.
+None. The server cache this section described was removed in December 2026; see [FFN output cache](../ffn-cache.md).
 
 ---
 

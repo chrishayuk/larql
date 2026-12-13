@@ -142,12 +142,21 @@ fn show_features_filters_and_errors() {
         "SHOW FEATURES 0;",
         "SHOW FEATURES 0 LIMIT 3;",
         r#"SHOW FEATURES 0 WHERE token = "the";"#,
-        r#"SHOW FEATURES 0 WHERE relation = "x" LIMIT 2;"#,
+        r#"SHOW FEATURES 0 WHERE entity = "x" LIMIT 2;"#,
         "SHOW FEATURES 0 WHERE confidence > 0.5;",
-        "SHOW FEATURES 1 WHERE c_score > 2;",
+        "SHOW FEATURES 1 WHERE score > 2;",
     ] {
         let out = try_run(&mut session, sql).expect("SHOW FEATURES ok");
         assert!(!out.is_empty(), "header always present for {sql:?}");
+    }
+    // `relation` used to filter on the top token and `c_score` used to
+    // be a floor whatever the operator said; neither is a field here.
+    for sql in [
+        r#"SHOW FEATURES 0 WHERE relation = "x";"#,
+        "SHOW FEATURES 1 WHERE c_score > 2;",
+    ] {
+        let err = try_run(&mut session, sql).expect_err("not a SHOW FEATURES field");
+        assert!(err.contains("unsupported WHERE clause"), "{sql}: {err}");
     }
     // A layer with no features → the `nf == 0` early Err branch.
     let err = try_run(&mut session, "SHOW FEATURES 99;").expect_err("no features at layer 99");
@@ -225,25 +234,7 @@ fn compact_minor_with_populated_l0() {
     );
 }
 
-#[test]
-fn compact_major_low_hidden_dim_errors() {
-    let (mut session, _dir, _) = fresh_session();
-    // hidden_dim 16 < 1024 → COMPACT MAJOR's hidden-dim guard
-    // (compact.rs:105-111) errors before any residual capture, for all
-    // option forms (plain / FULL / WITH LAMBDA).
-    for sql in [
-        "COMPACT MAJOR;",
-        "COMPACT MAJOR FULL;",
-        "COMPACT MAJOR WITH LAMBDA = 0.001;",
-        "COMPACT MAJOR FULL WITH LAMBDA = 0.01;",
-    ] {
-        let err = try_run(&mut session, sql).expect_err("hidden_dim < 1024");
-        assert!(
-            err.contains("hidden_dim") || err.contains("1024"),
-            "expected hidden-dim guard for {sql:?}, got: {err}"
-        );
-    }
-}
+// COMPACT MAJOR refuses on every binding: tests/gate_b_compact_major_refusal.rs.
 
 // ════════════════════════════════════════════════════════════════════
 //  executor/trace.rs — TRACE / EXPLAIN INFER formatting variants

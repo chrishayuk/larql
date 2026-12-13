@@ -45,6 +45,9 @@ pub enum Mxfp4Error {
         got: usize,
         need: usize,
     },
+    /// The command buffer carrying this call finished in a state other
+    /// than `Completed`; its output is not read back.
+    CommandBufferFailed { site: &'static str, detail: String },
     /// A ladder rung that does not exist yet.
     Unimplemented(&'static str),
 }
@@ -52,6 +55,9 @@ pub enum Mxfp4Error {
 impl std::fmt::Display for Mxfp4Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::CommandBufferFailed { site, detail } => {
+                write!(f, "command buffer at {site} did not complete: {detail}")
+            }
             Self::KNotGroupAligned { k } => {
                 write!(f, "MXFP4: K={k} is not a multiple of the 32-element group")
             }
@@ -159,7 +165,14 @@ impl MetalBackend {
         );
         enc.end_encoding();
         cmd.commit();
-        cmd.wait_until_completed();
+        crate::cb_status::wait_checked(
+            cmd,
+            "crates/larql-compute-metal/src/trait_impl/mxfp4.rs:162",
+        )
+        .map_err(|detail| Mxfp4Error::CommandBufferFailed {
+            site: "crates/larql-compute-metal/src/trait_impl/mxfp4.rs:162",
+            detail,
+        })?;
 
         Ok(crate::buffers::read_buffer_f32(&buf_out, m))
     }
@@ -316,9 +329,9 @@ mod tests {
     fn rejects_a_token_loop_instead_of_emulating_one() {
         let (p, s) = synth(M, K, 6);
         let x: Vec<f32> = vec![0.5; K * 4];
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let err = be
             .mxfp4_matmul_small_block(&p, &s, &x, M, K, 4, Mxfp4Layout::SeparateTensors)
             .unwrap_err();
@@ -329,9 +342,9 @@ mod tests {
     fn rejects_unaligned_k_and_short_buffers() {
         let (p, s) = synth(M, K, 7);
         let x = vec![0.1f32; K];
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         let l = Mxfp4Layout::SeparateTensors;
         assert!(matches!(
             be.mxfp4_matmul_small_block(&p, &s, &x, M, K + 1, 1, l),
@@ -352,9 +365,9 @@ mod tests {
         // x is indexed to K regardless of M, so a short activation would read
         // past the buffer rather than produce a small answer.
         let (p, s) = synth(M, K, 8);
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         assert!(matches!(
             be.mxfp4_matmul_small_block(
                 &p,
@@ -376,9 +389,9 @@ mod tests {
         // wrong bytes. It has to be refused, not attempted.
         let (p, s) = synth(M, K, 9);
         let x = vec![0.25f32; K];
-        let Some(be) = MetalBackend::new() else {
-            return;
-        };
+        let be = MetalBackend::new().expect(
+            "Metal backend must build: the shader library failed to compile or no device exists",
+        );
         assert!(matches!(
             be.mxfp4_matmul_small_block(&p, &s, &x, M, K, 1, Mxfp4Layout::InterleavedPerGroup),
             Err(Mxfp4Error::Unimplemented(_))

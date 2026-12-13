@@ -10,6 +10,25 @@ pub enum LqlError {
 
     #[error("Mutation requires a vindex. Run EXTRACT first.")]
     MutationRequiresVindex,
+
+    /// A capability profile declined the statement after parsing,
+    /// before execution. Distinct from `Execution` so an embedding
+    /// surface can map it faithfully (a server answers 403, not 500):
+    /// nothing failed — the session's profile does not serve this.
+    #[error(
+        "{statement} is not available under the {profile} profile. This profile serves: {served}."
+    )]
+    Refused {
+        profile: String,
+        statement: String,
+        served: String,
+    },
+
+    /// `HELP <topic>;` named no page. `nearest` is empty, or a sentence
+    /// naming the closest topics: a mistyped topic is an error, never a
+    /// silent overview.
+    #[error("no help topic \"{topic}\".{nearest} Run HELP; for every topic.")]
+    UnknownHelpTopic { topic: String, nearest: String },
 }
 
 impl LqlError {
@@ -20,6 +39,24 @@ impl LqlError {
     /// intermediate `.as_str()` dance.
     pub fn exec(ctx: impl Into<String>, cause: impl std::fmt::Display) -> Self {
         LqlError::Execution(format!("{}: {cause}", ctx.into()))
+    }
+}
+
+/// A vindex-layer refusal or failure, carried as an execution error
+/// with its own message — the destination guard's refusals read the
+/// same from every verb that writes a vindex directory.
+impl From<larql_vindex::VindexError> for LqlError {
+    fn from(e: larql_vindex::VindexError) -> Self {
+        LqlError::Execution(e.to_string())
+    }
+}
+
+/// The shared V3 raw-prompt encoder's refusal, as an execution error
+/// carrying its own message ("tokenize: …" / "prompt tokenises to
+/// empty").
+impl From<larql_inference::vindex3::PromptEncodeError> for LqlError {
+    fn from(e: larql_inference::vindex3::PromptEncodeError) -> Self {
+        LqlError::Execution(e.to_string())
     }
 }
 

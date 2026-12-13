@@ -6,6 +6,29 @@ The format follows the conventions of [Keep a Changelog](https://keepachangelog.
 with dated entries (`YYYY-MM-DD`) instead of semantic versions during the
 pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 
+## [2026-12-12] — VINDEX3 containers record a digest of their system graph
+
+`index.json` gains `system_graph_sha256`, the SHA-256 of the graph file. The graph
+says what a model computes, and until now nothing checked it: an edited graph
+passed verification and ran as a different model.
+
+- Every newly encoded, compiled or represented container carries it. A container
+  with a weight edit carries what the one it edits says: the released verifier
+  allows an edit to change only the weights' digests and the ledger pointer.
+- A graph that does not match is refused by inspection, verification and
+  execution.
+- A container written before this stays readable and unchanged. `larql verify`,
+  `vindex verify`, `vindex3 inspect` and the server's container facts say that its
+  graph is not covered.
+- The index version is still 4, because the field changes nothing that is
+  computed. Release 0.5.0 and earlier ignore it, so opening a container there has
+  not checked its graph.
+- **Mixing releases:** `represent` in 0.5.0, run on a container that carries the
+  digest, rewrites the graph and keeps the old digest. This release refuses the
+  result. Run `represent` again with this release, from the original container.
+- A container keeps the same identity with or without the field, so evidence
+  recorded against it still applies.
+
 ## [2026-07-25] — Windows: non-zero anon mmap length for `make_read_only`
 
 Unbroke `test - windows-latest`, which had failed for **44 consecutive runs**
@@ -654,6 +677,23 @@ entry can land alongside.
 **Standardised steady-state headline**: `larql bench --warmup 3 -n 30`.
 Earlier ROADMAPs sometimes drifted between `bench`, `bench_generate`,
 and `--warmup 0` numbers — those are not comparable.
+
+> **Superseded 2026-08-22 — `bench/prompts/README.md` is the protocol of
+> record, and it pins `--warmup 16 -n 256`.** Two standardisations existed
+> in this repo, neither citing the other, and this one loses on its own
+> evidence: the prompts README measures that *a 49-step run reads ~22%
+> slow*, and `-n 30` is shorter still, so a headline taken this way is
+> biased fast against a number taken the other way. Anything gated on the
+> thresholds set against this protocol (see the runbook below) is gating on
+> non-comparable numbers and needs re-deriving at 16/256 before it can
+> pass or fail anything. The same applies to two other variants in the
+> repo: `--warmup 3 -n 50` (`larql-compute/CHANGELOG.md`) and
+> `--warmup 5 -n 50` (`larql-inference/CHANGELOG.md`).
+>
+> The prompts README also now carries what none of these did: a stated
+> **±6% cross-session floor**, an AC-and-full-charge requirement, and a
+> per-arm warm-up rule. A single clean block is not sufficient evidence for
+> a sub-6% claim under any of the four protocols.
 
 **Spec doc**: `crates/larql-vindex/docs/per-layer-ffn-phase2-research.md`
 captures the cache-machinery audit + thermal-confound analysis.

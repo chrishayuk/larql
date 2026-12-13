@@ -118,15 +118,15 @@ pub use pipeline::{
     MoeGateRule, MoeInputSource, MoeLayerWeights, MoePostExpertNormPolicy, MoeRouterNormPolicy,
     MoeRoutingPolicy, MoeSpec, MoeTopKWeightPolicy, MoeWeightLayout, NormType,
     PositionEncodingType, QuantAux, QuantFormat, QuantWeight, RemoteFfnSpec, ScaleStorage,
-    RMSNORM_EPSILON_DEFAULT, ROPE_BASE_DEFAULT, ROPE_BASE_GLOBAL,
+    UnsupportedRouting, RMSNORM_EPSILON_DEFAULT, ROPE_BASE_DEFAULT, ROPE_BASE_GLOBAL,
 };
 
 // ── Re-exports: backend ──
 
 pub use backend::{
     backend_from_spec, dot_proj_gpu, matmul_gpu, BackendCtor, BackendKind, BackendSelectError,
-    Capability, ComputeBackend, DecodeBackend, DecodeStateDump, MatMul, MatMulOp, ProfileTimings,
-    QuantMatVec, StateDumpMask,
+    Capability, ComputeBackend, DecodeBackend, DecodeHeadPlan, DecodeStateDump, MatMul, MatMulOp,
+    ProfileTimings, QuantMatVec, StateDumpMask, SubmissionClock,
 };
 
 /// Bring every backend sub-trait into scope at once.
@@ -147,6 +147,7 @@ pub use cpu::ops::linalg::{cholesky, cholesky_inverse, cholesky_solve, ridge_dec
 pub use cpu::ops::moe::{quantize_x_to_q8k, Q8KActivation};
 pub use cpu::ops::q4k_matvec::f16_to_f32;
 pub use cpu::ops::vector::{cosine, dot, norm};
+pub use cpu::ops::KernelShapeError;
 pub use cpu::CpuBackend;
 pub use packed_attn_index::PackedAttnIndex;
 

@@ -21,138 +21,19 @@
 
 use std::path::Path;
 
-use super::{lcg_values, norm_values, ShardBuilder};
+// The miniature writer and its geometry moved to the public
+// `format::vindex3::fixtures` module; the re-exports keep every test
+// file's `super::golden::*` imports stable.
+pub(super) use crate::format::vindex3::fixtures::{
+    miniature_glimmer, miniature_glimmer_with, MiniatureExtras, BIAS_SUFFIXES, G_FFN, G_HEAD_DIM,
+    G_HIDDEN, G_KV_HEADS, G_LAYERS, G_Q_HEADS, G_TOKENS, G_VOCAB, G_WINDOW, SINKS_SUFFIX,
+};
+
 use crate::format::vindex3::encode::encode_system;
 use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::exec::{execute_text, ExecutionTrace};
 use crate::format::vindex3::opplan::plan_component_ops;
-
-// ── The awkward fixture geometry, shared only as *numbers* ──
-pub(super) const G_HIDDEN: usize = 12;
-pub(super) const G_Q_HEADS: usize = 3;
-pub(super) const G_KV_HEADS: usize = 1;
-pub(super) const G_HEAD_DIM: usize = 4;
-pub(super) const G_FFN: usize = 20;
-pub(super) const G_VOCAB: usize = 29;
-pub(super) const G_LAYERS: usize = 2;
-pub(super) const G_WINDOW: usize = 3;
-pub(super) const G_TOKENS: [u32; 5] = [3, 17, 28, 0, 11];
-
-/// The two-layer miniature Glimmer checkpoint (F32, judged family).
-pub(super) fn miniature_glimmer(dir: &Path) {
-    std::fs::write(
-        dir.join("config.json"),
-        serde_json::json!({
-            "architectures": ["MuseGlimmerForConditionalGeneration"],
-            "torch_dtype": "float32",
-            "model_type": "muse_glimmer_text",
-            "hidden_size": G_HIDDEN,
-            "num_hidden_layers": G_LAYERS,
-            "intermediate_size": G_FFN,
-            "num_attention_heads": G_Q_HEADS,
-            "num_key_value_heads": G_KV_HEADS,
-            "head_dim": G_HEAD_DIM,
-            "vocab_size": G_VOCAB,
-            "sliding_window": G_WINDOW,
-            "rms_norm_eps": 1e-5,
-            "rope_parameters": { "rope_theta": 500000.0, "rope_type": "default" },
-            "layer_types": ["sliding_attention", "full_attention"],
-            "layer_rope_theta": [500000.0, 0.0],
-            "qk_scale_factor": 3.87,
-            "output_multiplier": 0.196,
-            "post_norm_eps": 1e-8,
-            "attn_logit_softcapping": 50.0,
-            "final_logit_softcapping": 20.0
-        })
-        .to_string(),
-    )
-    .unwrap();
-
-    let q_rows = G_Q_HEADS * G_HEAD_DIM;
-    let kv_rows = G_KV_HEADS * G_HEAD_DIM;
-    let mut shard = ShardBuilder::new();
-    shard.push(
-        "model.embed_tokens.weight",
-        &[G_VOCAB, G_HIDDEN],
-        &lcg_values(G_VOCAB * G_HIDDEN, 1),
-    );
-    shard.push("model.norm.weight", &[G_HIDDEN], &norm_values(G_HIDDEN, 2));
-    shard.push(
-        "lm_head.weight",
-        &[G_VOCAB, G_HIDDEN],
-        &lcg_values(G_VOCAB * G_HIDDEN, 3),
-    );
-    for layer in 0..G_LAYERS {
-        let seed = 900 + layer as u64 * 30;
-        let prefix = format!("model.layers.{layer}");
-        for (suffix, shape, values) in [
-            (
-                "self_attn.q_proj.weight",
-                vec![q_rows, G_HIDDEN],
-                lcg_values(q_rows * G_HIDDEN, seed),
-            ),
-            (
-                "self_attn.k_proj.weight",
-                vec![kv_rows, G_HIDDEN],
-                lcg_values(kv_rows * G_HIDDEN, seed + 1),
-            ),
-            (
-                "self_attn.v_proj.weight",
-                vec![kv_rows, G_HIDDEN],
-                lcg_values(kv_rows * G_HIDDEN, seed + 2),
-            ),
-            (
-                "self_attn.o_proj.weight",
-                vec![G_HIDDEN, q_rows],
-                lcg_values(G_HIDDEN * q_rows, seed + 3),
-            ),
-            (
-                "self_attn.gate_proj.weight",
-                vec![q_rows, G_HIDDEN],
-                lcg_values(q_rows * G_HIDDEN, seed + 4),
-            ),
-            (
-                "input_layernorm.weight",
-                vec![G_HIDDEN],
-                norm_values(G_HIDDEN, seed + 5),
-            ),
-            (
-                "post_attention_layernorm.weight",
-                vec![G_HIDDEN],
-                norm_values(G_HIDDEN, seed + 6),
-            ),
-            (
-                "pre_feedforward_layernorm.weight",
-                vec![G_HIDDEN],
-                norm_values(G_HIDDEN, seed + 7),
-            ),
-            (
-                "post_feedforward_layernorm.weight",
-                vec![G_HIDDEN],
-                norm_values(G_HIDDEN, seed + 8),
-            ),
-            (
-                "mlp.gate_proj.weight",
-                vec![G_FFN, G_HIDDEN],
-                lcg_values(G_FFN * G_HIDDEN, seed + 9),
-            ),
-            (
-                "mlp.up_proj.weight",
-                vec![G_FFN, G_HIDDEN],
-                lcg_values(G_FFN * G_HIDDEN, seed + 10),
-            ),
-            (
-                "mlp.down_proj.weight",
-                vec![G_HIDDEN, G_FFN],
-                lcg_values(G_HIDDEN * G_FFN, seed + 11),
-            ),
-        ] {
-            shard.push(&format!("{prefix}.{suffix}"), &shape, &values);
-        }
-    }
-    shard.write(dir);
-}
 
 // ── The oracle's own safetensors reader: header JSON + F32 bytes ──
 
@@ -192,6 +73,22 @@ impl RawWeights {
 
     fn get(&self, name: &str) -> &[f32] {
         &self.tensors[name]
+    }
+
+    /// An operand the checkpoint may or may not carry (the A-9.1 extras).
+    fn maybe(&self, name: &str) -> Option<&[f32]> {
+        self.tensors.get(name).map(Vec::as_slice)
+    }
+}
+
+/// `x[i] += b[i]` when the operand exists — the golden statement of "a
+/// projection bias is added to the projection's output".
+fn add_if_present(x: &mut [f32], b: Option<&[f32]>) {
+    if let Some(b) = b {
+        assert_eq!(x.len(), b.len());
+        for (x, b) in x.iter_mut().zip(b) {
+            *x += b;
+        }
     }
 }
 
@@ -289,12 +186,16 @@ pub(super) fn golden_forward(dir: &Path) -> GoldenTrace {
                 G_HIDDEN,
                 &pre,
             );
-            let v = mv(
+            let mut v = mv(
                 w.get(&name("self_attn.v_proj.weight")),
                 kv_rows,
                 G_HIDDEN,
                 &pre,
             );
+            // A-9.1: projection biases, before anything reads Q/K/V.
+            add_if_present(&mut q, w.maybe(&name("self_attn.q_proj.bias")));
+            add_if_present(&mut k, w.maybe(&name("self_attn.k_proj.bias")));
+            add_if_present(&mut v, w.maybe(&name("self_attn.v_proj.bias")));
 
             // Parameter-free QK norm: RMS per head, no weights.
             for head in q.chunks_exact_mut(G_HEAD_DIM) {
@@ -363,11 +264,22 @@ pub(super) fn golden_forward(dir: &Path) -> GoldenTrace {
                         50.0 * (scaled / 50.0).tanh()
                     })
                     .collect();
-                let max = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                // A-9.1: a sink is one more logit per query head that
+                // takes softmax mass and has no value row — stated here
+                // in the denominator form (the reference executor uses
+                // the append-and-drop form; two transcriptions).
+                let sink = w.maybe(&name("self_attn.sinks")).map(|s| s[q_head]);
+                let mut max = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                if let Some(sink) = sink {
+                    max = max.max(sink);
+                }
                 let mut sum = 0.0;
                 for s in scores.iter_mut() {
                     *s = (*s - max).exp();
                     sum += *s;
+                }
+                if let Some(sink) = sink {
+                    sum += (sink - max).exp();
                 }
                 for s in scores.iter_mut() {
                     *s /= sum;
@@ -398,12 +310,14 @@ pub(super) fn golden_forward(dir: &Path) -> GoldenTrace {
             if position == h.len() - 1 {
                 trace.attention_after_gate = concat.clone();
             }
-            attn_out.push(mv(
+            let mut projected = mv(
                 w.get(&name("self_attn.o_proj.weight")),
                 G_HIDDEN,
                 q_rows,
                 &concat,
-            ));
+            );
+            add_if_present(&mut projected, w.maybe(&name("self_attn.o_proj.bias")));
+            attn_out.push(projected);
         }
 
         // Four-norm placement: post-attention norm (eps 1e-8) on the
@@ -498,7 +412,7 @@ fn executor_matches_the_independent_golden_semantics() {
 
     for layer in 0..G_LAYERS {
         let attn = max_abs(
-            &executed.layers[layer].post_attention,
+            executed.layers[layer].post_attention.rows(),
             &golden.layers[layer].post_attention,
         );
         assert!(
@@ -506,7 +420,7 @@ fn executor_matches_the_independent_golden_semantics() {
             "layer {layer} post_attention diverges from golden: {attn:e}"
         );
         let post = max_abs(
-            &executed.layers[layer].post_layer,
+            executed.layers[layer].post_layer.rows(),
             &golden.layers[layer].post_layer,
         );
         assert!(

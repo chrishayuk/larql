@@ -25,6 +25,31 @@ pub const LAYER_TYPE_SLIDING_ATTENTION: &str = "sliding_attention";
 /// A layer attending to the whole prefix.
 pub const LAYER_TYPE_FULL_ATTENTION: &str = "full_attention";
 
+/// A layer attending within a bounded region defined by the component's
+/// own geometry rather than a trailing sequence window — the spelling
+/// perception towers use. Muse-Glimmer's vision tower declares 50 layers
+/// as 37 `window_attention` / 13 `full_attention`, a 3:1 interleave.
+///
+/// Deliberately *not* folded into [`LAYER_TYPE_SLIDING_ATTENTION`]:
+/// [`is_sliding_from_layer_types`] answers `false` for it, which is
+/// correct (it is not a sequence window) and would be silently wrong if
+/// the two were aliased.
+pub const LAYER_TYPE_WINDOW_ATTENTION: &str = "window_attention";
+
+/// A layer computing attention via a recurrent linear-attention mechanism
+/// (gated linear attention / delta-rule / SSM-adjacent short-conv state)
+/// instead of softmax over an explicit K/V sequence — the span kind
+/// hybrid linear-attention architectures (Kimi-Linear, Qwen3-Next,
+/// Qwen3.5) interleave with [`LAYER_TYPE_FULL_ATTENTION`].
+///
+/// Declared here as a vocabulary fact only. Recording *that* a layer is
+/// `linear_attention` is honest plumbing — a linear-attention forward
+/// pass is real, separate compute this crate has not implemented, so
+/// nothing downstream treats this spelling as executable (see
+/// `larql-vindex`'s `AttentionSpan`, which deliberately has no variant
+/// for it yet — R2/Kimi-Linear rung, `docs/k3-funnel.md`).
+pub const LAYER_TYPE_LINEAR_ATTENTION: &str = "linear_attention";
+
 /// Whether `layer_types` marks `layer` as sliding-window.
 ///
 /// Returns `None` when the config declares no `layer_types`, leaving the
@@ -37,6 +62,50 @@ pub fn is_sliding_from_layer_types(
 ) -> Option<bool> {
     let entry = layer_types?.get(layer)?;
     Some(entry.eq_ignore_ascii_case(LAYER_TYPE_SLIDING_ATTENTION))
+}
+
+/// Whether `layer` attends fully under a stride interleave of `period`.
+///
+/// The rule HF writes for every "every Nth layer is full" declaration —
+/// Gemma 2/3's `sliding_window_pattern` (and its BC spelling
+/// `_sliding_window_pattern`), Qwen3.5's `full_attention_interval`:
+/// `"sliding_attention" if (i + 1) % period else "full_attention"`. One
+/// derivation, so an architecture resolving its stride and a planner
+/// checking a declared period against the resolved table cannot read the
+/// same number two ways. A zero period selects no layer — it is not a
+/// stride, and dividing by it is not an answer.
+pub fn is_full_at_period(layer: usize, period: usize) -> bool {
+    period > 0 && (layer + 1).is_multiple_of(period)
+}
+
+/// GPT-Neo's word for a full-prefix layer (`attention_types` /
+/// `attention_layers`).
+pub const GPT_NEO_GLOBAL: &str = "global";
+/// GPT-Neo's word for a trailing-window layer.
+pub const GPT_NEO_LOCAL: &str = "local";
+
+/// Expand GPT-Neo's run-length `attention_types` as
+/// `GPTNeoConfig.expand_attention_types_params` does: every `[pattern,
+/// repeat]` pair contributes `pattern` `repeat` times
+/// (`[[["global", "local"], 4]]` → eight alternating layers). `None` when
+/// the value is not that shape — a malformed declaration is not an empty
+/// one.
+pub fn expand_attention_types(value: &serde_json::Value) -> Option<Vec<String>> {
+    let mut words = Vec::new();
+    for pair in value.as_array()? {
+        let [pattern, repeat] = pair.as_array()?.as_slice() else {
+            return None;
+        };
+        let pattern: Vec<&str> = pattern
+            .as_array()?
+            .iter()
+            .map(serde_json::Value::as_str)
+            .collect::<Option<_>>()?;
+        for _ in 0..repeat.as_u64()? {
+            words.extend(pattern.iter().map(|w| w.to_string()));
+        }
+    }
+    Some(words)
 }
 
 #[cfg(test)]

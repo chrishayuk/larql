@@ -1,0 +1,505 @@
+{
+  "programme": "CONTINUATION-VIEW-1",
+  "forecast": "continuation-view-1.json (frozen at main 8b911f20, #552; not edited)",
+  "rule": "The execution record. The forecast is not edited; a wave that finds the design must change writes the change and the reason here.",
+  "waves": {
+    "V1": {
+      "name": "one retention authority",
+      "status": "built and held",
+      "base": "main 5d09737e (rebased from 8b911f20 over #553, #554 and the docs-only #555; no conflict)",
+      "design": {
+        "policy": "`HistoryRange { Full, Trailing(usize) }` in exec/kv.rs beside LayerKvGeometry, with `HistoryRange::of_span(span, window)` — ONE exhaustive match over AttentionSpan, the only place the policy is written — and `required_range(position) -> Range<usize>` (= required_start(position)..position + 1).",
+        "mapping": "Sliding + Some(w) → Trailing(w); Sliding + None → Full (no declared bound to apply); Full → Full; Windowed → Full (its extent is spatial, not a position count — the AttentionSpan::Windowed doc already forbids inferring dead positions from it). Exactly the two formulas it replaces.",
+        "plan_owned": "`AttentionOp::history()` = of_span(op.span, op.window). LayerKvGeometry gains `history: HistoryRange`, set from the plan op in plan_continuation_geometry (ConvQkv and any other KV side: Full), so the authority reaches providers (B needs it in V4). `window` stays a geometry fact, informational as before.",
+        "backends": "reference, production and device take their floor from `call.history().required_range(position).start`, where `AttentionCall::history()` = of_span(call.span, call.window) — the call's span and window are copied from the plan op at the one construction site (exec/mod.rs). production's `source_start` becomes a thin call to it (device reuses it); reference's local match is deleted.",
+        "why_a_field_on_geometry": "`LayerKvGeometry.window` is copied from op.window regardless of span (exec/continuation.rs:260). A provider that read `window` alone would drop rows on a Full or Windowed layer carrying Some(w). The span-aware authority must travel with the geometry.",
+        "not_changed": "larql-compute's `window_start` (V2 GQA) and the Metal lowering's window: different paths, outside VIEW-1's backends"
+      },
+      "what_landed": [
+        "exec/kv.rs: `HistoryRange { Full, Trailing(usize) }`, `of_span` (the one exhaustive policy match), `required_start` / `required_range`; `AttentionOp::history()`; `LayerKvGeometry.history` plus `LayerKvGeometry::required_range`; `window` re-documented as a geometry fact, not a retention permission",
+        "exec/continuation.rs: plan_continuation_geometry sets `history` from the op (softmax) and `Full` (conv-QKV)",
+        "exec/backend.rs: `AttentionCall::history()`",
+        "exec/production.rs: `source_start` reads the authority (device reuses it); exec/reference.rs: its local match deleted. Neither backend imports AttentionSpan any more.",
+        "28 test literals of LayerKvGeometry gain `history` (None → Full, Some(w) → Trailing(w), the sliding reading those tests intend)"
+      ],
+      "witnesses": {
+        "exec/tests/history_range.rs (6)": "the authority equals the replaced formula for 3 spans × 5 windows × 2,100 positions; only a bounded sliding span trails; plan geometry's history equals op.history() on the sliding fixture (exactly one Trailing(3)); S2 scan clean on reference/production/device; the scan sees a seeded derivation and ignores a comment; the two floor-computing backends read `.history()`",
+        "mutation_control": "re-inserting the old match into reference.rs turned both S2 tests red; reverted and re-verified green"
+      },
+      "falsifiers": {
+        "S2": "CLOSED — no backend derives a floor from span or window; one semantic authority",
+        "behaviour": "neutral — 9,598 tests across larql-vindex, -kv, -inference, -cli pass with --no-fail-fast, the MEM-1 harness's row/canonical bit-identical parity among them"
+      },
+      "findings": [
+        "During V1 the full gate exposed that #547 had turned main's C3 name ban red (DenseFfnSession built RowKvState by Default — a PLUGIN-1 F2 regression). A fix was prepared here but not pushed: #553 (another session) had already merged the same repair. Recorded because V1's first gate run was not clean for a reason outside V1.",
+        "An executor error in V1: a scripted edit of test literals truncated crates/larql-kv/src/vindex3/tests/mod.rs (550 → 33 lines); caught from the diff stat before any build, restored from HEAD, redone (+15/−1)."
+      ],
+      "gates": {
+        "cargo fmt --all --check": "clean",
+        "clippy (vindex all-targets; kv; inference; cli; server) -D warnings": "clean",
+        "tests": "9,598 passed, 0 failed (--no-fail-fast); server continuation targets pass"
+      }
+    },
+    "V2": {
+      "name": "the view",
+      "status": "built and held",
+      "base": "main 22c9aab9 (built on a010739c — V1 merged #556, frozen code facts re-verified: 6 absolute index sites, 10 implementors, #563 touched no attention/KV surface — and rebased over the docs-only #565)",
+      "representation": {
+        "choice": "a trait object behind a Copy struct: `KvView<'a> { base, end, keys: &'a (dyn KvRows + Sync), values: &'a (dyn KvRows + Sync) }` over the one-method trait `KvRows { fn row(&self, position: usize) -> &[f32] }`, where `position` is ABSOLUTE. New module exec/kv_view.rs.",
+        "why_not_an_enum": "a closed enum (Rows | Contiguous | …) would make every future backing — paged, codec-backed, an external plugin's own layout — a change to core's enum. The freeze asks for a general view, not one shaped by today's two providers. The trait object keeps it open.",
+        "why_not_generic": "a generic parameter on AttentionStepCall would propagate through PlanBackend (object-safe today, held as &dyn and Arc<dyn>); a trait object keeps the backend trait object-safe.",
+        "cost_and_its_measurement": "one virtual call per row fetch, in the same place the kernels already call `key_of(p)`/`value_of(p)` closures per position. Measured, not assumed: decode ms/token on qwen3-0.6b (ProductionBackend, 512-token prefill, 64 decode steps), main vs V2, alternating, 3 repeats each; recorded here before V2 merges.",
+        "Sync": "the kernels' closures may be called from worker threads, so the rows are `dyn KvRows + Sync`"
+      },
+      "refusal": {
+        "type": "`ViewRefusal { needed: Range<usize>, base, end }` — names the positions the plan requires and what the view holds; converts to VindexError",
+        "unbypassable": "AttentionStepCall's view becomes PRIVATE; the only constructor, `AttentionStepCall::new(op, position, rows)`, checks `op.history().required_range(position)` (its history part, start..position) against [base, end) and that end == position. A step whose view drops a required row cannot be built, so no backend ever receives one (S3 on every backend by construction). The view's own key(p)/value(p) assert base <= p < end with a named message; after the constructor's check that is unreachable, and it is an executor bug, not a retention one, if ever hit.",
+        "conv_qkv": "its history requirement is Full; the executor checks covers(0..base) before the operator, the same refusal"
+      },
+      "migration": {
+        "index_sites": "the 6 `step.keys[p]` / `step.values[p]` (reference, production, device) become `rows.key(p)` / `rows.value(p)`; `p == position` still returns the fresh row",
+        "conv_qkv": "`layer_forward_with(past: KvView, base, …)`; `key_at` / `value_at` / `visible` read past.end() instead of past_keys.len()",
+        "providers_unchanged": "the trait keeps keys()/values() in V2; the executor wraps them with `KvView::over_rows` (base 0). The provider trait and ABI change in V3.",
+        "conv_qkv_copy_kept": "the executor still copies ConvQkv's rows before taking &mut recurrent_state (behaviour-neutral); Q1 re-measures after V2 and again after V3",
+        "construction_sites": "2 production (exec/mod.rs attention_into_kv, exec/decode.rs) and 4 test sites move to AttentionStepCall::new"
+      },
+      "split_borrow_not_precluded": "KvView borrows `&'a dyn KvRows`; a later provider method returning (KvView<'_>, &mut RecurrentState) from disjoint fields is expressible — nothing in V2 ties the view's borrow to the whole provider",
+      "departures_from_the_recorded_design": [
+        {
+          "what": "the view holds an internal `Backing` (a `Rows` fast path over a borrowed `&[Vec<f32>]` plus base, and `Dyn(&dyn KvRows + Sync)`) instead of two trait-object references",
+          "why": "a provider lends `&[Vec<f32>]`, and `[T]` is unsized: it cannot coerce to `&dyn KvRows`. The fast path reads today's row-backed providers with no dispatch; every other layout still goes through KvRows, so the view stays open to new backings without a core change — the recorded reason for the trait object holds.",
+          "found": "at first compile, before any measurement"
+        },
+        {
+          "what": "the named per-read range check in `key(p)` / `value(p)` is `debug_assert!`, not `assert!`",
+          "why": "measured: with the assert V2 decoded qwen3-0.6b +2.7% median slower than main (8 alternating pairs, slower in 7; one 58 ms outlier), which is the per-row check on the hottest call in decode. As debug_assert: +0.77% median, slower in 3 of 6 pairs — within run-to-run noise (main's own sd 0.9–4.2 ms). The refusal the freeze requires (a provider that dropped a required row) is AttentionStepCall::new's, checked once per step, unchanged. A read past that check is an executor bug; in release it still panics on the backing's own bounds check, without the name.",
+          "found": "by the cost measurement the recorded design required"
+        }
+      ],
+      "cost_measurement": {
+        "method": "crates/larql-vindex/tests/view_decode_cost.rs, ignored, LARQL_VIEW1_QWEN = qwen3-0.6b.vindex3, ProductionBackend: 512-position prefill, 4 warm-up steps, 64 timed decode steps; main's binary (built at b402faf3's parent code) and V2's run alternately. Every run's logits checksum = 9.847980e6: both builds computed the same thing.",
+        "with_assert": {
+          "main_ms_per_token": {
+            "n": 8,
+            "median": 48.51,
+            "mean": 48.84
+          },
+          "v2_ms_per_token": {
+            "n": 8,
+            "median": 49.81,
+            "mean": 50.81
+          },
+          "delta_median": "+2.68%",
+          "v2_slower_pairs": "7/8"
+        },
+        "with_debug_assert": {
+          "main_ms_per_token": {
+            "n": 6,
+            "median": 45.86,
+            "mean": 47.78
+          },
+          "v2_ms_per_token": {
+            "n": 6,
+            "median": 46.21,
+            "mean": 46.48
+          },
+          "delta_median": "+0.77%",
+          "v2_slower_pairs": "3/6"
+        },
+        "reading": "the view's dispatch (a match on Backing per read) costs nothing measurable; the per-read assert did"
+      },
+      "what_landed": [
+        "exec/kv_view.rs: KvRows (one method, absolute position), KvView (Copy; base/end; rows_from, over_rows, new over KvRows, empty; covers; key/value), ViewRefusal (Display, Error, into VindexError)",
+        "exec/backend.rs: AttentionStepCall's rows are private; AttentionStepCall::new checks end == position and covers(required_start..position) from op.history(); rows() accessor",
+        "the 6 index sites (reference, production, device) read step.rows().key(p) / value(p)",
+        "exec/conv_qkv.rs: layer_forward_with takes `held: KvView`; key_at / value_at / visible read held.end(); the executor (mod.rs, decode.rs) checks held.covers(0..base) — conv-QKV's history is Full — and keeps its copy (Q1)",
+        "the 2 production and 4 test construction sites use AttentionStepCall::new"
+      ],
+      "witnesses": {
+        "exec/tests/kv_view.rs (8)": "base > end refused; Rows, Dyn-contiguous, retained Rows (base 5) and retained Dyn read identical rows by absolute position; covers names the missing range (and accepts an empty requirement); a read below base panics with the named message (debug); S3: on the fixture's sliding layer (w = 3) at position 7 a view holding exactly [5, 7) or everything builds, a view from 6 is refused naming needed 5..7 and base 6, a view ending before position is refused; on the full-span layer a view from 1 is refused naming 0..7; S1 scan over reference/production/device/conv_qkv/mod/decode, with a seeded control",
+        "mutation_control": "removing the covers check from AttentionStepCall::new turned both S3 tests red; restored, green",
+        "compile_enforced": "AttentionStepCall has no public row fields: no code outside backend.rs can construct a step without the check"
+      },
+      "falsifiers": {
+        "S1": "CLOSED — 0 absolute indexing into provider rows outside the view (baseline 6), and compile-enforced",
+        "S3": "CLOSED at the step boundary — a step lacking a required row cannot be built, so no backend receives one; B's seeded retaining provider re-proves it end to end in V4"
+      },
+      "release_invariant": "CONSTRUCTION-TIME CHECKED, READ-TIME TRUSTED. AttentionStepCall::new proves, once per step, that the view holds every position the plan lets the step read; key(p) / value(p) then trust it (debug_assert only). Re-promoting the per-read check to assert! re-proves an established invariant at ≈2.7% of decode — the reason it was removed. The same phrase is on KvView::check in the code.",
+      "Q1_after_V2": {
+        "measured": "MEM-1 harness, oute-mamba2attn-250m.vindex3, ProductionBackend, record SHA 3c4dfebf: every conv-QKV call still makes exactly 2·h row-sized copies — 72/72 calls per provider (4 resumed-prefill, 64 decode; 190 rows = 1.56 MB at h = 95); row/v1 ≡ canonical/v1 bit-identical",
+        "reading": "as expected, and useful: the view alone does not resolve the borrow conflict. The copy remains the executor releasing the &self borrow of keys/values before taking &mut recurrent_state. Re-measured after V3 (provider migration); if it remains then, it is cleanly an operator/executor rung, not a view-contract one."
+      },
+      "gates": {
+        "cargo fmt --all --check": "clean",
+        "clippy (vindex all-targets; kv; inference; cli; server) -D warnings": "clean",
+        "tests": "9,692 passed, 0 failed (--no-fail-fast; vindex, kv, inference, cli); server continuation targets pass"
+      },
+      "milestone": "execution no longer depends on the physical K/V representation; provider storage semantics are unchanged (V3 changes them)"
+    },
+    "V3": {
+      "name": "providers",
+      "status": "built and held",
+      "base": "main 3a99eade (V2 merged #567)",
+      "scope": [
+        "provider migration (row/v1, canonical/v1 loses its mirror, C5 HostileRows + the C6 fixture, the test doubles, MEM-1's Measured)",
+        "plugin ABI larql-plugin/2 → /3",
+        "acceptance A and C on the MEM-1 harness",
+        "Q1 re-measured after provider migration"
+      ],
+      "trait": {
+        "change": "`keys(&self, layer) -> &[Vec<f32>]` and `values(&self, layer) -> &[Vec<f32>]` are replaced by ONE method `rows(&self, layer) -> KvView<'_>`. ContinuationProvider goes from 9 methods to 8.",
+        "why_one_method": "K and V are always lent together over one [base, end); two methods let a provider lend mismatched lengths, which KvView::over_rows today has to assert against. One method makes the mismatch unrepresentable."
+      },
+      "canonical": {
+        "change": "canonical/v1 lends its authoritative matrices directly; the `rows: Vec<LayerRows>` mirror, `LayerRows` and `from_matrices` are DELETED (append no longer copies each row twice; from_cache no longer rebuilds the mirror).",
+        "backing": "KvView gains a third backing, `Contiguous { data: &[f32], width }` for K and V, read by static dispatch: row p at data[(p - base)·width ..]. Constructor `KvView::contiguous(base, width, keys, values)` refuses slices that are not whole rows or differ in length.",
+        "why_not_Dyn": "the orphan rule forbids larql-kv implementing larql-vindex's KvRows for ndarray's Array2; a newtype would work, but contiguous row-major storage is a fundamental layout (paged and windowed contiguous stores will use it too) and deserves the static path the Rows backing has. Dyn stays for everything else.",
+        "layout": "KvCache's Array2 is grown by push_row on axis 0 and is row-major; `as_slice()` must be Some. If it ever is not (a view or transposed matrix), canonical refuses by name rather than copying — a silent copy is exactly the mirror V3 removes."
+      },
+      "row_v1": "rows(layer) = KvView::over_rows(&keys, &values): no allocation, no copy (the V2 fast path)",
+      "migrated_implementors": "10: RowKvState, CanonicalKvState, C5 HostileRows (compiled into larql-continuation-fixture), Perturbed, RecordingKvState, RowsOnly, RowsOnlyLatent, KvOnly, NoLatent, MEM-1's Measured<P>. None gains a privileged path; each lends through rows().",
+      "executor": "the attention call sites pass provider.rows(layer) straight to AttentionStepCall::new. Conv-QKV still copies its held rows (now via `KvView::to_owned_rows`) before taking &mut recurrent_state — behaviour-neutral, Q1.",
+      "abi": {
+        "change": "larql-plugin/2 → larql-plugin/3 (plugin.rs:54): the continuation trait crossing the dylib boundary changed",
+        "proofs": [
+          "a /2 plugin is refused with the named revision mismatch (plugin_tests)",
+          "the /3 C6 fixture loads through the real loader",
+          "the C5 external journey passes in process",
+          "the C6 CLI journey passes through the dylib — all bit-identical to canonical/v1 as before"
+        ]
+      },
+      "measurement": {
+        "harness_changes_before_V3_code": "MEM-1's harness gains (1) a logits digest per phase in every record, so C can compare against a baseline, and (2) provider-retained live bytes (below). The baseline is taken on MAIN (3a99eade) with the harness change only, BEFORE any V3 code: fixtures, qwen3-0.6b, gemma3-4b (past its window), oute.",
+        "C": "row/v1 logits digests equal the baseline's on every subject; per-append row-sized allocations still 0 and adoption still 100%; 0 allocations inside rows()",
+        "A_structural": "canonical/v1: per-append duplicate allocations 0 (was exactly 2); logits digests equal the baseline's and row/v1's",
+        "A_anti_cheat": "NOT a grep. Measured records every allocation born inside the provider's own scopes (append, prepare…); at each phase end the provider-retained live bytes — the live-table sizes of those allocations still alive — must equal the provider's declared structural inventory exactly: for canonical the K and V matrix capacities (plus recurrent/latent where held); for row/v1 its outer Vec headers (its rows are adopted, born outside). Any renamed row cache would appear as live bytes outside the inventory and falsify A.",
+        "A_magnitude_secondary": "canonical/row K/V allocated ratio (forecast [1.0, 2.0], was [2.0, 3.0]) and gemma3-4b K/V bytes at 1,124 positions vs MEM-1's 883 MB (forecast ≈570 MB) — reported, not adjudicated",
+        "row_storage_accounting": "a view hides Vec capacities, so row/v1's row bytes come from the moved-in capacities of the rows it adopted (pointer identity, as MEM-1's M2), credited only while adopted",
+        "Q1": "oute after V3: if conv-QKV still copies exactly 2·h per call, recorded as 'provider migration did not change the borrow-induced copy' — not fixed in V3"
+      },
+      "provenance": "V2 merged over main's pre-existing larql-vindex coverage red (nine files, none VIEW-1's). V3 does not claim workspace-green while that persists; its gates name it separately.",
+      "found_during_implementation": [
+        {
+          "what": "11 ContinuationProvider implementors, not the 10 the freeze and V2 recorded",
+          "why": "represent/calibration/tests.rs gained one (a delegating test double) in #563 after the V1 recon; migrated like the others"
+        },
+        {
+          "what": "KvView::backing_addresses() (public): the addresses of the storage a view lends, K then V — identity only, never read through",
+          "why": "a view hides the row list's address, which MEM-1's I6 storage-identity check and its traffic classification need; a handoff-identity check needs exactly this"
+        },
+        {
+          "what": "CanonicalKvState::from_cache makes an adopted matrix in another memory order row-major ONCE, replacing the adopted copy",
+          "why": "rows() lends the matrix through the Contiguous backing, which needs a row-major slice; a freshly adopted cache could otherwise panic before its first append. A one-time conversion of the authority, never kept beside it"
+        },
+        {
+          "what": "canonical/v1 stays revision 1",
+          "why": "its identity doc: the revision 'moves when the same appended history would be served back differently, never for a faster store serving the same bits' — V3 serves the same bits from the same matrices"
+        }
+      ],
+      "instrument_corrections_before_adjudication": [
+        {
+          "id": "I-V3-1",
+          "fault": "append-born live bytes counted an address freed after an append and REUSED by an allocation inside an operator window scope (which also enters the live table)",
+          "found": "first V3 measurement: oute canonical/v1 read 131,072 B (exactly 16 rows of one 2,048-wide matrix) over its matrices; row/v1 +1,520 B over its headers — the only real subject with operator windows armed",
+          "confirmed": "the same oute run with the windows disabled (a temporary, uncommitted change): canonical append-born = matrices exactly (4,194,304 / 8,388,608 B), row/v1 = headers exactly",
+          "fix": "live-table entries carry the tag of the scope that made them (reallocs keep the original tag); the anti-cheat counts only APPEND-tagged allocations. New control `control_tag_survives_address_reuse`.",
+          "commit": "98a43610"
+        },
+        {
+          "id": "I-V3-2",
+          "fault": "a matrix's first allocation starts where its first row does, so on a layer's first append the matrix birth matched the stored-row pointer and was classified a duplicate",
+          "found": "first V3 measurement: canonical 'duplicate_allocs' = exactly 2 × layers (gemma 68, qwen 56, dense 4) while its append-born bytes equalled its matrices exactly",
+          "fix": "matrix identity is checked before stored-row identity",
+          "commit": "98a43610"
+        }
+      ],
+      "baseline": {
+        "binary": "built at 564e7cda (the harness change on main's code, before any V3 code); records carry 564e7cda",
+        "subjects": "mem1-dense, mem1-sliding, mem1-kda-mla, mem1-gated-delta, qwen3-0.6b, oute-mamba2attn-250m, gemma3-4b-it (1,124 positions)",
+        "use": "logits digests for C and A's bit-identity; append-born bytes as the anti-cheat's positive control (canonical = matrix + mirror views + view headers exactly on the fixtures). The baseline predates I-V3-1, so its oute append-born figure includes window reuse; it is a control only, never adjudicated."
+      },
+      "measurement_record": {
+        "records": "V3 run at 98a43610 (after I-V3-1/2) against the baseline at 564e7cda; subjects as the baseline",
+        "per_subject": {
+          "gemma3-4b-it": {
+            "canonical_kv_bytes": [
+              883490816,
+              570425344
+            ],
+            "canonical_append_born": 570425344,
+            "canonical_matrix": 570425344,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              313065472,
+              313065472
+            ],
+            "row_adopted": "38216/38216",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              2.8220640569395017,
+              1.8220640569395017
+            ]
+          },
+          "mem1-dense": {
+            "canonical_kv_bytes": [
+              8192,
+              4096
+            ],
+            "canonical_append_born": 4096,
+            "canonical_matrix": 4096,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              4096,
+              4096
+            ],
+            "row_adopted": "32/32",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              2.0,
+              1.0
+            ]
+          },
+          "mem1-gated-delta": {
+            "canonical_kv_bytes": [
+              3584,
+              2048
+            ],
+            "canonical_append_born": 2048,
+            "canonical_matrix": 2048,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              1536,
+              1536
+            ],
+            "row_adopted": "12/12",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              2.3333333333333335,
+              1.3333333333333333
+            ]
+          },
+          "mem1-kda-mla": {
+            "canonical_kv_bytes": [
+              0,
+              0
+            ],
+            "canonical_append_born": 0,
+            "canonical_matrix": 0,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              0,
+              0
+            ],
+            "row_adopted": "0/0",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              null,
+              null
+            ]
+          },
+          "mem1-sliding": {
+            "canonical_kv_bytes": [
+              1728,
+              1024
+            ],
+            "canonical_append_born": 1024,
+            "canonical_matrix": 1024,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              704,
+              704
+            ],
+            "row_adopted": "22/22",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              2.4545454545454546,
+              1.4545454545454546
+            ]
+          },
+          "oute-mamba2attn-250m": {
+            "canonical_kv_bytes": [
+              14680064,
+              8388608
+            ],
+            "canonical_append_born": 8388608,
+            "canonical_matrix": 8388608,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              6291456,
+              6291456
+            ],
+            "row_adopted": "384/384",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              2.3333333333333335,
+              1.3333333333333333
+            ]
+          },
+          "qwen3-0.6b": {
+            "canonical_kv_bytes": [
+              99090432,
+              58720256
+            ],
+            "canonical_append_born": 58720256,
+            "canonical_matrix": 58720256,
+            "canonical_duplicates": 0,
+            "row_kv_bytes": [
+              40370176,
+              40370176
+            ],
+            "row_adopted": "4928/4928",
+            "logits_equal_baseline": [
+              true,
+              true
+            ],
+            "canonical_over_row_decode": [
+              2.4545454545454546,
+              1.4545454545454546
+            ]
+          }
+        },
+        "after_measurement": "two commits after the measured SHA change no computed behaviour: KvView::backing_addresses gated to tests/test-utils (visibility), and is_multiple_of for the same predicate in KvView::contiguous"
+      },
+      "adjudication": {
+        "A": {
+          "verdict": "HELD",
+          "structural": "on all 7 subjects canonical/v1's append-born live bytes EQUAL its K/V matrix capacity exactly (e.g. gemma3-4b 570,425,344 = 570,425,344; oute 8,388,608 = 8,388,608): no second representation, renamed or not; duplicate allocations 0 (were exactly 2 per append); unclassified append events 0; logits digests equal the baseline's and row/v1's on every phase",
+          "magnitude_secondary": "gemma3-4b canonical K/V at 1,124 positions 883.5 MB → 570.4 MB (forecast ≈570 MB); canonical/row at decode 2.0–2.82 → 1.0–1.82, inside the forecast [1.0, 2.0] (qwen 2.45 → 1.45, gemma 2.82 → 1.82, oute 2.33 → 1.33, fixtures 1.0–1.45). The residual above 1.0 is matrix growth slack — provider work, out of scope"
+        },
+        "C": {
+          "verdict": "HELD",
+          "evidence": "row/v1 logits digests equal the baseline's on all 7 subjects and every phase; 0 duplicate and 0 row-sized allocations per append; every moved-in row adopted (gemma 38,216/38,216); K/V bytes unchanged (gemma 313,065,472 both)"
+        },
+        "S4": {
+          "verdict": "CLOSED",
+          "evidence": "stamp larql-plugin/3; `a_stamp_from_the_row_slice_continuation_contract_is_refused` and the /1 test pass; the loader names both stamps on refusal; the /3 C6 fixture loads through the real loader and its 10 in-process tests pass, including the conversation bit-identical to canonical/v1; the C6 CLI binary journey (4) and the C5 in-process journey (10) pass"
+        },
+        "Q1_after_V3": {
+          "measured": "oute: 72/72 conv-QKV calls still copy exactly 2·h rows",
+          "reading": "neither the view (V2) nor provider migration (V3) touched the borrow-induced copy: the executor still releases &self before taking &mut recurrent_state. Decisively outside VIEW-1's acceptance; a small operator/executor rung of its own (a split borrow, or reading held rows after the recurrent update)."
+        }
+      },
+      "gates": {
+        "cargo fmt --all --check": "clean",
+        "clippy -D warnings": "clean on 7 lines: vindex (all-targets), kv, inference, cli, server, demos, continuation-fixture",
+        "tests": "9,735 passed, 0 failed (--no-fail-fast; vindex, kv, inference, cli, demos, continuation-fixture); server: continuation_mem_1_handoff, test_openai_responses_v3, test_vindex3_serve pass",
+        "not_claimed": "workspace-green: main's pre-existing larql-vindex coverage-policy red (nine files, none VIEW-1's) is outside this wave and named separately"
+      },
+      "milestone": "VIEW-1's measured payoff: canonical/v1 holds ONE K/V representation (gemma 883.5 → 570.4 MB at 1,124 positions); the read contract no longer forces a mirror"
+    },
+    "V4": {
+      "name": "proofs",
+      "status": "built and held",
+      "base": "main e32e3024 (V3 merged #576 — at the maintainer's direction with CI still queued; its local gates are recorded under V3)",
+      "scope": "B (a proof provider in a TEST target, not WINDOW-1's shipped provider), S3 end to end, the final Q1 record. Nothing in production changes.",
+      "B": {
+        "provider": "`ExactRetention` in crates/larql-kv/tests/continuation_mem_1 (the MEM-1 harness, so its allocator instruments apply). Rows held one allocation per position (it adopts the backend's rows, as row/v1 does), per layer with its own base; prepare() records each layer's HistoryRange from the plan geometry — the provider never reads `window` itself. After appending position p on a layer it drops every row below `history.required_start(p)` and lends `KvView::rows_from(base, …)`.",
+        "frozen_formula_reading": "the freeze's 'base == required_range(position).start and end == position + 1 after every append' is followed exactly with position = the position just appended: a sliding layer keeps w rows [p+1−w, p]. The next step (at p+1) reads [p+2−w, p+1] of which p+1 is fresh, so one held row is one more than strictly needed — a superset, which the retention rule permits. Recorded so nobody later reads it as the tightest possible retention.",
+        "four_conditions_together": [
+          "after every append, per layer: base == HistoryRange.required_start(p) (sliding: p+1−w; full: 0), checked by the provider on itself and recorded",
+          "end == p + 1 (end is logical: every row ever appended)",
+          "every dropped row is PHYSICALLY freed: its own K and V allocations (by pointer, as adopted) are freed inside the append scope that drops them — the backend made them outside any measured scope, so they were never in the live table and 'absent from the table' would prove nothing; a free event for that exact address does",
+          "logits bit-identical to row/v1 on the sliding fixture and on gemma3-4b-it past its window (1,100-position prefill, window 1,024), every phase"
+        ],
+        "resident": "at the end, rows held per sliding layer = w (1,024 on gemma), per full layer = n"
+      },
+      "S3_end_to_end": {
+        "seeded": "the same provider with `drop_one_required`: once past the window it drops ONE row the plan still requires on layer 0 (a sliding layer on both subjects)",
+        "claim": "the next step's AttentionStepCall::new refuses; the named ViewRefusal reaches the caller of DecodeSession::step (and of prefill_prepared on a resumed prefill) as VindexError; NO kernel executes",
+        "no_kernel_witness": "the step runs under MEM-1's Counting backend extended to count attention_step calls: the failing step's count is 0 (layer 0 is where it fails, before any attention runs)"
+      },
+      "Q1": "oute re-measured at V4's SHA; if still 2·h per call, VIEW-1 closes with the negative result 'representation openness did not remove the borrow-induced operator copy'",
+      "then": "VIEW-1 closes formally (A, B, C, S1–S4, Q1, and the provenance of V2/V3 merges over main's coverage red / queued CI) before WINDOW-1",
+      "found_during_implementation": [
+        {
+          "what": "the proof provider's own RetentionCheck log grew inside append (a 192 → 384 → 768 → 1,536 B chain across both fixture layers) and the harness counted 4 unaccounted append events",
+          "fix": "the log is pre-reserved (1 << 17 checks) so the provider never allocates for bookkeeping inside an append; the harness's 'unclassified' check was kept strict, not relaxed"
+        },
+        {
+          "what": "the S3 seed must be armed between decode steps",
+          "why": "an over-drop during batched prefill heals before anything reads it (later appends move the floor past the missing row), so the seed over-drops on step q's layer-0 append and step q+1 must refuse"
+        },
+        {
+          "what": "the kernel counter counts attention_step, attention_step_observed and attention_step_intervened",
+          "why": "'no kernel executes' must cover every attention entry point, not the plain one only"
+        }
+      ],
+      "adjudication": {
+        "B": {
+          "verdict": "HELD",
+          "gemma3-4b-it": "1,100-position prefill + 16 resumed + 8 decode (1,124 positions; window 1,024), ProductionBackend, record SHA caa67198: all 38,216 appends had base == HistoryRange.required_start(p) and end == p + 1 (0 off the floor); 2,900 rows dropped (29 sliding layers × 100) and 5,800 row allocations freed by pointer inside the dropping appends — exactly K and V for each; 0 unclassified append events; logits bit-identical to row/v1 on every phase; resident rows 1,024 on each of the 29 sliding layers and 1,124 on each of the 5 full layers",
+          "fixture": "miniature_glimmer (window 3) through prefill, resume and decode: all four conditions asserted in `b_exact_retention_on_the_sliding_fixture`; the sliding layer holds 3 rows, the full layer every row"
+        },
+        "S3": {
+          "verdict": "CLOSED end to end",
+          "evidence": "`s3_a_retention_bug_is_refused_before_any_kernel`: after a seeded over-drop on layer 0, DecodeSession::step returns the named refusal ('… the plan requires …') to its caller, and so does a resumed prefill_prepared; the Counting backend records 0 attention kernel calls (plain, observed or intervened) across each refused call"
+        },
+        "Q1_final": {
+          "measured": "oute at caa67198: 144/144 conv-QKV calls (both providers) copy exactly 2·h rows",
+          "result": "NEGATIVE, recorded as such: representation openness (V2) and provider migration (V3) did not remove the borrow-induced operator copy. It is the executor releasing &self before &mut recurrent_state — a small operator/executor rung of its own, outside VIEW-1"
+        }
+      },
+      "gates": {
+        "cargo fmt --all --check": "clean",
+        "clippy -D warnings": "larql-kv (all-targets) and larql-server (lib, bins, tests) clean",
+        "tests": "larql-kv 1,319 passed, 0 failed (--no-fail-fast), the harness 11/11 with B and S3; larql-server continuation_mem_1_handoff passes",
+        "scope": "V4 changes test code only (the MEM-1 harness, which larql-server's handoff target includes) and these notes; no production crate changed"
+      }
+    }
+  },
+  "closure": {
+    "status": "CLOSED 2026-09-26. This record is final; nothing in it changes after this entry.",
+    "answer": "Yes. The executor now consumes continuation state through a representation-neutral logical view; providers expose row-backed, contiguous and retained-range storage without duplication, per-row allocation being forced, or retention of unreachable rows, and execution stays exact.",
+    "verdicts": {
+      "A_contiguous_authority": "HELD — canonical/v1 holds one K/V representation (append-born live bytes = matrix capacity exactly on 7 subjects; 0 duplicates); gemma3-4b K/V at 1,124 positions 883.5 → 570.4 MB; canonical/row 2.0–2.82 → 1.0–1.82 (V3)",
+      "B_bounded_retention": "HELD — a provider advances base with the plan's floor after every append and physically frees what falls below it: on gemma3-4b past its window 38,216 appends on the floor, 2,900 rows dropped, 5,800 allocations freed by pointer, sliding layers resident at 1,024 of 1,124, logits bit-identical (V4)",
+      "C_row_v1": "HELD — row/v1 exact against the pre-V3 baseline on 7 subjects and allocation-neutral (0 duplicates, 100% adoption, bytes unchanged) (V3)",
+      "S1": "CLOSED — no absolute indexing into provider rows outside the view (6 sites removed; compile-enforced by private step rows) (V2)",
+      "S2": "CLOSED — one semantic retention authority, HistoryRange, used by reference, production and device (V1)",
+      "S3": "CLOSED — a retention bug cannot become a step: refused by name at the step/prefill caller with no attention kernel run (V2 at the boundary, V4 end to end)",
+      "S4": "CLOSED — plugin ABI /2 → /3; /2 refused by name; C5 and C6 journeys pass through /3 (V3)",
+      "Q1_conv_qkv": "NEGATIVE — the borrow-induced 2·h copy per conv-QKV call is unchanged after V2, V3 and V4 (144/144). It is operator/executor work, handed to its own rung; VIEW-1 makes no further claim on it."
+    },
+    "authority_chain": {
+      "freeze": "#552 → 8b911f20",
+      "V1": "#556 → 9da04dc3",
+      "MEM-1 harness robustness": "#560 → bfc2ffcd",
+      "V2": "#567 → 3a99eade",
+      "V3": "#576 → e32e3024",
+      "V4": "#577 → a314d8c7"
+    },
+    "provenance": {
+      "rule": "stated as it happened; none of it changes a verdict, and none of it is smoothed over",
+      "V1": "merged at the maintainer's direction with larql-vindex coverage red that was pre-existing on main (same files, same figures) and a larql-kv harness flake later fixed by #560",
+      "V2": "merged at the maintainer's direction over the same pre-existing larql-vindex coverage-policy red (nine files, none VIEW-1's); all other checks green",
+      "V3": "merged at the maintainer's direction with CI still queued (no check had run); local gates recorded under V3",
+      "V4": "merged at the maintainer's direction with CI still queued (21 checks); test-only; local gates recorded under V4",
+      "instrument_corrections": "MEM-1 harness faults found and fixed BEFORE the affected adjudication: foreign-thread flake (#560); I-V3-1 address reuse by window scopes; I-V3-2 matrix-before-row classification; V4's proof-provider log pre-reserved rather than the check relaxed",
+      "design_departures": "V2: a Rows fast path (slices cannot coerce to dyn) and the per-read check made debug-only after it measured +2.7% of qwen decode — 'construction-time checked, read-time trusted'; V3: a Contiguous backing (orphan rule), backing_addresses gated to test-utils"
+    },
+    "handed_forward": {
+      "CONTINUATION-WINDOW-1": "freeze the PRODUCTION semantics V4's proof provider established (not a promotion of the test provider) and measure at long context, where row/v1's sliding-layer residency grows with n and a windowed provider's plateaus at w (MEM-1 projected ≈1.7 GB of dead sliding state on gemma3-4b at 8,192 positions). Acceptance: exactness and bounded residency; throughput, allocations and fragmentation secondary.",
+      "conv-QKV copy": "a small operator/executor rung (split borrow, or reading held rows after the recurrent update)",
+      "canonical matrix growth slack": "provider work (the residual canonical/row ratio above 1.0)"
+    }
+  },
+  "status": "CLOSED 2026-09-26 — see closure"
+}

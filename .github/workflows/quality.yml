@@ -10,8 +10,15 @@
 #   deny        — licences, advisories, sources, bans            (blocking)
 #   msrv        — the declared rust-version really compiles      (blocking)
 #   proto-lint  — buf lint over the four gRPC schemas            (blocking)
-#   doc-links   — every relative Markdown link resolves          (blocking)
-#   mutants     — mutation testing on the PR diff             (informational)
+#   docs-integrity — Markdown links resolve, code references resolve,
+#                   and contract indexes name real tests       (blocking)
+#   research-contracts — GW-TS-1 preregistration, population and
+#                   capture-amendment tests                    (blocking)
+#
+# Mutation testing lives in `mutants.yml`, not here: it is informational,
+# and a job cancelled by `timeout-minutes` concludes the whole run as
+# `cancelled` no matter how it is declared — which turned this check red
+# on the largest PRs while every gate in it had passed.
 #
 # NOTE ON `schedule`: this workflow deliberately has no `paths:` filter and
 # runs weekly. Advisories are published against code that has not changed —
@@ -31,10 +38,67 @@ on:
     - cron: '0 6 * * 1'
   workflow_dispatch: {}
 
+# Supersede in-flight pull-request runs: pushing a new commit to a PR
+# cancels the runs still compiling the previous one.
+#
+# Non-PR runs (main pushes, schedules, manual dispatch) are keyed by
+# `run_id`, which is unique per run, so they are each alone in their
+# group. That is deliberate and not the same as `cancel-in-progress:
+# false`: a concurrency group holds at most one running and one pending
+# run, and a newer pending run EVICTS the older pending one. Grouping
+# every main push under `refs/heads/main` would therefore still destroy
+# the CI record for an intermediate main commit when merges land close
+# together, with cancellation disabled or not.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
+  tls-dependencies:
+    name: portable TLS dependency graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Activate the pinned Rust toolchain
+        run: rustup show active-toolchain
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: TLS gate controls
+        run: python3 -m unittest discover -s scripts -p test_tls_dependencies.py
+      - name: Shipped target dependencies use Rustls
+        run: python3 scripts/check_tls_dependencies.py
+
+  vlp-numerics:
+    name: VLP numerics golden vectors
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # -B: no __pycache__ anywhere; v2's tests require the frozen v1 directory to hold exactly its five files,
+      # and -I ignores PYTHONDONTWRITEBYTECODE, so it is the flag.
+      - name: numpy for the f32 cross-check
+        run: python3 -m pip install 'numpy>=2,<3'
+      - name: The committed vectors are what the generator writes
+        run: python3 -I -B conformance/vlp-numerics/v1/generate.py --check
+      - name: Vector checks and independent rounding routes
+        env:
+          VLP_REQUIRE_NUMPY: '1'
+        run: python3 -I -B -m unittest discover -s conformance/vlp-numerics/v1 -p 'test_*.py'
+      - name: v2 committed vectors are what the generator writes
+        run: python3 -I -B conformance/vlp-numerics/v2/generate.py --check
+      - name: v2 vector checks, v1 equivalence and the independent evaluator's record
+        env:
+          VLP_REQUIRE_NUMPY: '1'
+        run: python3 -I -B -m unittest discover -s conformance/vlp-numerics/v2 -p 'test_*.py'
+
   audit:
     name: cargo-audit
     runs-on: ubuntu-latest
@@ -78,28 +142,24 @@ jobs:
   msrv:
     # Named without the version: a job-level `name` cannot reference `steps`,
     # and hardcoding a number here would be a second place to forget to bump.
-    name: MSRV · ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: MSRV · workspace
+    runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      # Split by platform because no single runner can build the whole
-      # workspace. `larql-compute-metal` takes `blas-src` only under
-      # `cfg(target_os = "macos")` while its examples `extern crate blas_src`
-      # unconditionally, so on Linux they fail to resolve at *any* toolchain —
-      # nothing to do with the MSRV. Its own workflow is macOS-only for the
-      # same reason.
-      #
-      # So: Linux checks the workspace minus that crate (covering the
-      # cfg(linux) OpenBLAS paths in larql-compute and larql-inference), and
-      # macOS checks the crate Linux cannot. Between them every member crate
-      # is MSRV-gated with no silent hole.
-      matrix:
-        include:
-          - os: ubuntu-latest
-            args: --workspace --all-targets --exclude larql-compute-metal
-          - os: macos-14
-            args: -p larql-compute-metal --all-targets
+    # Split by platform because no single runner can build the whole
+    # workspace. `larql-compute-metal` takes `blas-src` only under
+    # `cfg(target_os = "macos")` while its examples `extern crate blas_src`
+    # unconditionally, so on Linux they fail to resolve at *any* toolchain —
+    # nothing to do with the MSRV.
+    #
+    # So: this job checks the workspace minus that crate (covering the
+    # cfg(linux) OpenBLAS paths in larql-compute and larql-inference), and
+    # `msrv-metal.yml` checks the crate Linux cannot. Between them every
+    # member crate is still MSRV-gated with no silent hole.
+    #
+    # That second leg used to be a macos-14 entry in a matrix here. It was
+    # moved out because this workflow carries no `paths:` filter — the
+    # weekly `schedule:` needs to scan an unchanged lockfile — so a macOS
+    # runner was requested on every pull request, whatever it touched.
     steps:
       - uses: actions/checkout@v7
 
@@ -127,16 +187,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libopenblas-dev pkg-config
 
-      - name: Cache cargo registry + build artefacts
+      - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-msrv-${{ steps.msrv.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-reg2-msrv-${{ steps.msrv.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-msrv-${{ steps.msrv.outputs.version }}-
+            ${{ runner.os }}-cargo-reg2-msrv-${{ steps.msrv.outputs.version }}-
+
+      - name: No compiled workspace artefacts may be restored
+        shell: bash
+        run: |
+          # The cache above carries downloads only. A target/ restored from
+          # another commit can satisfy a link against stale code, so a green
+          # matrix would be evidence about an artefact that is not in this
+          # commit. Fail loudly rather than build on one.
+          if [ -e target ]; then
+            echo "::error::target/ was restored from cache - the cache key or path is wrong"
+            exit 1
+          fi
 
       # This is `cargo check` at the pinned toolchain rather than
       # `cargo msrv verify`. cargo-msrv bisects across many toolchains to
@@ -146,15 +217,72 @@ jobs:
       #
       # `--locked` matters: without it cargo may resolve a newer dependency
       # than Cargo.lock pins and the job would test a graph nobody ships.
-      - name: Check at declared MSRV
-        run: cargo check ${{ matrix.args }} --locked
+      #
+      # `RUSTUP_TOOLCHAIN` matters more. `rust-toolchain.toml` pins the
+      # DEVELOPMENT toolchain and rustup honours that file over whatever
+      # `dtolnay/rust-toolchain` installed, so from the day the pin landed
+      # (2026-08-22) this step silently checked at the development version
+      # and the gate was hollow. The env var outranks the file, and the
+      # step before the check refuses to run it under any other compiler.
+      - name: Report the compiler running the gate
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
+        run: |
+          rustc --version
+          cargo --version
+          # `rust-version` may be two components ("1.98"); rustc reports
+          # three ("1.98.0"). The declared version must equal the running
+          # one or be its major.minor prefix.
+          declared="${{ steps.msrv.outputs.version }}"
+          actual=$(rustc --version | awk '{print $2}')
+          case "$actual" in
+            "$declared"|"$declared".*) echo "MSRV gate runs rustc $actual (declared $declared)" ;;
+            *)
+              echo "::error::MSRV gate would run rustc $actual, not the declared $declared"
+              exit 1
+              ;;
+          esac
 
-  doc-links:
-    name: doc links
+      - name: Check at declared MSRV
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
+        run: cargo check --workspace --all-targets --exclude larql-compute-metal --locked
+
+  docs-integrity:
+    name: documentation integrity
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Check generated VINDEX3 facts
+        run: python3 scripts/current_facts.py --check
+
+      - name: Check generated workspace facts
+        run: |
+          python3 -m unittest discover -s scripts -p test_workspace_facts.py
+          python3 scripts/workspace_facts.py --check
+
+      # A local `make larql-<crate>-ci` that skips a step CI runs reports a pass
+      # CI will contradict. Three targets skipped the coverage floor until
+      # 2026-12-12, and #926 was pushed on the strength of one of them.
+      - name: Check local crate gates cover what CI runs
+        run: |
+          python3 -m unittest discover -s scripts -p test_ci_parity.py
+          python3 scripts/check_ci_parity.py
+
+      - name: Export checkout facts with provenance
+        run: python3 scripts/current_facts.py --export /tmp/vindex3-facts.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vindex3-facts
+          path: /tmp/vindex3-facts.json
+
 
       # Docs move between docs/ and crates/*/docs/ and their links get left
       # behind: the tree carried 45 dead relative links on 2026-08-07, seven of
@@ -163,6 +291,124 @@ jobs:
       # it needs a gate rather than review attention.
       - name: Check relative documentation links
         run: python3 scripts/check_doc_links.py
+
+      # The link checker above reports every markdown link resolving -- and
+      # is right -- while a 2026-08-22 audit of 311 documents found ~90
+      # broken references, NOT ONE of them a markdown link. They were inline
+      # paths, file.rs:LINE coordinates, --example and --bench names, make
+      # targets and env vars, every class structurally invisible to that
+      # gate. That is how the drift accumulated for months with CI green.
+      #
+      # References the prose already labels ("(new)", "does not exist") are
+      # not findings: the reader is correctly informed, and a gate that
+      # cries wolf on legitimate content gets switched off.
+      - name: Check documentation code references
+        run: python3 scripts/check_doc_references.py --strict
+
+      # A contract index names the test that pins each frozen invariant, and
+      # that citation is exactly the kind that rots silently: renaming a test
+      # is a green refactor which leaves the freeze pointing at nothing, and
+      # nothing else in CI reads the index at all. The checker has existed
+      # since the v1 index landed and NOTHING RAN IT -- enforcement in
+      # principle only -- which is the state the optimizer index would have
+      # inherited. It checks existence and location; `cargo test` decides
+      # whether the contracts still hold.
+      - name: Contract indexes name tests that exist
+        run: python3 scripts/check_contract_index.py
+
+      # The reference checker above matched SKIP_DIRS against the ABSOLUTE
+      # directory path, and SKIP_DIRS contains `/.claude/`. Every worktree in
+      # this repository lives under `.claude/worktrees/`, so ROOT matched its
+      # own prefix, the walk was pruned at the first directory, and the gate
+      # printed "no broken references" over an empty corpus and exited 0.
+      # Sound here -- Actions checks out clean -- and vacuous in every local
+      # pre-push run, which is the worse failure: it fails OPEN in the one
+      # place a human reads it before pushing.
+      #
+      # `selftest` carries the DOC-GATE-1 controls, and each is REACHABLE:
+      # run against the pre-repair script they fail, reproducing the bug in
+      # miniature (ordinary checkout 1 reference / 1 document, `.claude`
+      # worktree 0 / 0). The strongest is equivalence rather than non-zero --
+      # equal counts from both paths, since a partial-tree bug would still
+      # report a confident number.
+      #
+      # No network, no repository walk: synthetic fixtures in a temp dir.
+      - name: Documentation instrument selftest
+        run: python3 scripts/check_doc_references.py selftest
+
+  ci-instrument:
+    name: ci throughput instrument
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # scripts/ci_throughput.py adjudicates the CI experiments that decide
+      # what this repository's CI looks like, and until 2026-09-07 its
+      # `selftest` -- the thing that proves each verdict is reachable and
+      # each metric definition is right -- ran only when someone remembered
+      # to type it. E1 shipped a forecast whose validity gate could not
+      # pass; the selftest now carries the control that catches that class
+      # (an extensive metric scored across samples of different size must
+      # be REFUSED, and must still be scoreable at equal n). A checker
+      # nobody runs is not a check.
+      #
+      # No network: `selftest` builds synthetic runs with known answers and
+      # never calls the API. Seconds on Linux.
+      - name: Instrument selftest
+        run: python3 scripts/ci_throughput.py selftest
+
+      # The Metal tier classifier ships before the trigger change that will
+      # use it (CI-E2-D is designed, not activated). Its completeness check
+      # runs from the moment the manifest exists, not from activation:
+      # `parity-obligations.json` declares which upstream surfaces can
+      # invalidate Metal's behaviour, and its one real weakness is OMISSION.
+      # A new parity dependency added without a declaration would classify
+      # as compile-only once tiering is live, so the gate that notices has
+      # to predate the gate that acts.
+      - name: Metal tier classifier selftest
+        run: python3 scripts/metal_tier.py selftest
+
+      - name: Parity-obligation manifest is complete
+        run: python3 scripts/metal_tier.py check
+
+      # The conformance sweep's cached plans are the evidence every
+      # architecture verdict in `docs/arch-conformance` is derived from,
+      # and a cache outlives the planner that wrote it. Until this guard
+      # existed nothing in `arch_sweep.py` read the recorded
+      # `PLANNER_SEMANTICS_VERSION`, so a semantics-16 cache beside a
+      # semantics-22 planner was indistinguishable from current evidence:
+      # every row parsed and every field the readers touch was present.
+      #
+      # No network and no planner: `selftest` builds caches with known
+      # answers and checks the guard against them, including the control
+      # that matters — a row complete in every respect and one version
+      # behind must refuse, and the same row at the current version must
+      # not.
+      - name: Conformance evidence guard selftest
+        run: python3 scripts/conformance_evidence.py selftest
+
+  research-contracts:
+    name: research contracts (GW-TS-1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # GW-TS-1's preregistration, population manifest and capture amendment
+      # are the authority a population capture runs under: they reproduce
+      # the sealed identities byte for byte, refuse a tampered or unbound
+      # authority, and decide whether a bridge witness authorizes capture.
+      # Until this job existed those tests ran only when someone typed them.
+      #
+      # The pattern is `test_gwts1_*` on purpose, not `test_gw*`: several
+      # older GW experiments' tests (gw4b, gwread1, ...) error on a clean
+      # checkout because they read inputs that are not committed. Widen the
+      # pattern only by name, never by prefix. These tests need no history
+      # beyond the checked-out commit and no model weights; the committed
+      # GW-0 census is their only input.
+      - name: GW-TS-1 contract tests
+        run: python3 -m unittest discover -s scripts -p 'test_gwts1_*.py'
 
   proto-lint:
     name: buf lint
@@ -183,104 +429,3 @@ jobs:
       # duplicate field numbers, unresolvable types).
       - name: Build descriptor set
         run: buf build --output /dev/null
-
-  mutants:
-    name: cargo-mutants${{ matrix.label }} (informational)
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    # PR-only: --in-diff needs a base to diff against, and a full-workspace
-    # mutation run is many hours of compute.
-    if: github.event_name == 'pull_request'
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      # Same shape as `msrv` above, and for the same underlying reason:
-      # larql-compute-metal "compiles to an empty crate on non-macOS
-      # hosts" (its own doc comment) — every line inside its
-      # `#[cfg(target_os = "macos")]` modules is structurally invisible to
-      # a ubuntu runner, for every PR, forever. The macos-14 leg, scoped
-      # to `-p larql-compute-metal`, is the only way this workspace's
-      # mutation testing ever sees that code at all.
-      matrix:
-        include:
-          - os: ubuntu-latest
-            label: ""
-            package_args: ""
-            diff_paths: "."
-            openblas: true
-          - os: macos-14
-            label: " · larql-compute-metal"
-            package_args: "-p larql-compute-metal"
-            diff_paths: "crates/larql-compute-metal"
-            openblas: false
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # Computed before any install so an empty diff (e.g. a PR that
-      # never touches crates/larql-compute-metal, on the macOS leg) skips
-      # the toolchain/cargo-mutants install entirely — macOS runner
-      # minutes cost roughly 10x a Linux minute, and most PRs will not
-      # touch this specific crate.
-      - name: Compute PR diff
-        id: diff
-        run: |
-          git diff "origin/${{ github.base_ref }}...HEAD" -- ${{ matrix.diff_paths }} > /tmp/pr.diff
-          lines=$(wc -l < /tmp/pr.diff)
-          echo "diff is $lines lines"
-          echo "has_changes=$([ "$lines" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - name: Install stable Rust
-        if: steps.diff.outputs.has_changes == 'true'
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install cargo-mutants
-        if: steps.diff.outputs.has_changes == 'true'
-        uses: taiki-e/install-action@cargo-mutants
-
-      - name: Install OpenBLAS
-        if: steps.diff.outputs.has_changes == 'true' && matrix.openblas
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libopenblas-dev pkg-config
-
-      # This job is a signal, not a gate, and it is capped twice over:
-      # `--in-diff` restricts mutants to lines the PR touched, and
-      # `timeout-minutes: 45` bounds the job.
-      #
-      # Read a *timed-out* run as "incomplete", never as "clean". If the job
-      # hits the wall clock the runner kills this step and the summary below
-      # never prints — the only evidence is the job's own timeout status.
-      # `--no-shuffle` at least makes the mutants it did get through a
-      # deterministic prefix rather than a random sample, and the report
-      # upload runs `if: always()` so partial results survive.
-      #
-      # Exit-status interpretation lives in scripts/check_mutants_exit_status.sh
-      # — shared by both matrix legs so they can't drift out of sync. See
-      # that script for why exit 4 gets its own, louder treatment: this
-      # exact job hit it (841, then 1317 candidate mutants, zero ever run)
-      # across two pushes while moe_zero_copy.rs broke the ubuntu build
-      # (chrishayuk/larql#244), and still showed a plain green
-      # "cargo-mutants (informational) success" in the PR checks tab.
-      - name: Mutation-test the diff
-        if: steps.diff.outputs.has_changes == 'true'
-        run: |
-          set +e
-          cargo mutants ${{ matrix.package_args }} --in-diff /tmp/pr.diff --timeout 120 --no-shuffle
-          status=$?
-          echo "cargo-mutants exit status: $status"
-          bash scripts/check_mutants_exit_status.sh "$status"
-          exit 0
-
-      - name: No changes in scope
-        if: steps.diff.outputs.has_changes == 'false'
-        run: echo "No changes under '${{ matrix.diff_paths }}' — skipping mutation testing for this leg."
-
-      - name: Upload mutants report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: mutants-report-${{ matrix.os }}
-          path: mutants.out/
-          if-no-files-found: ignore

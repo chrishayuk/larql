@@ -23,8 +23,62 @@
 //! and a kernel, and folding it in would make routine verification cost a
 //! forward pass. It belongs in a deeper mode.
 
+use std::path::Path;
+
+use super::index::Vindex3Index;
 use super::read::Vindex3Container;
+use crate::error::VindexError;
+use crate::format::filenames::INDEX_JSON;
 use crate::format::lyrw2::region_role::RegionRole;
+
+/// Validate that an on-disk directory is a **complete** VINDEX3
+/// container — the "validate as VINDEX3" stage of the pull/registry
+/// convergence pipeline (`docs/vindex3-registry-design.md` §10.5),
+/// deliberately kept separate from identity resolution and the download
+/// itself.
+///
+/// The container's own `index.json` decides which structural loader
+/// applies — never guessed: `moe_manifest` present means a routed-MoE
+/// container, opened (and thereby structurally validated) via
+/// [`Vindex3Container::open`]; absent means a system-graph container,
+/// validated via [`super::inspect::inspect_container`] with payload
+/// verification. `Vindex3Container::open` fails closed on anything
+/// incomplete or malformed. `inspect_container` does NOT: it returns a
+/// hash mismatch, a size mismatch or an incoherent directory as a
+/// DEFECT in its inspection, and only I/O and parse failures as errors,
+/// so this function refuses any inspection that is not coherent. Before
+/// it did, a corrupt segment passed `larql pull` and registry resolution.
+pub fn validate_downloaded_container(dir: &Path) -> Result<(), VindexError> {
+    check_container_structure(dir, true)
+}
+
+/// [`validate_downloaded_container`]'s dispatch with payload hashing made
+/// optional: `verify_payloads = false` answers "can this build open this
+/// container?" from `index.json`, the graph and segment headers alone —
+/// cheap enough for a cache listing (`larql list`), which must say a
+/// container is unusable (an old graph schema, a legacy bank shape) rather
+/// than list it as if it would run. `true` additionally re-hashes every
+/// segment, which is what a download validator owes its caller.
+pub fn check_container_structure(dir: &Path, verify_payloads: bool) -> Result<(), VindexError> {
+    let index_text = std::fs::read_to_string(dir.join(INDEX_JSON))?;
+    let index: Vindex3Index = serde_json::from_str(&index_text)
+        .map_err(|e| VindexError::Parse(format!("parse {INDEX_JSON}: {e}")))?;
+    if index.moe_manifest.is_some() {
+        Vindex3Container::open(dir)?;
+    } else {
+        let inspection = super::inspect::inspect_container(dir, verify_payloads)?;
+        if let Some(first) = inspection.defects.first() {
+            // The count and the first defect: enough to act on, and one line
+            // a listing can show. `vindex3 inspect` prints the full set.
+            return Err(VindexError::Parse(format!(
+                "container {} is not coherent: {} defect(s), first {first:?}",
+                dir.display(),
+                inspection.defects.len(),
+            )));
+        }
+    }
+    Ok(())
+}
 
 /// A structural defect that would stop this container binding.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,6 +228,140 @@ impl Vindex3Container {
     /// Whether the container is structurally bindable.
     pub fn is_bindable(&self) -> bool {
         self.verify().is_empty()
+    }
+}
+
+#[cfg(test)]
+mod validate_downloaded_container_tests {
+    use super::validate_downloaded_container;
+    use crate::format::vindex3::fixtures::{encode_fixture_container, miniature_glimmer};
+    use crate::format::vindex3::test_support::fixture_a_spec;
+    use crate::format::vindex3::write::write_container;
+
+    #[test]
+    fn a_complete_routed_moe_container_validates() {
+        let dir = tempfile::tempdir().unwrap();
+        write_container(dir.path(), &fixture_a_spec()).expect("write");
+        validate_downloaded_container(dir.path()).expect("a well-formed MoE container validates");
+    }
+
+    #[test]
+    fn a_complete_system_graph_container_validates() {
+        let checkpoint = tempfile::tempdir().unwrap();
+        let container = tempfile::tempdir().unwrap();
+        encode_fixture_container(
+            miniature_glimmer,
+            checkpoint.path(),
+            container.path(),
+            "validate-fixture",
+        );
+        validate_downloaded_container(container.path())
+            .expect("a well-formed system-graph container validates");
+    }
+
+    #[test]
+    fn a_routed_moe_container_missing_a_segment_file_fails_validation() {
+        // The completeness contract this function exists for: an
+        // incomplete download (or a truncated/corrupt upload) must not
+        // silently pass as "downloaded fine."
+        let dir = tempfile::tempdir().unwrap();
+        let spec = fixture_a_spec();
+        write_container(dir.path(), &spec).expect("write");
+        let segment_key = spec.segments[0].key.clone();
+        std::fs::remove_file(crate::format::vindex3::segment_path(
+            dir.path(),
+            &segment_key,
+        ))
+        .expect("remove segment");
+
+        let err = validate_downloaded_container(dir.path())
+            .expect_err("a container missing a declared segment must fail validation");
+        assert!(err.to_string().contains(&segment_key), "{err}");
+    }
+
+    /// A graph container whose segment bytes no longer match the declared
+    /// hash must fail validation. The inspection reported this as a
+    /// defect, and the validator used to discard it.
+    #[test]
+    fn a_system_graph_container_with_a_corrupt_segment_fails_validation() {
+        let checkpoint = tempfile::tempdir().unwrap();
+        let container = tempfile::tempdir().unwrap();
+        encode_fixture_container(
+            miniature_glimmer,
+            checkpoint.path(),
+            container.path(),
+            "validate-fixture",
+        );
+        let index: crate::format::vindex3::index::Vindex3Index = serde_json::from_str(
+            &std::fs::read_to_string(container.path().join(crate::format::filenames::INDEX_JSON))
+                .unwrap(),
+        )
+        .unwrap();
+        let entry = index
+            .representations
+            .values()
+            .next()
+            .expect("the fixture declares a representation");
+        let segment = container.path().join(&entry.segment);
+        let mut bytes = std::fs::read(&segment).unwrap();
+        // Same length, one bit different: only the hash can see it.
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        std::fs::write(&segment, &bytes).unwrap();
+
+        let err = validate_downloaded_container(container.path())
+            .expect_err("a corrupt segment must fail validation");
+        assert!(err.to_string().contains("PayloadCorrupt"), "{err}");
+    }
+
+    /// The listing-grade check (`verify_payloads = false`) reads structure
+    /// only: a payload flip that only a hash can see passes, while a graph
+    /// written at a schema this build does not read is refused by name.
+    #[test]
+    fn the_structural_check_skips_payload_hashes_but_refuses_an_old_graph_schema() {
+        use crate::format::vindex3::graph::GRAPH_SCHEMA;
+
+        let checkpoint = tempfile::tempdir().unwrap();
+        let container = tempfile::tempdir().unwrap();
+        encode_fixture_container(
+            miniature_glimmer,
+            checkpoint.path(),
+            container.path(),
+            "structure-fixture",
+        );
+        super::check_container_structure(container.path(), false)
+            .expect("a well-formed container is structurally openable");
+
+        let index: crate::format::vindex3::index::Vindex3Index = serde_json::from_str(
+            &std::fs::read_to_string(container.path().join(crate::format::filenames::INDEX_JSON))
+                .unwrap(),
+        )
+        .unwrap();
+        let graph_path = container
+            .path()
+            .join(index.system_graph.as_deref().expect("a graph container"));
+        let mut graph: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap()).unwrap();
+        let stale = GRAPH_SCHEMA - 1;
+        graph["schema"] = serde_json::json!(stale);
+        crate::format::vindex3::fixtures::replace_graph(
+            &graph_path,
+            serde_json::to_string(&graph).unwrap(),
+        );
+
+        let err = super::check_container_structure(container.path(), false)
+            .expect_err("an old graph schema is not openable");
+        let msg = err.to_string();
+        assert!(msg.contains(&format!("schema v{stale}")), "{msg}");
+        assert!(msg.contains(&format!("reads v{GRAPH_SCHEMA}")), "{msg}");
+    }
+
+    #[test]
+    fn a_directory_with_no_index_json_fails_validation() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = validate_downloaded_container(dir.path())
+            .expect_err("a directory with no index.json cannot validate");
+        assert!(matches!(err, super::VindexError::Io(_)));
     }
 }
 

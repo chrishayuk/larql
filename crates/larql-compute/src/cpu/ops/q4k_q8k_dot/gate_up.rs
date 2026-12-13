@@ -1,16 +1,16 @@
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use super::common::{
-    q8k_shape_ok, unpack_scales_mins, BLOCK_BYTES, ELEMS_PER_BLOCK, SUBBLOCKS_PER_BLOCK,
-    SUBBLOCK_SIZE,
+    unpack_scales_mins, BLOCK_BYTES, ELEMS_PER_BLOCK, SUBBLOCKS_PER_BLOCK, SUBBLOCK_SIZE,
 };
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use super::q4k_asm::use_asm_kernel;
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-use super::q4k_neon::sdot_acc;
+use super::q4k_neon::dot_acc;
 use super::q4k_scalar::q4k_q8k_matvec_scalar;
 use super::q8k_activation::Q8KActivation;
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use crate::cpu::ops::q4_common::f16_to_f32;
+use crate::cpu::ops::KernelShapeError;
 
 /// Fused gate+up matvec: produce two output vectors from two weight matrices
 /// against the SAME pre-quantised Q8_K activation in one pass.  Each
@@ -35,24 +35,23 @@ pub fn q4k_q8k_gate_up_into(
     up_w: &[u8],
     rows: usize,
     cols: usize,
-) {
+) -> Result<(), KernelShapeError> {
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     {
         // C12: same opt-in as `q4k_q8k_matvec_into` — `LARQL_Q4K_ASM=1`
         // routes the fused kernel through the hand-asm form. Bit-exact
         // (`q8k_gate_up_asm_matches_scalar_bit_exact`); default off.
-        if use_asm_kernel() {
-            q4k_q8k_gate_up_asm(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols);
+        return if use_asm_kernel() {
+            q4k_q8k_gate_up_asm(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols)
         } else {
-            q4k_q8k_gate_up_neon(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols);
-        }
-        return;
+            q4k_q8k_gate_up_neon(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols)
+        };
     }
     #[allow(unreachable_code)]
     {
         // Scalar fallback: just call the existing single-matvec path twice.
-        q4k_q8k_matvec_scalar(gate_out, q8k_x, gate_w, rows, cols);
-        q4k_q8k_matvec_scalar(up_out, q8k_x, up_w, rows, cols);
+        q4k_q8k_matvec_scalar(gate_out, q8k_x, gate_w, rows, cols)?;
+        q4k_q8k_matvec_scalar(up_out, q8k_x, up_w, rows, cols)
     }
 }
 
@@ -65,31 +64,73 @@ pub fn q4k_q8k_gate_up_neon(
     up_w: &[u8],
     rows: usize,
     cols: usize,
-) {
+) -> Result<(), KernelShapeError> {
+    KernelShapeError::check(
+        "q4k_q8k_gate_up_neon (gate)",
+        gate_out.len(),
+        rows,
+        q8k_x.qs.len(),
+        cols,
+        gate_w.len(),
+        ELEMS_PER_BLOCK,
+        BLOCK_BYTES,
+    )?;
+    KernelShapeError::check(
+        "q4k_q8k_gate_up_neon (up)",
+        up_out.len(),
+        rows,
+        q8k_x.qs.len(),
+        cols,
+        up_w.len(),
+        ELEMS_PER_BLOCK,
+        BLOCK_BYTES,
+    )?;
+    if std::arch::is_aarch64_feature_detected!("dotprod") {
+        // SAFETY: the CPU supports every instruction in this specialization.
+        unsafe { q4k_q8k_gate_up_neon_dotprod(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols) }
+    } else {
+        // SAFETY: the baseline specialization uses only NEON instructions.
+        unsafe {
+            q4k_q8k_gate_up_neon_impl::<false>(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols)
+        }
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+#[target_feature(enable = "dotprod")]
+unsafe fn q4k_q8k_gate_up_neon_dotprod(
+    gate_out: &mut [f32],
+    up_out: &mut [f32],
+    q8k_x: &Q8KActivation,
+    gate_w: &[u8],
+    up_w: &[u8],
+    rows: usize,
+    cols: usize,
+) -> Result<(), KernelShapeError> {
+    // SAFETY: the caller validated the operands and this function enables dotprod.
+    unsafe { q4k_q8k_gate_up_neon_impl::<true>(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+#[inline(always)]
+unsafe fn q4k_q8k_gate_up_neon_impl<const DOTPROD: bool>(
+    gate_out: &mut [f32],
+    up_out: &mut [f32],
+    q8k_x: &Q8KActivation,
+    gate_w: &[u8],
+    up_w: &[u8],
+    rows: usize,
+    cols: usize,
+) -> Result<(), KernelShapeError> {
     use std::arch::aarch64::*;
 
-    let shapes_ok =
-        q8k_shape_ok(gate_out.len(), rows, q8k_x.qs.len(), cols) && up_out.len() == rows;
-    if !shapes_ok || rows == 0 || cols == 0 {
-        for v in gate_out.iter_mut() {
-            *v = 0.0;
-        }
-        for v in up_out.iter_mut() {
-            *v = 0.0;
-        }
-        return;
+    if rows == 0 || cols == 0 {
+        gate_out.fill(0.0);
+        up_out.fill(0.0);
+        return Ok(());
     }
     let n_blocks = cols / ELEMS_PER_BLOCK;
     let row_bytes = n_blocks * BLOCK_BYTES;
-    if gate_w.len() < rows * row_bytes || up_w.len() < rows * row_bytes {
-        for v in gate_out.iter_mut() {
-            *v = 0.0;
-        }
-        for v in up_out.iter_mut() {
-            *v = 0.0;
-        }
-        return;
-    }
 
     let mask_lo = unsafe { vdupq_n_u8(0x0F) };
 
@@ -146,20 +187,20 @@ pub fn q4k_q8k_gate_up_neon(
                 // OoO engine can dispatch them on different ports.
                 let zero = unsafe { vdupq_n_s32(0) };
                 let g_dlo = unsafe {
-                    let a = sdot_acc(zero, glo0, y_lo0);
-                    sdot_acc(a, glo1, y_lo1)
+                    let a = dot_acc::<DOTPROD>(zero, glo0, y_lo0);
+                    dot_acc::<DOTPROD>(a, glo1, y_lo1)
                 };
                 let u_dlo = unsafe {
-                    let a = sdot_acc(zero, ulo0, y_lo0);
-                    sdot_acc(a, ulo1, y_lo1)
+                    let a = dot_acc::<DOTPROD>(zero, ulo0, y_lo0);
+                    dot_acc::<DOTPROD>(a, ulo1, y_lo1)
                 };
                 let g_dhi = unsafe {
-                    let a = sdot_acc(zero, ghi0, y_hi0);
-                    sdot_acc(a, ghi1, y_hi1)
+                    let a = dot_acc::<DOTPROD>(zero, ghi0, y_hi0);
+                    dot_acc::<DOTPROD>(a, ghi1, y_hi1)
                 };
                 let u_dhi = unsafe {
-                    let a = sdot_acc(zero, uhi0, y_hi0);
-                    sdot_acc(a, uhi1, y_hi1)
+                    let a = dot_acc::<DOTPROD>(zero, uhi0, y_hi0);
+                    dot_acc::<DOTPROD>(a, uhi1, y_hi1)
                 };
 
                 let g_dot_lo = unsafe { vaddvq_s32(g_dlo) };
@@ -180,6 +221,7 @@ pub fn q4k_q8k_gate_up_neon(
         gate_out[r] = acc_g;
         up_out[r] = acc_u;
     }
+    Ok(())
 }
 
 /// Fused gate+up twin of [`q4k_sb_sum1_asm`] (C12): one super-block's integer
@@ -198,6 +240,7 @@ pub fn q4k_q8k_gate_up_neon(
 /// associative), so the tree-sum is bit-exact with the scalar reference.
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 #[inline]
+#[target_feature(enable = "dotprod")]
 unsafe fn q4k_gate_up_sb_sum1_asm(
     g_quants: *const u8,
     u_quants: *const u8,
@@ -314,29 +357,52 @@ pub fn q4k_q8k_gate_up_asm(
     up_w: &[u8],
     rows: usize,
     cols: usize,
-) {
-    let shapes_ok =
-        q8k_shape_ok(gate_out.len(), rows, q8k_x.qs.len(), cols) && up_out.len() == rows;
-    if !shapes_ok || rows == 0 || cols == 0 {
-        for v in gate_out.iter_mut() {
-            *v = 0.0;
-        }
-        for v in up_out.iter_mut() {
-            *v = 0.0;
-        }
-        return;
+) -> Result<(), KernelShapeError> {
+    KernelShapeError::check(
+        "q4k_q8k_gate_up_asm (gate)",
+        gate_out.len(),
+        rows,
+        q8k_x.qs.len(),
+        cols,
+        gate_w.len(),
+        ELEMS_PER_BLOCK,
+        BLOCK_BYTES,
+    )?;
+    KernelShapeError::check(
+        "q4k_q8k_gate_up_asm (up)",
+        up_out.len(),
+        rows,
+        q8k_x.qs.len(),
+        cols,
+        up_w.len(),
+        ELEMS_PER_BLOCK,
+        BLOCK_BYTES,
+    )?;
+    if !std::arch::is_aarch64_feature_detected!("dotprod") {
+        return q4k_q8k_gate_up_neon(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols);
+    }
+    // SAFETY: dotprod was detected and the operands were validated above.
+    unsafe { q4k_q8k_gate_up_asm_dotprod(gate_out, up_out, q8k_x, gate_w, up_w, rows, cols) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+#[target_feature(enable = "dotprod")]
+unsafe fn q4k_q8k_gate_up_asm_dotprod(
+    gate_out: &mut [f32],
+    up_out: &mut [f32],
+    q8k_x: &Q8KActivation,
+    gate_w: &[u8],
+    up_w: &[u8],
+    rows: usize,
+    cols: usize,
+) -> Result<(), KernelShapeError> {
+    if rows == 0 || cols == 0 {
+        gate_out.fill(0.0);
+        up_out.fill(0.0);
+        return Ok(());
     }
     let n_blocks = cols / ELEMS_PER_BLOCK;
     let row_bytes = n_blocks * BLOCK_BYTES;
-    if gate_w.len() < rows * row_bytes || up_w.len() < rows * row_bytes {
-        for v in gate_out.iter_mut() {
-            *v = 0.0;
-        }
-        for v in up_out.iter_mut() {
-            *v = 0.0;
-        }
-        return;
-    }
 
     for r in 0..rows {
         let row_base = r * row_bytes;
@@ -406,4 +472,9 @@ pub fn q4k_q8k_gate_up_asm(
         gate_out[r] = acc_g;
         up_out[r] = acc_u;
     }
+    Ok(())
 }
+
+#[cfg(all(test, target_arch = "aarch64", target_feature = "neon"))]
+#[path = "tests/baseline_gate_up.rs"]
+mod baseline_tests;

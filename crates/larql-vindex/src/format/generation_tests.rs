@@ -6,8 +6,9 @@
 //! `version == generation` fails loudly.
 
 use super::generation::{
-    detect_generation, generation_for_schema, schema_range_label, supported_schema_summary,
-    ContainerGeneration, IndexSchemaVersion, ALL_GENERATIONS, V2_CURRENT_SCHEMA, V2_MIN_SCHEMA,
+    admit_extraction_generation, detect_generation, generation_for_schema, schema_range_label,
+    supported_schema_summary, ContainerGeneration, GenerationRequest, IndexSchemaVersion,
+    ALL_GENERATIONS, DEFAULT_EXTRACTION_GENERATION, V2_CURRENT_SCHEMA, V2_MIN_SCHEMA,
     V3_CURRENT_SCHEMA,
 };
 use crate::format::filenames::INDEX_JSON;
@@ -274,4 +275,100 @@ fn malformed_json_is_a_parse_error() {
 fn a_schema_version_displays_as_its_number() {
     assert_eq!(schema(3).to_string(), "3");
     assert_eq!(schema(3).get(), 3);
+}
+
+/// **The default-flip gate's pinned test.** A fresh extraction with no
+/// expressed preference writes VINDEX3: the M4 flip, decided 2026-11-06.
+/// Changing `DEFAULT_EXTRACTION_GENERATION` again means changing this
+/// test in the same commit — that pair is the explicit decision.
+#[test]
+fn auto_extraction_resolves_to_v3_after_the_m4_flip() {
+    assert_eq!(
+        admit_extraction_generation(GenerationRequest::Auto),
+        ContainerGeneration::V3,
+    );
+    assert_eq!(DEFAULT_EXTRACTION_GENERATION, ContainerGeneration::V3);
+}
+
+/// Explicit requests pass through admission untouched, in both
+/// directions — the escape hatch works the same before and after the
+/// flip.
+#[test]
+fn explicit_generation_requests_are_never_overridden() {
+    assert_eq!(
+        admit_extraction_generation(GenerationRequest::Explicit(ContainerGeneration::V2)),
+        ContainerGeneration::V2,
+    );
+    assert_eq!(
+        admit_extraction_generation(GenerationRequest::Explicit(ContainerGeneration::V3)),
+        ContainerGeneration::V3,
+    );
+}
+
+/// The listing fact source answers for BOTH generations — the enabler
+/// for "no V3 artifact silently disappears from a consumer surface".
+#[test]
+fn summarize_container_reads_either_generation() {
+    use super::generation::summarize_container;
+
+    let v2 = temp_dir("summary-v2");
+    std::fs::write(
+        v2.join(INDEX_JSON),
+        r#"{"version":2,"model":"gemma-3-4b","num_layers":34,"hidden_size":2560}"#,
+    )
+    .unwrap();
+    let s = summarize_container(&v2).unwrap();
+    assert_eq!(s.generation, ContainerGeneration::V2);
+    assert_eq!(s.model, "gemma-3-4b");
+    assert_eq!(s.num_layers, 34);
+    assert_eq!(s.hidden_size, 2560);
+
+    let v3 = temp_dir("summary-v3");
+    std::fs::write(
+        v3.join(INDEX_JSON),
+        r#"{"version":4,"model":"granite-4.1-3b","num_layers":40,"hidden_size":2560}"#,
+    )
+    .unwrap();
+    let s = summarize_container(&v3).unwrap();
+    assert_eq!(s.generation, ContainerGeneration::V3);
+    assert_eq!(s.model, "granite-4.1-3b");
+    assert_eq!(s.num_layers, 40);
+    assert_eq!(s.hidden_size, 2560);
+}
+
+/// A container missing identity fields is listed with them blank —
+/// never hidden, and never a hard failure.
+#[test]
+fn summarize_container_tolerates_missing_identity_fields() {
+    use super::generation::summarize_container;
+
+    let dir = temp_dir("summary-sparse");
+    std::fs::write(dir.join(INDEX_JSON), r#"{"version":4}"#).unwrap();
+    let s = summarize_container(&dir).unwrap();
+    assert_eq!(s.generation, ContainerGeneration::V3);
+    assert!(s.model.is_empty());
+    assert_eq!(s.num_layers, 0);
+    assert_eq!(s.hidden_size, 0);
+}
+
+/// Each generation's conventional directory suffix strips to the bare
+/// name; anything else — including a bare suffix — is left alone.
+#[test]
+fn container_dir_suffixes_strip_to_the_model_name() {
+    use super::generation::strip_container_dir_suffix;
+
+    assert_eq!(ContainerGeneration::V2.dir_suffix(), ".vindex");
+    assert_eq!(ContainerGeneration::V3.dir_suffix(), ".vindex3");
+    assert_eq!(
+        strip_container_dir_suffix("gemma3-4b-f16.vindex"),
+        "gemma3-4b-f16"
+    );
+    assert_eq!(
+        strip_container_dir_suffix("qwen3-0.6b.vindex3"),
+        "qwen3-0.6b"
+    );
+    assert_eq!(strip_container_dir_suffix("plain-dir"), "plain-dir");
+    assert_eq!(strip_container_dir_suffix("model.vindex2"), "model.vindex2");
+    assert_eq!(strip_container_dir_suffix(".vindex3"), ".vindex3");
+    assert_eq!(strip_container_dir_suffix(".vindex"), ".vindex");
 }

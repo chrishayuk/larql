@@ -17,7 +17,7 @@ pub mod residency;
 type CacheKey = (usize, usize);
 
 /// Apple Silicon page size (16KB).
-const PAGE_SIZE: usize = 16384;
+pub const PAGE_SIZE: usize = 16384;
 
 /// Buffer cache for Metal GPU buffers.
 /// Weight matrices from mmap'd files have stable addresses — their GPU buffers
@@ -183,6 +183,18 @@ impl BufferCache {
     /// Use this for anything built on the fly — offset tables, per-call index
     /// lists — where address identity says nothing about content. Always copies,
     /// so the caller's buffer may be dropped immediately afterwards.
+    ///
+    /// **This is the safe default; [`Self::get_bytes`] is the optimisation.**
+    /// Caching on `(ptr, len)` is what keeps decode from re-uploading
+    /// gigabytes of weights per token, so the serving path must keep using
+    /// it — its operands are mmap'd and satisfy the contract. Everything
+    /// else should come here. `diag/` in particular builds synthetic
+    /// weights in locals and uploads once, outside the timed region, so it
+    /// gains nothing from the cache and carries all of its risk: a freed
+    /// local's address reused by the next arm's same-sized tensor returns
+    /// the *previous* arm's buffer, and since the aliasing guard in
+    /// `get_bytes` is a `debug_assert!`, a release-mode benchmark would
+    /// report a number computed on the wrong weights with no symptom.
     pub fn uncached_bytes(&self, data: &[u8]) -> Buffer {
         if data.is_empty() {
             return self
@@ -238,8 +250,60 @@ impl BufferCache {
     pub fn output(&self, bytes: u64) -> Buffer {
         let mut pool = self.scratch_pool.lock().unwrap();
         if let Some(buf) = pool.entry(bytes).or_default().pop() {
+            // A fresh Metal buffer arrives zeroed; a recycled one carries
+            // its previous tenant's bytes. Any caller that writes less
+            // than it reads therefore behaves differently once the pool
+            // has been churned — see `ENV_ZERO_POOLED_BUFFERS`, which
+            // exists to tell that defect apart from a real race.
+            if larql_compute::options::env_flag(larql_compute::options::ENV_ZERO_POOLED_BUFFERS) {
+                let ptr = buf.contents();
+                if !ptr.is_null() {
+                    // SAFETY: shared-storage buffer of exactly `bytes`
+                    // bytes, and the pool is keyed by that length. No GPU
+                    // work can be in flight against it: `recycle` is only
+                    // legal after `wait_until_completed`.
+                    unsafe { std::ptr::write_bytes(ptr as *mut u8, 0, bytes as usize) };
+                }
+            }
             return buf;
         }
+        self.device
+            .new_buffer(bytes, MTLResourceOptions::StorageModeShared)
+    }
+
+    /// A weight allocation as `(buffer, byte offset)`, preferring the
+    /// REGISTERED REGION it lies in.
+    ///
+    /// `get_bytes` would return a buffer of its own over the same pages
+    /// — correct, and a different `MTLBuffer` from the one
+    /// `seal_residency` put in the residency set. Metal then re-declares
+    /// residency for the bound object on every command buffer, which the
+    /// residency set was supposed to remove: measured at 86 ms a token
+    /// against 29.5 with the set, over a ~24 GiB working set, for the
+    /// SAME dispatches. Resolving into the region makes the bound buffer
+    /// the resident one.
+    ///
+    /// Falls back to `get_bytes` at offset 0 when nothing was
+    /// registered, so a caller that never declared its weights still
+    /// works — just slower, which is the pre-existing behaviour.
+    pub fn weights(&self, data: &[u8]) -> (Buffer, u64) {
+        match None::<(Buffer, u64)>
+            .or_else(|| self.resolve_region(data))
+            .filter(|_| std::env::var("LARQL_RESOLVE_REGION").as_deref() != Ok("0"))
+        {
+            Some(pair) => pair,
+            None => (self.get_bytes(data), 0),
+        }
+    }
+
+    /// A fresh zeroed buffer, never pooled.
+    ///
+    /// NOT `output`: that recycles, and a recycled buffer carries its
+    /// previous tenant's bytes. Persistent state — a recurrent matrix, a
+    /// convolution window — must start at zero and must not be handed
+    /// back to the pool while a sequence is still using it.
+    pub fn zeroed(&self, bytes: u64) -> Buffer {
+        // Metal guarantees a freshly created buffer arrives zeroed.
         self.device
             .new_buffer(bytes, MTLResourceOptions::StorageModeShared)
     }

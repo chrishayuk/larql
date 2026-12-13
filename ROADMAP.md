@@ -337,7 +337,7 @@ container ladder
 [x] c5  structural verify with {layer, entry, role} defects; CLI dual-generation
 [ ] c6  fixtures B–D (GPT-OSS, Inkling, Mini-K3) — proves nothing is hard-coded
 [ ] c7  WALK/DESCRIBE parity over in-place bank regions
-[ ] c8  a real Gemma MoE layer written as a VINDEX3 container
+[x] c8  a real Gemma MoE layer written as a VINDEX3 container (CLOSED 2026-08-04, below)
 [ ] c9  every Gemma layer — the first real model that *is* a VINDEX3 container
 ```
 
@@ -550,6 +550,55 @@ Established by repeated failure, not preference:
   re-extraction as a second candidate cause.
 - **Mini-K3, Kimi-Linear, K3** — the conformance envelope beyond Gemma.
 
+### Planned V3 capabilities (added 2026-09-22)
+
+Two capabilities are planned for VINDEX3 and are **outside the current release
+gate** unless V3 is advertised as supporting them. Until then, the explicit
+refusals are the desired behaviour: they keep the boundary truthful rather than
+half-supporting either feature. The current refusals are listed in
+[VINDEX3 status](docs/vindex3/status.md#planned-capabilities).
+
+Partial execution is the more architectural item and comes first. The
+multimodal handoff then reuses its boundary, identity and provenance rules.
+
+**1. Partial execution and sharding.** Freeze the contract before shard planning
+or execution is implemented:
+
+- ownership of layer (and expert/unit) ranges;
+- boundary state — the hidden state crossing a shard edge, and the continuation
+  state each shard owns (KV, recurrent state) so that shards compose;
+- deterministic reconstruction of a whole-model result from shards;
+- provenance: which shard, container identity and realization produced each
+  boundary;
+- failure and retry semantics.
+
+The internal `ExecutionSlice::LayerRange` preparation slice (hidden states in,
+token ids refused) is substrate for this item, not the contract.
+
+Acceptance:
+
+- a single shard covering the whole stack is identical to unsharded execution;
+- multi-shard reconstruction matches unsharded execution;
+- an unsupported plan refuses explicitly (the server's current `--layers` /
+  `--experts` refusal becomes this refusal, scoped to what remains unsupported).
+
+**2. Multimodal embedding handoff.** Define how externally produced image,
+audio or other embeddings enter the executor. The handoff is
+representation-neutral: V3 does not need to understand the modality.
+
+- identity of the embedding and its producer;
+- shape, dtype and layout;
+- positional metadata — where it splices into the token stream;
+- provenance and lifecycle.
+
+Acceptance:
+
+- text-only parity is unchanged;
+- embedding injection is deterministic;
+- a mixed-modality execution witness;
+- malformed or incompatible handoffs refuse cleanly (the current `larql run`
+  `--image` / `--mm-weights` refusal becomes this refusal).
+
 ---
 ## Query / Edit / Interpret — first-class functionality track (added 2026-05-28)
 
@@ -689,7 +738,7 @@ item, not just a competitive-parity item.
 - **ADR-019 resolved** (2026-05-09): substrate-primary is **Gemma 4 31B dense + vindex**; MoE coverage retained at single-machine scale (Gemma 4 26B-A4B for cross-arch validation, virtual-expert work). Multi-machine MoE grid (C9 productionisation, critical-path items 5–10) demoted from P0 to P2 — substantial production-engineering work with no current experiment requiring "model spans 4 consumer machines" beyond what single-machine sharding already demonstrates. C1 (CPU MoE forward pass) stays P0 because V1/V2 cross-arch sweep on 26B-A4B requires it. See full resolution in "ADR-019" section below.
 - **Engine ↔ Backend unification PR shippable** (2026-05-16): three specs landed in `crates/larql-inference/docs/specs/` — (1) [`kv-engine-unification.md`](crates/larql-inference/docs/specs/kv-engine-unification.md) (Steps 1-7 implemented, all parity tests green); (2) [`compute-backend-redesign.md`](crates/larql-inference/docs/specs/compute-backend-redesign.md) (Steps 1-4 implemented — `KvDispatch` sibling trait in larql-inference, `EngineBackend` umbrella, `CpuBackend`/`MetalBackend` scaffolding, `StandardEngine` migrated to dispatch through trait); (3) [`async-compute-backend.md`](crates/larql-inference/docs/specs/async-compute-backend.md) (trait surface locked, 6 open questions resolved; A1 trait + handles, A2 `CpuBackend`, A3 `MetalBackend` scaffold, and A5 `StandardEngine` opt-in landed 2026-05-16 — A3's Metal-feature validation gate is blocked on a parallel `larql-compute-metal` extraction). Honest finding from Step 5 discovery: per-layer Metal kernels at the sync trait's granularity are *slower* than today's fused decode path because each per-layer call forces a separate GPU command-buffer commit — `AsyncComputeBackend` (intent-collector pattern, deferred dispatch) is the prerequisite for any tok/s win. That work is 6-12 months end-to-end (see new "P0 — Engine ↔ Backend unification" section below). The unification PR ships the foundation; tok/s wins land in A4 (real Metal deferred dispatch) and the multi-step Metal kernel work that compounds on top.
 - **Cross-engine forward-pass correctness gate** (2026-05-16): `larql shannon verify` orchestrates LARQL Rust forward against HF/PyTorch + MLX reference scorers (subprocesses) on a shared corpus and prints a bits/char delta table. First serious application surfaced **four config-loading bugs in larql-models** — all closed in the loader (no env-var workarounds in production): (1) `rms_norm_eps` from config.json was never read by the trait default; (2) Gemma 3's per-layer-type `rope_scaling` structured form (`{full_attention: {rope_type: linear, factor: 8}, sliding_attention: {rope_type: default}}`) wasn't honoured; (3) `rope_scaling = llama3` (wavelength-dependent per-channel `inv_freq` adjustment) wasn't implemented; (4) `norm_epsilon` alias (StarCoder2's name for `rms_norm_eps`) wasn't recognised. Post-fix, all four affected models match HF F32 to <0.06% bits/char with zero env vars. `scripts/diagnose_models.py` (multi-arch sweep) reports 7/9 PASS. CI gate at `.github/workflows/shannon-verify.yml` runs SmolLM2-135M verify on every PR. Diagnostic doc: [`docs/diagnoses/shannon-cross-engine-divergence.md`](docs/diagnoses/shannon-cross-engine-divergence.md). Plus GPT-2 legacy config-key aliases (`n_embd`/`n_layer`/`n_head`/`n_inner`) parsed via new alias-list machinery in `detect/config_io.rs`.
-- **larql-compute-metal coverage push closed** (2026-05-16): post-ADR-019 split, the Metal backend now lives in its own crate with **97.28% line coverage, 59/59 files at the 90% per-file floor, zero debt baselines**. Up from 75.69% (50/59 files clearing 90%, 9 debt baselines) at session start. Key techniques: (1) `MetalBackend::with_options` to bypass the env-snapshot caching that silently no-op'd flag-toggling tests on `decode_one_token_with_env`, opening the `fused_attn` / `fused_qk_norm_rope` / `fused_kv_append_attend` / `fused_post_attn_norm` branches in `decode/encode_attn.rs` (68.78% → 99.53%); (2) per-format prefill split-phase tests (Q4_K / Q4_KF / Q4_0 × gated / non-gated, `LARQL_PROFILE_SPLIT=1`) for `decode/encode_ffn.rs` (61.43% → 92.86%); (3) direct calls to the public `run_experts_prestaged_metal` / `run_experts_preselected_metal` / `run_dense_ffn_q4k` paths plus a real-MoE-layer `decode_token_q4k_moe` end-to-end test for `moe_dispatch.rs` (38.91% → 95.25%); (4) `decode_attention_layer` integration tests covering V-norm, post-norms, and `wo.format` Q4_KF/Q6_K branches for `decode_hybrid.rs` (0% baseline → 94.41%); (5) dead-code deletion of `MetalBackend::full_pipeline` (108 lines, no callers, doc said "old benchmark entry point") to clear `pipeline.rs` to 100%; (6) `Config::from_args` + JSON helper + Smoke-profile end-to-end coverage for `diag/shader_bench.rs` (4.25% → 99.36%) and `diag/kernel_profile.rs` (0% → 97.12%) — the diag scripts now smoke-run real GPU dispatches in unit tests; (7) a dedicated `tests/test_decode_diag.rs` integration binary (fresh process, fresh `CALL_COUNT`) that hits the previously-believed-structural cap on `decode/diag.rs` (85.23% → 93.75%). Coverage-policy file now an empty-baseline gate: any regression on any file breaks CI.
+- **larql-compute-metal coverage push closed** (2026-05-16): post-ADR-019 split, the Metal backend now lives in its own crate with **97.28% line coverage, 59/59 files at the 90% per-file floor, zero debt baselines**. Up from 75.69% (50/59 files clearing 90%, 9 debt baselines) at session start. Key techniques: (1) `MetalBackend::with_options` to bypass the env-snapshot caching that silently no-op'd flag-toggling tests on `decode_one_token_with_env`, opening the `fused_attn` / `fused_qk_norm_rope` / `fused_kv_append_attend` / `fused_post_attn_norm` branches in `decode/encode_attn.rs` (68.78% → 99.53%); (2) per-format prefill split-phase tests (Q4_K / Q4_KF / Q4_0 × gated / non-gated, `LARQL_PROFILE_SPLIT=1`) for `decode/encode_ffn.rs` (61.43% → 92.86%); (3) direct calls to the public `run_experts_prestaged_metal` / `run_experts_preselected_metal` / `run_dense_ffn_q4k` paths plus a real-MoE-layer `decode_token_q4k_moe` end-to-end test for `moe_dispatch/` (38.91% → 95.25%); (4) `decode_attention_layer` integration tests covering V-norm, post-norms, and `wo.format` Q4_KF/Q6_K branches for `decode_hybrid.rs` (0% baseline → 94.41%); (5) dead-code deletion of `MetalBackend::full_pipeline` (108 lines, no callers, doc said "old benchmark entry point") to clear `pipeline.rs` to 100%; (6) `Config::from_args` + JSON helper + Smoke-profile end-to-end coverage for `diag/shader_bench.rs` (4.25% → 99.36%) and `diag/kernel_profile.rs` (0% → 97.12%) — the diag scripts now smoke-run real GPU dispatches in unit tests; (7) a dedicated `tests/test_decode_diag.rs` integration binary (fresh process, fresh `CALL_COUNT`) that hits the previously-believed-structural cap on `decode/diag.rs` (85.23% → 93.75%). Coverage-policy file now an empty-baseline gate: any regression on any file breaks CI.
 - **larql-router self-healing + HTTP/3 + hedged-dispatch phase** (2026-05-16): MoE expert routing (ADR-0018, per-(layer, expert-range) replication keys), Prometheus `/metrics` (ADR-0017), Phase 4 HTTP/3 shard transport behind `--http3-shards` / `--http3-port` (ADR-0019, h3 0.0.8 + h3-quinn 0.0.10 + h3-axum 0.2), hot-shard hysteresis (ADR-0014 amendment, `--hot-shard-demote-ratio` default 0.8), backpressure tier (ADR-0020 — `--saturation-ceiling N` filter in `route()` / `route_expert()`, dispatcher distinguishes 503 saturation from 400 no-owner via `has_owners_for()`, emits `Retry-After: 0.5`, bumps `larql_router_route_saturation_total`), long-running chaos test (`tests/test_grid_chaos.rs`, 5,000 random ticks × 2 variants, asserts ledger consistency + coverage floor + no `route()` panic), hedged dispatch (ADR-0021 — opt-in via `--hedge-after-ms M`, new `route_with_rank` / `route_expert_with_rank` grid APIs, `hedged_post_json` racing helper, dense + MoE fan-outs wired, `route_hedge_fires_total` / `route_hedge_wins_total` counters; supersedes the original "speculative next-layer prefetch" P1 framing — an audit falsified that framing since the router sees one batched call per token against a single input residual, so hedge-the-slow-primary is the legitimate router-layer optimisation). Concurrent-route bench (`bench_route_concurrent`, 2026-05-16) surfaced lock-contention plateau: pre-swap 1 = 5.6 → 4 = 8.7 → 8 = **4.0** → 16 = 3.6 Melem/s (8 workers *worse* than 1 — pathological). **Lock primitive swap** (2026-05-16): `tokio::sync::RwLock<GridState>` → `parking_lot::RwLock<GridState>` across larql-router and tests. Every grid critical section is short and sync (no `await` held under the lock), so synchronous is semantically correct and the compiler enforces it (parking_lot guards are `!Send`). Post-swap: 1 = 6.4 / 4 = 11.1 / 8 = 7.2 / 16 = 6.1 Melem/s — **+14% / +28% / +80% / +70%**, pathological 8-worker collapse eliminated. 220 tests still pass. Saturation-filter cost on the happy path: ~108 ns vs ~113 ns baseline (in noise); all-saturated short-circuit ~57 ns. Router test surface: 169 lib + 50 integration = **219 tests** (220 with `--features http3`). Coverage **~93%**. Five examples (`embed_grid`, `static_shards_server`, `admin_client`, `fanout_dispatch`, `saturation_backpressure`); criterion benches cover dense + MoE + saturation + concurrent-route. Multi-host deployment runbook at [`crates/larql-router/docs/multi-host-demo.md`](crates/larql-router/docs/multi-host-demo.md). Server-side `GET /v1/shard/{model}/{start}-{end}` audited + documented in [`crates/larql-server/docs/router-spec.md`](crates/larql-server/docs/router-spec.md) §4. ADRs: [0017](docs/adr/0017-router-metrics.md), [0018](docs/adr/0018-moe-expert-routing.md), [0019](docs/adr/0019-http3-shard-transport.md), [0020](docs/adr/0020-route-backpressure-tier.md), [0021](docs/adr/0021-hedged-dispatch.md).
 - **Whole-codebase review** (2026-05-28): multi-agent deep review (17 crates, ~415K LOC; per-crate reader + adversarial verification). Clippy clean (2 trivial nits); exposure concentrated and thematic. ~7 verified high/medium items now tracked under "Codebase hardening (review 2026-05-28)" below and mirrored into crate-local roadmaps. Top two confirmed by hand: infallible `FfnBackend::forward` aborts serving on remote-shard blips; Metal KV append has no `pos<max_seq` clamp (GPU OOB past 4096 rows). Record: [`docs/audits/codebase-review-2026-05-28.md`](docs/audits/codebase-review-2026-05-28.md).
 - **Follow-up codebase review** (2026-06-12): working-tree diff review (C10 residency + FR3) plus fresh whole-workspace sweep with adversarial verification. Numeric core verified clean (asm kernels, int8 attention, GGUF loader overflow claims all refuted); verified exposure at the edges: `model_id` path traversal in shard loader, zero GPU-error checking across 77 Metal `wait_until_completed` sites, dispatch-geometry duplication back at 2 sites despite `KernelHandle`, corrupt-vindex panics (2026-05-28 item 1 still open), GIL never released in larql-python, 145 env flags / ~18 documented. Tracked under "Follow-up review (2026-06-12)" below; maintenance-debt recommendations under "Cleanup / consolidation track (added 2026-06-12)". Record: [`docs/audits/codebase-review-2026-06-12.md`](docs/audits/codebase-review-2026-06-12.md).
@@ -730,7 +779,7 @@ Ordered actions (✅ = also confirmed by hand):
 4. **Validate router layer ranges + wire server eviction** (P1) — `larql-router`
    `routing.rs:237` builds an unbounded route table from gRPC-announced ranges
    (clamp to model depth before `rebuild_route_table`); `larql-server`
-   `session.rs:184` + `ratelimit.rs:83` never evict (dead eviction logic).
+   `session.rs:184` + `crates/larql-server/src/ratelimit/` never evict (dead eviction logic).
    Memory/DoS class. [larql-router, larql-server]
 5. **Shared NaN-safe top-K/sort helper** (P1) — route the ~10
    `partial_cmp().unwrap()` sites (vindex router:107/lm_head:322/gate_store:330,
@@ -738,7 +787,7 @@ Ordered actions (✅ = also confirmed by hand):
    and `larql-lql`'s four `embed.row()` callers through bounds-checked helpers.
    [larql-vindex, larql-core, larql-cli, larql-lql]
 6. **SQL expert UTF-8 offset bug + typed cross-crate contracts** (P2) —
-   `larql-experts/sql/src/lib.rs:161` slices the original string with offsets
+   `crates/larql-experts/experts/sql/src/lib.rs:161` slices the original string with offsets
    from an uppercased copy (panic on non-ASCII SQL); use `char_indices`. Then
    consider typing the `*const f32` reinterpret, positional-QKVO
    (`attn_data[1]/[2]`), and `per_layer_ffn_key` conventions to stop silent
@@ -763,7 +812,7 @@ Items 1 and 5 of the 2026-05-28 list were re-confirmed still open
 Ordered actions:
 
 1. **Sanitize `model_id` in shard loader** (P0, security) —
-   `larql-server/shard_loader.rs:30` joins router-supplied `model_id`
+   `crates/larql-server/src/shard_loader.rs:30` joins router-supplied `model_id`
    (`announce.rs:544`) into the store path unvalidated; `../` escapes the
    shard dir (tar unpack itself is safe, tar 0.4.45). Reject path
    separators / `..`. Follow-on (P2): grid non-join RPCs (`drain_server`,
@@ -788,7 +837,7 @@ Ordered actions:
    `load.rs:317` defaults missing manifest `offset`/`length` to 0,
    masking the real error. [larql-vindex]
 5. **Validate Q4K lm_head buffer size** (P1, from the diff review) —
-   `larql-kv/generation.rs:657` + `larql-inference
+   `crates/larql-kv/src/generation.rs:657` + `larql-inference
    forward/predict/dense.rs:189` never check buffer len vs
    `vocab_size × bytes_per_row`; truncated weights panic mid-decode,
    padded ones decode garbage logits. One length check → clean f32
@@ -806,7 +855,7 @@ Ordered actions:
    [workspace]
 8. **Diff-review cleanups before/with the C10 commit** (P2) — fold
    `hidden == 0` into the padded-down guard (`larql-compute
-   kquant_forward/cached.rs:861` + twin); extract the duplicated ~35-line
+   kquant_forward/cached/` + twin); extract the duplicated ~35-line
    padded-down block into one `larql-compute` helper with a reusable
    scratch buffer (kills the lockstep-comment hazard + ~69 KB/token alloc
    on 26B); drop the unnecessary `relations.clone()`
@@ -828,7 +877,7 @@ Ordered actions:
 11. **Serving posture** (P2, plausible-not-verified) — document or fix:
     streaming completions serialize on the weights guard
     (`completions.rs:302`) with no per-request timeout (`:366`); no
-    graceful drain on shutdown (`bootstrap.rs:1255`); grid join stream has
+    graceful drain on shutdown (`bootstrap/`); grid join stream has
     no malformed-message rate limit (`grid/service.rs:121`). [larql-server,
     larql-router]
 
@@ -890,7 +939,7 @@ f32/f16/i8 serving path is well-built; only the Q8K path — the wire DEC prefer
    branch; the serving-path doc-comments falsely claimed "NEON/AVX2". Building
    the AVX2 kernels remains **C-ladder** work (not done here). Fixed: added
    `larql_compute::cpu::ops::q4k_q8k_dot::kernel_class_summary()`, logged once
-   at server startup (`larql-server/bootstrap.rs`), and corrected the false doc
+   at server startup (`larql-server/bootstrap/`), and corrected the false doc
    comments on `q4k_q8k_gate_up_into` and the `q8k.rs` module doc — so no DEC
    number is ever recorded on an unlogged scalar path. [larql-compute, larql-server]
 
@@ -898,7 +947,7 @@ f32/f16/i8 serving path is well-built; only the Q8K path — the wire DEC prefer
 
 6. **`127.0.0.1` announce on `--join`** (P1, breaks multi-host grid) — refuse a
    wildcard host without `--public-url`, or detect the outbound IP
-   (`bootstrap.rs:1222`). [larql-server]
+   (`bootstrap/`). [larql-server]
 7. ✅ **Backend factory + capability dispatch** (P1, unblocks x86 + pre-work for
    G-ladder) — DONE 2026-07-22 (except the capture-portability doc note, folded
    into #8's script work). `larql_compute::backend::factory` adds
@@ -907,7 +956,7 @@ f32/f16/i8 serving path is well-built; only the Q8K path — the wire DEC prefer
    trait crate names no backend crate); `larql-cli/src/backend_select.rs` builds
    the registry once, and all 7 `if metal` cfg copy-paste sites collapse onto it
    (`run_cmd.rs` ×2, `bench/remote_ffn_runtime.rs`, `bench/local_runtime.rs`,
-   `dec_bench/capture_runtime.rs`, `shannon_cmd.rs`, `walk_cmd.rs`). Semantics
+   `dec_bench/capture_runtime.rs`, `shannon_cmd/`, `walk_cmd.rs`). Semantics
    tightened: an explicit `--metal` with no usable device now errors loudly
    instead of silently benching on CPU. Dispatch de-`bool`ed: the remote-MoE
    fork probes `supports(Capability::DecodeMoe)` on the constructed instance,
@@ -1458,7 +1507,7 @@ what's exact, approximate, observed, reconstructed):**
     integration suites, larql-inference 1423 lib tests, larql-models /
     larql-compute / larql-lql all green; clippy + fmt clean on changed
     files; changed/new files ≥90% line coverage except
-    `larql-models/src/config.rs` (63% file-wide pre-existing
+    `larql-models/src/config/` (63% file-wide pre-existing
     trait-default debt; the added helper's lines are 100% covered))
     — file splits (`walk_ffn/mod.rs` 926 → timings/ladder/
     builders; `sparse.rs` 842 → gemv/route/parallel/gather;
@@ -1648,6 +1697,770 @@ idle — an AC-protocol repeat is owed for the books):
 |---|---|---|---|
 | B1-2 | **Fold final norm → lm_head → top-K into the decode CB** — single wait per token, partials-only readback; the measured ~0.5 ms boundary is the prize (77.2 → ~80; MLX ≈ 83 sits ~0.9 ms away in total). Acceptance: token parity, fired-path witness, no hidden readback before lm_head, then the paired bench. | larql-compute-metal, larql-inference | open |
 | K1-2 | **Cold-fixture kernel instrument** — rotate expert banks ≫ SLC (the `bench_mxfp4_dequant` discipline) so isolated MXFP4 η is claim-bearing; then ask whether `a2` leaves more on the table at the down shape. | larql-compute-metal | open |
+
+---
+
+### Attention execution ladder — #229 closed, KV-B1 licensed, VINDEX3 carries it, geometry planner (2026-08-16)
+
+One day, three rungs closed and one bug that had been impersonating five
+others. Full record: [`docs/kv-attention-scaling.md`](docs/kv-attention-scaling.md)
+(§"The fault is on main and predates seqpar", §"Glimmer geometry — the policy
+becomes a planner"). PRs #262 #263 #261 #260 #264 #265 #266.
+
+**#229 closed (#263).** The intermittent startup-integrity fault (EOS at token
+1, token ids past the vocabulary, "decode" at 0.5 ms/token over a full budget,
+wrong-but-plausible trajectories, hangs, one NaN row) was one bug: the routed
+decode path sized sliding-layer KV at `window × 2 = 256` rows — a residency
+policy that presumes compaction — and never compacts, so from position 256
+every sliding layer wrote and read past its buffers by a margin growing with
+position; the corruption stayed self-consistent until another allocation
+shared the memory, then NaN → router `~0u` ids → `moe_descriptor_gather` page
+fault → failed command buffers that nothing checked. Fix: every layer at full
+`max_seq` on that path; `encode_kv_append` refuses a full cache. Containment
+kept regardless: `cb_status::wait_checked` on all 101 waits (a test forbids
+naked waits), the MoE entry seam refuses a step whose buffer failed, the
+prompt pass propagates a failed step instead of substituting zeros, the
+gather bounds its ids. Acceptance 16/16 fresh processes clean, `run` output
+byte-identical across processes. **Lesson: a residency policy and the
+operation that makes it valid must be pinned together.**
+
+**KV-B1 licensed (#264).** Bracketed A/B/C ladder on one binary, one session,
+`off / default / off`, 300 s rests: A 12.04 → 10.80 ms/token (+11.5%, brackets
+0.08%), B 13.71 → 11.01 (+24.5%, 0.51%), C 18.11 → 11.88 (+52.4%, 0.55%).
+Serial 12.0 → 13.7 → 18.1 with context; seqpar 10.8 → 11.0 → 11.9 — the slope
+claim. `SEQPAR_DEFAULT_ON_HEAD_DIMS = &[64]` shipped.
+
+**VINDEX3 carries it (#265) and the policy became a planner (#266).** The
+lowering's attention now tiers short/long (it had pinned the short kernel and
+overflowed its threadgroup scratch past span 1024) and dispatches KV-B1
+seqpar behind the shared policy, with a route witness (`serial N / seqpar M`)
+printed by `larql vindex3 exec --generate`. The hd-64 policy did **not**
+transfer to Glimmer (32 q-heads, 2 KV heads, head_dim 128), so the policy
+moved into `ops/attention_geometry.rs`: `(head_dim, q_heads, kv_heads, span)
+→ Serial | SeqPar { slices }` over measured rows, no model names, serial
+where unmeasured; the gpt-oss row reproduces the KV-B1 tiers (pinned by test).
+Glimmer's row, from the rested `off/2/4/8/off` surface (ms/token, serial
+brackets, identical ids on every arm, witness on every row):
+
+```text
+ctx    serial   2     4     8    serial   bracket   verdict
+512      73    70    69    68      77      5.5%    direction only → serial
+1024     88    83    83    79      89      1.1%    near-valid: 8 slices +12%
+2048    116    96    92    85     113      2.6%    lower bounds +18 / +23 / +33%
+4000    144     -   136   134     145      0.7%    VALID: +6.2% / +7.8%
+```
+
+→ serial below 1024, `SeqPar { 8 }` (the 1024-thread ceiling at head_dim 128)
+from 1024. Default policy at 2K: witness splits at position 1024, **116 → 92
+ms/token**, same trajectory. Glimmer serial curve: 61 / 73 / 88 / 116 / 144
+ms/token at 128 / 512 / 1K / 2K / 4K.
+
+**Method notes that paid for themselves today:** fresh-process sampling
+(`--repeat` is N correlated draws of one process); a per-process watchdog (a
+hang prints no row); rest before every arm (unrested arms drift monotonically
+in *time* and read as a slice-count cliff: 76 → 159 across nine minutes);
+route witnesses so performance and routing are separate assertions; and no
+timing claim from an evening's drifted machine — the planner's decode-path
+query was verified as `{64,64,8,1025} → 16 slices` and pinned by test instead.
+
+**What's next (order agreed 2026-08-16):**
+
+| # | Item | Condition that closes it | Status |
+|---|---|---|---|
+| A-1 | **What dominates Glimmer past ~2K?** B1's gain collapses (+33% → +8%) although 39/52 layers stay at their 2048 window. Hypothesis: 16:1 GQA read amplification — 16 query-head threadgroups per KV head each stream that head's whole K/V (~2 GB/token at 4K), which no intra-TG slicing touches. Discriminating experiment: synthetic attention bench, 32 per-head TGs vs 2 KV-head groups serving 16 queries from one K/V stream, at 2K and 4K. | The grouped form barely moves 2K and opens 4K (hypothesis holds) — or does not (falsified cheaply, before any kernel machinery). | open |
+| A-2 | **GQA-group attention kernel** if A-1 holds: one threadgroup per KV head serving its query group, then composed with seqpar / B2. Planner gains a `GqaGroup` geometry. | Bracketed Glimmer ladder 1K/2K/4K, same oracle trajectory, witness. | blocked on A-1 |
+| A-3 | **Re-certify Glimmer under the planner** — same oracle fixture (argmax 13796; interpreter parity), same guards; that becomes the engine baseline. | 32/32 id parity, no `[metal]` lines, tok/s on a rested bracket. | open |
+| A-4 | **Close the quant chain through the planner-aware lowerer** — Meta fixed KQuant and KQuant-dynamic alongside NVFP4 and the MXFP4 control. | Representation/Pareto branch declared closed. | open |
+| A-5 | **Small projection geometry** (Q/K/V/O GEMV) — the remaining conventional kernel weakness; the 20–21 → 22–23+ tok/s move. | Kernel-level then e2e bracket. | open |
+| A-6 | **(layer, role) → representation policy** from the Meta recipes + quality matrix. | Bytes down without the coarse FFN-only cost. | open |
+| A-7 | **Speculative decoding last**, entering at ~22–24 tok/s native. | — | open |
+| A-8 | **B2 (sequence tiles across threadgroups)** once B1's intra-TG width is spent — at head_dim 128 that is 8 slices. | Planner rung. | after A-2 |
+| A-9 | **gpt-oss through the same lowerer** — the proof it is an engine architecture, not a Glimmer implementation. Mapped 2026-08-17: `larql vindex3 plan` on the HF checkpoint is inadmissible on four facts, and that is only rung 0 of six (below). Oracle banked: `bench/prompts/gpt-oss/vindex3-oracle-2026-08-17.txt` (65 chat-wrapped prompt ids → 16 generated ids, via `larql run --emit-ids`, #268). | Same oracle discipline on gpt-oss: byte-identical greedy ids to the served path through `vindex3 exec --backend metal-lowered`. | **closed 2026-08-18** (parity chain, rungs A-9.0–A-9.5 below); the bracketed ladder is A-10 |
+| A-10 | **Cost of abstraction — gpt-oss bracketed perf ladder** through the generic plan. Arms: served routed Metal path (`larql run --routed-from`) · `vindex3 exec --backend metal-lowered` f16-attention · the same with NVFP4 attention; contexts short / ~512 / ~1K / ~2K / ~4K; baseline/candidate/baseline brackets, full decode budget, route/plan witness on every row, same trajectory fingerprint, rests between arms (the KV-B1 hygiene). The question is the delta between the generic lowering and the mature served path — single-digit % says the execution architecture generalised without discarding the optimised backend; larger says there is a clean, correctness-free profiling problem. **First unbracketed reading 2026-08-19 (main at #277, M3 Max, AC):** `vindex3 exec --backend metal-lowered` (all-NVFP4) **94.8 tok/s** on a 6-token prompt / 64 decode and **91.0 tok/s** at the steady-state protocol (473-token prompt, 256 decode, `bench/prompts/gpt-oss-steady-state.txt` tokenised with o200k), against the served path's banked 93.5 short / 83 steady (KV-B1, TOKEN-B1). The f16-attention+head arm reads 68.1 / 66.1. So the delta is **≤ 0%: the generic lowering is not slower than the mature served path** — but this is not yet the rested bracket, because the served arm could not be re-run (`gpt-oss-20b-q4k.vindex` is no longer on disk; only the `.v3` expert bank survives) and the two arms carry different attention representations (NVFP4 vs Q4_K/Q6_K). What it does license: there is no abstraction tax to chase; the remaining gap on both paths is to the *byte floor*, which is A-12. | A rested bracketed table with witnesses; a stated delta per context. | reading banked; bracket owed |
+| A-12 | **V3 decode residual ledger — every lowered token priced against its byte floor, per stage.** Premise checked first: the user's target was "V2's ~90 tok/s", and on every model where both exist V3 already meets or beats V2 (gpt-oss 91–95 vs 83–93; Gemma 4 26B-A4B **62.7 all-NVFP4 / 44.6 mxfp4-ffn / 41.4 f16** vs the Metal served path's ~19; Gemma 3 4B Q4_K V2 reads 84.1 short / 63.3 long but **Gemma 3 does not plan in V3 yet** — 4b-it 10 blocking, 1b-pt 6, all carriage: vision-config keys, text-config rope scaling mismatch, nested `vocab_size`/`hidden_act`/`norm_eps` — so no V3 arm exists; Granite 4.1 all-NVFP4 3B 97.5 / 8B 51.2 / 30B 17.4, no V2 arm exists). The honest target is therefore the floor, not V2. Floor = resident bytes one token reads ÷ 367 GB/s (membw_probe). Board (wall ms/token, unprofiled): gpt-oss NVFP4 11.0 vs floor 5.3; Gemma 4 NVFP4 16.1 (GPU 14.85, **host 1.23**) vs floor 5.7; Granite 3B 10.3 vs ~5; Granite 8B 19.5 vs ~12; Granite 30B 57.4 vs ~44. **The residual is roughly constant across representations** on Gemma 4 (f16 24 → mxfp4-ffn 22 → nvfp4-all 16: the arms' *floors* move 13.0 → 5.7 and the residual stays 8–9 ms), which is the signature of per-kernel fixed cost, not bytes. **Instrument landed:** `larql vindex3 exec … --generate N --profile` — the lowering now encodes through a `StageEncoders` seam (`lowering/profile.rs`; production = one encoder, scheduling unchanged; profile = one *stage-boundary-sampled* encoder per stage run, the only timestamp granularity this GPU exposes: `AtDispatchBoundary` is unsupported, `examples/counter_probe.rs`) and prints per-stage ms/token, runs, MB/token, achieved GB/s and floor, plus its own distortion (sampled boundaries drain ~15 µs each, `examples/counter_stage_probe.rs`; encoder boundaries themselves are free, `examples/lowered_dispatch_floor.rs`: 2.3 µs/dispatch one-encoder-each vs 2.7–4.8 in one encoder). Every `exec --generate` also prints `steady GPU span` and `host on critical path` (GPUStart/EndTime, free). **First attribution (per token):** gpt-oss NVFP4 — experts 6.06 ms = 62% at **209 GB/s (57% of roofline)** over a 3.46 floor, attn.proj 1.25 @ 288, head 1.02 @ 319, attention glue (norm+qk_ops+core+out) 1.47, gaps 0.61. Gemma 4 NVFP4 — experts 4.25 @ 179 (49%) over 2.07, **ffn.dense 2.14 @ 141 (38%)** over 0.82 (gate/up [2112,2816] small GEMVs), attn.proj 1.83 @ 221, attn.out 1.32 @ 173, **glue 3.9 ms** (attn.norm 0.34 + qk_ops 0.60 + core 0.93 + ffn.norms 0.59 + router 0.73 + ffn.out 0.70: ~11 µs per full-width RMS norm × ~8 norms/layer × 30 layers ≈ 2.6 ms on norms alone; attention core 31 µs/layer at 20–50 ctx; router 24 µs/layer), head 1.31 @ 316. Ranked levers, Gemma 4 (16 → ~10 ms ≈ 100 tok/s): (1) host 1.2 ms off the critical path (embedding/encode/readback/argmax overlap or shrink); (2) norm latency 11 → ~3 µs or norm→matvec fusion (~2 ms); (3) expert kernel 49 → 80% (~1.5 ms); (4) dense FFN gate+up fused / geometry (~1 ms); (5) attention-core and router fixed cost (~1 ms). gpt-oss (11 → ~7–8 ms ≈ 130 tok/s): experts first (2.6 ms over floor), then host 1.6 ms, then glue. Prefill is a separate, larger gap — one position per step: gpt-oss 17 ms/prompt-token, Gemma 4 79–112 — and gets its own row. **Lever 1 landed same day — encode ahead of the input** (`lowered/step.rs`): everything a token's command buffer binds is position-determined except the embedding row, so position `t+1` is encoded while the GPU runs `t` and only the row is written before commit (committed strictly after `t` completes; capture steps and a started profile discard the look-ahead). Result, same ids on every arm (gpt-oss 128/128 vs the unpipelined trajectory; Gemma 4 64/64): **gpt-oss 10.94 → 9.82 ms/token (91.4 → 101.8 tok/s)**, **Gemma 4 16.05 → 14.79 (62.3 → 67.6 tok/s)**; host on the critical path 0.95/1.36 → 0.45/0.45 ms. **Lever 1b — device argmax** (`plan_glue` `argmax_partial`/`argmax_final`, first index on ties = the host scan's contract; `encode_argmax` in `lowering/head.rs`; `tests/test_lowering_argmax.rs` incl. tie/edge/262K cases): `step` now returns the id, four bytes leave the device instead of the vocabulary, `last_logits` reads the vector on demand, and every run cross-checks the device id against a host scan of the final logits (`— device argmax agrees`). A/B/A/B under one power state (battery, `LARQL_LOWERED_HOST_ARGMAX=1` control): host 10.24/10.36 vs device 10.18/10.23 ms — ~0.1 ms, host critical path 0.54 → 0.40. What remains on the host is commit→GPU-start latency + the embedding write; removing it means the embedding gather on the device (row from the resident table by the device's own argmax), after which `t+1` can be committed before `t` completes and decode is GPU-directed end to end — that is lever 1c. Every `exec --generate` now prints the wall / GPU-span / host split. **Glimmer 30B through the same ledger (2026-08-19, `muse-glimmer-s5.vindex3`, 52 layers):** all-NVFP4 **17.8 tok/s**, GPU 55.9 ms vs a 40.6 ms floor; `ffn.dense` 38.5 ms at **303 GB/s (83%)** — already near the roofline, so Glimmer is bandwidth-bound where it matters; glue (norm+qk_ops+core) 2.5 ms; and the decisive line: **NVFP4 attention projections at 239 / 197 GB/s (proj / out) where the f16 arm runs the same shapes at 342 / 324** — the NVFP4 GEMV kernel, not bytes, costs ~3.7 ms/token on Glimmer, and it is the same kernel behind gpt-oss's 288 and Gemma 4's 221/173. So the residual is two engine-wide levers, not one: (a) glue fixed cost (norms, qk-ops, attention core, router); (b) NVFP4 small-GEMV efficiency (A-5, now priced: Glimmer ~3.7 ms, gpt-oss ~0.5, Gemma 4 ~1.3). The f16 arm's residual is 9.8 ms vs NVFP4's 13.8 on the same token — the difference *is* (b). **Granite 3B/8B through the ledger (same day, battery — ratios valid, absolutes ~15% pessimistic):** 3B NVFP4: `ffn.dense` 6.0 ms = 59% of the token at 234 GB/s (64%) over a 3.9 floor, attn.proj/out at **155/170 GB/s vs f16 292/315 on the same shapes**, attention core 0.86 (21 µs/layer), glue 0.6; 8B: ffn @267 (73%), attn @214/233 vs f16 351/353. So the small dense model's residual is (b) almost entirely (~3.1 ms of a ~10 ms AC token), not glue — Granite is the clean (b) specimen, as predicted. **A-5 first hypothesis FALSIFIED the same evening**: "v1 is issue-bound on its constant-memory LUT decode" → `nvfp4_matvec_v2` (arithmetic E2M1 decode, `uint2`/`float4` loads) measures **0.8–0.9× v1 at 8 rows/TG and 0.85–1.0× at 4** on every ledger shape (`examples/nvfp4_gemv_shapes.rs`, chained in one command buffer, rel_rms ~1e-7 vs v1). The decode is not the limiter; what is left is memory-level parallelism / per-dispatch ramp (bytes per lane per step, rows per TG) — and at the smallest shapes the GB/s lens itself misleads: a [2560,2560] NVFP4 GEMV is ~11 µs against a 4.7 µs byte floor while its f16 twin is 21 vs 16.7, i.e. both pay the same ~5 µs fixed ramp and the quantised one shows it as a worse *ratio*. v2 is retained as an explicit arm (`LARQL_NVFP4_KERNEL=v2`, default v1, `tests/test_kernel_nvfp4_matvec_v2.rs`); the A-5 sweep needs AC (v1 itself swung 213↔280 GB/s between runs on battery). **A-5 sweep instrument + first reading (same night, battery):** `examples/nvfp4_gemv_shapes.rs` now fits every arm to **T = α + bytes/B** over the 11 projection shapes, rotating ≥256 MB of distinct matrices so B is DRAM (the first version re-read one matrix 40×: f16 showed 625–752 GB/s on 12–24 MB shapes — the system cache, above roofline). Arms: f16, NVFP4 v1, v2, and v1's loop at (groups per lane, rows per TG) ∈ {(2,4),(4,4),(1,2),(1,8),(2,2),(2,8)} (`Nvfp4Kernel::ALL`, `LARQL_NVFP4_KERNEL=<name>`). Result: **f16 T = 10.9 µs + bytes/431 GB/s; NVFP4 v1 T = 7.6 µs + bytes/326 GB/s** (r² 0.999 both); no geometry arm beats v1's B (305–314) and the cache-fed run tops out at the same ~320 → **the NVFP4 kernel is compute/issue-bound at ~326 GB/s-equivalent, below the DRAM roofline, independent of loads in flight and threadgroup geometry.** So A-5 splits cleanly: (A-5a) instructions per weight byte — X-register reuse across 2–4 rows per lane, the classic matvec restructuring, target B 326 → ~400 (Granite 3B ffn 6.0 → ~4.9 ms, Glimmer attention ~2 ms); (A-5b) α ≈ 7 µs per NVFP4 dispatch (f16 ~11) — the fixed tax fusion attacks (~280 projection dispatches/token on Granite ≈ 2 ms; QKV → one dispatch, gate+up → one). Arms are parity-pinned to v1 at fp32 rounding (`tests/test_kernel_nvfp4_matvec_v2.rs`, all arms). **A-5a CLOSED the same night (H4 confirmed, B moved):** multi-row-per-lane arms — `x2`/`x4` (RL rows per lane share one X load, 4 simdgroups/TG) and `x1b/x2b/x4b` (byte→`float2` LUT, one lookup per byte instead of two nibble lookups): **v1 9.9 µs + bytes/332 → x2 5.7 + bytes/373, x1b 6.7 + /372, x2b 6.4 + /379, x4b 8.3 + /386 — the f16 control is 4.3 + /387.** Both instruction classes were real (X loads and LUT loads move B equally; combined they reach the f16 slope); head shape 306 → 386 GB/s. `x2` is bit-identical to v1 (same order, nothing reassociated; pinned) and is now the **default** (`NVFP4_KERNEL_DEFAULT`, override `LARQL_NVFP4_KERNEL`); v1 retained as control. **Ledger repricing, same ids on every arm, back-to-back on battery:** Granite 3B 10.9 → **9.6 ms/token (91 → 104 tok/s)**; Glimmer 30B 58.5 → **50.1 (17.1 → 20.0 tok/s — the "mundane 20" reached, on battery)**; Gemma 4 26B-A4B 15.1 → **14.0 (66 → 71)**; gpt-oss 10.2 → **9.8 (98 → 102, battery; AC will read higher)**. The hypothesis funnel for the record: H1 decode arithmetic — falsified (v2 252 GB/s); H2 memory-level parallelism / geometry — falsified (six arms ≤ v1); H3 fixed dispatch ramp — confirmed as the α term (~7 µs NVFP4, ~11 f16 → A-5b fusion, ~280 dispatches/token on Granite ≈ 2 ms); H4 instructions per weight byte (X + LUT loads) — **confirmed, shipped**. Remaining A-5a headroom: x4b's 386 at the cost of α. **A-5b first rung CLOSED the same night:** `nvfp4_matvec_x2_seg3` — up to three NVFP4 matrices sharing one input in ONE dispatch (each row resolves its own segment; bit-identical to x2 per row, pinned in `tests/test_lowering_nvfp4_fusion.rs` incl. a straddling odd boundary and cache-slot offsets); the lowering fuses Q+K+V (`attention.rs`) and gate+up (`ffn.rs`) whenever all are NVFP4-resident, else per matrix; control `LARQL_NVFP4_FUSE=0`. A/B/A/B, same ids: **Granite 3B 9.42 → 8.76 ms/token (106 → 114 tok/s, −0.66 ms vs the 0.84 α upper bound)**, Gemma 4 13.88 → 13.49, gpt-oss 9.74 → 9.43 (QKV only; routed FFN), Glimmer 50.1 → 49.7 — each proportional to its fused-dispatch count, as the α model predicts. **Board at the night's end (all defaults: x2 + fusion + device argmax + encode-ahead; machine on AC in "finishing charge", which read ~7% slower than the battery runs an hour earlier — power state moves absolutes ±7% either way tonight, so a rested full-charge AC board is still owed; the A/B deltas above were all back-to-back):** gpt-oss 9.50 ms (105 tok/s, steady protocol) · Granite 3B 9.35–9.42 (106–107) · Granite 8B 17.49 (57) · Gemma 4 14.28 (70) · Glimmer 30B 49.85 (20.1). Best same-night battery readings: Granite 3B 8.76 (114), gpt-oss 9.43 (106), Gemma 4 13.49 (74), Glimmer 49.7 (20.1). Start of night (AC, main): gpt-oss 10.9 (91), Granite 3B 10.3 (97.5), Gemma 4 16.1 (62), Glimmer 56.2 (17.8). **A-5b rung 2 (later the same night), priced arm by arm:** (2a) residual add folded into o-proj/down GEMV writes (`nvfp4_matvec_x2r`, bit-identical; control `LARQL_NVFP4_FUSE=seg`) — **null**, Granite 3B 9.05 → 9.00 ms: removing a tiny *elementwise* dispatch recovers ~nothing (the GPU hides it behind the GEMV tail); the fitted α belongs to GEMV- and reduction-class dispatches. En route the segmented kernel's first form was found to cost α 8.9 vs x2's 5.2 µs (dynamically indexed per-row pointer arrays spill; long-K `down` 247 vs 315 GB/s) — rewritten with scalar per-row state: α 7.3, B equal, so QKV fusion nets ~9.5 of the predicted 11.2 µs/layer. (2c) Gemma's three same-input norms → one `rms_norm_multi3` (bit-identical): ledger `ffn.dense` 1.80 → 1.47 (the dense branch's own pre-norm dispatch gone) but `ffn.norms` 0.51 → 0.49 — the multi-norm's work, not its dispatch, is the cost; kept (default on). (2d) norm→GEMV fusion, both forms — **falsified**: form A (normalise per element in the hot loop) α +4.4 µs, B −18%; form B (stage normalised X in threadgroup memory) 117–173 GB/s, occupancy collapse under the K-sized allocation. Kernels retained as arms (`x2n`, `x2m`), not wired; `tests/test_lowering_rung2.rs` pins all three contracts. **Recalibration the nulls force:** under stage-boundary sampling every tiny stage reads ~5–7 µs high (drain), so Gemma's "3.9 ms glue" was an upper bound (~2.6 ms unprofiled) and per-dispatch α is class-dependent: GEMV ~5.6 µs, reduction ~3–5, elementwise ≈ 0 (overlapped). Size glue levers from unprofiled A/B deltas, not from the ledger's tiny-stage rows. Gemma 4 unprofiled after rung 2: ~12.65–13.6 ms (74–79 tok/s) — drift ±5% now dominates single runs. **A-12 expert pass, first rungs (2026-08-19/20, branch `perf/gptoss-experts`):** the gpt-oss expert decomposition (`examples/moe_expert_alpha_b.rs`, cache-safe, exact [2880,2880]×4 geometry) split the ledger's 57% into its parts — **routing machinery is FREE** (contiguous `mxfp4_matvec` 212 GB/s vs grouped-with-indirection 214), the slot grid is worth +50 (1-slot 214 → 4-slot 262), and the remaining deficit was the kernel body: one row per simdgroup, no X reuse — A-5a's exact defect. **`mxfp4g_split_lut16_vec_x2`** (two rows per simdgroup sharing the X `float4` loads, per-row order unchanged → bit-identical) reads **262 → 313 GB/s** (over-floor 19.3 → 8.3 µs; f16 attainable at this geometry 346) and is now the descriptor path's default wherever the vec arm is legal (`LARQL_MXFP4_EXPERT_X2=0` control; `tests/test_kernel_moe_expert_x2.rs` pins bit-identity across both fused-row walks, odd N, multi-slot). **gpt-oss A/B/A/B, same ids: 9.79/9.89 → 8.80/8.76 ms/token (102 → 114 tok/s) — −1.0 ms from one kernel; Gate 1 (115) reached.** Ledger: ffn.routed 6.06 → 5.22 ms (243 GB/s stage-level, 68%). Gemma 4's experts barely move (−0.13 ms: [704,2816]/[2816,704] shapes, 22-group rows — a different regime, own rung). **Fused gate+up (`…_x2_gu`, both halves one dispatch) measured NULL** (−0.04 ms): the second GEMV's α hides behind the first's tail and 1440 TGs already fill the machine — the class-aware α model predicted it; retained as an opt-in arm (`LARQL_MXFP4_EXPERT_GU=1`), parity-pinned. Test-hazard note: the address-keyed buffer cache serves STALE bytes if a test frees and reallocates fixture memory at one address — leak fixture bytes in kernel tests. Remaining to Gate 2 (125): expert GEMV 313 → 346 (~0.4 ms), routed machinery ~1.1 ms (gather/bias/activation/combine, unprofiled-A/B it first), attn.proj in-situ 208 vs bench ~280 (~0.4 ms), then 1c. Absolutes drifted with power state all session (best-state 8.6–8.8 ms readings vs 9.1–10.0 after suite-thermals/battery) — the rested AC board is the arbiter. **Follow-on instruments + two more verdicts (same branch):** (a) `examples/dependency_bubble_probe.rs` — a single-threadgroup RMS norm between large GEMVs costs NOTHING, dependent or not (B ≡ C ≡ A): there is no pipeline bubble at serialization points of this size, so there is no pipeline bubble at serialization points of this size, and the Gemma "glue" class shrinks again. **[Corrected 2026-08-22: this row originally concluded the in-situ-vs-isolated GEMV "gap" was "sampling drain + cross-session power states". That is now falsified — the deficit REPLICATES across independent sessions to 0.4–1.9% (attn.proj 205/209 GB/s vs ~283 isolated = 73%; ffn.routed 250/251 vs ~322 = 78%), while the once-per-token head holds 363/368 vs 377 = 97%. The head is the control: a global measurement bias would move it too. The bubble finding stands; the attribution of the GEMV gap to measurement does not.]** (b) `LARQL_ABLATE_MOE=bias,act,combine` — in-situ timing-only tail ablation (announces itself on stderr): bias ≈ 0, activation ≈ 0.1 ms, combine ≈ 0.32 ms/token — but the combine number is an UPPER BOUND CONTAMINATED BY DEPENDENCY BREAK (skipping the kernel also frees the next layer from waiting on down): the semantics-preserving fused **down+combine** kernel (`mxfp4g_down_combine4`, one dispatch, bit-identical to the GPU down→combine pair — a CPU emulation differs at the last ulp, Metal contracts the FMA; parity-pinned incl. bias arm) measured AMBIGUOUS under battery drift (−0.21/+0.12 ms) and is opt-in (`LARQL_MXFP4_EXPERT_DC=1`) until a rested AC re-run. Ablation lesson for the ResearchCase: **an ablation that removes a dependency edge overprices the component** — pair every ablation with a semantics-preserving fusion arm before believing it. **Lever 1c LANDED (same branch): GPU-directed decode.** `embed_gather` kernel (row lookup + scale from the device argmax word) + parity-alternated argmax outputs (two words, by position parity — with commit-ahead, step t+1 executes while the host reads t's id) + `begin_decode`/`quiesce` on the session: after the prompt, each look-ahead step gathers its embedding on the device and is **committed before its predecessor completes** — Metal's hazard tracking orders the gather after the argmax, the queue never drains, and the host leaves the token loop entirely (`host on critical path: 0.00`). Refusals keep parity strict: plans with a judged weightless embedding norm (Glimmer — host computes it in f64) keep the host path; teacher-forced ids ≠ argmax discard the look-ahead; capture/profile modes stay per-step. Controls: `LARQL_LOWERED_GATHER=0`. A/B/A/B gpt-oss (battery): 8.79/8.97 → 8.66/**8.26 ms (121.1 tok/s)**, ids 96/96 identical, cross-check via `quiesce` (the in-flight step's own parity word). Estate with 1c (battery): **Granite 3B 8.34 ms (119.8)**, Gemma 4 12.60 (79.3), both host 0.00, ids identical. Hazards found and closed during implementation: prompt-phase look-aheads must NOT commit-ahead (a committed wrong-token step would execute before being discarded — `begin_decode` gates the chain); a committed look-ahead's buffers cannot rejoin the pool until the GPU finishes (discard waits); the final-summary logits belong to the in-flight extra step after `quiesce`, so the cross-check uses its id. **Expert-kernel closure (same night):** the two remaining instruction-lever candidates both falsified at the gpt-oss expert shape — byte-pair LUT (`…x2p`) 292 and four-rows-per-lane (`…x4`) 311 vs x2's **322 GB/s = 94% of the same-run f16 attainable (341)**; the earlier "313 vs 346" headroom was largely cross-power-state measurement. The MXFP4 expert GEMV is declared closed at ~94% of attainable; both arms retained, parity-checked in the bench. Remaining route to Gate 2/3 (steady decode): the rested AC board (absolutes), the DC/GU arm decisions on AC, and the QKV streaming rung below. Prefill is a separate user-facing axis, not a decode-gate lever. **QKV fused-dispatch forensic (same night, `examples/qkv_seg3_probe.rs`):** the 3-segment QKV form runs ~5 µs/dispatch (~0.12 ms/token) below a flat single-matrix dispatch of the same bytes (238–258 vs 276–308 GB/s, drifting with power but the gap stable). Hypothesis "per-row-pair segment resolve" — **falsified**: `nvfp4_matvec_x2_seg3t` (grid tiled so no threadgroup straddles a segment; resolve = two uniform compares per TG; bit-identical, parity-pinned, now the production form since it is never worse) left B−C unchanged. Remaining attribution: streaming from three base addresses instead of one. Next rung (loader-level, not tonight): pack Q/K/V packed+scale streams into ONE allocation at residency time so the fused dispatch becomes literally the flat kernel — prize ~0.12 ms/token on gpt-oss, similar on Granite. **[Closed 2026-08-22 — the rung shipped and is a NULL. `resident_attn` packs Q/K/V (and O) into one codes + one scales allocation (`LARQL_QKV_PACK=0|qkv|<unset>`), parity-clean and merged in #284. A first block reported −0.195 ms/token (+2.9 tok/s, 122.85) and WAS WITHDRAWN: an arbiter on an idle GPU at 100% charge, 4 alternating rounds × 3 arities, min-of-N, put none 8.64 / qkv 8.62 / qkv+o 8.64 ms — a spread of 0.020 ms (0.23%). The withdrawn block was interleaved, AC, idle, both arms self-consistent, control bracket 0.48% — interleaving defeats monotone drift within a block, not a machine occupying two states across it. **Honest gpt-oss board: ~8.63 ms/token ≈ 116 tok/s**, so Gate 2 (125) and Gate 3 (130) are further off than the 121.1 reading implied. The cost model needed no revision: the probe predicted 0.038 ms (0.5%), below the ~±6% cross-session floor of the e2e instrument, and the null is exactly that prediction. Retained anyway — the sliced-operand capability plus a real fix: `encode_nvfp4_matvec_residual` dropped the segment's byte offsets, so under packing it would bind o-proj at offset 0 and compute the Q projection's rows with the residual added on top (finite, plausible, wrong); invisible on gpt-oss, live on any two-norm layer without an o_bias. Follow-ups: repetition is NOT the in-situ deficit (repeat curve a ~4% step by n=4 then flat; splitting 24 dispatches over 24 CBs does not recover; same-matrix vs distinct ~10%, the largest effect); and the GPU's sustained-load acceleration reads a 3.8× fake on unwarmed small arms — warm before every arm and pair each with an adjacent baseline.]** **Profiler fix:** the device caps live timestamp sample buffers (~32); autoreleased pass descriptors/NSData/command-buffer refs never drained in the decode loop, so `--profile` failed past ~33 tokens ("Cannot allocate sample buffer") — pools added per stage, per resolve, per command buffer; `StageProfiler::try_new` now names the refusal. | Each lever priced by the ledger before and after, parity gates held (same greedy ids), residual over floor stated per model. | **instrument + lever 1 landed 2026-08-19, branch `perf/vindex3-stage-profile`**; kernel levers open |
+
+A-9's rungs, each with its file coordinates (from the 2026-08-17 map; the
+generic system-graph path is **dense-only today** — Glimmer encodes because it
+is dense on that path, and the two container shapes, `system_graph.json` vs
+`moe_manifest.json`, are mutually exclusive: `encode/mod.rs` sets
+`index.moe_manifest = None`):
+
+```text
+A-9.0  DONE 2026-08-17 (branch feat/vindex3-gpt-oss-rung0): `larql vindex3 plan` on the HF
+       checkpoint is admissible — 50 representable / 0 mismatched / 4 unrepresented (all
+       alias or training_only) / 0 blocking; PositionPolicy::Yarn{theta 150000, factor 32,
+       β 32/1, orig 4096} carried, amplitude derived by ONE authority
+       (YarnRopeScaling::attention_amplitude); ffn.gate_policy = ClampedGlu{7, 1.702};
+       decoder_stack encodings BF16+MXFP4. Executors and the lowering REFUSE Yarn and
+       ClampedGlu (typed, before any bytes) rather than serve the wrong model. Two finds
+       the gate forced: the parser read theta from transformers-5 `rope_parameters` but
+       SCALING only from legacy `rope_scaling` (a 5.x YaRN block was dropped at parse —
+       §4.7.8 again; fixed, pinned); and the YaRN leaves had carriage rules but were not
+       classified execution-semantic, so the rules were never reached. As mapped:
+       plan admissibility as REPRESENTATION, not suppression:
+       PositionPolicy gains a YaRN variant carrying {theta, factor, beta_fast, beta_slow,
+       truncate, original_max_position_embeddings, amplitude} — amplitude is the part that
+       moves every logit and lowering/mod.rs:397 fakes 1.0 today; probe_rope_type reads it
+       (plan/carriage.rs:281, config/position.rs:25). swiglu_limit → an explicit gate policy
+       on FfnSurface/FfnOp mirroring ExpertGatePolicy::ClampedGlu{limit, alpha}
+       (graph/surface.rs:91, opplan/mod.rs:116, carriage rule at carriage.rs:110; the test
+       at plan/tests/carriage.rs:86 already says "MOE1 is where it gets one").
+       quantization_config.{quant_method, modules_to_not_convert} classified (semantics.rs
+       registries / config_keys.rs:116) as the representation fact they are.
+A-9.1  DONE 2026-08-17 (branch feat/vindex3-gpt-oss-rung0): judged AttentionSinkSpec::
+       SoftmaxDenominator (models crate, derived from attn_sinks_key so the schema fact and
+       the served kernel cannot disagree) + `attention_bias` on AttentionSurface; roles
+       Attn{Q,K,V,O}Bias/AttnSinks; closure paired both ways (declared ⇒ all four operands,
+       operand ⇒ declaration; sink operand ⇒ judgment, judgment ⇒ operand; shapes pinned);
+       AttentionOp.{q,k,v,o}_bias/sinks → BiasCall/SinkCall → reference (append-and-drop
+       softmax), production + device (served `softmax_in_place(scores, sink)`), lowering
+       REFUSES until A-9.4. Gates: golden parity (denominator form, third transcription),
+       3-backend parity, 5 causal controls (each operand moves layer-0 attention 1e-2…6e-1,
+       propagates to logits), absence (bias-free plan serialises byte-identically; four
+       fail-closed refusals). gpt-oss `vindex3 ops`: 384 → 264 defects, ZERO attention
+       defects, every survivor MoE (A-9.2). As mapped: attention sinks + q/k/v/o biases in
+       AttentionSurface / AttentionCall and every backend — the reference interpreter had
+       neither (reference.rs:165 softmax without the sink, :92 projection without bias); the
+       lowering still binds has_sinks=0 with a placeholder (lowering/attention.rs:344).
+A-9.2  DONE 2026-08-17 (branch feat/vindex3-gpt-oss-rung0): ObjectKind::ExpertBank, carved out
+       of the stack by binding SPECIFICITY (`most_specific_owner`: longest binding prefix owns
+       a tensor — the graph's one membership rule, consulted by encode/verify/closure; no
+       exclusion lists, no manifest); FfnSurface.moe (MoeSurface lifted from the family
+       judgment: experts, top_k, router_kind, routing_policy, router_bias, expert_format,
+       gate_up_layout, …); roles MoeRouter{Weight,Bias} (stack) + Expert{GateUp,Down}
+       {,Scales,Bias} (bank); LayerFfn::{Dense,Routed} untagged so dense plans serialise
+       byte-identically; RoutedFfnOp → RoutedFfnCall → reference (literal transcription),
+       production (served router::select + MoeGateRule), device (per-expert gemv, NATIVE
+       MXFP4 bytes bound when declared); lowering refuses (A-9.4). Gates on a miniature
+       gpt_oss-FAMILY fixture (packed MXFP4 + biases + sinks + router bias + clamped GLU):
+       served CPU forward ≡ reference ≡ production ≡ device(mxfp4) at 2e-5; four causal
+       controls (router / gate_up / down / bias → 3e-2…5e-1); closure fail-closed both ways
+       (no judgment ⇒ 8 stray operands/layer; wrong expert count ⇒ 8 geometry/layer; expert
+       operand in the stack ⇒ misplaced). REAL gpt-oss: `vindex3 ops` 264 → 0, "plan closed:
+       24 layer(s), every executable operand accounted"; container = decoder_stack@BF16 1.28 GB
+       + expert_bank@BF16+MXFP4 10.17 GB (24 bindings) + embedding/final_norm/output_head, NO
+       moe_manifest.json, `inspect` coherent; `vindex3 exec` now runs to the executor and
+       refuses at YaRN — the last unexecuted semantic (A-9.3). As mapped:
+       MoE in the generic system graph: an expert-bank ObjectKind (graph/object.rs:11),
+       router/expert/bias OperandRoles (graph/roles.rs:22,58), an MoE FfnOp; encode writes
+       banks into the system container (or exec composes system + routed containers the way
+       `run --routed-from` composes VINDEX2 + banks).
+       SUCCESS CRITERION (2026-08-17, stronger than "zero MoE defects"): an MoE is
+       expressible ENTIRELY inside the object/operand/op-plan universe dense attention and
+       FFN use — no second container semantics, no side-loaded expert manifest execution
+       must reinterpret; `moe_manifest.json` disappears or shrinks to physical layout.
+       Shape: DecoderLayer → FfnOp::Moe { RouterWeight, RouterBias, ExpertBank(ObjectKind)
+       { gate/up repr, down repr, biases, quant auxiliaries } }. The judged MoE vocabulary
+       already exists in format/moe_manifest (Router{activation, selection, post}, Reduction,
+       Combine, Programme, BankRef{experts, expert_dims}) — A-9.2 lifts it into the graph,
+       it does not re-judge it. Gates mirror A-9.1: bidirectional closure (declared MoE ⇒
+       every operand; stray MoE operand ⇒ the op), shape/count closure (router [E,H], E,
+       top-k, packed geometry gate_up [E,2I,K/32,16]+[E,2I,K/32] scales, down [E,H,I/32,16]),
+       causal controls (perturb router weight, one expert gate/up, one down, one bias →
+       output moves), absence (dense FFN plan byte-identical), container universality (no
+       executor reaches outside the generic graph to find a bank), real gpt-oss closure
+       264 → ~0 (only genuinely later-rung semantics may survive).
+A-9.3  DONE 2026-08-17 (branch feat/vindex3-gpt-oss-rung0): the interpreter executes YaRN —
+       kernels::rope_rotate_scaled + kernels::yarn_frequencies (reference transcription) and
+       the served rope_freq_plan(Yarn) on production/device; MoE execution landed with A-9.2.
+       Gates: fixture with GPT-OSS's YaRN block, served ≡ reference ≡ production ≡ device at
+       2e-5; persisted `factor` 32→4 moves position 0 (amplitude) and layer 0. REAL gpt-oss:
+       `vindex3 exec` runs end-to-end (24 layers, 65-id prompt: 20.8 s single forward, 148
+       ms/token prefill, 7.5 tok/s CPU decode); argmax = oracle's first id; `--generate 16`
+       matches a 3-id prefix then diverges at step 4 and re-syncs; TEACHER-FORCED over the
+       oracle's 81 ids: 14/16 per-position argmax agreement, both misses at the two lowest
+       margins (+0.47, +0.12 logits; oracle id ranked #2). CONGRUENCE: the banked oracle is a
+       Q4_K-SPINE served run; the container is BF16 attention + native MXFP4 — so this is
+       "same semantics, different representation", NOT the A-9.5 byte-identical claim, which
+       needs a same-representation oracle (served path over the same BF16 spine bytes).
+       As mapped: MoE execution in the interpreter (exec/mod.rs, reference.rs, production.rs) with
+       gpt-oss routing (top-k then softmax over the selected — MoeRouterKind::TopKThenSoftmax,
+       ExpertRoutingPolicy::NormalisedOverSelected) and ClampedGlu (pipeline/moe.rs:43).
+A-9.4  DONE 2026-08-18 (branch feat/vindex3-gpt-oss-rung0): the real gpt-oss-20b container
+       lowers END-TO-END through the generic Metal path — routed MXFP4 MoE + YaRN + sinks +
+       biases, no family-name branching. Routed FFN: LayerFfnLowering::{Dense,Routed} in the
+       stack encoder; lowered.rs registers the container's expert-bank segments as zero-copy
+       regions (AlignedBytes page-aligned == PAGE_SIZE 16384) and builds a MoeLayerWeights
+       (router from decoder_stack, experts from expert_bank, top_k_then_softmax, Interleaved,
+       Paired MXFP4 scales, ClampedGlu via MoeGateRule) → the SERVED descriptor MoE encode
+       (encode_moe_layer_gpu_route) — ClampedGlu executes through the existing clamped_glu_bias
+       kernel, so no new gate. `vindex3 exec --backend metal-lowered` on the 65-id oracle
+       prompt: argmax 200005 = oracle id 1; `--generate 16` = 15/16 IDENTICAL to the production
+       interpreter's own trajectory (one flip at position 6, NVFP4 attention vs f32, re-syncs
+       immediately), 18.5 tok/s. Fragment gate: tests/test_lowering_attention_extras.rs (YaRN+
+       sinks+biases <1e-4 + 4 controls); routed FFN reuses the tested served MoE encode. 821
+       Metal tests green. REMAINING for a per-layer congruent gate: wire lowered `--dump-layers`
+       (encode_stack Checkpoints, per-position [seq,hidden] planes) so `shannon layer-diff` can
+       localise the lowered vs interpreter/served dumps to a first-differing layer (whole-model
+       argmax+trajectory already agree within NVFP4-attention noise). Was:
+       ATTENTION HALF DONE 2026-08-17 (branch feat/vindex3-gpt-oss-rung0): sinks, Q/K/V/O
+       biases and YaRN (scaled inv_freq + amplitude) lowered in lowering/attention.rs +
+       mod.rs, reusing the existing bias_add / sinks-slot(10,11) / rope-amplitude(slot 6)
+       kernels; lowered.rs feeds them from the plan and lifts the three refusals (LoweredMatrix
+       gains Scaled{theta, amplitude}; per-(theta,yarn) inv_freq table; resident bias/sink
+       vectors). Gate: tests/test_lowering_attention_extras.rs — lowered ≡ reference (biases +
+       YaRN + sink) < 1e-4, with four controls (drop sink / drop Q bias / amplitude→1 / ramp→
+       plain rope) each moving output ≥20× the parity residual; all 421+ Metal lowering tests
+       green. REMAINING (routed FFN): the lowered stack still refuses a routed layer, so
+       gpt-oss does not yet lower e2e. moe_zero_copy.rs / moe_gpu_route encode the served MoE
+       into one CB but resolve experts through registered mmap REGIONS (BufferCache::
+       register_region → resolve_region); the lowering loads operands as owned bytes, so the
+       routed rung must register the container's expert-bank segment as a region and thread a
+       MoeLayerWeights-shaped call (router in stack, experts in bank) through encode_stack —
+       then layer-diff the lowered dump against the served/interpreter dumps from A-9.5.
+       As mapped: moe_zero_copy.rs is the served path's machinery and is not plan-reachable.
+A-9.5  the parity chain: ops closure → exec reference → production → lowered, byte-identical
+       to the banked oracle; then the bracketed ladder.
+       CLOSED 2026-08-18: the three-way chain holds on the real gpt-oss-20b. `vindex3 exec
+       --dump-layers` now works on the Metal-lowered path (encode_stack Checkpoints capture
+       every layer per position into [seq,hidden] planes, byte-compatible with the interpreter
+       dump). Over the same 81 ids, `shannon layer-diff` metal-lowered-ffn (f16 attention/head,
+       native MXFP4 experts) vs the production interpreter: cos 1.000000000 and rel_rms ≤ 1e-6
+       through ALL 24 layers, "no capture drifts" — the same congruence as served-vs-interpreter.
+       This MEASURES the earlier generated-token flip: with all-NVFP4 attention the layer-0
+       rel_rms is 0.058 (cos still 0.998, direction preserved), and swapping attention to f16
+       collapses it to 0.000000 — the drift was the NVFP4 attention weight representation, not a
+       semantic defect. Stated at the strength the measurement licenses: any divergence
+       attributable to the common MXFP4 expert path is BELOW the ~1e-6 residual of the
+       congruent f16-attention run — the end-to-end measurement bounds it, not only the fact
+       that both paths read the same expert codes). CPU interpreter and Metal now execute the represented GPT-OSS semantics —
+       YaRN, sinks, biases, routed MXFP4 MoE, ClampedGlu — numerically identically to f32 noise.
+       Remaining: the bracketed performance ladder. Earlier note kept:
+       INTERPRETER HALF CLOSED 2026-08-17: `shannon layer-dump --tokens` (new; given ids) over
+       the HF checkpoint = the served CPU forward on the exact BF16+MXFP4 bytes, vs `vindex3
+       exec --dump-layers` on the container, same 81 oracle ids → `layer-diff`: cos
+       1.000000000, rel_rms 1e-6 (layers 0–16) to 3e-6 (17–23), max_abs ≤ 0.08, "no capture
+       drifts". SAME weights, SAME semantics, two engines, f32-reassociation agreement through
+       all 24 layers. Corollary: the 14/16 vs the Q4_K-spine oracle is the spine's
+       representation (final residual within 3e-6 rel-RMS ⇒ logits within ~1e-3 ≪ the 0.12/
+       0.47 miss margins). Remaining: the lowered arm (A-9.4) against the same dumps, and a
+       BF16-spine served id oracle if a byte-identical id claim is wanted.
+```
+
+| A-11 | **CLOSED 2026-08-19. Granite 4.1 (3B, 8B, 30B) through the same lowerer** — a second independent architecture on the A-9 discipline. GPT-OSS stressed structural semantics (YaRN, sinks, biases, routed MoE, MXFP4); Granite stressed *scalar execution semantics and naming authority* — a nastier class, because a dropped or misrouted scalar still runs and still looks plausible. Mapped 2026-08-18, **A-11.0 through A-11.6 all CLOSED within two days** (below) — every size plans admissibly, encodes, and `vindex3 exec` is **byte-identical to a real HF/PyTorch forward pass** on 9 of 9 attempted backend x size combinations, not just internally self-consistent. Two real bugs found and fixed en route (below), both invisible to cross-backend agreement alone. Oracle banked at `bench/prompts/granite/vindex3-oracle-2026-08-19.txt`. | Byte-identical greedy ids to an independent HF/PyTorch forward, on all three sizes. **Met.** | after A-3 |
+
+A-11's rungs (from the 2026-08-18 map, revised same day after A-11.1):
+
+```text
+A-11.0 CLOSED 2026-08-18. plan admissibility: three facts had no registered parser and no
+       semantic judgement — `mlp_bias` (mirrors `attention_bias`'s existing treatment exactly:
+       no schema field, operand evidence gated at G5b, carriage.rs "mlp_bias" rule),
+       `rope_scaling` declared bare `null` on every Granite 4.1 config (the parser already
+       reads it unconditionally, `detect/parser.rs:217`, but the static inventory flattener
+       only credits the object case; added to `CONSUMED_LEAF_KEYS`,
+       `inventory/config_keys.rs`), and 30B-only `init_method: "mup"` (a weight-init scheme,
+       same class as `initializer_range`; `inventory/config_keys.rs::METADATA_LEAF_KEYS`).
+A-11.1 CLOSED 2026-08-18. The deeper finding: of Granite's four scaling multipliers, only
+       `embedding_multiplier` reached VINDEX3 execution (`GraniteArch::embed_scale()` →
+       `HeadSurface.embed_scale`, `inventory/resolved.rs:135`). `attention_multiplier` and
+       `logits_scaling` were consumed into `ModelConfig` but `resolved.rs` read the
+       *differently-named* generic fields `qk_scale_factor` / `output_multiplier` instead
+       (`config/architecture.rs:586,594`) — fields Granite's parser never populates.
+       `residual_multiplier` had no field anywhere in `ExecutionSurface`. `plan` reported
+       all three `representable`/`unknown` regardless — `carriage_finding` (`plan/mod.rs`)
+       treated *any* non-`ExecutionSemantic` class, `Unknown` included, as an automatic
+       pass, so a key nobody had classified graded identically to one genuinely proven
+       benign. Root cause, not Granite-specific: auditing every leaf a real parser reads
+       (`CONSUMED_LEAF_KEYS`, 80 keys) against the classification registry found 41 in
+       that state — GPT-OSS's other YaRN leaves (`factor`, `beta_fast`, `mscale`, …),
+       MoE/MLA operand counts, four GPT-2 shape aliases, a fourth norm-eps spelling,
+       alongside Granite's four. Fix: bucket all 41 (`plan/semantics.rs`); make
+       `carriage_finding` refuse `Unknown` exactly as the unconsumed path already did
+       (`plan/mod.rs`); a census test pins the registry complete going forward
+       (`plan/tests/semantics.rs::every_consumed_leaf_key_is_judged`, over the *real*
+       consumed-key list, not a hand-picked sample). Consequence, working as intended:
+       `embedding_multiplier` now carries a real `CarriageRule` (proven, not assumed —
+       `probe_embed_scale`) and passes; gpt-oss's already-known 4 blocking facts are
+       unaffected; Granite correctly *reopens* to 3 blocking facts (down from a silent 0),
+       which is the honest number A-11.2 onward closes.
+A-11.2 CLOSED 2026-08-19. Canonical semantic naming — but not the naming A-11.1 guessed.
+       `attention_multiplier` is **not** a second spelling of `qk_scale_factor`, despite
+       matching "on top of `1/sqrt(head_dim)`" doc wording on both
+       (`config/model_config.rs`, `config/architecture.rs`): `qk_scale_factor`/`query_scale`
+       is a genuine *extra* multiply on the query, composed with the standard score scale;
+       Granite's `attention_multiplier` *replaces* the standard scale outright, confirmed
+       two ways — every legacy-path caller of `arch.attention_multiplier()` across
+       `larql-compute` uses `if declared { use it } else { standard }`, never a product, and
+       Granite 4.1's declared value is exactly `1/head_dim` (`0.015625` at head_dim 64), not
+       `1/sqrt(head_dim)` (`0.125`). Bridging it into `query_scale` composed the two and gave
+       a total attention scale 64x too small. Fixed by moving the bridge into
+       `attention_scale()`/`attention_scale_for_layer()` (`config/architecture.rs`), which
+       already had the "replace, don't compose" contract for `query_pre_attn_scalar`;
+       `qk_scale_factor()` no longer touches `attention_multiplier` at all. `logits_scaling`
+       → `output_multiplier` was already correct (commutes through the linear head, so
+       "before the projection" and "on the logits" are the same number) and needed no
+       change. Pinned by
+       `detect/tests/declared_scalars.rs::attention_multiplier_replaces_the_standard_scale_not_composes_with_it`,
+       which asserts the composed (wrong) value explicitly, not just the correct one.
+A-11.3 CLOSED 2026-08-19. `residual_multiplier` given a home at the operation it scales: a
+       `residual_scale: Option<f32>` field on `ExecutionSurface` and `LayerPlan`
+       (`graph/surface.rs`, `opplan/mod.rs`), a new canonical `residual_scale()` trait method
+       (`config/architecture.rs`, mirroring `embed_scale()`'s `None`-vs-`Some(1.0)`
+       discipline), applied to the attention/FFN sublayer's own output immediately before
+       each residual add (`scale_residual_delta`, `opplan/exec/mod.rs`) — matches the legacy
+       path's own formula (`forward/layer.rs`: `residual + branch_output * multiplier`)
+       exactly. **Second real bug, found by actually running inference, not by inspection**:
+       the fix above only touched the *batch* driver (`execute_layer` in
+       `opplan/exec/mod.rs`) — `--generate` and `--logit-dump` both route through a
+       *different*, stateful single-token driver (`DecodeSession::step`,
+       `opplan/exec/decode.rs`) that has its own `residual_add` call sites and was never
+       touched, so 40 layers of Granite's FFN/attention output landed in the residual stream
+       at full, undamped strength. Symptom: logits in the 1000s (HF's true range: tens),
+       and — the part that would fool a same-family cross-check — reference, production and
+       metal **agreed with each other** throughout, because all three share the one batch
+       driver that already had the fix; only `DecodeSession` didn't. Fixed by exporting
+       `scale_residual_delta` (`pub(super)`) and calling it at both of `decode.rs`'s own
+       residual-add sites. Pinned by two new tests in
+       `opplan/exec/tests/decode.rs` — `residual_scale_agrees_between_decode_and_batch_traversals`
+       (fails without the fix: confirmed by reverting it and re-running) and
+       `residual_scale_is_not_a_no_op` (so the first test can't pass vacuously by both
+       traversals silently skipping the op).
+A-11.4/.5 CLOSED 2026-08-19, together — interpreter parity and lowering parity turned out to
+       be one verification, not two rungs: reference, production and metal-backend
+       `vindex3 exec --generate 8` on Granite 4.1 3B, prompt "What is the capital of France?"
+       (chat-wrapped, 15 tokens), are **byte-identical to each other and to a real
+       transformers/torch (CPU, fp32, greedy) forward from the local HF cache** — ids
+       `[791, 6864, 315, 9822, 374, 12366, 13, 100257]`, "The capital of France is Paris."
+       This is a stronger oracle than gpt-oss's (`larql run --emit-ids` compares against
+       larql's *own* served path — an internal check; this compares against an independent
+       implementation with zero larql code on either side of tokenisation or the forward
+       pass). Cross-backend agreement alone was proven insufficient during this same rung —
+       see A-11.3's second bug — so the external comparison is load-bearing, not decorative.
+       Banked at `bench/prompts/granite/vindex3-oracle-2026-08-19.txt`.
+A-11.6 CLOSED 2026-08-19. Cross-size certification: 8B and 30B, same recipe as A-11.4/.5.
+       Both `vindex3 plan` admissibly (41/0 blocking each); both encode (8B 17.58 GB, 30B
+       57.73 GB); 9 of 9 attempted backend x size combinations match the HF/PyTorch oracle —
+       reference/production/metal all exact on 3B and 8B, production+metal exact on 30B
+       (reference not run there: same code path already proven at 3B/8B, and a pure-CPU
+       naive-f32 pass with no KV cache over a 64-layer/4096-hidden model is a multi-hour
+       run for no new information). 30B's own greedy continuation genuinely differs from
+       3B/8B's — it doesn't stop at EOS on this prompt, repeating "Paris" instead
+       (`..., 13, 12366]` vs `..., 13, 100257]`) — and VINDEX3 reproduces that exactly,
+       which is the more convincing result than if all three sizes had matched each other:
+       the container is following the *checkpoint's* behaviour, not a lucky shared default.
+       `attention_multiplier` → `attention_scale()`'s fix (A-11.2) generalised correctly
+       across head_dim 64 (3B/8B, scale 1/64) and head_dim 128 (30B, scale 1/128) with no
+       per-model branching — confirmed directly in each container's persisted
+       `score_scale`. `init_method: "mup"` (30B-only) stayed inert as classified; no
+       multiplier-combination surprise materialised. Oracle updated at
+       `bench/prompts/granite/vindex3-oracle-2026-08-19.txt` with all three sizes.
+```
+
+
+The framing to keep: **mechanism is portable; optimal schedule is
+geometry-dependent.** VINDEX3 carries semantic geometry; the Metal planner
+owns the execution choice; the KV engines belong under the same planner.
+Individual techniques (kernel selection, seqpar) are not novel; the claim is
+integration from semantics down to execution.
+
+### VINDEX3 evolution — versioned by capability, not by model architecture (2026-08-18)
+
+The organising rule, adopted 2026-08-18: **freeze the VINDEX3 ontology soon;
+everything after that evolves through opsets, representation sets, profiles
+and packaging — not schema redesign.** Stages are defined by the capability
+they add, each with an exit criterion; what may land in each stage is
+disciplined. The gauntlet (F1–F7) and standard-grade backlog (P0–P2) below
+are the *detail* of the first two stages and are tagged with their stage.
+
+| Stage | Goal | Defining capability | Status 2026-08-18 |
+|---|---|---|---|
+| **V3-F0 — Saturation** | prove the ontology | awkward architectures fit without changing a foundational relationship | **2 of 3 witnesses**: Glimmer (dense) and gpt-oss (routed MoE + sinks + biases + YaRN + clamped GLU, A-9) both went graph → plan → interpreter → Metal with new *vocabulary* only (F1 held). Third not started through the generic chain: Gemma 4 hybrid MoE exists only via the V2→V3 *import* path (c8), Kimi Linear/KDA/MLA only via the K3 adapter, multimodal only served. |
+| **V3.0 — Stable Core** | freeze the model-database ABI | Model · Object · Representation · Segment/Region · Operation · Operand · Graph · Profile · Reference, and their relationships; separate versioning (container 3 / semantic IR 1 / opsets / representation sets); formal unknown-field rules; canonical serialisation + deterministic ids; corruption fixtures; independent reference reader | **~half**: generic MoE graph done (A-9.2, no `moe_manifest.json`); multi-representation *binding* not done (refusal real, selection does not yet steer bytes — F3); WALK/DESCRIBE against V3 authority not done (V2-1/c7 — F5); opset versioning not started (one integer today); criticality classes exist in code but not in the spec; F7 mutation sweep unwritten; canonical serialisation only as "dense plans serialise byte-identically under absence"; reference reader/conformance not started. |
+| **V3.1 — Immutable Distribution** | composable, distributable models | content-addressed segments (OCI descriptor: type + digest + size + locations, manifests as Merkle DAGs), overlays/deltas/adapters (`parent: sha256:…; replace object 391 MXFP4 → sha256:…; add adapter`), provenance DAG per representation (tool, version, args, input/output/calibration digests) | not designed; Hub publish/slice contract (larql-factory, ADR-0026) is the packaging start |
+| **V3.2 — Adaptive Representation** | runtime-selectable physical model | one semantic object with several *legitimate* representations; declarative profiles (`prefer: MXFP4`, `allow_remote`) that carry no kernel names; quality as metadata per representation (reference, rel_rms, cosine, kl_delta, shannon_delta, calibration digest) so a profile can say `max_shannon_loss: 0.01` and the planner chooses | the representation algebra exists in the lowering (F16/Q4_K/MXFP4/NVFP4 priced under identical scheduling) and Shannon scoring exists; nothing is *carried* as representation metadata yet |
+| **V3.3 — Location Independence** | model bigger than machine | `segment == local file` removed: segment identity → resolver (GPU-resident / RAM / mmap / NVMe / HTTP-range / S3 / remote expert node); `PLAN operation|layer|token|prompt` returns inputs, selected experts, representations, required regions, expected bytes, residency, missing bytes — before execution | groundwork only: segments are page-aligned, mmapped and registered straight into Metal buffers ("bind, never reconstruct"); the working-set instrument (200 predicted / 200 resident / 0 overshoot) is `PLAN operation` before it has a name |
+| **V3.4 — Ecosystem Standard** | no dependency on LARQL | `vindex-spec/` + `vindex-conformance/` + `vindex-reference/` (tiny C reader, Rust reader with no engine, Python reader); conformance corpus (dense, GQA, MoE, multi-rep, overlay, remote segment, unknown optional/mandatory extension, corruption); `vindex pull/inspect/verify/diff/compat`; registries (HF, OCI, S3, HTTP, LAN peer) equivalent | not started |
+| **V4** | only if the ontology fails | a foundational relationship must change (e.g. object identity genuinely dynamic/context-dependent in a way operations/state/relations cannot express) | — VINDEX4 means "our ontology was wrong", not "there is a new model" (no FP3, no KDA2, no video) |
+
+**Exit criterion for V3-F0 (the freeze trigger):** *three consecutive
+structurally different architectures require new operators or
+representation types, but no new foundational relationship.* Not "N tests
+pass", not "all models work" — ontology saturation. Candidates for the
+third witness, in the order they attack different parts of the ontology:
+hybrid MoE (dense + routed/shared experts in one layer — cheapest, the
+vocabulary already exists), Kimi Linear (recurrent/KDA state + MLA — the
+most informative, because *state as an object* is where the V4 trigger
+would show if it exists), another MLA model (attention/KV independently),
+one multimodal architecture (towers/projectors/decoder graph); later, a
+Mamba/Jamba/RWKV-type model to test "neural model" versus "transformer".
+
+**Discipline per stage.** V3-F0: attack the ontology, add no ecosystem
+feature. V3.0: freeze, publish the spec, ship the reference reader and
+conformance suite, add no architectural idea; remote execution, cost models
+and Shannon *selection* stay out of the frozen core. After ~V3.2, resist
+3.5/3.6/…: the semantic IR stays at 1, and innovation happens in
+`vindex.moe:3`, `vindex.kda:2`, `vindex.ssm:1`, `vindex.audio:2`, quant
+representation sets, placement, quality contracts. Engine work (A-1…A-10)
+continues throughout but is **not permitted to move schema** — a schema
+change is a V3-F0/V3.0 event, argued as such.
+
+**V3-F0 witness 3 — Gemma 4 26B-A4B (hybrid MoE), mapped 2026-08-18.**
+Rung 0 measured: `larql vindex3 plan` on `google/gemma-4-26B-A4B-it` (HF
+snapshot, BF16, 2 shards) is **inadmissible: 68 representable / 3 mismatched
+/ 39 unrepresented → 42 blocking** (gpt-oss started at 4). Objects already
+place: `decoder_stack` 3.3 GB, `embedding` 1.5 GB, `expert_bank` 45.7 GB
+(the A-9.2 bank machinery recognises the 128-expert packed BF16 banks
+unaided), `final_norm`, `perception_tower` 1.1 GB. The 42 sort into one root
+cause, four semantic families, and classification debt:
+
+```text
+ROOT CAUSE  per-layer attention geometry. graph/surface.rs:238 requires ONE head geometry per
+            component ("a per-layer variation is a schema gap to surface, not to average away") and
+            Gemma 4 has head_dim 256 / kv 8 on 25 sliding layers, global_head_dim 512 / kv 2 on the
+            5 full layers → target.execution_surface incomplete → the text component never builds →
+            every probe that reads a BUILT component reports "no built component answered":
+            rms_norm_eps, hidden_activation, attention_bias, final_logit_softcapping, both rope_thetas.
+            These clear together once geometry is per-layer.
+FAMILY 1    position. rope_parameters.{full,sliding}_attention is per LAYER TYPE (transformers-5
+            shape, the same trap A-9.0 hit): full theta 1e6 resolved as 10000 (mismatched — a
+            resolution bug, not a schema gap); rope_type "proportional" (mismatched vs default) with
+            partial_rotary_factor 0.25 (unrepresented): rotate the first 0.25·head_dim dims, inverse
+            frequencies over the FULL head_dim (global_head_dim on full layers), zero frequency on the
+            rest — HF _compute_proportional_rope_parameters. Needs a PositionPolicy variant.
+FAMILY 2    K ≡ V. attention_k_eq_v=true: v_proj is ABSENT on the 5 full layers (present on the 25
+            sliding) — the V operand is the K object. Parsed but unclassified today.
+FAMILY 3    hybrid FFN. EVERY layer has dense mlp.{gate,up,down} (inter 2112) AND experts.{gate_up,
+            down}_proj (128 × inter 704, top-8) with router.{proj,scale,per_expert_scale} and FIVE
+            FFN norms. HF Gemma4TextDecoderLayer: h = pre_ffn_norm(r); d = post_ffn_norm_1(mlp(h));
+            router over the RESIDUAL r (norm WITHOUT scale, × scale × H^-0.5, softmax, top-k,
+            renormalise, × per_expert_scale[idx]); m = post_ffn_norm_2(experts(pre_ffn_norm_2(r)));
+            out = r + post_ffn_norm(d + m); then × layer_scalar. enable_moe_block / num_experts /
+            top_k_experts / moe_intermediate_size are parsed but unclassified.
+FAMILY 4    output. final_logit_softcapping 30 (OutputOp.softcapping EXISTS — opplan/mod.rs:271,
+            surface.rs:211 — will answer once the component builds); tie_word_embeddings (no
+            output_head object placed — the head must bind the embedding object; verify).
+CLASSIFY    num_kv_shared_layers 0 (rule missing; 0 = none — but >0 on E2B/E4B is attention
+            reading ANOTHER LAYER's KV state, a cross-op state dependency: THE F0 question this
+            family poses to the ontology; refuse until represented), hidden_size_per_layer_input 0
+            and vocab_size_per_layer_input (PLE; 0 = absent), use_double_wide_mlp, global_head_dim,
+            num_global_key_value_heads, use_bidirectional_attention "vision"; root: audio_config
+            null, {audio,boa,boi,eoa,eoi,image,video}_token_id, vision_soft_tokens_per_image
+            (interface_semantic); vision_config: hidden_activation gelu_pytorch_tanh vs gelu_tanh
+            is an ALIAS mismatch (plan/compare.rs must compare through Activation), attention_bias /
+            rope_theta 100 / rope_type / global_head_dim 72 / pooling_kernel_size /
+            position_embedding_size / default_output_length / standardize / use_clipped_linears are
+            tower execution facts to carry on perception_tower (not executed by the text plan);
+            id2label / label2id / problem_type / return_dict / output_* / is_encoder_decoder /
+            chunk_size_feed_forward / _name_or_path are metadata_only.
+```
+
+Rungs, mirroring A-9 (each closes with its gate; served-side authority for
+every fact is `architectures/gemma4.rs`, which already judges all of it):
+
+```text
+G4.0  DONE 2026-08-19 (branch feat/vindex3-gemma4): `larql vindex3 plan` on the real 26B-A4B is
+      ADMISSIBLE — 111 representable / 0 mismatched / 0 unrepresented / 0 blocking (from 42). What
+      landed, all as vocabulary in existing categories (F1 still holding): AttentionLayerPolicy
+      gains per-layer HeadGeometry{head_dim, num_kv_heads} and v_from_k; the surface no longer
+      requires uniform geometry and the op plan judges each layer's shapes against ITS geometry
+      (kv_rows 24 ≠ 16 in the fixture — a coincident product hid the K/V check once);
+      PositionPolicy::PartialRope{theta, rotary_fraction, basis: RotaryWidth|HeadWidth} with
+      ROPE_TYPE_PROPORTIONAL, judged by the gemma4 arch on its full layers; carriage probes now
+      take a ProbeContext (the attention span the fact's PATH names + the declared value for alias
+      resolution) so per-layer-TYPE facts are judged against their own layers, and the resolution
+      comparator does the same; ParameterFreeQkNorm.v (Gemma 4's scale-less v_norm) and
+      AttentionOp.v_from_k (V = the K operand, closure-paired: no V operand on such a layer, a
+      stray one refused); rules for attention_k_eq_v, enable_moe_block, top_k_experts,
+      global_head_dim, num_global_key_value_heads, num_kv_shared_layers / hidden_size_per_layer_input
+      / use_double_wide_mlp / use_clipped_linears (represented as ABSENT only — 0/false agree,
+      anything else blocks); two new recorded readers (inventory/interfaces.rs for the root
+      multimodal join incl. audio_config:null and use_bidirectional_attention; the PLE-vocab /
+      double-wide knobs are ModelConfig fields read by the main parser — landed as a stopgap
+      reader in #271, moved to ModelConfig the same day); label-map
+      containers (id2label/label2id) and HF return/chunk plumbing classified metadata; a nested
+      tower with no layer_types gets a Full × N table so its rope facts are judged; the tower's
+      attention_bias reaches its surface. Executors (reference/production/device, the Metal
+      lowering) REFUSE PartialRope, v_from_k and the V norm, typed, naming G4.2/G4.3. Pinned by
+      plan/tests/gemma4.rs (9, each re-dropping its fact), opplan/tests/gemma4_closure.rs (K≡V both
+      ways), exec/tests/gemma4_refusals.rs, and the invariant that every execution-semantic leaf
+      has a carriage rule. TWO FINDS the gate forced: (1) the comparator treated
+      rope_parameters.full_attention.rope_theta as the checkpoint-wide base and compared it to
+      every layer — a false mismatch on any per-layer-type checkpoint; (2) HF `proportional`
+      takes inverse frequencies over the FULL head width (base^(2i/512) on the global layers)
+      while the served path's partial rotary takes them over the rotary width (base^(2i/128)) —
+      different angles on the 5 global layers; the served gemma4 forward has NOT been certified
+      against HF at attention level, and G4.2's layer-dump parity gate will arbitrate it.
+      As mapped: admissibility as REPRESENTATION: AttentionLayerPolicy (graph/policy.rs:74) gains per-layer
+      {head_dim, num_kv_heads}; surface_from_resolved stops requiring uniformity and AttentionOp reads
+      the layer's geometry (KV allocation follows); PositionPolicy::Proportional{theta, rotary_fraction}
+      (config/position.rs) + carriage rules for partial_rotary_factor and rope_type=proportional
+      (plan/carriage.rs; the leaves are already in plan/semantics.rs:35) + the per-layer-type
+      rope_parameters resolution fix pinned; AttentionLayerPolicy.v_from_k (closure: v_from_k ⇒ no V
+      operand, else required); the CLASSIFY list judged (config_keys.rs / semantics.rs registries);
+      vision alias compare. Executors REFUSE Proportional / v_from_k / hybrid until they execute them.
+      Gate: plan admissible, 0 blocking; every dropped fact pinned by a test that re-drops it.
+G4.1+G4.2  DONE 2026-08-19 (branch feat/vindex3-gemma4-exec) — GEMMA 4 RUNS THROUGH VINDEX3, HF-IDENTICAL.
+      Graph: LayerFfn::Hybrid{dense, routed, pre_experts_norm, post_dense_norm, post_experts_norm}
+      (the HF Gemma4TextDecoderLayer program, one place); RoutedFfnOp gains Gemma 4's router
+      conditioning (router_scale, router_per_expert_scale, router_norm_eps — paired with
+      MoeRouterKind::Gemma4Hybrid); LayerPlan.layer_scale (`layer_scalar`, by evidence); roles
+      MoeRouterScale / MoeRouterPerExpertScale / PreExpertsNorm / PostDenseFfnNorm /
+      PostExpertsNorm / LayerScalar and the checkpoint's spellings (`experts.*`, `router.proj.
+      weight`, `router.scale`, `router.per_expert_scale`, `layer_scalar`, `*_layernorm_{1,2}`);
+      HeadSurface.tied_to_embedding → OutputOp binds the EMBEDDING operand (tie_word_embeddings
+      re-classified execution-semantic with a rule — it was "metadata" until a family with no
+      head operand made the drop visible); `embed_vision` is a PerceptionAdapter (its `embedding`
+      fragment had landed the vision→text projector in the text embedding object). Closure both
+      ways on the miniature; on the REAL container `vindex3 ops`: 30 layers, every operand
+      accounted (22 sliding / 21 K≡V full), output tied to target.embedding, softcap 30.
+      Execution (reference / production / device): PositionPolicy::PartialRope both bases
+      (reference: kernels::partial_rotary_frequencies — HF proportional = rotate-half pairs over
+      the FULL head with the top frequencies zero, NOT a contiguous prefix; production: the new
+      served planner larql_compute::attention::rope::rope_freq_plan_proportional, so the served
+      gemma4 path can adopt it); V from the K operand + the parameter-free V norm
+      (condition_v_in_place, shared production/device glue); the hybrid block via
+      FfnOperands::apply_from_residual (router reads the RAW residual, experts read
+      pre_experts_norm(residual), dense reads pre_ffn_norm(residual); post-norms; sum; post_ffn_norm;
+      residual; × layer_scalar) used by BOTH the batch driver and the decode session;
+      Gemma4Hybrid routing (softmax → top-k → renormalise → × per_expert_scale) literal in the
+      reference, served primitives in production; GeluTanh gated FFN on production/device via the
+      served gelu_tanh. Gates: miniature closes + reference ≡ production ≡ device ≤ 2e-5 + four
+      causal operands + decode ≡ batch (exec/tests/gemma4.rs; note: a UNIFORM gain on K is a null
+      perturbation under k_norm/v_norm — the fixture perturbs with a different matrix);
+      partial-rotary bases at parity and pairwise distinct (exec/tests/gemma4_refusals.rs).
+      REAL 26B-A4B: `vindex3 encode` 52.75 GB in 4m19s; HF transformers f32 (scripts/
+      dump_layers_hf.py, 6 ids) ≡ `vindex3 exec --backend production --dump-layers` layer-diff
+      cos 1.000000000 / rel_rms 1e-6…8e-6 ALL 30 layers incl. the five proportional-rope K≡V
+      global layers, "no capture drifts"; chat-templated "What is the capital of France?" →
+      greedy ids 818,5279,529,7001,563,5213,50429,84750,106 = HF's greedy BYTE-IDENTICAL
+      ("The capital of France is **Paris**.<turn|>"). CPU interpreter 2.7 s/token decode
+      (full re-forward per step; no KV cache on `--generate` yet) — a correctness instrument,
+      not a serving number. F0 verdict so far: vocabulary only, again — no new foundational
+      relationship for the 26B (num_kv_shared_layers = 0 remains the open question for E2B/E4B).
+      FIND #3 for the served path: the served MoeRoutingPolicy::gemma4_hybrid routes on
+      pre_experts_norm(residual) through a scale-less norm, where HF routes on the RAW residual
+      through that norm (rms(w⊙rms(r)) ≠ rms(r)); together with the proportional-rope find, the
+      served gemma4 forward is now KNOWN to differ from HF at two points — VINDEX3 is the
+      certified path; served re-certification is its own item.
+      As mapped: hybrid FFN in the generic graph: LayerFfn::Hybrid{dense, routed, combine} (opplan/mod.rs:200) —
+      or Dense+Routed as two ops in the layer program with an explicit combine — plus roles for
+      router.scale, per_expert_scale, layer_scalar, pre_ffn_norm_2, post_ffn_norm_1/_2 (graph/roles.rs),
+      MoeRouterKind::SoftmaxThenTopK + NormalisedOverSelected + per-expert scale, the scale-less router
+      norm, ExpertFormat packed BF16 [E,2I,H]/[E,H,I]. Closure both ways on a miniature gemma4-family
+      fixture; `vindex3 ops` on the real container: N → 0 defects.
+G4.2  interpreter executes it (reference / production / device): per-layer geometry, proportional rope,
+      K≡V, hybrid FFN + router scales + layer_scalar, softcapped tied head. Gate: served CPU forward
+      (`shannon layer-dump --tokens` on the HF checkpoint) ≡ `vindex3 exec --dump-layers`, all 30
+      layers, plus causal controls per new operand.
+G4.3  DONE 2026-08-19 (branch feat/vindex3-gemma4-exec) — GEMMA 4 RUNS ON METAL THROUGH THE
+      GENERIC LOWERING, CERTIFIED, HF-IDENTICAL IDS, 10 tok/s. Lowering crate: weighted per-head
+      Q/K norm (encode_weighted_qk_norm — the served qk_norm kernel; the lowering had NO weighted
+      path and did not refuse one, a latent hole Glimmer/gpt-oss never exercised), parameter-free
+      V norm on the raw projection in its cache slot (AttnShape.parameter_free_v), K≡V by binding
+      the K matrix as V, per-LAYER rope tables (LayerLowering.inv_freq; the stack had shared one
+      table and refused plans with two — Gemma 4 has plain θ=1e4 over 256-wide heads and
+      proportional over 512-wide), FfnShape.activation (SiLU | GeluTanh kernels),
+      encode_gated_ffn_branch (branch without post-norm/residual) and LayerFfnLowering::Hybrid —
+      dense branch + router (rms_no_weight(r)·scale·H^-0.5 folded into ONE weighted rms_norm
+      dispatch with weight router.scale·H^-0.5, served router logits/select with renormalise +
+      per-expert scale on-GPU) + descriptor experts over pre_experts_norm(r) combined onto a ZERO
+      residual (bare expert sum) + post_experts_norm + branch sum + post_ffn_norm + residual +
+      layer_scale, all in the one command buffer. CLI session: expert banks declared packed BF16
+      are QUANTISED TO MXFP4 AT LOAD with the interpreter's own quantiser (the descriptor kernels
+      serve Q6_K and MXFP4 only; Q6_K needs the padded-row machinery since down's K=704 ∤ 256 —
+      next representation rung), router conditioning / branch norms resident, hybrid scratch
+      (slots 18..24), new arms `metal-lowered-mxfp4-ffn` (= the interpreter's `metal-mxfp4`
+      representation) and `metal-lowered-f16` (f16 attention/dense/head, experts MXFP4 only).
+      CERTIFICATION on the real 26B-A4B: lowered(mxfp4-ffn) vs interpreter(metal-mxfp4), SAME
+      representation: cos 1.000000000 / rel_rms ≤ 1e-6 ALL 30 layers, "no capture drifts" — the
+      A-9.5 instrument, no new plumbing. Greedy ids on the chat prompt = HF's (…**Paris**.) on
+      BOTH arms: 98 ms/token (10.2 tok/s) mxfp4-ffn, 107 ms/token f16; weights resident in 86 s
+      incl. quantising 45.7 GB of bf16 experts; route witness serial 870 / seqpar 0 (no planner
+      row for (256,16,8)/(512,16,2) yet → serial, correctly). REPRESENTATION COST vs HF f32
+      (priced, not argued): mxfp4-ffn rel_rms 0.084 (L0) → 0.476 (L29, cos 0.897); f16 with
+      experts-only MXFP4 0.045 → 0.247 (cos 0.970) — the expert bank is about half the loss, the
+      dense MLP the other half; the argmax trajectory survived 9 tokens on this prompt but this
+      is the lossy end of the Q2 frontier and a Q6_K bank arm is the next representation rung.
+      Pinned: tests/test_lowering_gemma4_arms.rs (see PR). As mapped: Metal lowering: per-layer KV geometry (a (512, 16, 2, span) planner row — serial where
+      unmeasured), proportional rope table, K bound as V, hybrid encode = gated-ffn + descriptor MoE +
+      norms + sum + layer_scalar in one CB, softcap head. Gate: layer-diff lowered vs interpreter
+      ≤ 1e-6 (the A-9.5 instrument, no new plumbing).
+G4.4  banked id oracle (`larql run --emit-ids` on the served path) + bracketed ladder; then the F0
+      verdict: did Gemma 4 add vocabulary only? (Expected yes for 26B; num_kv_shared_layers>0 on
+      E2B/E4B is the open relationship question and is scored separately.)
+```
+
+**Immediate queue this implies:** (1) the third hostile architecture through
+the generic chain; (2) multi-representation binding, WALK/DESCRIBE on V3
+authority, the opset/version model, refusal semantics in the spec (the
+V3.0 pre-freeze list); (3) freeze. A-10 runs alongside as engine work.
+
+### VINDEX3 stabilisation — freeze gauntlet, positioning, standard-grade backlog (2026-08-17)
+
+**Judgement: the architecture is converged; the ABI had one adversarial pass
+left, and that pass was A-9 — closed 2026-08-18 (below): gpt-oss went through
+the same graph → plan → CPU interpreter / Metal lowering as Glimmer, no
+family branch, interpreter ≡ Metal at rel_rms ≤ 1e-6 across all 24 layers, and
+every A-9 rung added vocabulary to existing categories rather than a new
+category (F1 held).** Distinguish *architectural stability* from
+*freezing schema 3*. The question is no longer "is the VINDEX3 abstraction
+right?" but "have we discovered every semantic noun and relationship the
+frozen ABI must carry?" — and gpt-oss is the last high-value attack on it,
+because every A-9 blocker is a **schema-vocabulary** fact (YaRN incl.
+amplitude, clamped-GLU policy, representation-level quantisation policy,
+sinks, Q/K/V/O biases, expert-bank objects, router/expert/bias roles, MoE
+FFN op, over-selected normalisation), not a kernel. Freeze before A-9.0–A-9.3
+close and schema 3.0 immediately fails to describe a production architecture.
+
+| Layer | Assessment |
+|---|---|
+| Core VINDEX3 idea (state the working set before execution) | ~95 % settled — 200 predicted / 200 resident / 0 overshoot |
+| Object / region / addressability model | ~90 % settled |
+| Plan / execution architecture (reference → production → lowered) | ~90 % settled |
+| Dense / Glimmer execution model | proven (real-model parity, GPU-resident multi-layer, KV through the plan) |
+| Routed-bank serving | proven in production machinery (native MXFP4, GPU routing, one CB/token) |
+| Generic MoE graph semantics | settled 2026-08-18 — A-9.2/A-9.3 closed; MoE is an object/operand/op arrangement inside the graph, `moe_manifest.json` absent from the gpt-oss container |
+| Representation / profile machinery | conceptually settled, plumbing incomplete (selection does not yet steer bytes) |
+| V3 extraction / default lifecycle | not ready to freeze |
+| On-disk ABI / schema 3 | one serious architecture pass from freeze |
+
+The pattern that says the centre is stable: *new architecture → missing
+semantic fact exposed → added to graph/plan → the existing lowerer can reason
+about it.* The 2026-08-16 representation algebra is the milestone —
+attention policy stopped being a model-name decision and became
+`(head_dim, q_heads, kv_heads, span) → execution geometry`, unmeasured cases
+falling back rather than guessing. VINDEX3 knows *what the operation means,
+what representations exist, what semantic geometry exists*; the backend
+planner knows *how this hardware executes it*. **Protect that boundary.** The
+Metal work strengthened it rather than distorting it: VINDEX3 segments are
+mmap'd and registered straight into Metal buffers, expert selection stays
+GPU-side, host resolution/binding witnesses stay zero, output byte-identical
+— the bytes remain authoritative, so **bind, never reconstruct** graduates
+from standing method to a design principle of the format.
+
+**One smell to resolve before freeze:** `system_graph.json` and
+`moe_manifest.json` are mutually exclusive container shapes. The frozen
+answer must be *MoE is another operation/object arrangement inside a VINDEX3
+system*, not a different container type — `moe_manifest.json` may survive as
+a physical/indexing artefact, but MoE must not live outside the graph
+universe. A-9.2 is that closure.
+
+```text
+VINDEX3
+   ├── objects          tensor · expert_bank · embedding · norm · …
+   ├── representations  F16 · Q4_K · MXFP4+E8M0 · NVFP4 · …
+   ├── operations       attention · dense_ffn · routed_ffn · norm · vocab_projection · …
+   └── plans / profiles
+```
+
+**Freeze gauntlet — seven gates, all required before "schema 3.0 is frozen":**
+
+```text
+F1  ontology closure      A-9.0/1/2/3 close without a NEW CATEGORY of semantic fact
+                          → HELD 2026-08-18 (YaRN, ClampedGlu, sinks, biases, expert bank,
+                          MoE roles/op all landed as vocabulary in existing categories)
+F2  cross-family witness  Glimmer (dense, local/global) · gpt-oss (pure routed MoE +
+                          biases/sinks/YaRN) · Gemma 4 (hybrid MoE); recurrent/KDA later,
+                          non-blocking if unsupported ops fail loudly
+                          → Glimmer + gpt-oss WITNESSED 2026-08-18; Gemma 4 open
+F3  representation witness ONE container genuinely carries ≥2 representations of the same
+                          semantic role; profile choice changes the BOUND bytes; a tamper
+                          control proves it cannot silently hit the other
+F4  independent execution reference → production → lowered parity (the discipline in hand)
+                          → exercised on gpt-oss 2026-08-18: served HF ≡ interpreter ≡ lowered
+F5  database parity       WALK/DESCRIBE run against V3 authority, not a V2 shadow — the
+                          exact expert-bank bytes execution binds ARE the addressable
+                          objects; no second KNN index unless declared a derived repr
+F6  E0                    VINDEX2 untouched: full golden matrix + legacy CLI dispatch
+F7  mutation test         corrupt every load-bearing relationship (wrong role, dims,
+                          representation, missing partner scale, impossible profile,
+                          illegal programme, wrong bank ownership, overlapping ranges,
+                          unsupported policy) → typed refusal, every one
+```
+
+After F1–F7: *"VINDEX3 schema 3.0 is frozen. Additive extensions preserve the
+3.x compatibility rules; semantic breaking changes require VINDEX4."*
+Extraction default is a **later, separate** ladder — semantic freeze → schema
+freeze → conformance fixtures → `--format vindex3` opt-in → soak → default →
+VINDEX2 readable indefinitely. Not on the same day.
+
+Housekeeping the freeze implies: this file has stopped being the right
+authority for schema status (c8 was `[ ]` in the ladder above and CLOSED in
+the prose below it). At freeze the status moves to one canonical
+requirement × status × test × fixture × since matrix in the spec, and the
+roadmap points at it.
+
+**Where VINDEX3 sits.** Safetensors stores tensors; GGUF packages an
+inference model; ONNX describes a computation; ExecuTorch/MLC/TensorRT
+describe or compile an execution. VINDEX3 describes the model, its physical
+representations, and how those may be *selectively bound* into execution
+while the model stays addressable as data. Ticks below are *what the format
+represents*, not maturity — GGUF's ecosystem, stability, tooling and
+architecture coverage, ONNX's independent normative standard, and
+TensorRT/TVM's compiler depth all beat VINDEX3 today, and none of those is the
+battle.
+
+| Format | Semantic graph | Quantised layout | mmap/segmented | Exec planning | Multi-repr / placement | Queryable model data | HW-neutral |
+|---|---|---|---|---|---|---|---|
+| Safetensors | ✗ | limited | ✓ | ✗ | ✗ | tensor-level | ✓ |
+| GGUF | metadata/naming | ✓✓ | ✓✓ | ✗ | limited | tensor-level | mostly |
+| ONNX | ✓✓ | some | external data | ✗ | limited | graph-level | ✓✓ |
+| OpenVINO IR / Core ML | ✓ | some/✓ | separate/package | runtime/✓ | some | limited | mostly / Apple |
+| ExecuTorch PTE | ✓ | ✓ | ✓ segmented | ✓✓ | delegates/mem plan | limited | ✓-ish |
+| MLC/TVM | ✓ | ✓✓ | ✓ | ✓✓✓ | target compile | ✗ | source-portable |
+| TensorRT engine | compiled | ✓✓✓ | internal | ✓✓✓ | HW-selected | ✗ | ✗ |
+| **VINDEX3** | ✓ | ✓✓ | ✓✓✓ | ✓✓ | **✓✓✓** | **✓✓✓** | designed to be |
+
+Safetensors is a *source* format for VINDEX3, not a competitor. GGUF's unit
+of authority is the tensor at an offset; VINDEX3's is the semantic object
+with representations and regions — the moat is that *operation → working set*
+is part of the format contract, not a clever runtime's external policy.
+ONNX is the closest to the semantic graph but deliberately declines to
+prescribe physical representation; VINDEX3 keeps meaning + representations +
+locations + bindability together, and encodes a higher-level neural algebra
+(attention, routed_ffn, norm, …) rather than an SSA op graph, so one semantic
+op can lower differently by length, residency, representation, hardware,
+selected experts, prefill vs decode. ExecuTorch is the closest cousin
+(graph + data + lowering + memory plan) but its output is a *prepared
+program*; VINDEX3 is a *datastore from which an execution is constructed at
+serve time*. TensorRT is the far extreme VINDEX3 must not become — an opaque
+compiled artefact cannot answer "where are expert 37's up-projection bytes"
+or "which pages will this op touch". Combined: GGUF's physical storage +
+ONNX's versioned semantic contracts + OCI's content-addressed packaging +
+Arrow/Parquet's random-access engineering + a database's addressability +
+LARQL's representation-aware planning, under **one authority model whose
+bottom does not sever from its top**. "Format" undersells it — it is a
+neural-database storage-engine format.
+
+**Standard-grade backlog** — optimise against the format we would design from
+scratch if models were large, queryable, heterogeneous databases, not against
+GGUF:
+
+| Pri · stage | Improvement | Why |
+|---|---|---|
+| P0 · V3.0 | **Separate container / semantic-IR / opset / representation-set versioning** (ONNX's model: `container 3`, `semantic_ir 1`, `org.larql.core:1`, `org.larql.moe:2`, `org.larql.attn:3`, `org.larql.quant:4`) | KDA arrives as `org.larql.kda:1`, not VINDEX4; a reader says "cannot execute ops 46–91" instead of branching on architecture name |
+| P0 · V3.1 | **Content-address every physical segment** (OCI descriptor: media type + digest + size + locations; manifests as Merkle DAGs) | dedup across fine-tunes, one-segment publishes, local/remote indistinguishable, per-region verification, model identity = hash of the semantic manifest |
+| P0 · V3.0 (binding) / V3.2 (algebra) | **Finish genuine multi-representation objects** — representation as an independently describable entity (encoding, layout, scale encoding, block geometry, alignment, companion streams, accuracy contract, source repr, transformation, HW compat); profiles select a *physical representation* | the signature VINDEX3 capability; F3 above |
+| P0 · V3.0 | **Formal unknown-field semantics** — every extension is `annotation` (ignore) · `execution_metadata` · `semantic_required` (refuse) · `representation_required` (fine if another admissible repr exists) · `interface_required` | criticality work already invented the answer; put it in the spec, avoid GGUF's accumulate-conventions-forever fate |
+| P0 · V3.0 (reader) / V3.4 (ecosystem) | **Conformance suite + tiny independent reader** (`vindex-spec/`: spec, schema, test-vectors, reference-{c,rust,python}; open/validate/list objects+ops/resolve reprs/map segments/verify hashes, no LARQL dependency) | if only `larql-vindex` can read it, it is a good LARQL format; if a compatible reader is a weekend, it can be a standard |
+| P1 · V3.1 | Transformation/provenance DAG per representation (tool, version, args, input/output digest, calibration corpus digest) | reproducible builds; "where did these 64 bytes come from" has an answer |
+| P1 · V3.1 | First-class overlays/deltas/adapters (`parent: sha256:… ; replace object 391 MXFP4 → sha256:… ; add adapter`) | LoRA, patches, expert replacement, LARQL INSERTs, spec heads as composable artefacts — no 30 GB duplicate, no base mutation |
+| P1 · V3.3 | Remote/range-addressable segments — objects refer to segment *identity*, a resolver yields RAM/mmap/NVMe/HTTP-range/S3/peer/GPU | model-as-database at its logical conclusion |
+| P1 · V3.1 | Compact binary navigation index alongside (or canonical under) `index.json` (`index.vxb`; Arrow footer / Parquet metadata model) | opening K3 must not mean parsing 300 MB of JSON |
+| P1 · V3.3 | Compatibility/capability query — `vindex compat model --runtime metal-m3-max` → per-opset ✓/✗, executable layers, no model data touched | complete-or-refuse, before touching weights |
+| P2 · V3.2 | Per-region measured quality contracts (reference, max_abs, rel_rms, cosine, shannon_delta, fixture digest) | representation choice becomes a correctness decision — the Shannon work meets the representation algebra |
+| P2 · V3.1 | Optional signatures / encryption / access policy | distributed commercial models |
+| P2 · V3.4 | Standard packaging profile (HF, OCI registries, S3, local disk) | natural homes |
+
+Never embed executable code (no Python/dylib/CUDA/wasm-with-host-access to
+*load* a model): operators are declarative contracts, unknown ones fail
+closed, backend code belongs to runtimes — downloading a VINDEX stays closer
+to downloading data than a program.
+
+If only three land before 1.0: **independent IR/opset/representation
+versioning, content-addressed immutable segments, conformance suite + tiny
+reader.** Target end state:
+
+```text
+vindex describe model      → operators, representations by count, local/remote/hot-set bytes,
+                             per-runtime FULL/PARTIAL, derivation digests
+vindex plan model --hardware this-machine --memory 12GB
+                           → a valid physical plan WITHOUT loading the weights
+```
+
+Then K3/Kimi stop being about discovering VINDEX3 and become the stronger
+test: *can the frozen algebra express exotic architectures without changing
+its ontology?*
 
 ---
 
@@ -1880,10 +2693,10 @@ one**, and the one real hardcoding leak is a stringly-typed protocol.
 |---|---|---|---|
 | H1 | **`moe_router_type()` was a `&str` protocol between models and compute.** `pipeline_layer::moe_routing_policy` matched the literal `"gemma4_top_k_softmax"` and fell through to a default for everything else — so `gpt_oss`'s `"gpt_oss_topk_then_softmax"`, a genuinely different rule, **silently took the ordinary policy**. That is the mechanism behind §4.7.10's open quantised-MoE defect, not merely a style issue. **FIXED**: typed `MoeRouterKind` with the string kept as the vindex wire form (`as_str`/`from_wire`); compute now matches exhaustively, so a new variant fails to compile rather than defaulting. The predecessor test called the function twice and asserted nothing — replaced with one that pins each kind to a distinct policy. | `larql-compute`, `larql-models` | **done** |
 | H2 | **`diag/shader_bench.rs` — 1 759 non-test lines**, and it hardcodes `"gemma3"` profiles and `"gemma3-4b"` labels. Diagnostics may name models, but not at this size in one file. **Attempted and reverted:** a line-based carve into config / shapes / measure / benches kept cutting across item boundaries (a trailing `#[derive]`, a truncated function body, the `mod tests {` wrapper). It wants an AST-aware split or a careful manual one, not a `sed` pass — and it is the lowest-value item here, so it was not worth finishing badly. | `larql-compute-metal` | low (was medium) |
-| H3 | **`kquant_forward/cached.rs` — tests. DONE (2026-08-06).** "Zero tests" was half right: the sibling `kquant_forward/mod.rs` suite already drove most of the public surface, but **every one of those tests asserts a shape, not a value** (`h.shape() == [1, hidden]`, "must complete without panic"). That is exactly the hole §4.10 fell through — a RoPE defect keeps the shapes correct. 16 new tests in `cached/tests.rs` built on *agreement*: prefill-vs-decode on the rope-scaled Q4_K fixture (CPU analogue of M5), the padded-intermediate refusal in `layer_supports_direct_matvec`, and the guard clauses of `matvec_q4k_or_q6k_q8k`. Also replaced mod.rs's `let _: bool = supports_direct_matvec_decode(...)` — a test that asserted nothing — with a real assertion. | `larql-compute` | **done** |
+| H3 | **`kquant_forward/cached/` — tests. DONE (2026-08-06).** "Zero tests" was half right: the sibling `kquant_forward/mod.rs` suite already drove most of the public surface, but **every one of those tests asserts a shape, not a value** (`h.shape() == [1, hidden]`, "must complete without panic"). That is exactly the hole §4.10 fell through — a RoPE defect keeps the shapes correct. 16 new tests in `cached/tests.rs` built on *agreement*: prefill-vs-decode on the rope-scaled Q4_K fixture (CPU analogue of M5), the padded-intermediate refusal in `layer_supports_direct_matvec`, and the guard clauses of `matvec_q4k_or_q6k_q8k`. Also replaced mod.rs's `let _: bool = supports_direct_matvec_decode(...)` — a test that asserted nothing — with a real assertion. | `larql-compute` | **done** |
 | H4 | **`decode/mod.rs` — tests. DONE (2026-08-06), and it found a bug.** "Zero tests" again described coverage, not correctness: `tests/test_metal_decode_synthetic.rs` already drives `decode_token` end to end and says so in its own header ("smoke tests, not numerical-parity tests"). What nothing touched was the **KV cache geometry** layer — `kv_shapes_for_layers` / `ensure_kv_cache_for_{layers,shapes}` — where every failure mode is silent: decode still runs, still returns finite numbers of the right shape, and is simply wrong past some position. Six tests in `decode/tests.rs` on the Gemma-4 sliding(16×256)/global(4×512) pair, GPU-guarded. **`grow_to_shapes` ignored its `max_seq` argument** — see below. | `larql-compute-metal` | **done** |
 | H5a | **`lm_head` silently tied to the embedding matrix.** `unwrap_or_else(\|\| embed.clone())` fired whenever `lm_head.weight` was absent, and **`tie_word_embeddings` was never parsed at all** despite appearing in every checkpoint config and several fixtures. A model declaring `false` (GPT-OSS, OLMoE) that lost the tensor to a key mismatch or skip filter would have served a wrong output projection and still produced fluent text. **FIXED**: field parsed (outer *and* `text_config`), and untied-but-missing is now a `MissingTensor` error naming the conflict. Absent stays `None` — not a claim either way — so tie-on-absence is unchanged for models that really are tied. | `larql-models` | **done** |
-| H5b | **Split `loading/safetensors.rs`. DONE (2026-08-06).** 1 205 lines → `safetensors/{mod,mxfp4,dtype,paths}.rs`, largest 491. Moved whole functions with the compiler as the check (the H2 lesson), then moved each concern's tests and helpers to sit with it. Seams: MXFP4 packed-expert expansion (+ the seven `MXFP4_*` name constants, which now live with the layout they describe), raw-dtype/FP8 decode, model-path resolution; the shard walk and key normalisation stay in `mod.rs`. 649 `larql-models` tests green, clippy clean. | `larql-models` | **done** |
+| H5b | **Split `loading/loading/safetensors/`. DONE (2026-08-06).** 1 205 lines → `safetensors/{mod,mxfp4,dtype,paths}.rs`, largest 491. Moved whole functions with the compiler as the check (the H2 lesson), then moved each concern's tests and helpers to sit with it. Seams: MXFP4 packed-expert expansion (+ the seven `MXFP4_*` name constants, which now live with the layout they describe), raw-dtype/FP8 decode, model-path resolution; the shard walk and key normalisation stay in `mod.rs`. 649 `larql-models` tests green, clippy clean. | `larql-models` | **done** |
 | H6 | `attention/gqa.rs` was 1 308 lines but **377 non-test** — the bulk was its (good) test suite. **FIXED**: split to `gqa/mod.rs` (379) + `gqa/tests.rs` (934), the same pattern `rope/` uses. | `larql-compute` | **done** |
 
 **What is already right, and worth not regressing.** Architecture behaviour is
@@ -2107,7 +2920,7 @@ Per-crate status:
   the right discipline. The earlier doc inaccuracy (header implied the path
   already routes through `FormatRoute`) is **reconciled**: `QuantFormat`
   (`pipeline.rs:25-34`) still has no ternary variant, `from_registry_tag`
-  (`pipeline.rs:104-116`) maps no ternary tag, and the `QuantMatVec` dispatch
+  (`crates/larql-compute/src/pipeline/quant_format/mod.rs`) maps no ternary tag **[stale 2026-08-23: it does — `QuantFormat` carries the BitNet I2_S ternary variant and `QuantMatVec` has a ternary arm]**, and the `QuantMatVec` dispatch
   trait has no ternary arm — `BitLinearWeight` is reachable only by direct
   call, and the docstring now says so plainly (dispatch integration is the
   open structural item, not done).
@@ -2418,7 +3231,7 @@ stages, smallest-blast first:
     Remaining (the stash is mid-sweep, ~29 errors): the **other 7 engines**
     (no_cache, boundary×2, markov×2, turbo, unlimited, apollo) each need the
     same field + view-thread + `&mut`-drop, plus their forward helpers
-    (`kv_prefill_run` + the `generate_cached_*` loops in larql-kv/generation.rs,
+    (`kv_prefill_run` + the `generate_cached_*` loops in crates/larql-kv/src/generation.rs,
     apollo's `forward_raw_logits`) converted to `WeightsView`, then the dev
     drivers (ov_rd/lql/vision/examples) + delete the `*_resident` shims. The
     pattern is mechanical but keeps surfacing forward helpers on contact (the
@@ -2853,12 +3666,12 @@ beats today's fused `decode_token` path.
 |----|------|----------|--------|-------|
 | U1 | KV engine unification — Steps 1–7 | larql-inference, larql-kv, larql-cli | **shipped 2026-05-16** | `KvEngine` trait + EngineInfo + DecodeStageSummary in `larql-inference::kv_engine`; `larql-kv` re-exports. `Standard` + `NoCache` engines added. `larql run` / `larql walk` route through engine dispatch (default `--kv-cache standard` = `Standard { window_size: None }`, bit-parity gated). `--engine SPEC` + `LARQL_KV_ENGINE` env var on run/walk. Server wiring deferred to U7 (server uses fused `decode_token` and would silently downgrade to CPU under sync dispatch). |
 | U2 | ComputeBackend redesign — Steps 1–4 | larql-inference, larql-compute | **shipped 2026-05-16** | `KvDispatch` trait in `larql-inference` (per-layer intents: cache, attention, engine-specific). `EngineBackend: ComputeBackend + KvDispatch` umbrella with blanket impl. `CpuBackend::KvDispatch` real implementation; `MetalBackend::KvDispatch` CPU-fallback scaffolding. `cpu_engine_backend()` / `default_engine_backend()` factories. 6 new `Capability` flags (`FusedAttentionStep`, `WindowedAttentionStep`, `NativeKvCodec`, `PipelinedBoundaryUpload`, `FusedResidualNorm`, `KvHandleNative`). |
-| U3 | ComputeBackend redesign — Step 3c (engine migration) | larql-kv, larql-inference | **shipped 2026-05-16** (partial); follow-up in U8 | All six engines accept `Box<dyn EngineBackend>` in constructors. `KvDispatch` widened with `Option<&VectorIndex>` on attention intents + new `coarse_prefill` / `coarse_decode_step` (quantization-agnostic, backends inspect index format internally). `StandardEngine` fully migrated: routes Q4K through `coarse_prefill` on `CpuBackend` (which calls production `predict_q4k_prefill` / `predict_q4k_decode_step_direct`). **27.6 tok/s on Gemma 3 4B Q4K, M3 Max, 8 threads — slightly faster than the legacy `larql-cpu` path (24.0 tok/s).** `NoCache` migrated (slow on purpose: O(N²) debug fallback). Others (`MarkovResidual`, `WindowedCheckpoint`, `TurboQuant`, `Apollo`) still carry their bespoke `prefill_q4k` overrides — they work correctly but run at ~0.4 tok/s through f32-dequant fallback. Migration to fast Q4K kernels via the dispatch trait is **U8** below. Spec: [`kv-dispatch-quantization.md`](crates/larql-inference/docs/specs/kv-dispatch-quantization.md). |
+| U3 | ComputeBackend redesign — Step 3c (engine migration) | larql-kv, larql-inference | **shipped 2026-05-16** (partial); follow-up in U8 | All six engines accept `Box<dyn EngineBackend>` in constructors. `KvDispatch` widened with `Option<&VectorIndex>` on attention intents + new `coarse_prefill` / `coarse_decode_step` (quantization-agnostic, backends inspect index format internally). `StandardEngine` fully migrated: routes Q4K through `coarse_prefill` on `CpuBackend` (which calls production `predict_kquant_prefill` / `predict_kquant_decode_step_direct`). **27.6 tok/s on Gemma 3 4B Q4K, M3 Max, 8 threads — slightly faster than the legacy `larql-cpu` path (24.0 tok/s).** `NoCache` migrated (slow on purpose: O(N²) debug fallback). Others (`MarkovResidual`, `WindowedCheckpoint`, `TurboQuant`, `Apollo`) still carry their bespoke `prefill_quant` overrides — they work correctly but run at ~0.4 tok/s through f32-dequant fallback. Migration to fast Q4K kernels via the dispatch trait is **U8** below. Spec: [`kv-dispatch-quantization.md`](crates/larql-inference/docs/specs/kv-dispatch-quantization.md). |
 | U4 | AsyncComputeBackend impl — Steps A1–A5 (the trait + foundation) | larql-inference, larql-compute, larql-compute-metal, larql-kv | **A1–A3 + A5 (StandardEngine) shipped 2026-05-16; A4 next** | A1 ✅ trait + handle types in `larql-inference/src/async_compute_backend.rs` (per-handle inner traits, `read(self: Box<Self>)` — stable-Rust translation of spec's `Arc<dyn AsyncHandleInner>` pattern). A2 ✅ `CpuBackend` async impl as degenerate `Ready*` wrapper, 6 bit-parity tests vs sync. A3 ✅ `MetalBackend` scaffold via CPU-delegation, feature-gated; 4 Metal-aware bit-parity tests pass under `--features metal`. A5 ✅ for `StandardEngine`: `with_async_backend` constructor + internal `BackendSlot` enum + async dispatch helpers + 8 new parity tests (`larql-inference`: 1002 lib tests; `larql-kv`: 221 lib tests). A4 next: real `MTLCommandBuffer` deferred dispatch (4–8 weeks). Remaining engines' A5 slices (`MarkovResidual`, `WindowedCheckpoint`, `TurboQuant`, `NoCache`, `Apollo`) compose on the same pattern (~1–2 weeks each). |
 | U5 | AsyncComputeBackend impl — Step A6 (per-engine specialised shaders) | larql-compute, larql-kv | **spec'd, not started** | This is the tok/s payoff. Priority order: `attention_step_windowed` (the `standard:window=N` win), then engine-specific intents in order of impact — `markov-rs` Metal K/V recompute, `apollo` pipelined boundary upload, `turbo-quant` codec kernel. Each shader paired with a real-model bench. Ongoing — months of iterative work. |
 | U6 | AsyncComputeBackend impl — Step A7 (VulkanBackend) | larql-compute | **spec'd, not started — blocked on U9-U12** | Same trait shape as Metal, different primitives (`VkCommandPool`, semaphores, SPIR-V). Validates the multi-backend story is real, not Metal-shaped. 6–10 weeks **once U9-U12 unblock the engine layer**. Today the substrate trait is drop-in but `larql-inference` still has 30+ `cfg(feature = "metal")` gates and 2 `downcast_ref::<MetalBackend>()` sites that conflate "Metal" with "GPU pipeline" — landing Vulkan against today's tree would force per-backend cfg explosion across the inference crate. |
 | U7 | AsyncComputeBackend impl — Step A8 (CudaBackend) + server wiring | larql-compute, larql-server | **spec'd, not started — blocked on U9-U12** | CUDA streams map naturally to the deferred-dispatch shape — designed against it. Server wiring (deferred from `kv-engine-unification.md` §10.6) lands here: `larql-server`'s `handle_stream_generate` switches from direct `generate_streaming` to `generate_with_engine` against an `AsyncComputeBackend`, finally honouring `LARQL_KV_ENGINE` server-side. 6–10 weeks Cuda + 1–2 weeks server. Same engine-layer blockers as U6. |
-| U8 | Engine migration — bespoke `prefill_q4k` paths onto dispatch trait | larql-kv, larql-inference | **specced, not started** | `MarkovResidual`, `WindowedCheckpoint`, `TurboQuant`, `Apollo` each carry an engine-side `prefill_q4k` override that bypasses the dispatch trait's `coarse_prefill` / `coarse_decode_step` intents and uses slower CPU code paths (dequant-to-f32 + f32 sgemv) instead of the production `predict_q4k_*` kernels. Result: ~0.4 tok/s vs `StandardEngine`'s 27.6 tok/s on the same hardware. Each engine has legitimate specialisation (RsStore residuals, per-window K/V checkpoints, WHT+Lloyd-Max codec, boundary residual injection) — the migration keeps that engine-side logic but routes the per-layer matvec through `larql_compute::QuantMatVec::q4k_matvec` instead of dequant-then-f32. Per-engine: ~2-5 days. See [`kv-dispatch-quantization.md`](crates/larql-inference/docs/specs/kv-dispatch-quantization.md) Phase 2. |
+| U8 | Engine migration — bespoke `prefill_quant` paths onto dispatch trait | larql-kv, larql-inference | **specced, not started** | `MarkovResidual`, `WindowedCheckpoint`, `TurboQuant`, `Apollo` each carry an engine-side `prefill_quant` override that bypasses the dispatch trait's `coarse_prefill` / `coarse_decode_step` intents and uses slower CPU code paths (dequant-to-f32 + f32 sgemv) instead of the production `predict_kquant_*` kernels. Result: ~0.4 tok/s vs `StandardEngine`'s 27.6 tok/s on the same hardware. Each engine has legitimate specialisation (RsStore residuals, per-window K/V checkpoints, WHT+Lloyd-Max codec, boundary residual injection) — the migration keeps that engine-side logic but routes the per-layer matvec through `larql_compute::QuantMatVec::q4k_matvec` instead of dequant-then-f32. Per-engine: ~2-5 days. See [`kv-dispatch-quantization.md`](crates/larql-inference/docs/specs/kv-dispatch-quantization.md) Phase 2. |
 | U9 | De-Metal the inference-side GPU cfg gates | larql-inference, larql-cli | **not started — compute-refactor branch** | 23 `cfg(all(feature = "metal", target_os = "macos"))` sites in `larql-inference/src` + 8 in `larql-cli/src` use "metal" as a synonym for "GPU pipeline available." Two options: (a) rename `feature = "metal"` → `feature = "gpu"` on `larql-inference` with `larql-compute-metal` as one optional backend inside it, so the same flag turns on Metal today and Vulkan/CUDA tomorrow without per-call-site flag matrix; (b) replace cfg gates with `Capability::FullPipelineQ4` / `Capability::DecodeToken` probes on `&dyn ComputeBackend`. Mechanical search/replace + targeted refactor; ~1-2 days. **Prerequisite for U6/U7.** |
 | U10 | Move `prepare_ple_inputs` (Per-Layer Embeddings upload) onto a trait method | larql-compute, larql-compute-metal, larql-inference | **not started — compute-refactor branch** | Kills the 2 `downcast_ref::<larql_compute_metal::MetalBackend>()` sites (`layer_graph/hybrid.rs:78`, `layer_graph/generate/gpu/mod.rs:261`) and the `metal_ple: Option<&MetalBackend>` typed parameter that flows through `generate/gpu/decode_loop.rs:60-67`. Add `fn prepare_ple_inputs(&self, flat: &[f32], num_layers: usize, ple_dim: usize)` to `ComputeBackend` (default no-op) plus `Capability::PerLayerEmbeddings`. Spec at `compute-backend-redesign.md` §6.3 explicitly says "Engines do **not** check `backend.name()` to decide behaviour" — this is the residual gap. ~1 day. **Prerequisite for U6/U7.** |
 | U11 | Move `take_last_split_timings()` onto a trait method | larql-compute, larql-compute-metal, larql-inference | **not started — compute-refactor branch** | `larql_compute_metal::take_last_split_timings()` is reached directly as a free function from `decode_loop.rs:194-200`. Replace with `fn take_split_timings(&self) -> Option<ProfileTimings>` on a sub-trait (or `ComputeBackend` with a default `None`) so Vulkan/CUDA can expose the same instrumentation hook. Also folds the `ProfileTimings` type down into `larql-compute`. ~0.5 day. **Prerequisite for U6/U7.** |
@@ -2948,7 +3761,7 @@ long-context. C11 prevents architectural drift.
 Two instruments measure the kernel-bound nature of CPU decode and let you isolate which sub-kernel the asm should target first:
 
 - `LARQL_INSTRUMENT_UNLIMITED=1` — prints `embed / attention / ffn` per `extend_q4k` call from `larql_kv::engines::windowed_checkpoint::rs_extend_from_checkpoint_q4k`. Captures the per-token, per-layer-aggregated breakdown. Source: `crates/larql-kv/src/engines/windowed_checkpoint/extend.rs`.
-- `LARQL_INSTRUMENT_MARKOV=1` — same shape for `markov-residual`, kept for cross-engine sanity that both substrate paths agree. Source: `crates/larql-kv/src/engines/markov_residual/q4k.rs`.
+- `LARQL_INSTRUMENT_MARKOV=1` — same shape for `markov-residual`, kept for cross-engine sanity that both substrate paths agree. Source: `crates/larql-kv/src/engines/markov_residual/walk.rs`.
 
 Reproducer (Gemma 3 4B Q4K, M3 Max, default 8 threads):
 
@@ -3570,7 +4383,7 @@ vendor stacks wait for codec + ring + device integration.
 
 ## P2 — Film checklist
 
-- [ ] Confirm Gemma 4 26B A4B public config (expert count, top-K, active-param figure, GQA ratio). Replace every `~` in `docs/demo-script-gemma4-moe.md`.
+- [ ] Confirm Gemma 4 26B A4B public config (expert count, top-K, active-param figure, GQA ratio). Replace every `~` in `docs/replay/demo-script-gemma4-moe.md` (gitignored working artifact -- `docs/replay/` is not tracked, so the file is local to whoever is cutting the film).
 - [ ] Measure real footprint + latency on `google/gemma-4-31b-it` for Act 1.
 - [ ] Reliability pass on `RemoteWalkBackend` (timeouts, retries, partial shard outage). **(P2 per ADR-019.)**
 - [ ] `RemoteExpertBackend` same reliability pass. **(P2 per ADR-019.)**
@@ -3628,3 +4441,4 @@ dropped. Re-open only if a specific *experiment* needs concurrent decode
 | Cross-vindex dedup (tokenizer, down_meta) | larql-vindex | Low priority, ~200 MB duplicated at 7 vindexes |
 | `BaseVindex` trait + `PatchedVindex` composition (ADR-worthy) | larql-vindex | `patch/{overlay.rs, overlay_apply.rs, format.rs, knn_store.rs}` ≈ 2.6k LOC mirrors `format/load.rs` (~640 LOC). Introduce a `BaseVindex` trait so the read-only loader and the overlay path share dtype/quant decode; today both reimplement it. Targets ~1k LOC reduction in `patch/` and one source of truth for weight decode. |
 | Codebase-review hardening (2026-05-28) | workspace | ~7 verified high/medium items from the whole-codebase review — see §"Codebase hardening (review 2026-05-28)" above and [`docs/audits/codebase-review-2026-05-28.md`](docs/audits/codebase-review-2026-05-28.md). |
+| VINDEX3 reference-backend numerical parity vs. HF (opened 2026-08-19) | larql-vindex | Gemma 2 2B closed vindex3 plan (5→0 blocking, `is_sliding_window_layer` alternation) and gained a synthesized tied output head, so it's the first model to run real `exec --generate` end to end. Teacher-forced logit-dump against HF `transformers` (identical 14-token sequence, greedy) shows 13/14 positions argmax-match exactly; the one divergence (position 7, "…a city ⟨that\|of⟩…") is a genuine near-tie — HF picks `that` at +0.00107 over `of`, larql's reference backend picks `of` at +0.00013 the other way, both computed from near-identical top-5 logit sets (max abs diff ~0.02–0.06 across all positions, consistent with ordinary float32 cross-implementation noise: different matmul/softmax/RMSNorm summation order between PyTorch and larql's naive f32 reference kernels). Once flipped, autoregressive decoding cascades into a different but still fluent continuation. Not yet root-caused to a specific operation (RMSNorm epsilon handling, softcap application order, and attention softmax numerics are the candidates); no evidence yet that it's a bug rather than expected float32 divergence. Investigate by narrowing which op first introduces the drift — a per-layer hidden-state diff (`shannon layer-dump` / `layer-diff`, already used for CPU-vs-Metal parity) against an HF forward-pass trace on the same prompt — before ruling FP32 noise the final answer. |

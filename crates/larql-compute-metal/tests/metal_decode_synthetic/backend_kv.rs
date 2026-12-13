@@ -12,9 +12,9 @@ use crate::common::*;
 #[test]
 fn decode_backend_kv_cache_management_methods_round_trip() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
 
     assert!(
@@ -50,9 +50,9 @@ fn decode_backend_kv_cache_management_methods_round_trip() {
 #[test]
 fn decode_backend_populate_kv_layer_creates_cache_on_first_call() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
 
     // Reset so we drop any cache from prior tests.  Then populate
@@ -76,9 +76,9 @@ fn decode_backend_populate_kv_layer_creates_cache_on_first_call() {
 #[test]
 fn decode_backend_decode_token_trait_method_uses_internal_kv() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     metal.reset_kv_cache();
@@ -105,9 +105,9 @@ fn decode_backend_decode_token_trait_method_uses_internal_kv() {
 #[test]
 fn prefill_q4_with_gelu_tanh_activation_drives_gelu_tanh_pipeline() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
 
@@ -158,9 +158,9 @@ fn prefill_q4_with_gelu_tanh_activation_drives_gelu_tanh_pipeline() {
 #[test]
 fn decode_backend_full_pipeline_q4_with_head_replacement_runs() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
@@ -190,9 +190,9 @@ fn decode_backend_full_pipeline_q4_with_head_replacement_runs() {
 #[test]
 fn decode_backend_full_pipeline_q4_capture_pre_wo_runs() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
@@ -221,9 +221,9 @@ fn decode_backend_full_pipeline_q4_capture_pre_wo_runs() {
 #[test]
 fn decode_backend_decode_token_q4k_moe_returns_none_on_metal() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
@@ -252,9 +252,9 @@ fn decode_backend_decode_token_q4k_moe_returns_none_on_metal() {
 #[test]
 fn decode_backend_decode_token_split_profile_returns_timings() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     metal.reset_kv_cache();
@@ -284,9 +284,9 @@ fn decode_backend_decode_token_split_profile_returns_timings() {
 #[test]
 fn decode_backend_decode_token_with_moe_split_runs() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
@@ -308,7 +308,7 @@ fn decode_backend_decode_token_with_moe_split_runs() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -354,9 +354,9 @@ fn decode_backend_decode_token_with_moe_split_runs() {
 #[test]
 fn decode_backend_multi_layer_q4_ffn_runs() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     let block_bytes = 18usize;
     let hidden = 32usize;
@@ -387,9 +387,9 @@ fn decode_token_with_unfused_attn_v_norm_qk_norm_drives_unfused_paths() {
     // note in `decode_core::d_rms_fuse_phase1_produces_identical_output`.
     let mut opts = larql_compute_metal::BackendOptions::from_env();
     opts.decode_flags.fused_attn = false;
-    let Some(metal2) = larql_compute_metal::MetalBackend::with_options(opts) else {
-        return;
-    };
+    let metal2 = larql_compute_metal::MetalBackend::with_options(opts).expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
 
     let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
     let wk = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.2));
@@ -427,4 +427,77 @@ fn decode_token_with_unfused_attn_v_norm_qk_norm_drives_unfused_paths() {
         10_000.0,
     );
     assert_eq!(out.len(), HIDDEN);
+}
+
+/// `reset_kv_cache` must restore the cache to its *initial* state, which
+/// includes the stream position RoPE is computed at — not just occupancy.
+///
+/// It previously set `current_len = 0` and left `abs_position` alone, so
+/// the position kept climbing across resets and the first token of each
+/// new sequence was rotated at the previous sequence's position. A server
+/// starting a fresh conversation would therefore decode a differently
+/// rotated token than the same prompt on a fresh backend, drifting further
+/// with every reset.
+///
+/// The bug was invisible until issue #227 was fixed: while `Q_DIM = 128`
+/// the O-projection emitted zeros, so nothing RoPE affected could reach
+/// the output and every "reset then decode" comparison matched regardless.
+#[test]
+fn reset_kv_cache_restores_the_rope_stream_position_not_just_occupancy() {
+    let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
+    use larql_compute::backend::DecodeBackend;
+    use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
+
+    let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
+    let wk = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.2));
+    let wv = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.3));
+    let wo = quantize_q4_k(&synth_weight_f32(HIDDEN * Q_DIM, 0.4));
+    let gate = quantize_q4_0(&synth_weight_f32(INTER * HIDDEN, 0.5));
+    let up = quantize_q4_0(&synth_weight_f32(INTER * HIDDEN, 0.6));
+    let down = quantize_q4_0(&synth_weight_f32(HIDDEN * INTER, 0.7));
+    let norm_w: Vec<f32> = (0..HIDDEN).map(|i| 1.0 + (i as f32 * 0.001)).collect();
+    let x = synth_input(HIDDEN, 0.9);
+
+    // Seeding with `populate_kv_layer` is what makes the contract
+    // observable: it sets occupancy but not the stream position, so the
+    // ONLY thing carrying `abs_position` between these two decodes is what
+    // `reset_kv_cache` did or did not clear. A plain decode-reset-decode
+    // loop cannot see the bug, because there both fields advance together
+    // and the reset is the only divergence — this variant was tried first
+    // and passed happily with the defect reintroduced.
+    const SEED_ROWS: usize = 4;
+    let seeded_decode = || {
+        metal.reset_kv_cache();
+        let k: Vec<f32> = (0..SEED_ROWS * NUM_KV_HEADS * HEAD_DIM)
+            .map(|i| 0.5 + (i as f32) * 1e-3)
+            .collect();
+        let v: Vec<f32> = (0..SEED_ROWS * NUM_KV_HEADS * HEAD_DIM)
+            .map(|i| -0.5 + (i as f32) * 2e-3)
+            .collect();
+        metal.populate_kv_layer(0, &k, &v, SEED_ROWS, NUM_KV_HEADS, HEAD_DIM);
+        let layer = build_synth_layer(&wq, &wk, &wv, &wo, &gate, &up, &down, &norm_w);
+        let backend: &dyn DecodeBackend = &metal;
+        backend
+            .decode_token(&[layer], &x, HIDDEN, INTER)
+            .expect("decode returns Some")
+    };
+
+    let first = seeded_decode();
+    let again = seeded_decode();
+
+    assert_eq!(
+        again.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+        first.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+        "the same seeded history decoded differently the second time, so \
+         reset_kv_cache left stream state behind — abs_position drives RoPE \
+         and had advanced past the seeded history"
+    );
+    assert_eq!(
+        metal.kv_cache_len(),
+        SEED_ROWS + 1,
+        "seeded rows plus the decoded token"
+    );
 }

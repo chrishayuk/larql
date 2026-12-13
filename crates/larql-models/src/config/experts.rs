@@ -2,7 +2,8 @@
 //! how an expert block computes: its gate shape and its router normalisation.
 
 /// How expert weights are stored in a MoE model.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ExpertFormat {
     /// Per-expert separate tensors (Mixtral, DeepSeek).
     /// Keys: `experts.{id}.w1.weight`, `experts.{id}.w2.weight`, etc.
@@ -59,7 +60,8 @@ impl ExpertFormat {
 /// (e.g. K3's MXFP4→Q6_K transcode) may canonicalise it on the way to an
 /// execution operand; when that happens the transform owns the invariant,
 /// not this declaration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GateUpLayout {
     /// `[all gate rows | all up rows]` — the first half is gate.
     ContiguousHalves,
@@ -101,7 +103,8 @@ impl GateUpLayout {
 /// adds one to the up branch. Modelling that as "SiLU with extra steps" is how
 /// a forward pass ends up plausibly wrong — hence an explicit policy rather
 /// than an [`Activation`] variant.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ExpertGatePolicy {
     /// `activation(gate) * up` — Mixtral, Gemma 4, OLMoE, GraniteMoE.
     Gated,
@@ -119,6 +122,76 @@ pub enum ExpertGatePolicy {
         /// Multiplier on the sigmoid argument (1.702 in the reference).
         alpha: f32,
     },
+    /// Kimi-K3's SiTU-GLU, from `SituAndMul.forward`
+    /// (`modeling_kimi_linear.py` L75-82):
+    ///
+    /// ```text
+    /// situ_a = beta * tanh(gate / beta) * sigmoid(gate)
+    /// u      = linear_beta * tanh(up / linear_beta)   // only if declared
+    /// out    = situ_a * u
+    /// ```
+    ///
+    /// A *softcapped* SwiGLU: the gate branch is SiLU bounded by a tanh at
+    /// `beta`, the up branch is a bare tanh bound at `linear_beta`. It
+    /// degenerates to plain SwiGLU as both bounds grow — which is exactly
+    /// why substituting SiLU for it produces a forward pass that looks
+    /// healthy. At K3's declared `beta = 4.0` / `linear_beta = 25.0` the
+    /// substitution reads rel-L2 7.37 against the reference
+    /// (`situ_oracle.json`, arm `k3`, control `swiglu`).
+    ///
+    /// Named by the checkpoint's `hidden_act: "situ"` — the reference
+    /// registers it as `ACT2FN["situ"] = SituAndMul`, so this is a
+    /// declared operator NAME, not a parameter something else infers an
+    /// operator from.
+    SituGlu {
+        /// `activation_situ_beta`, the gate branch's softcap.
+        ///
+        /// Already resolved through the reference's `beta or 1.0`
+        /// (`_get_situ_activation_params`, L91): an absent, null or `0.0`
+        /// declaration arrives here as `1.0`. Nothing downstream repeats
+        /// that rule, and nothing downstream may divide by a zero it
+        /// could have been handed.
+        beta: f32,
+        /// `activation_situ_linear_beta`, the up branch's softcap.
+        ///
+        /// `None` = the up branch is untouched, which is a DIFFERENT
+        /// function and not `linear_beta = infinity`. The reference gives
+        /// this parameter no `or` fallback, so a declared `0.0` is carried
+        /// verbatim and does zero the up branch.
+        linear_beta: Option<f32>,
+    },
+    /// The plain gated form **with GPT-OSS's clamp** and none of its
+    /// other arithmetic — GLM-5.3-Flash:
+    ///
+    /// ```text
+    /// g   = gate.clamp(max = limit)          // upper bound only
+    /// u   = up.clamp(-limit, limit)          // symmetric
+    /// out = activation(g) * u
+    /// ```
+    ///
+    /// A third variant rather than a flag on [`Self::ClampedGlu`],
+    /// because the difference is not the clamp: it is `(u + 1) * glu`
+    /// against `glu * u`. `Glm5NextTextExperts._apply_gate` carries the
+    /// comment *"Simple swiglu instead of alpha"* over exactly this line.
+    ///
+    /// **Measured cost of confusing the two**, on GLM layer 3's real
+    /// 288-expert bank against the pinned reference: relative **31.7**.
+    /// The ratio is not incidental — at a residual-scale activation
+    /// `(u + 1) ≈ 1` while `u ≈ 0.03`, so the GPT-OSS form is larger by
+    /// roughly `1/|u|` and every shape still closes.
+    ClampedGated {
+        /// Clamp bound (`swiglu_limit`, 10.0 on GLM-5.3-Flash).
+        limit: f32,
+    },
+}
+
+impl Default for ExpertGatePolicy {
+    /// The plain gated form — what every architecture that does not
+    /// override `expert_gate_policy` computes, and what an inventory or
+    /// container written before the policy was carried meant.
+    fn default() -> Self {
+        Self::Gated
+    }
 }
 
 /// How a router's top-k weights are normalised.
@@ -126,7 +199,8 @@ pub enum ExpertGatePolicy {
 /// There are only two observable behaviours, and the difference is whether the
 /// selected weights sum to 1. Getting it wrong rescales the entire expert
 /// branch, which is a large error that still produces coherent-looking output.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ExpertRoutingPolicy {
     /// Softmax over **all** experts, then keep the top-k probabilities as they
     /// are. They sum to *less* than 1 — by whatever mass the unselected

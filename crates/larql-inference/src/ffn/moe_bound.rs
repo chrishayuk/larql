@@ -92,7 +92,7 @@ impl MoeExpertBackend for BoundMoeBackend {
         let seq_len = h.nrows();
         let hidden = h.ncols();
         let arch = &*weights.arch;
-        let Some(moe) = larql_compute::pipeline_layer::build_moe_weights(weights, arch, layer)
+        let Some(moe) = larql_compute::pipeline_layer::build_moe_weights(weights, arch, layer)?
         else {
             // No expert weights to route into. Zeros, matching the in-process
             // path — a backend that errored here would change the model.
@@ -233,12 +233,21 @@ impl BoundMoeBackend {
                 intermediate_dim: inter,
                 hidden_dim: hidden,
                 // The bound path's expert kernels implement the gated
-                // combine only. A ClampedGlu layer (GPT-OSS) must refuse at
-                // bind — with the rule named — rather than run as SiLU and
-                // produce a plausible-looking wrong forward.
+                // combine only. A ClampedGlu layer (GPT-OSS) or a SiTU-GLU
+                // layer (Kimi-K3) must refuse at bind — with the rule
+                // named — rather than run as SiLU and produce a
+                // plausible-looking wrong forward. Both arms are spelled
+                // out rather than collapsed into a wildcard, so a fourth
+                // combine rule has to be considered here rather than
+                // inheriting a refusal by default.
                 activation: match moe.gate_rule {
                     larql_compute::MoeGateRule::Gated(a) => a,
-                    larql_compute::MoeGateRule::ClampedGlu { .. } => {
+                    larql_compute::MoeGateRule::ClampedGlu { .. }
+                    | larql_compute::MoeGateRule::SituGlu { .. }
+                    // GLM-5.3-Flash's clamped SwiGLU refuses here too: the
+                    // clamp is real arithmetic, and running the unclamped
+                    // gated kernel would silently drop it.
+                    | larql_compute::MoeGateRule::ClampedGated { .. } => {
                         return Err(ExecutionError::UnsupportedFormat {
                             format: format!("{:?}", moe.gate_rule),
                             operand: "expert gate rule (bound MoE kernels are gated-only)"
@@ -351,7 +360,7 @@ mod tests {
                 fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
                 experts_gate_up: vec![&self.gate_up, &self.gate_up],
                 experts_down: vec![&self.down, &self.down],
-                routing_policy: larql_compute::MoeRoutingPolicy::default(),
+                routing_policy: larql_compute::MoeRoutingPolicy::top_k_renorm_scaled(),
                 weight_layout: larql_compute::MoeWeightLayout::default(),
                 expert_data_format: QuantFormat::Q4_K,
                 router_proj: &self.router,

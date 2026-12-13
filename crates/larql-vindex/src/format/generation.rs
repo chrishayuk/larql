@@ -8,7 +8,8 @@
 //! | -------------------- | ---------- | ------------ |
 //! | 1                    | VINDEX2    | LYRW `format_version` 1 |
 //! | 2                    | VINDEX2    | LYRW `format_version` 1 |
-//! | 3                    | VINDEX3    | LYRW `format_version` 2 |
+//! | 3                    | VINDEX3    | pre-`RegionLayout` legacy schema, still read |
+//! | 4                    | VINDEX3    | current ([`V3_CURRENT_SCHEMA`]); LYRW `format_version` 2 banks or tensor-table segments |
 //!
 //! The generation is named for its *current* `index.json.version`. An earlier
 //! draft called the shipped generation "VINDEX1" while its version was already
@@ -122,11 +123,41 @@ impl ContainerGeneration {
         }
     }
 
+    /// Short label for tables and API fields — "v2" / "v3".
+    pub const fn schema_label(self) -> &'static str {
+        match self {
+            Self::V2 => "v2",
+            Self::V3 => "v3",
+        }
+    }
+
+    /// The generation number, for APIs that report it numerically.
+    pub const fn number(self) -> u32 {
+        match self {
+            Self::V2 => 2,
+            Self::V3 => 3,
+        }
+    }
+
     /// Human-readable name used in diagnostics — "VINDEX2" / "VINDEX3".
     pub const fn name(self) -> &'static str {
         match self {
             Self::V2 => "VINDEX2",
             Self::V3 => "VINDEX3",
+        }
+    }
+
+    /// The directory suffix this generation's containers are conventionally
+    /// named with — `.vindex` (VINDEX2) / `.vindex3` (VINDEX3).
+    ///
+    /// A **naming convention only**, for deriving a display or registration
+    /// name from a directory (`larql link`). It is never a discriminator:
+    /// `index.json.version` alone decides the generation, and a container
+    /// named against its own convention is still read correctly.
+    pub const fn dir_suffix(self) -> &'static str {
+        match self {
+            Self::V2 => ".vindex",
+            Self::V3 => ".vindex3",
         }
     }
 
@@ -157,6 +188,50 @@ impl ContainerGeneration {
 /// Every generation this binary implements, oldest first.
 pub const ALL_GENERATIONS: [ContainerGeneration; 2] =
     [ContainerGeneration::V2, ContainerGeneration::V3];
+
+/// Which container generation a caller **asked** a fresh extraction to
+/// write.
+///
+/// Deliberately a different type from [`ContainerGeneration`] (what the
+/// policy *decided*), for the same reason `ExtractionRequest` is not
+/// `ExtractionTarget`: "V3 was requested and refused" and "V3 was never
+/// requested" must never collapse into the same value. Every extraction
+/// surface (LQL `EXTRACT`, `larql extract`, factory recipes) resolves its
+/// caller's intent to this type and passes it through
+/// [`admit_extraction_generation`] — none of them carries its own default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GenerationRequest {
+    /// No preference; [`DEFAULT_EXTRACTION_GENERATION`] applies.
+    Auto,
+    /// The named generation, explicitly. Refuses if the surface cannot
+    /// produce it — never downgrades.
+    Explicit(ContainerGeneration),
+}
+
+/// **The default-flip gate.** The generation `Auto` resolves to — i.e.
+/// what a fresh extraction writes when the caller expressed no preference.
+///
+/// Flipping this constant to `V3` IS the "VINDEX3 becomes the primary
+/// generation" decision. It is made here, once, together with the pinned
+/// test in `generation_tests.rs` that names the decision — never as a
+/// side effect of a CLI default, a recipe template, or a surface-local
+/// fallback. The flip (migration rung M4) was made on 2026-11-06: VINDEX3
+/// is the default, and V2 is the explicitly-requested compatibility
+/// generation (`--generation v2`, `FORMAT VINDEX2`).
+pub const DEFAULT_EXTRACTION_GENERATION: ContainerGeneration = ContainerGeneration::V3;
+
+/// Resolve a caller's extraction-generation request to a decision.
+///
+/// This is deliberately the only place `Auto` gains a meaning. It cannot
+/// refuse — whether the *surface* can actually produce the decided
+/// generation is that surface's own admission step, and its refusal must
+/// name the request rather than fall back.
+pub fn admit_extraction_generation(request: GenerationRequest) -> ContainerGeneration {
+    match request {
+        GenerationRequest::Auto => DEFAULT_EXTRACTION_GENERATION,
+        GenerationRequest::Explicit(generation) => generation,
+    }
+}
 
 /// Map a schema revision to its owning container generation.
 ///
@@ -192,6 +267,19 @@ pub fn schema_range_label(range: std::ops::RangeInclusive<u32>, name: &str) -> S
     }
 }
 
+/// Strip whichever generation's conventional directory suffix
+/// ([`ContainerGeneration::dir_suffix`]) `name` ends with, so
+/// `gemma3-4b.vindex` and `qwen3-0.6b.vindex3` both yield their bare model
+/// name. A name carrying no recognised suffix is returned unchanged, as is
+/// a name that would be left empty (`.vindex3` alone names nothing).
+pub fn strip_container_dir_suffix(name: &str) -> &str {
+    ALL_GENERATIONS
+        .into_iter()
+        .filter_map(|g| name.strip_suffix(g.dir_suffix()))
+        .find(|stem| !stem.is_empty())
+        .unwrap_or(name)
+}
+
 /// "1-2 (VINDEX2), 3-4 (VINDEX3)" — every schema this binary reads.
 pub fn supported_schema_summary() -> String {
     ALL_GENERATIONS
@@ -222,6 +310,77 @@ pub fn detect_generation(dir: &Path) -> Result<ContainerGeneration, VindexError>
             ),
         }),
     }
+}
+
+/// The refusal a consumer owes a container generation it does not
+/// implement.
+///
+/// Consumer readiness has three allowed states — supports, explicitly
+/// refuses, or is not reached — and "silently does nothing" is not one
+/// of them. A V2-only verb that meets a V3 container must say which
+/// verb, which container, and which generation, so the user can act;
+/// "not found" and an empty listing are both failures of this contract.
+///
+/// Prefer this over hand-rolled strings: one wording means one thing to
+/// grep for when the flip lands and these refusals start turning into
+/// implementations.
+pub fn unsupported_generation(op: &str, dir: &Path, found: ContainerGeneration) -> VindexError {
+    VindexError::Parse(format!(
+        "{op} does not support {} containers yet; {} is generation {}",
+        found.name(),
+        dir.display(),
+        found.schema_label(),
+    ))
+}
+
+/// A container's identity, readable without knowing its generation.
+///
+/// The consumer-readiness rule (`docs/vindex-generation-policy.md`) is
+/// that no VINDEX3 artifact may enter the system and then silently
+/// disappear from a listing. Listing surfaces therefore need one fact
+/// source that answers for both generations — otherwise each surface
+/// grows its own `match generation` and V3 falls out of whichever one
+/// nobody updated.
+#[derive(Debug, Clone)]
+pub struct ContainerSummary {
+    pub generation: ContainerGeneration,
+    /// The model identity the container names itself by.
+    pub model: String,
+    pub num_layers: usize,
+    /// Residual width, as `index.json` records it (`0` when absent).
+    pub hidden_size: usize,
+}
+
+/// Read one container's identity, whichever generation it holds.
+///
+/// Both generations record model, layer count and hidden size in
+/// `index.json`, so
+/// this stays a single small read — cheap enough for a directory scan,
+/// and it never opens segments or builds a plan.
+pub fn summarize_container(dir: &Path) -> Result<ContainerSummary, VindexError> {
+    let generation = detect_generation(dir)?;
+    let text = std::fs::read_to_string(dir.join(INDEX_JSON))?;
+    let probe: IdentityProbe =
+        serde_json::from_str(&text).map_err(|e| VindexError::Parse(e.to_string()))?;
+    Ok(ContainerSummary {
+        generation,
+        model: probe.model.unwrap_or_default(),
+        num_layers: probe.num_layers.unwrap_or(0),
+        hidden_size: probe.hidden_size.unwrap_or(0),
+    })
+}
+
+/// The identity fields both generations spell the same way in
+/// `index.json`. Optional throughout: a container missing one is
+/// listed with the field blank, never hidden.
+#[derive(serde::Deserialize)]
+struct IdentityProbe {
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    num_layers: Option<usize>,
+    #[serde(default)]
+    hidden_size: Option<usize>,
 }
 
 /// Minimal view over `index.json` — the version field and nothing else.

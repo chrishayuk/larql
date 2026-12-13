@@ -10,23 +10,30 @@ Ollama-style day-to-day verbs. Models can be referenced by cache
 shorthand (`gemma-3-4b-it-vindex`), `owner/name`, `hf://owner/name`, or
 a local directory path — see [Model resolution](#model-resolution) below.
 
+`larql --help` lists the everyday verbs (`run`, `chat`, `pull`, `list`,
+`show`, `rm`, `link`, `serve`, `repl`, `lql`, `vindex3`, `bench`, `doctor`) first and
+groups the rest — models and cache, build, server, factory, graph-file
+query, research and diagnostics — under their own headings.
+
 | Command | Description |
 |---|---|
 | `run <model> [prompt]` | Run inference. One-shot if prompt given; chat loop if not. |
 | `chat <model>` | Alias for `run <model>` with no prompt. |
-| `pull <model>` | Download a vindex from HuggingFace and cache locally. |
-| `model <subcmd>` | Manage HuggingFace **model** repos (companion to `pull`, which is vindex-only). |
+| `pull <model>` | Cache or refresh a Hugging Face repo: download a vindex, encode a raw checkpoint to VINDEX3, or re-encode an encoded checkpoint whose revision moved. |
+| `model <subcmd>` | Manage HuggingFace **model** repos — stage a checkpoint's own files (companion to `pull`, which caches vindexes and encodes checkpoints). |
 | `link <path>` | Register a local vindex directory with the cache so `run` / `list` / `show` find it by shorthand. |
-| `list` | Show cached vindexes (model, size, layers, hidden). |
+| `list` | Show cached vindexes (source, generation, size, layers, hidden, and whether this build can open them). |
 | `show <model>` | Vindex metadata and file inventory. |
 | `slice <source>` | Carve a subset of a vindex (`client` / `attn` / `embed` / `server` / `browse` / `router` / `expert-server`). |
 | `publish <source>` | Publish a vindex to HuggingFace — full + slice siblings + collections. |
 | `rm <model>` | Evict a cached vindex. |
-| `bench <model>` | Benchmark decode throughput on a real vindex (Metal / CPU / Ollama). |
+| `bench <model>` | Benchmark decode throughput on a real vindex or VINDEX3 container (Metal / CPU / Ollama). |
 | `accuracy <model>` | Split-axis accuracy suite for KV engines — parametric vs in-context vs conflict, scored by top-1 match and Shannon bits/token. |
 | `dec-bench <subcmd>` | DEC residual-replay loadgen — `capture` a residual pool, `replay` batch × wire × dispatch sweeps, `drift` the C6 wire-fidelity gate. |
-| `shannon <subcmd>` | Next-token bit scoring, slot probes, repetition probes, layer lens, demo arithmetic coding. |
+| `k3-ledger <subcmd>` | K3 serving ledger — miss budget, weight touch, dense-precision frontier and speculative block economics, derived from the checkpoint's own tensor table. *(research builds only — see [the `research` feature](#research-tooling-and-the-research-feature))* |
+| `shannon <subcmd>` | Next-token bit scoring, slot probes, repetition probes, layer lens, demo arithmetic coding. `shannon verify` is research builds only. |
 | `serve <model>` | Serve a vindex over HTTP + gRPC. |
+| `doctor` | Check this install is ready for the quick start: version, hardware, backends, `larql-server`, caches, Hugging Face access. |
 
 ## Build / extract
 
@@ -40,13 +47,15 @@ a local directory path — see [Model resolution](#model-resolution) below.
 | `hf` | HuggingFace Hub: download / publish a vindex. |
 | `verify` | Verify vindex file integrity (SHA256 checksums). |
 | `diag` | Engine diagnostic — print which kernel paths fire for a vindex, validate Q4_K/Q6_K strides, optional `--probe` runs a real forward pass. |
-| `parity` | Cross-backend numerical diff (`reference` / `cpu` / `metal`) at well-known checkpoints. |
+| `parity` | Cross-backend numerical diff (`reference` / `cpu` / `metal`) at well-known checkpoints. *(research builds only — see [the `research` feature](#research-tooling-and-the-research-feature))* |
+| `moe-locality <trace>` | Expert-selection locality over a routing trace — does speculative decoding amortise the expert bank, and can a hot cache work? *(research builds only — see [the `research` feature](#research-tooling-and-the-research-feature))* |
 
 ## Factory
 
 Vindex Factory tooling ([docs/vindex-factory.md](vindex-factory.md)) —
 recipe validation, `build_id`, capability reporting, card generation,
-and the PREFLIGHT→RELEASE build driver.
+the PREFLIGHT→RELEASE build driver, checkpoint inventory, and the
+VINDEX3 container verbs.
 
 | Command | Description |
 |---|---|
@@ -56,15 +65,46 @@ and the PREFLIGHT→RELEASE build driver.
 | `recipe build <FILE> [--scratch-dir DIR]` | Run PREFLIGHT→RELEASE: fetch the pinned revision, extract, slice, verify checksums, publish private, then flip public. Prints a `BuildRecord` as JSON; exits non-zero on a stage failure. |
 | `capabilities` | Print this release's capability manifest — recognised architectures and what each supports. |
 | `card render` | Render a Hub model card from a recipe, manifest, and verification report. |
+| `inspect-hf <dir>` | Machine-readable architecture inventory of an HF checkpoint dir — identity, per-layer attention policy, tensors, and every config key this build does not consume. |
+| `vindex3 <subcmd>` | VINDEX3 container programme verbs — `plan` / `encode` / `inspect` / `verify` / `ops` / `exec`. |
 
 ## LQL
 
 | Command | Description |
 |---|---|
-| `repl` | Launch the LQL interactive REPL. |
-| `lql '<stmt>'` | Execute a one-shot LQL statement. |
+| `repl` | Launch the LQL interactive REPL (type `help`; it always exits 0). |
+| `lql '<stmts>'` | Run one or more `;`-separated LQL statements in one process and one session. Exit 0: all succeeded; 1: any failed; 2: a verification contract was violated and nothing failed. `larql lql 'HELP;'` lists the statements. |
+
+## Research tooling and the `research` feature
+
+Research and interpretability tooling is compiled only when larql-cli's
+`research` cargo feature is on. It is a **default** feature, so
+`cargo build`, `cargo install --path crates/larql-cli` and CI all include
+it; the tagged release binaries (`.github/workflows/release.yml`) are built
+**without** it. Gated commands:
+
+- `larql dev <subcmd>` — the whole tree, including `ov-rd`, and every
+  legacy top-level alias of it (`larql walk`, `larql weight-extract`, …)
+- `larql k3-ledger`, `larql parity`, `larql moe-locality`, `larql optimizer-mcp`
+- `larql shannon verify` (it drives repo-relative Python scorers)
+
+A binary built without the feature refuses these by name, with exit code 2:
+
+```
+Error: `larql walk` is a research command; this larql binary was built
+without the `research` cargo feature (rebuild with `--features research`)
+```
+
+To build the release shape locally: `cargo build -p larql-cli
+--no-default-features` (CPU-only) or `--no-default-features --features gpu`
+(Metal). `dec-bench` and `accuracy` are **not** gated: the DEC driver
+scripts run `dec-bench replay` from the release archive, and `accuracy` is
+the KV-engine quality suite that sits beside `bench`.
 
 ## Research / interpretability tools — `larql dev <subcmd>`
+
+Research builds only (see
+[the `research` feature](#research-tooling-and-the-research-feature)).
 
 All extraction / probing / benchmark tooling lives under `larql dev`.
 The pre-redesign top-level invocations (`larql walk …`,
@@ -82,18 +122,105 @@ list.
 
 ## Model resolution
 
-The `<model>` argument on `run`, `chat`, `show`, `rm`, and `pull`
-resolves in this order:
+The `<model>` argument on `run`, `chat`, `serve`, `show`, `rm`, and
+`pull` resolves in this order:
 
-1. **`hf://owner/name[@rev]`** — download (if not cached) via HF hub API,
-   return the cache path.
+1. **`hf://owner/name[@rev]`** —
+   - already encoded (see below) → the encoded cache entry, no network;
+   - a published vindex (the repo carries `index.json`) → download (if
+     not cached) via HF hub API, return the cache path — unchanged;
+   - a raw Hugging Face checkpoint (`config.json` + safetensors, no
+     `index.json`) → **encoded to VINDEX3 on first use** and cached.
 2. **Existing local directory** — use as-is.
-3. **`owner/name`** — cache lookup first; fall back to HF download.
-4. **Plain name** — search the cache for a unique
-   `datasets--<*>--<name>` entry. Ambiguous shorthands error out and
-   list candidates.
+3. **`owner/name`** — cache lookup first; fall back to step 1 on
+   `hf://owner/name`.
+4. **Plain name** — search every cache for a unique entry: local links
+   by their name, HF and encoded entries by the `name` half of
+   `owner/name`. Ambiguous shorthands error out and list candidates.
 
 `rm` never downloads — it only resolves against the cache.
+
+### Inspection and research verbs never download
+
+Every `larql vindex3` verb that reads an existing container (`inspect`,
+`references`, `verify --container`, `ops`, `exec`, `represent`, `observe`,
+`sensitivity`, `consequence`, `token-bank`, `measure --reference/--candidate`,
+`auto-rep`), and `larql shannon decode-diff`, takes the same identifier as
+`run`: a directory, `hf://owner/name[@rev]`, `owner/name`, or a cache
+shorthand. They resolve against what is already on this machine and never
+fetch or encode:
+
+1. **An existing path** is used unchanged, even if a cached entry shares
+   its name.
+2. **Something that can only be a path** (absolute, `./`, `../`, `~`, or
+   containing `\`) is passed to the verb unchanged even when it does not
+   exist, never looked up as a name.
+3. **`hf://owner/name[@rev]`** — the encoded cache at that revision; for
+   the default revision, also a cached vindex of that repo.
+4. **`owner/name`** and **plain names** — the cache lookup of
+   [Model resolution](#model-resolution) steps 3–4 without its download
+   fallback, with the same ambiguity error.
+
+A name that is not on this machine is an error naming the commands that
+fetch it (`larql run hf://…`, `larql pull hf://…`, `larql link <dir>`), so
+pointing an inspection verb at a name never starts a multi-gigabyte
+download.
+
+```bash
+larql run hf://Qwen/Qwen3-0.6B "Hello"     # first run: fetch and encode
+larql vindex3 inspect Qwen3-0.6B           # later: by name, no network
+larql vindex3 observe Qwen3-0.6B --prompt "The capital of France is" --record run.jsonl
+```
+
+`larql lql` and `larql repl` apply the same rule to LQL's `USE`, so
+`USE "Qwen3-0.6B";` binds the cached model and an uncached name gives the
+same fetch guidance. An `hf://` URI in `USE` keeps LQL's own behaviour
+(it downloads a published vindex).
+
+### First run of a Hugging Face checkpoint
+
+```bash
+larql run hf://Qwen/Qwen3-0.6B "The capital of France is"   # encodes once, then runs
+larql run Qwen3-0.6B "The capital of France is"             # later: shorthand, no encode
+```
+
+When `hf://owner/name` is a checkpoint rather than a vindex, LARQL runs
+the `larql vindex3 encode` pipeline on it — safetensors headers staged,
+the plan gated on the text-generation capability, then only the tensors
+the plan needs fetched by byte range — and writes the container to the
+**encoded cache**:
+
+```
+$LARQL_HOME/encoded/                 (default ~/.cache/larql/encoded/)
+  models--<owner>--<name>/
+    refs/<rev>                       commit <rev> resolved to at encode
+    snapshots/<commit>/              the VINDEX3 container
+```
+
+- **Keyed by repo and commit.** The revision (default `main`) is resolved
+  to its commit before anything is encoded; a later run of the same
+  revision is answered from `refs/` with no network; `run` never asks the
+  hub whether the revision moved.
+- **Refreshed by `pull`.** `larql pull hf://owner/name[@rev]` (or
+  `larql pull <name>`, the encoded entry's shorthand) re-resolves the
+  revision against the hub. Unchanged → `already up to date (commit …)`,
+  nothing encoded. Moved → the new commit is encoded through the same
+  atomic store, `refs/<rev>` is repointed, and only then is the superseded
+  snapshot pruned (kept if another recorded revision still names it). A
+  refresh that is refused or interrupted leaves the old entry runnable.
+- **Atomic.** The encode writes into a `.partial-*` directory beside
+  `snapshots/` and is renamed into place only on success; an interrupted
+  encode never leaves an entry that looks valid, and its leftovers are
+  swept by the next encode of that repo.
+- **Listed, removable, runnable by shorthand.** Entries show in
+  `larql list` with source `encoded`; `larql rm <name>` evicts the whole
+  repo; `larql run <name>` (the repo's name half, e.g. `Qwen3-0.6B`) or
+  `larql run owner/name` runs it.
+- **Refusal.** If the plan is not admissible for text generation the run
+  is refused with the blocking findings listed one per line — after
+  reading only headers, before anything is announced as encoding — and a
+  pointer to `larql vindex3 plan hf://owner/name --capability
+  text-generation`, which applies the same gate and prints the full plan.
 
 ### `larql run`
 
@@ -105,9 +232,10 @@ larql run <MODEL> [PROMPT] [OPTIONS]
 
 | Flag | Description | Default |
 |---|---|---|
-| `<MODEL>` | Vindex dir, `hf://owner/name`, `owner/name`, or cache shorthand | — |
+| `<MODEL>` | Vindex dir, VINDEX3 container, `hf://owner/name`, `owner/name`, or cache shorthand | — |
 | `[PROMPT]` | Prompt text; omit to enter chat mode | — |
 | `-n, --max-tokens <N>` | Max tokens to generate autoregressively | 64 |
+| `--raw` | VINDEX3 only: send the prompt verbatim (plain completion) instead of through the container's chat template. VINDEX2 runs refuse it; set `LARQL_RAW_PROMPT=1` there | false |
 | `--top <N>` | Show the top-K prediction table per step instead of just the argmax (implied by `--verbose`) | 1 |
 | `--kv-cache <KIND>` | KV cache strategy: `standard` (full FP32, unbounded), `markov-bounded` (sliding window), `none` (no cache, O(N²)) | standard |
 | `--context-window <N>` | Sliding-window size when `--kv-cache markov-bounded`; `0` = unbounded | 0 |
@@ -125,6 +253,37 @@ larql run <MODEL> [PROMPT] [OPTIONS]
 | `--ops <NAME[,…]>` | Restrict `--experts` to a comma-separated subset of op names | all |
 | `--constrained` | Run constrained-decoding mode (require all generated tokens to satisfy declared ops) | false |
 | `-v, --verbose` | Verbose load / timing output | false |
+| `--emit-ids` | Print the prompt token ids and the generated ids to stderr, so the run can serve as an id-level oracle for `larql vindex3 exec --tokens` on the same model (VINDEX3 containers; `--routed-from --metal` composed runs) | false |
+
+Remote shards and FFN servers started with `--api-key` need the key from the client. Set `LARQL_SHARD_API_KEY` and it is sent as `Authorization: Bearer <key>` to every `http://`, `https://` and `unix://` shard and to `--ffn` servers. The gRPC shard transport (`grpc://`, `grpcs://`) cannot send it yet, and a gRPC shard is refused while the key is set.
+
+**VINDEX3 containers.** A container written by `larql vindex3 encode` is
+detected from its `index.json` generation and routed to its own arm: the
+container's program runs through the VINDEX3 interpreter — the same one
+`larql vindex3 exec` reports on, prepared by the same code — with the
+tokenizer the container carries. Decode is greedy. The prompt goes
+through the chat template the container carries (`chat_template.jinja`,
+else `tokenizer_config.json::chat_template`), rendered by the same
+`larql_inference::chat` machinery the VINDEX2 run uses; `--raw` sends it
+verbatim instead, and a container with no template runs raw and says so
+once on stderr. Generation stops at the first EOS from the container's
+`generation_config.json` (for an instruct model, its end-of-turn token)
+or at `--max-tokens`. `--metal`
+selects the Metal realisation (macOS, `gpu` feature); otherwise the
+`larql-compute` CPU kernels run. Weights load once; each prompt — one on
+the command line, or every line of chat mode — starts from a fresh
+continuation state; in chat mode the conversation so far is re-rendered
+through the template every turn, so earlier turns reach the model as
+text (a VINDEX2 chat loop answers each line on its own). Flags that describe the dense VINDEX2 engine
+(`--top`, `--ffn`, `--routed-from`,
+`--moe-shards`, `--moe-units-manifest`, `--experts`, `--experts-dir`,
+`--ops`, `--constrained`, and the `--kv-cache` and `--engine` values
+VINDEX3 does not provide) are refused by name
+rather than ignored. `--image` runs on CPU with `--mm-weights` naming a
+vision checkpoint of the container's own family; other combinations are
+refused. A container encoded from a checkpoint that had no
+`tokenizer.json` cannot tokenise text and is refused; run it from ids
+with `larql vindex3 exec --tokens`.
 
 Examples:
 
@@ -132,7 +291,11 @@ Examples:
 larql run gemma-3-4b-it-vindex "The capital of France is"
 larql run chrishayuk/gemma-3-4b-it-vindex           # chat mode
 larql run hf://chrishayuk/gemma-3-4b-it-vindex      # explicit HF
+larql run hf://Qwen/Qwen3-0.6B "…"                  # HF checkpoint: encoded on first run
 larql run gemma4-31b.vindex --ffn http://server:8080 "…"
+larql run qwen3-0.6b.vindex3 "Write a haiku about Rust."  # VINDEX3, chat template
+larql run qwen3-0.6b.vindex3 --raw "The capital of France is"  # plain completion
+larql run qwen3-0.6b.vindex3 --metal --emit-ids "…"       # Metal; ids to stderr
 ```
 
 ### `larql chat`
@@ -147,6 +310,7 @@ larql chat <MODEL> [OPTIONS]
 |---|---|---|
 | `<MODEL>` | Vindex dir, `hf://owner/name`, or cache shorthand | — |
 | `-n, --max-tokens <N>` | Max tokens per chat response | 64 |
+| `--raw` | VINDEX3 only: send each line verbatim (no template, no history) | false |
 | `--ffn <URL>` | Route FFN to a remote larql-server | — |
 | `--ffn-timeout-secs <N>` | HTTP timeout for `--ffn` | 60 |
 | `-v, --verbose` | Verbose load / timing output | false |
@@ -195,7 +359,48 @@ larql bench gemma3-4b-it-vindex --backends metal,cpu
 larql bench gemma3-4b-it-vindex --ollama gemma3:4b
 larql bench gemma4-26b-a4b.vindex --moe-shards "0-63=http://a:8081,64-127=http://b:8082"
 LARQL_GPU_ROUTE=1 larql bench gpt-oss-20b-q4k.vindex --warmup 16 -n 256 --routed-from ~/models/gpt-oss-20b-experts-mxfp4.v3
+larql bench model.vindex3 --backends cpu,metal,production-q4k --ollama gemma3:4b
 ```
+
+**VINDEX3 containers.** A V3 container is detected by generation and benched
+through its own program on the serving path: operands prepared once, a batch
+prefill into fresh continuation state, then a decode session stepping one
+greedy token at a time. Opening and preparation are reported on stderr and
+excluded from the row. The row statistic is the V2 one (mean, p50 and p99 over
+every step after `--warmup`), so V2 and V3 rows are the same measurement;
+`larql vindex3 exec --generate` reports a last-half mean instead.
+
+In `--backends`, `cpu` is the `production` kernels that `larql run` and
+`larql serve` execute, and `metal` is the Metal realization (`larql run
+--metal`). Any `larql vindex3 exec --backend` name is also accepted, for
+example `production-q4k` or `metal-lowered`. Rows are labelled
+`vindex3-<backend>`. On device backends, the note splits each token into
+time inside device calls, interpreter glue and submissions per token. When
+the device measures its own command buffers (Metal does), the device time is
+split further, as `device D ms/tok (host H + queue Q + gpu G)`:
+- **host:** work around each submission (staging, encode, readback);
+- **queue:** commit to completion that is not GPU execution;
+- **gpu:** the GPU's own span. Flags that configure
+the V2 engine or its remote paths (`--engine`, `--ffn`, `--wire`,
+`--ffn-policy`, `--moe-shards`, `--routed-from`, `--bench-grid`,
+`--via-executor`, `--profile`, `--metal`, `--concurrent`) are refused by name.
+`--ollama` remains available as an external baseline.
+
+The lowered Metal arms (`metal-lowered`, `metal-lowered-ffn`,
+`metal-lowered-no-head`, `metal-lowered-mxfp4`, `metal-lowered-mxfp4-ffn`,
+`metal-lowered-f16`) execute outside the interpreter, one command buffer per
+token, and are timed by the same row statistic:
+- **Loading:** weights are made resident once.
+- **Warm-up:** one untimed token, then the session is reset to position 0.
+- **Prompt:** executed one position per step. There is no batch prefill on
+  this path, so its prefill column is not comparable with an interpreter row's.
+- **Device note:** `gpu G ms/tok + off-gpu O ms/tok`. The note sums the command
+  buffers' GPU span, and counts submissions at each commit. The host never
+  blocks inside a device call on this path, so there is no call time to split.
+- **Reset check:** the timed run must begin with the same ids as the warm-up
+  from a fresh session, or the row is refused.
+- **Fingerprint:** covers the generated text only. The lowered decode reads
+  back the device argmax id, not the logits.
 
 ### `larql accuracy`
 
@@ -346,6 +551,9 @@ Drivers wrapping these for whole DEC stages live in `scripts/dec0-loopback.sh`
 
 ### `larql k3-ledger`
 
+Research builds only (see
+[the `research` feature](#research-tooling-and-the-research-feature)).
+
 Checkpoint-derived serving arithmetic for the DEC-8/9 ladder — see
 [`docs/dec-funnel.md`](dec-funnel.md). Most subcommands are zero-compute: two
 HTTP range requests against the model repo for its tensor table, then division.
@@ -410,7 +618,8 @@ symbol means **unobserved in this capture**, never zero probability.
 ### `larql model`
 
 Manage HuggingFace **model** repos (raw safetensors + tokenizer + config).
-Companion to `pull`, which is vindex-only.
+Companion to `pull`, which caches vindexes and encodes checkpoints to
+VINDEX3 rather than staging their files.
 
 ```
 larql model pull <model-id> [OPTIONS]
@@ -435,7 +644,7 @@ larql link <PATH> [OPTIONS]
 | Flag | Description | Default |
 |---|---|---|
 | `<PATH>` | Path to a vindex directory (must contain `index.json`) | — |
-| `--as <NAME>` | Override the registered name (defaults to the directory basename with any `.vindex` suffix stripped) | basename |
+| `--as <NAME>` | Override the registered name (defaults to the directory basename with its container suffix — `.vindex` or `.vindex3` — stripped) | basename |
 | `-f, --force` | Replace an existing link of the same name | false |
 
 ### `larql shannon`
@@ -475,6 +684,9 @@ small header with the first token, token count, original byte count, context
 size, and payload length.
 
 #### Cross-engine verify
+
+Research builds only (see
+[the `research` feature](#research-tooling-and-the-research-feature)).
 
 `larql shannon verify` orchestrates the three independent bits/char scorers
 (LARQL Rust in-process, plus MLX and HF/PyTorch as Python subprocesses) on
@@ -545,15 +757,21 @@ path stays within typical Q4K_M quantization gap (~30–40%).
 
 ### `larql pull`
 
-Download a vindex from HuggingFace into the HF hub cache
-(`~/.cache/huggingface/hub/`).
+Cache or refresh a Hugging Face repo.
 
 ```
 larql pull <MODEL>
 ```
 
-Accepts `hf://owner/name`, `owner/name`, or a local path (no-op). Prints
-the resolved cache directory and basic metadata.
+Accepts `hf://owner/name[@rev]`, `owner/name`, or the shorthand of an
+encoded checkpoint. A published vindex is downloaded into the HF hub cache
+(`~/.cache/huggingface/hub/`), including every file its `index.json`
+declares. A raw checkpoint is encoded to VINDEX3 into the encoded cache, as
+`larql run hf://…` does on first use. A checkpoint already encoded is
+refreshed: its revision is re-resolved against the hub and re-encoded only
+if it moved (see [First run of a Hugging Face
+checkpoint](#first-run-of-a-hugging-face-checkpoint)). Prints the resolved
+cache directory and basic metadata.
 
 ### `larql list`
 
@@ -563,8 +781,55 @@ Show every cached vindex, one row per entry.
 larql list
 ```
 
-Columns: `MODEL`, `SIZE (MB)`, `LAYERS`, `HIDDEN`. Scans the HF hub
-cache for `datasets--<owner>--<name>/snapshots/<sha>/index.json`.
+Columns: `SOURCE`, `MODEL`, `GEN` (`v2` / `v3`), `SIZE (MB)`, `LAYERS`,
+`HIDDEN`, `STATUS`. Scans the LARQL local registry (`larql link`), the
+HF hub cache (`{models,datasets}--<owner>--<name>/snapshots/<sha>/index.json`;
+sizes follow the snapshot's symlinks to its blobs) and the encoded cache
+(`hf://` checkpoints LARQL encoded to VINDEX3 on first use; source
+`encoded`, see [First run of a Hugging Face checkpoint](#first-run-of-a-hugging-face-checkpoint)).
+Identity is read the same way for both generations, and each entry is
+checked against this build's opener without hashing payloads: one it cannot
+open (for example a VINDEX3 container whose system graph predates this
+build's schema) is listed as `unusable`, with the reason in a note under
+the table. A VINDEX2 entry is also checked for the files its extract level
+requires — those every vindex claiming that level carries, whichever slice
+produced it: `norms.bin` from `attention` up, plus `embeddings.bin` from
+`inference` up, `browse` requiring none — counted only where `index.json`
+declares them by checksum, and for a `gate_vectors.bin` shorter than its
+declared layers. A download that stopped after the metadata is `unusable` —
+`incomplete download: N of M file(s) required at extract level … missing
+(first: …) — re-run larql pull <repo>`. Published slices, whose checksums
+still list their source's files, are judged by their level and list
+`ready`.
+
+### `larql doctor`
+
+A first-run self-check. Run it after installing, and first when something
+does not work.
+
+```
+larql doctor [--offline] [--json]
+```
+
+Prints a checklist — `✓` fine, `!` worth fixing, `✗` stops the quick start,
+`-` not checked — with a one-line fix under every line that is not fine:
+
+| Group | Checks |
+|---|---|
+| LARQL | Version, build target, Metal + CPU or portable CPU build, research tools |
+| Platform | OS and architecture; the CPU features the kernels dispatch on (NEON/dotprod on arm64, AVX2 on x86_64) and the kernel classes selected; physical memory against the quick start's 4 GB; on macOS, whether the Metal backend finds a device (the same registry `--backend metal` uses) |
+| Server | `larql-server`, found as `larql serve` finds it (beside `larql`, then on `PATH`), and whether its `--version` matches |
+| Caches | The HF hub cache (`HF_HOME`) and the encoded-model cache (`LARQL_HOME`) — location, size, whether writable — and free disk under the encoded cache against the quick start's 3 GB |
+| Hugging Face | Whether a token is configured (`HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` or the `hf auth login` token file — the source is shown, never the token; gated models such as Llama and Gemma need one), and whether the hub (`HF_ENDPOINT` honoured) serves the quick start model |
+| Updates | Whether a newer LARQL release exists on GitHub |
+
+It exits `1` only on a `✗`: too little memory or disk, no `larql-server`,
+an unwritable encoded cache, or an unreachable hub. Warnings exit `0`.
+
+| Flag | Effect |
+|---|---|
+| `--offline` | Skip the two network checks (hub reachability, newest release) |
+| `--json` | Print the checklist as JSON: `larql_version`, `ready`, `problems`, `warnings` and `checks` (each with `group`, `name`, `status` `ok`/`warn`/`fail`/`skip`, `summary` and, when not fine, `hint`) |
 
 ### `larql show`
 
@@ -576,6 +841,34 @@ larql show <MODEL>
 
 Prints layer count, hidden size, dtype, quant format, and each file in
 the vindex with size. Resolves the same way as `run`.
+
+For a quantised vindex it also prints a **precision map**, derived from the
+build's own manifests — which projection got which block format, and the
+effective bits/weight that follows. This is the difference between what a
+build is *called* and what it *is*: the Ollama-compatible Q4_K_M mix is
+neither 4 bits nor uniform.
+
+```
+Precision (from this vindex's own manifests):
+  projection  format          weights           bytes  bits/weight
+  -----------------------------------------------------------------
+  q_proj      Q4_K        178,257,920     100,270,080       4.5000
+  k_proj      Q4_K         89,128,960      50,135,040       4.5000
+  v_proj      Q6_K         89,128,960      73,113,600       6.5625
+  o_proj      Q4_K        178,257,920     100,270,080       4.5000
+  gate_proj   Q4_K        891,289,600     501,350,400       4.5000
+  up_proj     Q4_K        891,289,600     501,350,400       4.5000
+  down_proj   Q6_K        891,289,600     731,136,000       6.5625
+  -----------------------------------------------------------------
+  TOTAL       mixed     3,208,642,560   2,057,625,600       5.1302
+
+  same weights at f16      5.98 GB
+  quantised                1.92 GB   (3.12x)
+```
+
+Rows come from the manifests in layer order and the geometry comes from the
+`quant::registry` dispatch table, so a newly registered format reports here
+with no change to `show`. Float vindexes print no map.
 
 ### `larql rm`
 
@@ -597,18 +890,33 @@ larql serve <VINDEX_PATH> [OPTIONS]
 larql serve --dir <DIR> [OPTIONS]
 ```
 
+`larql serve` execs the `larql-server` binary and forwards every argument
+to it unchanged, so every `larql-server` flag works here and the server's
+defaults apply. The one argument it reads is the model: when the first
+argument is not a flag, it is resolved first (cache shorthand, `hf://`,
+registry name). Put the model first — a model given after a flag is passed
+to the server unresolved. The server owns the flag list, and
+`larql serve --help` prints it; the tables below are a guide.
+
+The server is looked for beside `larql` (`larql-server.exe` on Windows), then
+on `PATH`. On Unix it replaces the `larql` process, keeping its PID, so a
+signal sent to `larql serve` reaches the server and cannot orphan it. Windows
+has no `exec`: the server runs as a child that `larql` waits on; Ctrl-C stops
+both, but terminating `larql` alone leaves the server running.
+
 | Flag | Description | Default |
 |---|---|---|
 | `<VINDEX_PATH>` | Path to .vindex directory or `hf://` URL | — |
 | `--dir <DIR>` | Serve all .vindex directories in folder | — |
 | `--port <PORT>` | Listen port | 8080 |
-| `--host <HOST>` | Bind address | 0.0.0.0 |
+| `--host <HOST>` | Bind address. A non-loopback address needs `--api-key` or `--insecure-public` | 127.0.0.1 |
 | `--no-infer` | Disable inference endpoint (browse-only, saves memory) | false |
 | `--ffn-only` | Run as an FFN-service endpoint for `larql run --ffn URL` clients. Implies `--no-infer`; advertises `mode: ffn-service` in `/v1/stats`. | false |
 | `--cors` | Enable CORS headers for browser access | false |
 | `--api-key <KEY>` | Require Bearer token auth (health exempt) | — |
 | `--rate-limit <SPEC>` | Per-IP rate limit (e.g., "100/min", "10/sec") | — |
-| `--trust-forwarded-for` | Use the first `X-Forwarded-For` IP for rate limiting. Enable only behind a trusted proxy. | false |
+| `--trust-forwarded-for` | Use the first `X-Forwarded-For` IP for rate limiting. Enable only behind a proxy that removes the header a client sends. | false |
+| `--client-ip-header <HEADER>` | Rate limit by the address in a header the proxy sets itself, e.g. `Fly-Client-IP`. Conflicts with `--trust-forwarded-for`. | — |
 | `--max-concurrent <N>` | Max concurrent requests | 100 |
 | `--cache-ttl <SECS>` | Cache TTL for DESCRIBE results (0 = disabled) | 0 |
 | `--layers <START-END>` | Only load and serve layers in this range (e.g. `0-14`). Pages outside the range are never faulted in; RSS scales with shard size. | — |
@@ -630,6 +938,25 @@ larql serve --dir <DIR> [OPTIONS]
 | `--tls-key <PATH>` | TLS private key for HTTPS | — |
 | `--log-level <LEVEL>` | Logging level | info |
 
+More flags:
+
+| Flag | Description | Default |
+|---|---|---|
+| `--lazy-weights` | Defer model-weight loading until the first inference request instead of loading at startup. Also skips the startup memory pre-flight check | false |
+| `--no-memcheck` | Skip the startup cgroup memory pre-flight check (`memory.max` vs the vindex's estimated resident size + headroom) | false |
+| `--memcheck-headroom-mib <MIB>` | Headroom (MiB) to reserve below `memory.max` for the OS, allocator overhead, and the request-handling working set. Ignored when `--no-memcheck` is set | 512 |
+| `--infer-timeout-secs <N>` | Per-request hard timeout for `/v1/infer` and other inference endpoints. On expiry the handler responds 504; 0 disables | 60 |
+| `--no-docs` | Disable the built-in Swagger UI and `/v1/openapi.json` endpoint | false |
+| `--hnsw` | Use HNSW for gate KNN instead of brute-force matmul. Indexes are built lazily per layer; approximate (recall 80–95% depending on `--hnsw-ef-search`). Wins for high-feature MoE; break-even or net loss for dense ≤ 10K-feature models | false |
+| `--hnsw-ef-search <N>` | HNSW beam width. Higher = better recall, slower search. 50 is the floor; 400 is the practical ceiling | 200 |
+| `--max-q4k-cache-layers <N>` | Cap the number of layers held in the Q4_K/Q6_K FFN dequant cache (0 = unlimited). Only fires on the CPU per-position fallback in walk-ffn | 0 |
+| `--shard-query-tau <TAU>` | Cosine threshold for the gRPC `ShardService.Query` KNN cache. When set, the gRPC server registers a `ShardService` backed by an in-memory cache | — |
+| `--http3-port <PORT>` | Enable an HTTP/3 listener on this port for the h3 shard transport (ADR-0019). Requires building with `--features http3`; coexists with the HTTP/1.1 listener on `--port` | — |
+| `--available-ram <SIZE>` | Mode B: advertise available RAM to the router (no vindex preloaded); the router assigns a shard. Requires `--join` and `--vindex-store` | — |
+| `--vindex-store <PATH>` | Mode B: directory where router-assigned shards are downloaded | — |
+| `--allow-unverified-shards` | Mode B: accept an assignment that carries no content hash (`AssignMsg.shard_sha256`) and load the shard unverified. Without it such an assignment is refused; a hash that is present but wrong is refused either way | off |
+| `--quic-cert-fingerprint <HEX>` | SHA-256 fingerprint of the router's QUIC server cert. Required only when `--join` uses the `quic://` scheme; without it the QUIC client skips certificate verification (LAN / dev only) | — |
+
 **Endpoints:**
 
 | Method | Path | Description |
@@ -644,9 +971,37 @@ larql serve --dir <DIR> [OPTIONS]
 | GET | `/v1/patches` | List active patches |
 | DELETE | `/v1/patches/{name}` | Remove a patch |
 | POST | `/v1/walk-ffn` | Decoupled inference. Two modes — see below. |
+| POST | `/v1/walk-ffn-q8k` | walk-ffn with Q8_K-quantised wire payloads |
+| POST | `/v1/explain-infer` | Predictions with per-layer feature traces |
+| POST | `/v1/insert` | Constellation insert |
+| GET | `/v1/expert/topology` | Expert ownership range for this shard |
+| POST | `/v1/expert/{layer}/{expert_id}` | Single expert forward |
+| POST | `/v1/expert/batch` | Legacy multi-expert batch (one residual per item) |
+| POST | `/v1/experts/layer-batch` | Current MoE wire: one residual + K (expert_id, weight) pairs → router-weighted sum (binary) |
+| POST | `/v1/experts/layer-batch-f16` | layer-batch with f16 wire payloads |
+| POST | `/v1/experts/multi-layer-batch` | N packed layer tasks in one call, run in parallel |
+| POST | `/v1/experts/multi-layer-batch-q8k` | multi-layer-batch with Q8_K wire payloads |
+| POST | `/v1/warmup` | Pre-load inference weights / prefetch mmap pages without a restart |
+| POST | `/v1/embed` | Token-id → embedding lookup (JSON or binary) |
+| GET | `/v1/embed/{token_id}` | Single-token embedding |
+| POST | `/v1/logits` | Residual → top-K tokens from lm_head |
+| GET | `/v1/token/encode` | Tokenize text |
+| GET | `/v1/token/decode` | Decode token ids to text |
+| GET | `/v1/shard/{model_id}/{range}` | Mode B shard handoff: donor streams its on-disk vindex as a tar |
 | WS | `/v1/stream` | WebSocket streaming (layer-by-layer DESCRIBE) |
 | GET | `/v1/health` | Health check (auth exempt) |
-| GET | `/v1/models` | List loaded models |
+| GET | `/v1/runtime` | Server + model + backend + memory + performance snapshot |
+| POST | `/v1/runtime/model` | Load a model into an idle single-model server (single-model topology only; no atomic A→B replacement — `DELETE` first) |
+| DELETE | `/v1/runtime/model` | Unload the bound model (drains in-flight generations, fails closed on timeout; single-model topology only) |
+| GET | `/v1/models` | List loaded models (OpenAI-compatible shape) |
+| POST | `/v1/completions` | OpenAI-compatible text completions (SSE streaming with `stream: true`) |
+| POST | `/v1/chat/completions` | OpenAI-compatible chat completions (SSE streaming with `stream: true`) |
+| POST | `/v1/embeddings` | OpenAI-compatible embeddings (mean-pooled lookup; not contrastively trained) |
+| GET | `/v1/openapi.json` | OpenAPI spec (with `/swagger-ui`; disabled by `--no-docs`) |
+| POST | `/v1/responses` | (landing — OpenAI Responses API workstream) |
+| GET | `/v1/responses/{response_id}` | (landing — OpenAI Responses API workstream) |
+| DELETE | `/v1/responses/{response_id}` | (landing — OpenAI Responses API workstream) |
+| GET | `/v1/models/{model}` | (landing — OpenAI Responses API workstream) |
 
 **`POST /v1/walk-ffn`** has two modes:
 
@@ -709,16 +1064,19 @@ larql repl
 > USE REMOTE "http://localhost:8080";
 > DESCRIBE "France";
 > INFER "The capital of France is" TOP 5;
-> APPLY PATCH "local-facts.vlp";    -- stays client-side
+> APPLY PATCH "local-facts.vlp";    -- applied to this session on the server
 ```
 
 **Sessions:** Clients can send `X-Session-Id` header to isolate patches per session. Without the header, patches apply globally.
+The REPL's `USE REMOTE` mints one session id and sends it on every request, so its INSERT, DELETE,
+UPDATE and APPLY/SHOW/REMOVE PATCH only ever change its own session, and its reads carry the same id.
 
 See `crates/larql-server/README.md` for full API documentation.
 
 ### `larql repl`
 
 Launch the LQL interactive REPL. Tab completion, history, multi-line input.
+`USE` takes a path or a cached model name, as `larql lql` does.
 
 ```bash
 larql repl
@@ -729,7 +1087,8 @@ larql> USE "gemma3-4b.vindex";
 larql> DESCRIBE "France";
 larql> WALK "The capital of France is" TOP 5;
 larql> INSERT INTO EDGES (entity, relation, target) VALUES ("John", "lives-in", "London");
-larql> SAVE PATCH "edits.vlp";
+larql> BEGIN PATCH "edits.vlp";    -- names the patch; the INSERT above is kept
+larql> SAVE PATCH;
 ```
 
 Direct model access (no extraction needed):
@@ -747,14 +1106,26 @@ larql> DESCRIBE "France";
 
 ### `larql lql`
 
-Execute a single LQL statement from the command line.
+Execute a single LQL statement from the command line. `USE` takes a path or
+a cached model name, as `larql vindex3` does
+([rule](#inspection-and-research-verbs-never-download)).
 
 ```bash
 larql lql 'USE "gemma3-4b.vindex"; DESCRIBE "France";'
 larql lql 'USE "gemma3-4b.vindex"; WALK "Einstein" TOP 10;'
 ```
 
+| Flag | Description | Default |
+|---|---|---|
+| `--representation-source <stored\|auto\|transient>` | Where a VINDEX3 container bound by `USE` may take its execution representation from. `stored` executes the stored weights; `auto` lets the CPU loader quantise large matrices at load, which is faster and is not the stored arithmetic. `LARQL_LQL_REPRESENTATION_SOURCE` sets it when the flag does not, for `larql repl` too. An unrecognised word is an error | `stored` |
+
+`USE` prints the source it bound under. Sessions bound under `auto` before this default changed; see the LQL
+spec, section 3.2.
+
 ## Research commands (dev)
+
+Research builds only (see
+[the `research` feature](#research-tooling-and-the-research-feature)).
 
 These commands live under `larql dev <subcmd>`. They predate the REPL
 and vindex format and remain available for low-level extraction,
@@ -1149,7 +1520,8 @@ larql dev bfs \
 The following research subcommands exist and respond to `--help` but are
 not documented in detail above. They are stable enough to use but are
 mostly driven by the comments in their args structs and the experiment
-write-ups in `experiments/`.
+write-ups in `chris-experiments/larql_probes` (see
+[crates/larql-demos/README.md](../crates/larql-demos/README.md)).
 
 | Subcommand | One-line summary |
 |---|---|
@@ -1177,9 +1549,13 @@ Top-level verbs for producing, converting, and publishing vindexes.
 
 ### `larql extract-index`
 
-Build a `.vindex` — the model decompiled to a standalone vector index.
-Can be queried with [`larql run`](#larql-run) or
-[`larql dev walk`](#larql-dev-walk) without the original model.
+Build a vindex from a model. **The default is VINDEX3** (since the M4 flip,
+2026-11-06; see the [generation policy](vindex-generation-policy.md)): the
+checkpoint is encoded into a `.vindex3` container through the same pipeline
+as `larql vindex3 encode`. Pass `--generation v2` for a VINDEX2 `.vindex`,
+which the transcoding flags below (`--quant`, `--level`, `--compact`, …) and
+GGUF sources require. A V2-only flag without `--generation v2` is refused by
+name; it is never silently downgraded.
 
 `larql extract` is the canonical form; `larql extract-index` is kept as
 a backwards-compatible alias.
@@ -1191,19 +1567,20 @@ larql extract-index [MODEL] --output <OUTPUT> [OPTIONS]
 | Flag | Description | Default |
 |---|---|---|
 | `<MODEL>` | Model path or HuggingFace model ID (not needed with `--from-vectors`) | — |
-| `-o, --output <OUTPUT>` | Output path for the `.vindex` directory | — |
-| `--level <LEVEL>` | `browse` / `attention` / `inference` / `all` — strict increasing tiers. See below. | `inference` |
-| `--f32` | Opt out of f16 on side-channel tensors. Rarely wanted — doubles file sizes. | off (f16) |
-| `--quant <FORMAT>` | Inline-quantise forward-pass weights: `none`, `q4k`, or `kquant` (alias). The k-quant family emits Q4_K/Q6_K Ollama-compatible blocks; implies `--level all` + f16 side-channels. | `none` |
-| `--compact` | Skip `up_weights.bin` + `down_weights.bin`; FFN weights live only in feature-major files. `WalkFfn`-only. | off |
-| `--drop-gate-vectors` | Skip `gate_vectors.bin` entirely; loader rebuilds gate from `interleaved_kquant.bin` (or legacy `interleaved_q4k.bin`) at load. Only with `--quant q4k` / `kquant`. | off |
-| `--down-q4k` | Quantise FFN down-proj as Q4_K instead of Q6_K. Saves ~1.8 GB on 31B, cuts down-matmul cost ~1.5–1.7× at decode. Introduces ~2.5× more probability-redistribution noise (top-1 + top-5 preserved). Validated by `walk_correctness`, which auto-relaxes its prob-delta gate from 0.02 to 0.035 when it detects Q4_K down. Only with `--quant q4k` / `kquant`. | off |
-| `--from-vectors <PATH>` | Build from already-extracted NDJSON vector files instead of model weights | — |
-| `--down-top-k <N>` | Top-K tokens per feature in down metadata | 10 |
-| `--include-weights` | Alias for `--level all` (deprecated — use `--level` directly) | — |
-| `--resume` | Skip stages that already have output files | off |
+| `-o, --output <OUTPUT>` | Output path for the container directory | — |
+| `--generation <v2\|v3>` | Container generation to write | `v3` |
+| `--level <LEVEL>` | V2 only. `browse` / `attention` / `inference` / `all` — strict increasing tiers. See below. | `inference` |
+| `--f32` | V2 only. Opt out of f16 on side-channel tensors. Rarely wanted — doubles file sizes. | off (f16) |
+| `--quant <FORMAT>` | V2 only. Inline-quantise forward-pass weights: `none`, `q4k`, or `kquant` (alias). The k-quant family emits Q4_K/Q6_K Ollama-compatible blocks; implies `--level all` + f16 side-channels. For VINDEX3, compile a quantised representation with `larql vindex3 represent` instead. | `none` |
+| `--compact` | V2 only. Skip `up_weights.bin` + `down_weights.bin`; FFN weights live only in feature-major files. `WalkFfn`-only. | off |
+| `--drop-gate-vectors` | V2 only. Skip `gate_vectors.bin` entirely; loader rebuilds gate from `interleaved_kquant.bin` (or legacy `interleaved_kquant.bin`) at load. Only with `--quant q4k` / `kquant`. | off |
+| `--down-q4k` | V2 only. Quantise FFN down-proj as Q4_K instead of Q6_K. Saves ~1.8 GB on 31B, cuts down-matmul cost ~1.5–1.7× at decode. Introduces ~2.5× more probability-redistribution noise (top-1 + top-5 preserved). Validated by `walk_correctness`, which auto-relaxes its prob-delta gate from 0.02 to 0.035 when it detects Q4_K down. Only with `--quant q4k` / `kquant`. | off |
+| `--from-vectors <PATH>` | V2 only. Build from already-extracted NDJSON vector files instead of model weights | — |
+| `--down-top-k <N>` | V2 only. Top-K tokens per feature in down metadata | 10 |
+| `--include-weights` | V2 only. Alias for `--level all` (deprecated — use `--level` directly) | — |
+| `--resume` | V2 only. Skip stages that already have output files | off |
 
-**Extract tiers (`--level`).** Each tier is a strict superset of the
+**V2 extract tiers (`--level`).** Each tier is a strict superset of the
 previous:
 
 | Tier | Adds | Enables |
@@ -1216,47 +1593,55 @@ previous:
 **Examples:**
 
 ```bash
-# Default — inference-ready, f16 (~6 GB for 4B)
-larql extract google/gemma-3-4b-it -o gemma3-4b.vindex
+# Default — a VINDEX3 container (check admission first with `larql vindex3 plan`)
+larql extract Qwen/Qwen3-0.6B -o qwen3-0.6b.vindex3
 
-# Browse-only (no forward pass, ~3 GB)
-larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --level browse
+# VINDEX2, inference-ready, f16 (~6 GB for 4B)
+larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2
+
+# VINDEX2 browse-only (no forward pass, ~3 GB)
+larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2 --level browse
 
 # Attention-only slice for Act 2 of the demo — carve out the
 # client-side half of an FFN-over-HTTP pair
-larql extract google/gemma-4-31b-it -o gemma4-31b.client.vindex --level attention
+larql extract google/gemma-4-31b-it -o gemma4-31b.client.vindex --generation v2 --level attention
 
 # All (+ lm_head for COMPILE)
-larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --level all
+larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2 --level all
 
 # Q4_K/Q6_K quantised inline — smallest disk footprint, Ollama-compat
-larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --quant q4k
+larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2 --quant q4k
 
 # Maximum size reduction on Q4K — drop the redundant f16 gate, rebuild
 # from the Q4K at load time
-larql extract google/gemma-3-4b-it -o gemma3-4b.vindex \
+larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2 \
   --quant q4k --drop-gate-vectors
 
 # All-Q4K FFN — gate + up + down all Q4_K, faster down projection at
 # decode (~1.5–1.7× on CPU), ~30 MB/layer smaller. Trades ~2.5× more
 # softmax-probability drift; validate with `walk_correctness`.
-larql extract google/gemma-4-31b-it -o gemma4-31b.vindex \
+larql extract google/gemma-4-31b-it -o gemma4-31b.vindex --generation v2 \
   --quant q4k --down-q4k
 
 # Legacy name still works
-larql extract-index google/gemma-3-4b-it -o gemma3-4b.vindex
+larql extract-index Qwen/Qwen3-0.6B -o qwen3-0.6b.vindex3
 
-# Build from pre-extracted vectors
-larql extract -o gemma3-4b.vindex --from-vectors vectors/
+# Build from pre-extracted vectors (V2)
+larql extract -o gemma3-4b.vindex --generation v2 --from-vectors vectors/
 
-# Resume an interrupted build
-larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --resume
+# Resume an interrupted V2 build
+larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2 --resume
 ```
 
 **`--quant q4k` (alias `--quant kquant`) details:**
 
-- Q/K/O + gate/up: Q4_K (148 bytes per 256 values)
-- V + down: Q6_K (210 bytes per 256 values), or Q4_K with `--down-q4k`
+- Q/K/O + gate/up: Q4_K (144 bytes per 256 values = 4.5 bits/weight)
+- V + down: Q6_K (210 bytes per 256 values = 6.5625 bits/weight), or
+  Q4_K with `--down-q4k`
+- 148 bytes was the pre-2026 Q4_K stride and is **stale** — see
+  `LEGACY_BLOCK_Q4_K_STRIDE` in `quant::registry`. `larql diag` flags a
+  vindex still written that way; `larql show` prints the bits/weight a
+  build actually achieved.
 - Writers emit `attn_weights_kquant.bin`, `interleaved_kquant.bin`,
   `lm_head_kquant.bin` (plus matching `*_manifest.json` sidecars).
   Readers also accept the legacy `*_q4k.bin` / `lm_head_q4.bin`
@@ -1352,7 +1737,7 @@ larql convert quantize q4k \
 
 Supported GGUF quantization types for reading: F32, F16, BF16, Q4_0, Q4_1, Q8_0. All tensors are dequantized to f32 during conversion.
 
-**`quantize` family** — see [`docs/specs/quantize-cli-spec.md`](../crates/larql-cli/docs/quantize-spec.md) for the full surface (flags, exit codes, output layout, atomic-rename semantics). Both subcommands require the source vindex to carry full model weights (`--level inference` or `--level all`); browse-only sources are rejected with a clear error.
+**`quantize` family** — see [`crates/larql-cli/docs/quantize-spec.md`](../crates/larql-cli/docs/quantize-spec.md) for the full surface (flags, exit codes, output layout, atomic-rename semantics). Both subcommands require the source vindex to carry full model weights (`--level inference` or `--level all`); browse-only sources are rejected with a clear error.
 
 ### `larql hf`
 
@@ -1436,6 +1821,12 @@ larql compile --base <BASE> --output <OUTPUT> [OPTIONS]
 | `--layer <N>` | Layer to install the compiled edge at | 30 |
 | `--slot <N>` | FFN slot to install the compiled edge at | 9000 |
 
+Patch mode (`--vindex`) installs one FFN edge per `insert` op. A patch set holding any other op (`update`,
+`delete`, `insert_knn`, `delete_knn`, or a stored-weight op: `weight_delta`, `structured_weight`,
+`low_rank_columns_weight`) is refused whole before the model is loaded, and nothing is written: the mode has no
+form for those ops, and compiling the inserts alone would drop the rest. Stored-weight ops compile into a
+VINDEX3 container with `APPLY PATCH` and `COMPILE CURRENT INTO VINDEX`.
+
 The balancer is opt-in (`--max-iters 0` by default) because
 `larql_inference::forward::predict` is systematically peakier than HF's
 `forward` on the same weights — leaving the balancer off installs at the
@@ -1458,6 +1849,9 @@ larql diag <MODEL> [OPTIONS]
 | `<MODEL>` | Vindex dir, `hf://owner/name`, `owner/name`, or cache shorthand | — |
 | `--probe` | Run a real forward pass and print per-stage timings | off |
 | `--probe-tokens <N>` | Token count for `--probe` (caps at 100 to keep the diagnostic snappy) | 5 |
+| `--block <TENSOR>` | Decode one quantised block of TENSOR and print it, then stop | — |
+| `--block-index <N>` | Which block of `--block`'s tensor to decode | 0 |
+| `--against <VINDEX>` | Float vindex to measure `--block`'s quantisation error against | — |
 
 **Examples:**
 
@@ -1467,6 +1861,11 @@ larql diag gemma3-4b-q4k-v2.vindex
 
 # Static check + 50-token probe with per-stage timing breakdown
 larql diag gemma3-4b-q4k-v2.vindex --probe --probe-tokens 50
+
+# Decode one block and measure its error against the float source
+larql diag gemma3-4b-q4k.vindex \
+  --block layers.0.mlp.up_proj.weight \
+  --against gemma3-4b-f16.vindex
 ```
 
 Two-pass output:
@@ -1475,7 +1874,41 @@ Two-pass output:
 2. **Loaded** — opens via `open_inference_vindex`, reports which kernels
    would actually fire (lm_head fast path, attention fused/per-proj, etc.).
 
+**`--block` — one block, decoded.** Stride validation says the bytes are the
+right *length*; `--block` says what they decode *to*. It's the tool for a
+vindex that passes every structural check and still produces wrong numbers.
+Decoding routes through `QuantFormatInfo::dequantize_block` — the same
+dispatch table the kernels use — and reads at the manifest's recorded offset,
+so a stale vindex decodes exactly as the engine would read it.
+
+`--block` answers and exits; it does not run the kernel-path report. With
+`--against`, the same weights are read from a float vindex built from the same
+checkpoint and the error is measured directly:
+
+```
+  stride      144 bytes / 256 weights  =  4.5000 bits/weight
+  stride ok   ✓ matches canonical geometry
+
+   original      reconstructed          error
+   ----------------------------------------------
+   +0.015076      +0.014552      -0.000524
+   +0.008667      +0.009891      +0.001224
+   +0.008362      +0.009891      +0.001529
+   ...
+  over all 256 weights in this block:
+    distinct values       99 of 256 weights
+    max error             0.004449
+    rms error             0.001604
+```
+
+Note rows 2 and 3: two originals that differed have collapsed onto one
+reconstructed value. `distinct values` counts that loss across the block —
+a 4-bit format cannot keep more than 16 levels per 32-weight sub-block.
+
 ### `larql parity`
+
+Research builds only (see
+[the `research` feature](#research-tooling-and-the-research-feature)).
 
 Cross-backend numerical parity diff. Runs the same input through multiple
 backends (`reference`, `cpu`, `metal`) and reports the first checkpoint where
@@ -1521,6 +1954,33 @@ larql parity gemma3-4b-q4k.vindex --component lm-head
 # Per-layer residual diff between CPU and Metal across a real prompt
 larql parity gemma4-31b.vindex --component layer --prompt "The capital of France is"
 ```
+
+### `larql moe-locality`
+
+Research builds only (see
+[the `research` feature](#research-tooling-and-the-research-feature)).
+
+Expert-selection locality over a routing trace. Answers two questions
+that gate whether a disk-resident MoE can be served faster than its
+routed bytes suggest: does speculative decoding amortise the expert bank
+(union of experts across `K` drafted tokens vs `K`), and can a hot cache
+work (LRU hit-rate curve for a resident expert subset)? Both are
+reported against a uniform baseline and a skew-preserving shuffle,
+because those two extrapolate differently to a load-balanced model.
+
+Collect the trace with `LARQL_MOE_ROUTE_TRACE=<path> larql shannon score`.
+
+```
+larql moe-locality <TRACE> [OPTIONS]
+```
+
+| Flag | Description | Default |
+|---|---|---|
+| `<TRACE>` | JSONL routing trace, as written by `LARQL_MOE_ROUTE_TRACE=<path>` | — |
+| `--num-experts <N>` | Expert count for the uniform baseline. Defaults to the largest expert id in the trace plus one, which under-counts if an expert never fired | from trace |
+| `--blocks <LIST>` | Block sizes for the union curve | 2,4,8,16,32 |
+| `--per-layer-block <N>` | Block size for the per-layer breakdown | 8 |
+| `--seed <N>` | Seed for the skew-preserving shuffle control | 20260730 |
 
 ## Factory commands
 
@@ -1687,7 +2147,7 @@ larql capabilities
 ```bash
 larql capabilities
 # {
-#   "larql_version": "0.1.0",
+#   "larql_version": "0.2.0",
 #   "architectures": [
 #     { "model_type": "gemma3", "attention_kind": "standard", "quant_formats": ["none", "q4k"] },
 #     { "model_type": "deepseek", "attention_kind": "mla", "quant_formats": ["none"] },
@@ -1727,6 +2187,65 @@ larql card render \
   --verification verification.json \
   --slices slices.json
 ```
+
+### `larql inspect-hf`
+
+Machine-readable architecture inventory of an HF checkpoint directory:
+identity, per-layer attention policy, tensors, and every config key this
+build does not consume. Reads `config.json` and the safetensors shard
+headers only (no tensor data) and prints the inventory as JSON. The
+resulting JSON can be passed to `larql vindex3` verbs in place of the
+checkpoint directory.
+
+```
+larql inspect-hf <PATH> [OPTIONS]
+```
+
+| Flag | Description | Default |
+|---|---|---|
+| `<PATH>` | HF checkpoint directory (`config.json` + `*.safetensors`) | — |
+| `--output <PATH>` | Write the inventory JSON here instead of stdout | stdout |
+| `--no-tensor-list` | Omit the per-tensor list (keep totals and per-prefix groups) for a compact report on large checkpoints | false |
+
+### `larql vindex3`
+
+VINDEX3 container programme verbs. Each artifact argument is either an
+HF checkpoint directory or a saved `inspect-hf` inventory JSON; multiple
+artifacts are treated together as one model system. Each container
+argument takes the same identifier as `larql run` — a directory,
+`hf://owner/name`, `owner/name` or a cache shorthand — resolved without
+network ([details](#inspection-and-research-verbs-never-download)).
+
+```
+larql vindex3 <SUBCOMMAND> [OPTIONS]
+```
+
+| Subcommand | Description |
+|---|---|
+| `plan <artifacts...>` | Semantic representability plan over HF checkpoint dirs and/or saved `inspect-hf` inventory JSONs. Prints the plan as JSON; exits non-zero when the plan is inadmissible, so scripts can gate on it. |
+| `encode <artifacts...> --output <DIR>` | Encode the system into a self-contained container. Refuses an inadmissible plan; consumes the built graph, never re-interprets the checkpoint. |
+| `inspect <container>` | Reconstruct and check a container solely from its own contents — no source checkpoint, no architecture registry. `--verify` re-hashes every segment; `--execution-complete` additionally requires every component with executable objects to carry the surface those operations read. |
+| `verify <artifacts...> --container <DIR>` | Prove source ≡ encoded: four-authority semantic comparison plus per-representation byte equivalence, both ends re-hashed now. Exits non-zero on any disagreement. |
+| `ops <container>` | Emit the generic operation plan of one component, solely from the container. Operand closure is the gate: every stack tensor must classify into a role a declared op consumes, with the geometry the surface states. Exits non-zero on any closure defect. |
+| `exec <container> --tokens <IDS>` | Execute one component's own program from the container alone. `--dump-layers` writes per-layer hidden states in the `shannon layer-dump` format so `layer-diff` can compare against an upstream trace. `larql run <container> [prompt]` is the text-in/text-out shell over the same interpreter. `--plugin <PATH>` loads codecs and lowering providers from a shared library; `--representation <ENCODING>` asks for a stored representation the backend does not name; `--lowering <family/vN>` executes on another registered provider ([plugins](vindex3/plugins.md)). |
+| `represent <container> --output <DIR> [--encoding <E>] [--deployment] [--object <O>]... [--include-role <R>]... [--protect <P[@LO-HI]>]... [--protect-layers <LO-HI>]... [--plugin <PATH>]... [--moments <JSON>]` | Compile a physical representation of the container's objects beside the canonical bytes (or, with `--deployment`, in place of them). `--encoding` is `NVFP4` (default), a K-quant, or an encoding a `--plugin`'s encoder registers. The conservative role policy compiles the bulk projections and preserves embedding, head and small vectors; `--include-role` and `--protect`/`--protect-layers` move that boundary deliberately. Each pack is `segments/<object>@<ENCODING>.bin`, marked `approximate`, with its codec identity and encoder recipe recorded. `--moments` encodes under per-input-feature weights from a `sensitivity --calibration` capture of the same container (encoders that implement weighting only) ([representation](vindex3/representation.md)). |
+| `observe <container> (--prompt <TEXT> \| --tokens <IDS>) --record <FILE> [--heads [--heads-top-k <N>]] [--intervene <DECL.json>] [--capture <L:site:p,…> --capture-out <FILE>]` | A prompt in, a run record out (V3-OBS-1 + V3-STREAM-1). Tokenises with the container's own tokenizer (or takes ids), prepares the image once, steps every token through the canonical decode session with the lossless recorder and the stats observer attached — carrier and delta norms, a fixed projection (`--basis-dims`/`--basis-seed`, or `--basis-rows <JSON>` for a registered reader with `--basis-id`), the run's provenance and a verified receipt — and writes it as JSON lines. `--generate <N>` continues greedily with those positions observed too. Prints the ids that ran, the provenance fingerprint, the log hash and the final position's top `--top-k` candidates with log-probabilities. `--backend` as for `exec` (default `production`). Never a logit lens, never a second traversal. |
+| `token-bank export <container> --prompts <JSON> --output <DIR> [--max-tokens <N>]` / `token-bank import <container> --ids <JSON> --output <DIR>` / `token-bank check <bank> --container <DIR>` | MEASURE-PLAN-1's corpus (`docs/measure-plan-1.md`). `export` tokenises a prompt file (Q-BANK-1's `prompts.json` shape) with the container's own tokenizer into a sealed bank (`teacher-forced-token-bank/v1`): one `seq-NNN.u32` per sample, each with a sha256 seal, and a bank id derived from the manifest. It tokenises exactly as `bench/prompts/quality-bank-1/run_bank.py` does (raw text, special tokens, a 128-id cap by default). `import` seals ids another harness already tokenised (`{"bank", "samples": [{"id", "category", "ids"}]}`) verbatim — no text, no special tokens, no cap — refusing a sample shorter than three ids or holding an id outside the container tokenizer's vocabulary. `check` reads every sample against its seal and refuses a bank from another tokenizer. |
+| `measure --reference <DIR> --reference-backend <B> --candidate <DIR> --candidate-backend <B> --bank <DIR> --sequences <N> --label <NAME> --output <DIR>` | MEASURE-PLAN-1's procedure (`teacher-forced-two-arm/plan-v1`). It teacher-forces two realizations over a token bank and compares them. Every metric is over the full vocabulary, in nats: KL, top-1, top-5, ΔNLL, split by category and by the reference's top-1 margin. Before any number counts, it proves the null arm (the reference, twice, bit for bit), the changed variable, each arm's physical attribution, byte identity of what both arms share, every seal, and that the bank belongs to both models. Refusals are typed: `Inadmissible` means numbers exist but are not evidence; `ExecutionFailure` means nothing was measured. Writes `report.json`, `positions.jsonl` and `receipt.json`; a refusal exits non-zero and still writes a receipt. Backends are `exec`'s, including lowered Metal arms. `--plugin` loads plugins for both arms; `--reference-lowering`/`--candidate-lowering` (`family/vN`) and `--reference-representation`/`--candidate-representation` (an encoding) override, per arm, the provider and the stored representation the backend would name — a lowered Metal arm refuses both. The candidate defaults to `--candidate-source stored`. No gate is applied: the procedure characterises, and decisions are pre-registered separately. |
+
+**`larql vindex3 exec`** flags:
+
+| Flag | Description | Default |
+|---|---|---|
+| `<CONTAINER>` | Container directory, `hf://owner/name`, `owner/name`, or cache shorthand (never downloaded) | — |
+| `--component <ID>` | Component to execute | target |
+| `--tokens <IDS>` | Comma-separated token ids. Given, never tokenised here: a tokenizer is part of the fixture and only one side may choose it | — |
+| `--backend <B>` | Numerical realisation: `reference` (naive f32), `production` (`larql-compute` kernels), plus Metal arms on macOS with the `gpu` feature (`metal`, `metal-mxfp4`, `metal-nvfp4`, `metal-lowered`, …) — same program, same interpreter, only the arithmetic differs | reference |
+| `--dump-layers <DIR>` | Write per-layer planes + manifest here instead of a summary. Planes are written as each layer completes, so an interrupted run leaves everything it finished | — |
+| `--resume` | Continue an interrupted `--dump-layers` run from its last complete plane. The recorded fixture (tokens, container, engine) must match | false |
+| `--generate <N>` | Greedy-decode N new tokens after the prompt, printing per-step timing and a decode report. Runs on a `DecodeSession`: operands load once and each token advances one position against the session's continuation state (KV cache, or recurrent state), so weight load, prompt ingestion and steady decode are priced separately | — |
+| `--logit-dump <PATH>` | Step the tokens through one position at a time and write every position's logits as `[positions, vocab]` f32 (teacher forcing — what a KL/NLL gate needs; `--generate` cannot supply it) | — |
+| `--profile` | Lowered backends only, requires `--generate`: attribute each decode token's GPU time to its stage classes and print the ledger against the bytes each class reads | false |
 
 ## Graph-file commands
 
@@ -1908,7 +2427,7 @@ rewrite — no re-extract.
 | `expert-server` | MoE | — | — | 14.1 GB | `larql serve --experts START-END` |
 | `full` | — | 1.3 GB | 32 GB | 16 GB | everything |
 
-`expert-server` includes embed, norms, dense FFN (`interleaved_q4k.bin`),
+`expert-server` includes embed, norms, dense FFN (`interleaved_kquant.bin`),
 and the per-layer expert weights (`layers/`). Everything `larql serve` needs
 to boot and serve `POST /v1/expert/batch` calls on a CPU-only machine.
 
@@ -1951,7 +2470,8 @@ the SHA256 skip on completed files; the interrupted file re-uploads.
 
 Download a vindex (or a slice, or a whole collection) with per-file
 progress bars. hf-hub handles `.incomplete` partial-file resume
-internally.
+internally. A raw checkpoint is encoded instead, and an encoded one
+refreshed — see [`larql pull`](#larql-pull).
 
 | Flag | Description | Default |
 |---|---|---|

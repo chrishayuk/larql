@@ -16,11 +16,14 @@ members = [
     "crates/larql-cli",
     "crates/larql-demos",
     "crates/larql-server",
+    "crates/vindex-cli",
     "crates/larql-router",
     "crates/larql-router-protocol",
     "crates/larql-python",
     # boundary codec (Phase 1-3 of BOUNDARY_REF_PROTOCOL)
     "crates/larql-boundary",
+    # test-only cdylib: the C5 continuation provider as a plugin (C6 gate)
+    "crates/larql-continuation-fixture",
     # portable (extract to sibling repos later, names stable)
     "crates/model-compute",
 ]
@@ -38,24 +41,51 @@ default-members = [
     "crates/larql-cli",
     "crates/larql-demos",
     "crates/larql-server",
+    "crates/vindex-cli",
     "crates/larql-router",
     "crates/larql-router-protocol",
     "crates/larql-boundary",
     "crates/model-compute",
 ]
 
+# Workspace-wide lint policy, inherited by every member via
+# `[lints] workspace = true`. New toolchains ship new clippy lints that
+# would otherwise turn CI red overnight (every workflow runs
+# `clippy -D warnings` on latest stable); allows recorded here are
+# deliberate deferrals with a cleanup owner, not permanent exemptions.
+[workspace.lints.clippy]
+# rust 1.98: prefers `as_chunks::<N>()` over `chunks_exact(N)`. Dozens
+# of pre-existing sites across the workspace (models, cli, compute…);
+# the touched crates were converted in-place, the long tail is a
+# dedicated mechanical cleanup.
+chunks_exact_to_as_chunks = "allow"
+
 [workspace.package]
-version = "0.2.0"
+version = "0.5.0"
 edition = "2021"
-rust-version = "1.88"
+# MSRV. The NEON dot-product intrinsics (`vdotq_s32` and friends,
+# `stdarch_neon_dotprod`) that the VINDEX3 CPU integer path and the
+# cpu7_probe example use stabilised in 1.98; every toolchain from 1.88 to
+# 1.97 refuses them (bisected 2026-09-01). The quality workflow checks
+# this claim under `RUSTUP_TOOLCHAIN`, so it cannot drift silently again.
+rust-version = "1.98"
 authors = []
 license = "Apache-2.0"
-repository = "https://github.com/chrishayuk/chuk-larql-rs"
+repository = "https://github.com/chrishayuk/larql"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `float_roundtrip`: REAL-EVIDENCE-1's replay gate compares a bank rederived
+# from the observation stream with the bank the run reported, EXACTLY. The
+# default fast float path can parse an f64 1 ulp off (measured 2026-09-18:
+# 9.228527545928955e-3 -> 9.228527545928957e-3), which would make a faithful
+# artifact look tampered with. Correct rounding is the contract, not speed.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
+# Every HTTP/WebSocket consumer shares a pure-Rust TLS backend. Retain
+# reqwest's non-TLS defaults explicitly so transport behavior stays the same.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "charset", "system-proxy"] }
+tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
 
 [profile.dev]
 debug = "line-tables-only"

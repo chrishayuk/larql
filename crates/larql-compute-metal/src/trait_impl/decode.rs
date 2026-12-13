@@ -18,6 +18,8 @@
 use crate::{ops, MetalBackend};
 use larql_compute::backend::DecodeBackend;
 
+mod prefill;
+
 /// `(q_dim, kv_dim, num_q_heads, num_kv_heads, head_dim, rope_base)` for
 /// layer 0 — passed to the inner dispatchers as legacy scalars. Only
 /// `q_dim` is read on a non-empty-layers path (as the empty-layers
@@ -222,144 +224,7 @@ impl DecodeBackend for MetalBackend {
         use_qk_norm: bool,
         softcap: f32,
     ) -> Option<Vec<f32>> {
-        let (q_dim, kv_dim, num_q_heads, num_kv_heads, head_dim, rope_base) =
-            legacy_l0_geometry(layers);
-        let mut cache_guard = self.kv_cache.lock().unwrap();
-        let kv = self.ensure_kv_cache_for_layers(
-            &mut cache_guard,
-            layers,
-            crate::decode::DEFAULT_KV_CACHE_MAX_SEQ,
-        );
-
-        let has_moe = layers.iter().any(|l| l.moe.is_some());
-        let geglu = if layers
-            .first()
-            .is_some_and(|l| l.activation == larql_compute::Activation::GeluTanh)
-        {
-            &self.ffn.geglu_gelu_tanh_pipeline
-        } else {
-            &self.ffn.geglu_pipeline
-        };
-
-        // Concrete macro to avoid duplicating the 30-param dispatch call.
-        // Second parameter is the optional PipelineIntervention for head replacement.
-        macro_rules! run_dispatch {
-            ($moe_fn:expr, $intervention:expr) => {
-                ops::full_pipeline::dispatch_full_pipeline(
-                    &self.queue,
-                    &self.bufs,
-                    &self.q4,
-                    geglu,
-                    &self.ffn.geglu_gelu_tanh_pipeline,
-                    &self.ffn.silu_pipeline,
-                    &self.ffn.gelu_tanh_pipeline,
-                    &self.quant.q8_quant_pipeline,
-                    Some(&self.attention.fused_attn_pipeline),
-                    &self.quant.q8_matvec_pipeline.state,
-                    &self.attention.q8_qkv_proj_pipeline.state,
-                    &self.quant.q4k_matvec_pipeline,
-                    Some(&self.quant.q4k_matmul_pipeline),
-                    &self.quant.q6k_matvec_pipeline,
-                    &self.norms.rms_norm_pipeline,
-                    &self.norms.residual_add_pipeline,
-                    &self.norms.rms_norm_q8_pipeline,
-                    &self.norms.residual_norm_q8_pipeline,
-                    Some(&self.attention.q4k_qkv_proj_pipeline.state),
-                    Some(&self.attention.q4kf_qkv_proj_pipeline.state),
-                    Some(&self.attention.q4k_q6k_qkv_proj_pipeline),
-                    Some(&self.attention.q4kf_proj_pipeline.state),
-                    Some(&self.attention.bias_add_pipeline),
-                    Some(&self.attention.rope_at_pos_pipeline),
-                    Some(&self.norms.qk_norm_pipeline),
-                    Some(&self.norms.scale_vector_pipeline),
-                    Some(&self.ffn.q4k_geglu_silu_down_pipeline),
-                    Some(&self.ffn.q4k_geglu_gelu_tanh_down_pipeline),
-                    Some(&self.ffn.q6k_geglu_silu_down_pipeline),
-                    Some(&self.ffn.q6k_geglu_gelu_tanh_down_pipeline),
-                    Some(kv),
-                    layers,
-                    x,
-                    hidden,
-                    inter,
-                    q_dim,
-                    kv_dim,
-                    seq_len,
-                    num_q_heads,
-                    num_kv_heads,
-                    head_dim,
-                    rope_base,
-                    use_qk_norm,
-                    softcap,
-                    $moe_fn,
-                    $intervention,
-                )
-            };
-        }
-
-        if has_moe {
-            // Per-layer MoE callback: runs CPU experts for all seq_len positions,
-            // accumulates into new_h, then applies outer post-FFN norm + layer_scalar.
-            // GPU layer_scalar step is skipped for MoE layers in dispatch_full_pipeline
-            // (see `is_moe_layer` guard) so this closure owns the combine step.
-            let mut moe_closure = |layer_idx: usize, h_post_attn: &[f32], new_h: &mut [f32]| {
-                let layer = &layers[layer_idx];
-                let moe_block = match layer.moe.as_ref() {
-                    Some(m) => m,
-                    None => return,
-                };
-                let layer_eps = layer.eps;
-                let layer_norm_offset = layer.norm_offset;
-
-                // 1. CPU MoE for each position: accumulate into new_h.
-                for pos in 0..seq_len {
-                    let ha = &h_post_attn[pos * hidden..(pos + 1) * hidden];
-                    let moe_out = larql_compute::cpu::ops::moe::cpu_moe_forward(
-                        ha,
-                        moe_block,
-                        layer_norm_offset,
-                        layer_eps,
-                    );
-                    let nh = &mut new_h[pos * hidden..(pos + 1) * hidden];
-                    for (i, v) in moe_out.iter().enumerate() {
-                        nh[i] += v;
-                    }
-                }
-
-                // 2. Outer post-FFN norm + layer_scalar per position.
-                // Matches moe_combine::apply_outer_combine for batched positions.
-                for pos in 0..seq_len {
-                    let ha = &h_post_attn[pos * hidden..(pos + 1) * hidden];
-                    let nh = &mut new_h[pos * hidden..(pos + 1) * hidden];
-
-                    if layer.moe_combined_output_norm {
-                        let outer_w = layer.moe_outer_post_norm.or(layer.post_ffn_norm);
-                        if let Some(w) = outer_w {
-                            let combined: Vec<f32> =
-                                nh.iter().zip(ha).map(|(h, a)| h - a).collect();
-                            let rms = (combined.iter().map(|v| v * v).sum::<f32>() / hidden as f32
-                                + layer_eps)
-                                .sqrt();
-                            for (i, (&c, &wt)) in combined.iter().zip(w.iter()).enumerate() {
-                                nh[i] = ha[i] + c / rms * (wt + layer_norm_offset);
-                            }
-                        }
-                    }
-
-                    let ls = layer.layer_scalar;
-                    if ls != 0.0 && ls != 1.0 {
-                        for v in nh.iter_mut() {
-                            *v *= ls;
-                        }
-                    }
-                }
-            };
-            return Some(run_dispatch!(
-                Some(&mut moe_closure as &mut dyn FnMut(usize, &[f32], &mut [f32])),
-                None
-            ));
-        }
-
-        Some(run_dispatch!(None, None))
+        self.run_prefill_kquant(layers, x, hidden, inter, seq_len, use_qk_norm, softcap)
     }
 
     fn full_pipeline_kquant_capture_pre_wo(
@@ -374,86 +239,17 @@ impl DecodeBackend for MetalBackend {
         target_layer: usize,
         target_head: usize,
     ) -> Option<Vec<f32>> {
-        use ops::full_pipeline::{dispatch_full_pipeline, PipelineIntervention};
-        let (q_dim, kv_dim, num_q_heads, num_kv_heads, head_dim, rope_base) =
-            legacy_l0_geometry(layers);
-        let geglu = if layers
-            .first()
-            .is_some_and(|l| l.activation == larql_compute::Activation::GeluTanh)
-        {
-            &self.ffn.geglu_gelu_tanh_pipeline
-        } else {
-            &self.ffn.geglu_pipeline
-        };
-        // Capture geometry must match the target layer.
-        let (target_head_dim, target_num_q_heads) = layers
-            .get(target_layer)
-            .map(|l| (l.head_dim, l.num_q_heads))
-            .unwrap_or((head_dim, num_q_heads));
-        let intervention = PipelineIntervention {
-            target_layer,
-            target_head,
-            head_dim: target_head_dim,
-            num_q_heads: target_num_q_heads,
-            replacement_delta: &[], // unused — stop_after_capture returns before hook B
-            pre_wo_capture: std::cell::RefCell::new(Vec::new()),
-            stop_after_capture: true, // stop after capture, return pre_wo via RefCell
-        };
-        // dispatch returns empty vec (stop_after_capture=true); ignore it.
-        let _ = dispatch_full_pipeline(
-            &self.queue,
-            &self.bufs,
-            &self.q4,
-            geglu,
-            &self.ffn.geglu_gelu_tanh_pipeline,
-            &self.ffn.silu_pipeline,
-            &self.ffn.gelu_tanh_pipeline,
-            &self.quant.q8_quant_pipeline,
-            Some(&self.attention.fused_attn_pipeline),
-            &self.quant.q8_matvec_pipeline.state,
-            &self.attention.q8_qkv_proj_pipeline.state,
-            &self.quant.q4k_matvec_pipeline,
-            Some(&self.quant.q4k_matmul_pipeline),
-            &self.quant.q6k_matvec_pipeline,
-            &self.norms.rms_norm_pipeline,
-            &self.norms.residual_add_pipeline,
-            &self.norms.rms_norm_q8_pipeline,
-            &self.norms.residual_norm_q8_pipeline,
-            Some(&self.attention.q4k_qkv_proj_pipeline.state),
-            Some(&self.attention.q4kf_qkv_proj_pipeline.state),
-            Some(&self.attention.q4k_q6k_qkv_proj_pipeline),
-            Some(&self.attention.q4kf_proj_pipeline.state),
-            Some(&self.attention.bias_add_pipeline),
-            Some(&self.attention.rope_at_pos_pipeline),
-            Some(&self.norms.qk_norm_pipeline),
-            Some(&self.norms.scale_vector_pipeline),
-            Some(&self.ffn.q4k_geglu_silu_down_pipeline),
-            Some(&self.ffn.q4k_geglu_gelu_tanh_down_pipeline),
-            Some(&self.ffn.q6k_geglu_silu_down_pipeline),
-            Some(&self.ffn.q6k_geglu_gelu_tanh_down_pipeline),
-            None, // no KV cache
+        self.run_full_pipeline_kquant_capture_pre_wo(
             layers,
             x,
             hidden,
             inter,
-            q_dim,
-            kv_dim,
             seq_len,
-            num_q_heads,
-            num_kv_heads,
-            head_dim,
-            rope_base,
             use_qk_norm,
             softcap,
-            None,                // no MoE
-            Some(&intervention), // intervention fires at target_layer then stops
-        );
-        let captured = intervention.pre_wo_capture.into_inner();
-        if captured.is_empty() {
-            None
-        } else {
-            Some(captured)
-        }
+            target_layer,
+            target_head,
+        )
     }
 
     fn prefill_kquant_with_head_replacement(
@@ -469,90 +265,18 @@ impl DecodeBackend for MetalBackend {
         target_head: usize,
         replacement_delta: &[f32],
     ) -> Option<Vec<f32>> {
-        let (q_dim, kv_dim, num_q_heads, num_kv_heads, head_dim, rope_base) =
-            legacy_l0_geometry(layers);
-        let mut cache_guard = self.kv_cache.lock().unwrap();
-        let kv = self.ensure_kv_cache_for_layers(
-            &mut cache_guard,
-            layers,
-            crate::decode::DEFAULT_KV_CACHE_MAX_SEQ,
-        );
-        let has_moe = layers.iter().any(|l| l.moe.is_some());
-        if has_moe {
-            // MoE + intervention not yet supported — fall back to non-intervention prefill.
-            drop(cache_guard);
-            return self.prefill_kquant(layers, x, hidden, inter, seq_len, use_qk_norm, softcap);
-        }
-        let geglu = if layers
-            .first()
-            .is_some_and(|l| l.activation == larql_compute::Activation::GeluTanh)
-        {
-            &self.ffn.geglu_gelu_tanh_pipeline
-        } else {
-            &self.ffn.geglu_pipeline
-        };
-        // Intervention geometry must match the target layer.
-        let (target_head_dim, target_num_q_heads) = layers
-            .get(target_layer)
-            .map(|l| (l.head_dim, l.num_q_heads))
-            .unwrap_or((head_dim, num_q_heads));
-        let intervention = ops::full_pipeline::PipelineIntervention {
-            target_layer,
-            target_head,
-            head_dim: target_head_dim,
-            num_q_heads: target_num_q_heads,
-            replacement_delta,
-            pre_wo_capture: std::cell::RefCell::new(Vec::new()),
-            stop_after_capture: false,
-        };
-        Some(ops::full_pipeline::dispatch_full_pipeline(
-            &self.queue,
-            &self.bufs,
-            &self.q4,
-            geglu,
-            &self.ffn.geglu_gelu_tanh_pipeline,
-            &self.ffn.silu_pipeline,
-            &self.ffn.gelu_tanh_pipeline,
-            &self.quant.q8_quant_pipeline,
-            Some(&self.attention.fused_attn_pipeline),
-            &self.quant.q8_matvec_pipeline.state,
-            &self.attention.q8_qkv_proj_pipeline.state,
-            &self.quant.q4k_matvec_pipeline,
-            Some(&self.quant.q4k_matmul_pipeline),
-            &self.quant.q6k_matvec_pipeline,
-            &self.norms.rms_norm_pipeline,
-            &self.norms.residual_add_pipeline,
-            &self.norms.rms_norm_q8_pipeline,
-            &self.norms.residual_norm_q8_pipeline,
-            Some(&self.attention.q4k_qkv_proj_pipeline.state),
-            Some(&self.attention.q4kf_qkv_proj_pipeline.state),
-            Some(&self.attention.q4k_q6k_qkv_proj_pipeline),
-            Some(&self.attention.q4kf_proj_pipeline.state),
-            Some(&self.attention.bias_add_pipeline),
-            Some(&self.attention.rope_at_pos_pipeline),
-            Some(&self.norms.qk_norm_pipeline),
-            Some(&self.norms.scale_vector_pipeline),
-            Some(&self.ffn.q4k_geglu_silu_down_pipeline),
-            Some(&self.ffn.q4k_geglu_gelu_tanh_down_pipeline),
-            Some(&self.ffn.q6k_geglu_silu_down_pipeline),
-            Some(&self.ffn.q6k_geglu_gelu_tanh_down_pipeline),
-            Some(kv),
+        self.run_prefill_kquant_with_head_replacement(
             layers,
             x,
             hidden,
             inter,
-            q_dim,
-            kv_dim,
             seq_len,
-            num_q_heads,
-            num_kv_heads,
-            head_dim,
-            rope_base,
             use_qk_norm,
             softcap,
-            None,                // no MoE callback
-            Some(&intervention), // head replacement
-        ))
+            target_layer,
+            target_head,
+            replacement_delta,
+        )
     }
 
     fn has_kv_cache(&self) -> bool {
@@ -587,25 +311,70 @@ impl DecodeBackend for MetalBackend {
             ));
         }
 
-        let lc = &mut kv.layers[layer];
         let total = seq_len * num_kv_heads * head_dim;
+        let lc = &kv.layers[layer];
+        // The copy below writes `total` floats into buffers allocated for
+        // this layer's own shape. It was bounded by the source lengths only,
+        // so a seed longer than the cache, or with another head shape, wrote
+        // past the end of the Metal buffer. The seed is refused instead; the
+        // lock is released first so the refusal does not poison the cache.
+        let refusal = if (num_kv_heads, head_dim) != (lc.num_kv_heads, lc.head_dim) {
+            Some(format!(
+                "its shape is {num_kv_heads} KV heads x {head_dim}, and the layer's cache \
+                 is {} x {}",
+                lc.num_kv_heads, lc.head_dim
+            ))
+        } else if seq_len > lc.max_seq {
+            Some(format!(
+                "it holds {seq_len} rows, and the layer's cache holds at most {}",
+                lc.max_seq
+            ))
+        } else if k_data.len() != total || v_data.len() != total {
+            Some(format!(
+                "it carries {} key and {} value floats, and {seq_len} rows of that shape \
+                 are {total}",
+                k_data.len(),
+                v_data.len()
+            ))
+        } else {
+            None
+        };
+        if let Some(reason) = refusal {
+            drop(cache_guard);
+            panic!("populate_kv_layer: the seed for layer {layer} was refused: {reason}");
+        }
+        let lc = &mut cache_guard
+            .as_mut()
+            .expect("the cache was installed above")
+            .layers[layer];
         let k_ptr = lc.k_cache.contents() as *mut f32;
         let v_ptr = lc.v_cache.contents() as *mut f32;
-        // SAFETY: k_ptr/v_ptr point to pre-allocated Metal buffers
-        // sized for max_seq * kv_dim. k_data/v_data are borrow-checked
-        // &[f32] params. Copy size is bounded by min(total, src.len()).
+        // SAFETY: k_ptr/v_ptr point to Metal buffers of
+        // `max_seq * num_kv_heads * head_dim` floats, and the checks above
+        // established that `total` is at most that and is exactly the
+        // length of both sources.
         unsafe {
-            std::ptr::copy_nonoverlapping(k_data.as_ptr(), k_ptr, total.min(k_data.len()));
-            std::ptr::copy_nonoverlapping(v_data.as_ptr(), v_ptr, total.min(v_data.len()));
+            std::ptr::copy_nonoverlapping(k_data.as_ptr(), k_ptr, total);
+            std::ptr::copy_nonoverlapping(v_data.as_ptr(), v_ptr, total);
         }
-        lc.current_len = seq_len;
+        lc.seed(seq_len);
     }
 
     fn reset_kv_cache(&self) {
         let mut cache_guard = self.kv_cache.lock().unwrap();
         if let Some(ref mut kv) = *cache_guard {
             for layer in &mut kv.layers {
-                layer.current_len = 0;
+                // `clear()`, not `current_len = 0`. The cache splits
+                // occupancy from stream position on purpose — a slid
+                // window drops rows while the stream keeps advancing — and
+                // `abs_position` is what RoPE is computed at. Zeroing only
+                // the occupancy left `abs_position` climbing across every
+                // reset, so the first token of the NEXT sequence was
+                // rotated at the previous sequence's position and the
+                // whole decode drifted. Found via issue #227: once the
+                // O-projection stopped emitting zeros, two decodes over an
+                // identical seeded history stopped matching.
+                layer.clear();
             }
         }
     }
@@ -622,7 +391,7 @@ impl DecodeBackend for MetalBackend {
     fn truncate_kv_cache(&self, len: usize) {
         if let Some(ref mut kv) = *self.kv_cache.lock().unwrap() {
             for layer in &mut kv.layers {
-                layer.current_len = len;
+                layer.roll_back_to(len);
             }
         }
     }
@@ -801,7 +570,56 @@ impl DecodeBackend for MetalBackend {
             rope_base,
             norm_eps,
             get_expert,
+            None, // head — this entry point returns the hidden state
         )
+    }
+
+    fn decode_token_q4k_moe_head<'w>(
+        &self,
+        layers: &[larql_compute::FullPipelineLayer<'_>],
+        x: &[f32],
+        hidden: usize,
+        inter: usize,
+        norm_eps: f32,
+        get_expert: &dyn Fn(usize, usize) -> Option<(&'w [u8], &'w [u8])>,
+        head: &larql_compute::DecodeHeadPlan<'_>,
+    ) -> Option<Vec<(u32, f32)>> {
+        let (q_dim, kv_dim, num_q_heads, num_kv_heads, head_dim, rope_base) =
+            legacy_l0_geometry(layers);
+        // The slot the encoded head writes into. It stays `None` when any
+        // precondition refused, and the caller then runs the unfused head
+        // — so a refusal costs a normal token, never a wrong one.
+        let mut hits = None;
+        let hidden_out = MetalBackend::decode_token_q4k_moe(
+            self,
+            layers,
+            x,
+            hidden,
+            inter,
+            q_dim,
+            kv_dim,
+            num_q_heads,
+            num_kv_heads,
+            head_dim,
+            rope_base,
+            norm_eps,
+            get_expert,
+            Some(crate::decode::HeadRequest {
+                plan: head,
+                out: &mut hits,
+            }),
+        );
+        // `None` from the step means a command buffer inside it failed
+        // (`cb_status`): the step *ran* — KV was appended — but its bytes
+        // are poison. That must not read as a refusal, or the caller would
+        // fall through to the unfused path and run the same token again on
+        // top of the appended KV. Report it as an empty top-K instead:
+        // "the step ran and has no usable candidates", which the caller
+        // treats as terminal.
+        if hidden_out.is_none() {
+            return Some(Vec::new());
+        }
+        hits
     }
 
     fn decode_token_with_moe_split(
@@ -845,6 +663,7 @@ impl DecodeBackend for MetalBackend {
             None, // no state capture on split fire/collect MoE path
             larql_compute::StateDumpMask::Full,
             None,
+            None, // head — split fire/collect returns the hidden state
         ))
     }
 

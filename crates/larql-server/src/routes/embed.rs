@@ -27,6 +27,11 @@ use crate::http::{
 };
 use crate::state::{AppState, LoadedModel};
 
+/// Cache-Control for single-token embedding responses: a token's embedding
+/// row never changes for a given model, so cache for a year and mark
+/// immutable (same precedent as `DESCRIBE_CACHE_CONTROL` in `describe.rs`).
+const EMBED_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
+
 // ── Request / response types ──────────────────────────────────────────────────
 
 #[derive(Deserialize, ToSchema)]
@@ -101,8 +106,10 @@ fn parse_binary_logits_request(bytes: &[u8]) -> Result<Vec<f32>, ServerError> {
         ));
     }
     Ok(bytes
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes(*c))
         .collect())
 }
 
@@ -199,8 +206,8 @@ pub(crate) fn embed_tokens(
          body = Vec<u8>,
          description = "Binary response when the request used `Content-Type: application/x-larql-ffn`: \
                         `[seq_len u32][hidden u32][seq_len × hidden f32 LE]`."),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_embed(
@@ -218,10 +225,10 @@ pub async fn handle_embed(
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     request_body(content = EmbedRequest, description = "JSON or binary `application/x-larql-ffn`."),
     responses(
-        (status = 200, body = EmbedResponse),
-        (status = 200, content_type = "application/x-larql-ffn", body = Vec<u8>),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "JSON response", body = EmbedResponse),
+        (status = 200, description = "Binary response when the request used `Content-Type: application/x-larql-ffn`", content_type = "application/x-larql-ffn", body = Vec<u8>),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_embed_multi(
@@ -240,11 +247,9 @@ async fn handle_embed_inner(
     body: Body,
 ) -> Response {
     state.bump_requests();
-    let model = match state.model(model_id) {
-        Some(m) => m,
-        None => {
-            return error_response(ServerError::NotFound("model not found".into()));
-        }
+    let model = match state.v2_or_unsupported(model_id) {
+        Ok(m) => m,
+        Err(e) => return error_response(e),
     };
 
     let is_binary = crate::wire::has_content_type(&headers, BINARY_FFN_CONTENT_TYPE);
@@ -281,7 +286,7 @@ async fn handle_embed_inner(
         ));
     }
 
-    let h = match embed_tokens(model, &token_ids) {
+    let h = match embed_tokens(&model, &token_ids) {
         Ok(h) => h,
         Err(e) => return e.into_response(),
     };
@@ -325,8 +330,8 @@ async fn handle_embed_inner(
     ),
     responses(
         (status = 200, description = "Top-K tokens from lm_head", body = LogitsResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_logits(
@@ -344,9 +349,9 @@ pub async fn handle_logits(
     params(("model_id" = String, Path, description = "Id of a loaded vindex.")),
     request_body(content = LogitsRequest),
     responses(
-        (status = 200, body = LogitsResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = LogitsResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_logits_multi(
@@ -365,9 +370,9 @@ async fn handle_logits_inner(
     body: Body,
 ) -> Response {
     state.bump_requests();
-    let model = match state.model(model_id) {
-        Some(m) => m,
-        None => return error_response(ServerError::NotFound("model not found".into())),
+    let model = match state.v2_or_unsupported(model_id) {
+        Ok(m) => m,
+        Err(e) => return error_response(e),
     };
 
     let is_binary = crate::wire::has_content_type(&headers, BINARY_FFN_CONTENT_TYPE);
@@ -449,7 +454,7 @@ async fn handle_logits_inner(
     ),
     responses(
         (status = 200, description = "Token IDs for the text", body = crate::openapi::schemas::TokenEncodeResponse),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_token_encode(
@@ -468,8 +473,8 @@ pub async fn handle_token_encode(
         ("text" = String, Query, description = "Text to tokenize."),
     ),
     responses(
-        (status = 200, body = crate::openapi::schemas::TokenEncodeResponse),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::TokenEncodeResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_token_encode_multi(
@@ -512,8 +517,8 @@ fn handle_token_encode_inner(
     ),
     responses(
         (status = 200, description = "Decoded text", body = crate::openapi::schemas::TokenDecodeResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 500, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal server error", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_token_decode(
@@ -532,9 +537,9 @@ pub async fn handle_token_decode(
         ("ids" = String, Query, description = "Comma-separated token IDs."),
     ),
     responses(
-        (status = 200, body = crate::openapi::schemas::TokenDecodeResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "OK", body = crate::openapi::schemas::TokenDecodeResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_token_decode_multi(
@@ -604,8 +609,8 @@ fn handle_token_decode_inner(
     responses(
         (status = 200, description = "Binary f32 LE embedding (default)", content_type = "application/x-larql-ffn", body = Vec<u8>),
         (status = 200, description = "JSON response when `Accept: application/json`", body = crate::openapi::schemas::EmbedSingleJsonResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_embed_single(
@@ -625,10 +630,10 @@ pub async fn handle_embed_single(
         ("token_id" = u32, Path),
     ),
     responses(
-        (status = 200, content_type = "application/x-larql-ffn", body = Vec<u8>),
-        (status = 200, body = crate::openapi::schemas::EmbedSingleJsonResponse),
-        (status = 400, body = crate::error::ErrorBody),
-        (status = 404, body = crate::error::ErrorBody),
+        (status = 200, description = "Binary f32 LE embedding (default)", content_type = "application/x-larql-ffn", body = Vec<u8>),
+        (status = 200, description = "JSON response when `Accept: application/json`", body = crate::openapi::schemas::EmbedSingleJsonResponse),
+        (status = 400, description = "Bad request", body = crate::error::ErrorBody),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
     ),
 )]
 pub async fn handle_embed_single_multi(
@@ -646,9 +651,9 @@ fn handle_embed_single_inner(
     headers: axum::http::HeaderMap,
 ) -> Response {
     state.bump_requests();
-    let model = match state.model(model_id) {
-        Some(m) => m,
-        None => return error_response(ServerError::NotFound("model not found".into())),
+    let model = match state.v2_or_unsupported(model_id) {
+        Ok(m) => m,
+        Err(e) => return error_response(e),
     };
 
     let row: Vec<f32> = if let Some(ref store) = model.embed_store {
@@ -674,7 +679,7 @@ fn handle_embed_single_inner(
     };
 
     let cache_headers = [
-        (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        (header::CACHE_CONTROL, EMBED_CACHE_CONTROL),
         (header::VARY, "Accept"),
     ];
 
@@ -701,7 +706,7 @@ fn handle_embed_single_inner(
     (
         [
             (header::CONTENT_TYPE, BINARY_FFN_CONTENT_TYPE),
-            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            (header::CACHE_CONTROL, EMBED_CACHE_CONTROL),
             (header::VARY, "Accept"),
         ],
         out,
@@ -712,232 +717,4 @@ fn handle_embed_single_inner(
 // ── Inline tests ──────────────────────────────────────────────────────────────
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use larql_vindex::ndarray::Array2;
-
-    // ── Binary wire format helpers ───────────────────────────────────────────
-
-    fn make_binary_embed_request(token_ids: &[u32]) -> Vec<u8> {
-        let mut out = Vec::with_capacity(4 + token_ids.len() * 4);
-        out.extend_from_slice(&(token_ids.len() as u32).to_le_bytes());
-        for &id in token_ids {
-            out.extend_from_slice(&id.to_le_bytes());
-        }
-        out
-    }
-
-    fn make_binary_logits_request(floats: &[f32]) -> Vec<u8> {
-        let mut out = Vec::with_capacity(floats.len() * 4);
-        for &v in floats {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        out
-    }
-
-    // ── Embed binary encode/decode ───────────────────────────────────────────
-
-    #[test]
-    fn binary_embed_request_encodes_num_tokens() {
-        let body = make_binary_embed_request(&[1, 2, 3]);
-        let num = u32::from_le_bytes(body[..4].try_into().unwrap());
-        assert_eq!(num, 3);
-        assert_eq!(parse_binary_embed_request(&body).unwrap(), vec![1, 2, 3]);
-    }
-
-    #[test]
-    fn binary_embed_request_encodes_token_ids() {
-        let ids = [100u32, 200, 300];
-        let body = make_binary_embed_request(&ids);
-        for (i, &expected) in ids.iter().enumerate() {
-            let got = u32::from_le_bytes(body[4 + i * 4..4 + i * 4 + 4].try_into().unwrap());
-            assert_eq!(got, expected);
-        }
-    }
-
-    #[test]
-    fn binary_embed_request_total_length() {
-        // 4 (num_tokens u32) + N × 4 (token_id u32)
-        let body = make_binary_embed_request(&[1, 2, 3, 4, 5]);
-        assert_eq!(body.len(), 4 + 5 * 4);
-    }
-
-    #[test]
-    fn binary_embed_response_header_fields() {
-        // Response format: [seq_len u32][hidden_size u32][seq_len × hidden_size f32]
-        let seq_len = 2usize;
-        let hidden = 4usize;
-        let h = Array2::<f32>::from_elem((seq_len, hidden), 1.23);
-        let out = encode_binary_embed_response(&h);
-        assert_eq!(
-            u32::from_le_bytes(out[..4].try_into().unwrap()) as usize,
-            seq_len
-        );
-        assert_eq!(
-            u32::from_le_bytes(out[4..8].try_into().unwrap()) as usize,
-            hidden
-        );
-        assert_eq!(out.len(), 8 + seq_len * hidden * 4);
-    }
-
-    #[test]
-    fn binary_embed_response_float_roundtrip() {
-        let seq_len = 1usize;
-        let hidden = 4usize;
-        let values = [0.1f32, -0.5, 1.0, 2.5];
-        let mut out = vec![0u8; 8];
-        for &v in &values {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        let payload = &out[8..];
-        for (i, chunk) in payload.chunks_exact(4).enumerate() {
-            let got = f32::from_le_bytes(chunk.try_into().unwrap());
-            assert!(
-                (got - values[i]).abs() < 1e-6,
-                "float[{i}]: {got} != {}",
-                values[i]
-            );
-        }
-        let _ = (seq_len, hidden);
-    }
-
-    // ── Logits binary encode/decode ──────────────────────────────────────────
-
-    #[test]
-    fn binary_logits_request_byte_length() {
-        let residual: Vec<f32> = (0..8).map(|i| i as f32).collect();
-        let body = make_binary_logits_request(&residual);
-        assert_eq!(body.len(), 8 * 4);
-    }
-
-    #[test]
-    fn binary_logits_request_float_roundtrip() {
-        let residual = [1.5f32, -2.0, 0.0, 99.9];
-        let body = make_binary_logits_request(&residual);
-        assert_eq!(parse_binary_logits_request(&body).unwrap(), residual);
-        for (i, chunk) in body.chunks_exact(4).enumerate() {
-            let got = f32::from_le_bytes(chunk.try_into().unwrap());
-            assert!((got - residual[i]).abs() < 1e-6);
-        }
-    }
-
-    #[test]
-    fn binary_logits_odd_length_is_invalid() {
-        // A body of 5 bytes is not a multiple of 4.
-        let body = [0u8; 5];
-        assert_ne!(body.len() % 4, 0, "5 bytes must fail the alignment check");
-        assert!(matches!(
-            parse_binary_logits_request(&body),
-            Err(ServerError::BadRequest(_))
-        ));
-    }
-
-    #[test]
-    fn binary_embed_rejects_short_header() {
-        assert!(matches!(
-            parse_binary_embed_request(&[0, 1, 2]),
-            Err(ServerError::BadRequest(_))
-        ));
-    }
-
-    #[test]
-    fn binary_embed_rejects_truncated_token_ids() {
-        let mut body = Vec::new();
-        body.extend_from_slice(&2u32.to_le_bytes());
-        body.extend_from_slice(&7u32.to_le_bytes());
-        assert!(matches!(
-            parse_binary_embed_request(&body),
-            Err(ServerError::BadRequest(_))
-        ));
-    }
-
-    // ── Token decode query parsing ───────────────────────────────────────────
-
-    #[test]
-    fn token_decode_query_parse_csv() {
-        let q = "9515,235,1234";
-        let ids: Vec<u32> = q
-            .split(',')
-            .filter(|s| !s.trim().is_empty())
-            .map(|s| s.trim().parse::<u32>().unwrap())
-            .collect();
-        assert_eq!(ids, vec![9515u32, 235, 1234]);
-    }
-
-    #[test]
-    fn token_decode_query_handles_whitespace() {
-        let q = " 9515 , 235 , 1234 ";
-        let ids: Vec<u32> = q
-            .split(',')
-            .filter(|s| !s.trim().is_empty())
-            .map(|s| s.trim().parse::<u32>().unwrap())
-            .collect();
-        assert_eq!(ids, vec![9515u32, 235, 1234]);
-    }
-
-    #[test]
-    fn token_decode_query_single_id() {
-        let q = "9515";
-        let ids: Vec<u32> = q
-            .split(',')
-            .filter(|s| !s.trim().is_empty())
-            .map(|s| s.trim().parse::<u32>().unwrap())
-            .collect();
-        assert_eq!(ids, vec![9515u32]);
-    }
-
-    // ── Embed matrix lookup logic ────────────────────────────────────────────
-
-    #[test]
-    fn embed_lookup_returns_correct_row() {
-        // embed[2] = [0, 0, 1, 0] → after scale=1.0 same
-        let mut embed = Array2::<f32>::zeros((4, 4));
-        embed[[2, 2]] = 1.0;
-        let scale = 1.0f32;
-
-        let tok_id = 2usize;
-        let row: Vec<f32> = embed.row(tok_id).iter().map(|&v| v * scale).collect();
-        assert_eq!(row, vec![0.0, 0.0, 1.0, 0.0]);
-    }
-
-    #[test]
-    fn embed_lookup_applies_scale() {
-        let mut embed = Array2::<f32>::zeros((4, 4));
-        embed[[1, 0]] = 1.0;
-        let scale = 2.5f32;
-
-        let row: Vec<f32> = embed.row(1).iter().map(|&v| v * scale).collect();
-        assert_eq!(row, vec![2.5, 0.0, 0.0, 0.0]);
-    }
-
-    #[test]
-    fn embed_lookup_out_of_range_detected() {
-        let embed = Array2::<f32>::zeros((8, 4));
-        let vocab = embed.shape()[0];
-        assert!((8usize >= vocab)); // token_id=8 is OOB for vocab=8
-        assert!(7usize < vocab); // token_id=7 is in range
-    }
-
-    #[test]
-    fn embed_response_shape() {
-        // seq_len=3 tokens, hidden=4 → residual is [[f32×4], [f32×4], [f32×4]]
-        let seq_len = 3;
-        let hidden = 4;
-        let h = Array2::<f32>::zeros((seq_len, hidden));
-        let residual: Vec<Vec<f32>> = h.rows().into_iter().map(|r| r.to_vec()).collect();
-        assert_eq!(residual.len(), seq_len);
-        assert!(residual.iter().all(|row| row.len() == hidden));
-    }
-
-    // ── Default parameter values ─────────────────────────────────────────────
-
-    #[test]
-    fn default_top_k_is_five() {
-        assert_eq!(default_top_k(), 5);
-    }
-
-    #[test]
-    fn default_temperature_is_one() {
-        assert!((default_temperature() - 1.0).abs() < 1e-6);
-    }
-}
+mod tests;

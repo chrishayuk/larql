@@ -407,8 +407,11 @@ impl Parser {
     pub(crate) fn expect_u32(&mut self) -> Result<u32, ParseError> {
         match self.peek() {
             Token::IntegerLit(n) if n >= 0 => {
+                let value = u32::try_from(n).map_err(|_| {
+                    ParseError(format!("integer {n} is out of range (max {})", u32::MAX))
+                })?;
                 self.advance();
-                Ok(n as u32)
+                Ok(value)
             }
             _ => Err(ParseError(format!(
                 "expected positive integer, got {:?}",
@@ -431,6 +434,18 @@ impl Parser {
                 "expected number, got {:?}",
                 self.peek()
             ))),
+        }
+    }
+
+    /// A number that may be negative. The lexer emits `-` as its own token
+    /// (ranges like `0-33` are far more common than negative literals), so a
+    /// leading `-` is read here, where a sign is meant.
+    pub(crate) fn expect_signed_f32(&mut self) -> Result<f32, ParseError> {
+        if matches!(self.peek(), Token::Dash) {
+            self.advance();
+            Ok(-self.expect_f32()?)
+        } else {
+            self.expect_f32()
         }
     }
 

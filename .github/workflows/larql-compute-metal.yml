@@ -2,8 +2,8 @@
 #
 # Metal GPU backend for larql-compute.  Extracted from `larql-compute`
 # per ADR-019 so non-Mac CI hosts (Linux, Windows) don't have to build
-# or check Metal-specific code.  All jobs run on macos-14 (the latest
-# Apple-silicon GitHub-hosted runner with Metal available).
+# or check Metal-specific code.  All jobs run on macos-15 (Apple
+# silicon, M1, with Metal available; macos-14 was retired 2026-11-02).
 
 name: larql-compute-metal
 
@@ -30,11 +30,35 @@ on:
       - '.github/workflows/larql-compute-metal.yml'
   workflow_dispatch: {}
 
+# Supersede in-flight pull-request runs: pushing a new commit to a PR
+# cancels the runs still compiling the previous one.
+#
+# Non-PR runs (main pushes, schedules, manual dispatch) are keyed by
+# `run_id`, which is unique per run, so they are each alone in their
+# group. That is deliberate and not the same as `cancel-in-progress:
+# false`: a concurrency group holds at most one running and one pending
+# run, and a newer pending run EVICTS the older pending one. Grouping
+# every main push under `refs/heads/main` would therefore still destroy
+# the CI record for an intermediate main commit when merges land close
+# together, with cancellation disabled or not.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
-    name: test · macos-14
-    runs-on: macos-14
-    timeout-minutes: 45
+    name: test · macos-15
+    runs-on: macos-15
+    # 45 was below this job's own runtime. Observed durations across
+    # 2026-08-26/27: 41, 44, 44, 48, 51 and 64 minutes — so the limit sat
+    # in the middle of the distribution and cancelled runs at random,
+    # mid-test, before the coverage policy step it exists to gate ever
+    # executed. A cancelled run also renders as a failed check, so the
+    # signal was indistinguishable from a real regression. The suite is
+    # genuinely slow (llvm-cov instrumentation, --test-threads=1 to
+    # serialise the env-sensitive GPU tests); this is headroom over the
+    # worst observed run, not an invitation to grow into it.
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v7
@@ -44,16 +68,27 @@ jobs:
         with:
           components: clippy, rustfmt
 
-      - name: Cache cargo registry + build artefacts
+      - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: macOS-cargo-compute-metal-${{ hashFiles('**/Cargo.lock') }}
+          key: macOS-cargo-reg2-compute-metal-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            macOS-cargo-compute-metal-
+            macOS-cargo-reg2-compute-metal-
+
+      - name: No compiled workspace artefacts may be restored
+        shell: bash
+        run: |
+          # The cache above carries downloads only. A target/ restored from
+          # another commit can satisfy a link against stale code, so a green
+          # matrix would be evidence about an artefact that is not in this
+          # commit. Fail loudly rather than build on one.
+          if [ -e target ]; then
+            echo "::error::target/ was restored from cache - the cache key or path is wrong"
+            exit 1
+          fi
 
       - name: Format check
         run: cargo fmt -p larql-compute-metal -- --check
@@ -67,19 +102,73 @@ jobs:
         # the same flag for the same reason.
         run: cargo clippy -p larql-compute-metal --all-targets --no-deps -- -D warnings
 
-      # `--test-threads=1` serialises the test runner, matching the Makefile
-      # targets (`larql-compute-metal-test{,-tests}`). Many tests read
-      # process-global state cached at `MetalBackend::new()` (decode flags) and
-      # share the single GPU; cargo's default parallel runner races on them and
-      # intermittently yields NaN/zero pipeline output. Serial execution is the
-      # same fix larql-inference uses for its OpenBLAS global-buffer race.
-      - name: Unit tests
-        run: cargo test -p larql-compute-metal --lib -- --test-threads=1
-
-      - name: Integration tests
-        run: cargo test -p larql-compute-metal --tests -- --test-threads=1
-
-      - name: Coverage policy gate
+      # ── ONE PIECE OF EVIDENCE, ONCE (CI-E2-A, 2026-09-07). ──
+      #
+      # This job used to run:
+      #
+      #     cargo test --lib     -> 1 binary
+      #     cargo test --tests   -> 69 binaries, INCLUDING src/lib.rs again
+      #     cargo llvm-cov       -> the same 69, instrumented
+      #
+      # `--tests` selects every target with `test = true`, and a lib has
+      # that by default, so the 530-test lib suite ran THREE times and the
+      # 68 integration binaries TWICE. Measured on run 34098337888 (#449):
+      # 671.22s + 535.74s + 535.52s for the lib suite alone, in a job that
+      # took 59m25s of a scarce macOS runner. The `--lib` step was already
+      # fully redundant with the `--tests` step before coverage entered
+      # the argument.
+      #
+      # The coverage run is not a report generator bolted onto a test
+      # pass — it IS a test pass: it runs the same 69 binaries under the
+      # same `--test-threads=1`, a failing test fails the step, and
+      # `--fail-under-lines` plus check_coverage_policy.py then hold the
+      # per-file floors. So it is the authoritative execution, and the two
+      # plain passes are deleted rather than reordered.
+      #
+      # What that would lose on its own: the instrumented build is not the
+      # profile anyone develops against (different RUSTFLAGS, a separate
+      # target dir, slower binaries around GPU races). The smoke step below
+      # keeps that witness at a size proportional to the claim — it proves
+      # the ordinary profile executes, not that the estate passes twice.
+      #
+      # `--test-threads=1` throughout, matching the Makefile targets. Many
+      # tests read process-global state cached at `MetalBackend::new()`
+      # (decode flags) and share the single GPU; cargo's default parallel
+      # runner races on them and intermittently yields NaN/zero pipeline
+      # output. Serial execution is the same fix larql-inference uses for
+      # its OpenBLAS global-buffer race.
+      - name: Ordinary-profile execution witness
+        env:
+          # `backend::tests::` constructs a real MetalBackend, populates
+          # the pipeline cache and computes — the smallest subset that
+          # proves the uninstrumented build actually runs on the GPU.
+          SMOKE_FILTER: "backend::tests::"
+          # A cargo test filter that matches nothing exits 0. Without a
+          # floor, renaming the module would turn this witness into a
+          # green that ran no tests. The filter selects 7 today; the floor
+          # is deliberately below that so adding or removing a test does
+          # not break the build, while a typo or a rename still does.
+          SMOKE_MIN_TESTS: "5"
         run: |
-          cargo install --locked cargo-llvm-cov
-          make larql-compute-metal-coverage-summary
+          set -o pipefail
+          cargo test -p larql-compute-metal --lib -- --test-threads=1 "$SMOKE_FILTER" \
+            2>&1 | tee smoke.log
+          ran=$(sed -n 's/^test result: ok\. \([0-9][0-9]*\) passed.*/\1/p' smoke.log | head -1)
+          echo "smoke tests executed: ${ran:-0} (floor ${SMOKE_MIN_TESTS})"
+          if [ "${ran:-0}" -lt "$SMOKE_MIN_TESTS" ]; then
+            echo "::error::the ordinary-profile witness ran ${ran:-0} tests, below the floor of ${SMOKE_MIN_TESTS} — the filter '${SMOKE_FILTER}' no longer selects the intended module"
+            exit 1
+          fi
+
+      - name: Install cargo-llvm-cov
+        # Prebuilt, like every other coverage job in this repository. This
+        # one used to `cargo install --locked` it from source on every
+        # fresh runner: 49.7s on #449, to build a tool that is not under
+        # test.
+        uses: taiki-e/install-action@cargo-llvm-cov
+
+      # AUTHORITATIVE. Runs the whole test estate once, instrumented, and
+      # applies the coverage policy to the result. A failing test reds this
+      # step; so does a file dropping below its floor.
+      - name: Test estate + coverage policy (authoritative)
+        run: make larql-compute-metal-coverage-summary

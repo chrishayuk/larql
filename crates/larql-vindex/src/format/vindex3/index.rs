@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::container_path;
 use super::profile::{Profile, ProfileSelectionError, ResolvedProfile};
 use super::variants::VariantCatalogue;
 use crate::format::generation::V3_CURRENT_SCHEMA;
@@ -25,6 +26,7 @@ pub struct RepresentationEntry {
     /// Storage encoding, as the graph declares it (`BF16`, …).
     pub encoding: String,
     /// Segment file path relative to the container root.
+    #[serde(deserialize_with = "container_path::serde_rules::relative")]
     pub segment: String,
     /// Number of tensors in the segment's table.
     pub tensor_count: usize,
@@ -36,6 +38,62 @@ pub struct RepresentationEntry {
     /// SHA-256 over the whole segment file as written — detects
     /// post-write corruption independently of source access.
     pub segment_sha256: String,
+    /// Representation id this one was compiled from, when it was compiled
+    /// rather than encoded from a source checkpoint.
+    ///
+    /// Provenance a compiled pack cannot otherwise state: its bytes are
+    /// derived, and a reader deciding whether to trust them needs to know
+    /// what they are derived *from*. `None` on a representation taken
+    /// straight from the source — there is no earlier container-side
+    /// authority to name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compiled_from: Option<String>,
+    /// The representation ABI this pack was compiled against.
+    ///
+    /// `encoding` names a family; this names the contract. Without it a
+    /// container's bytes mean "whatever the encoder did that day", and an
+    /// improved encoder would silently redefine every artifact already on
+    /// disk. Readers refuse a revision they do not implement. `None` on a
+    /// representation taken from a source checkpoint — its bytes are the
+    /// source's, not this compiler's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codec: Option<crate::format::vindex3::represent::nvfp4_pack::CodecIdentity>,
+    /// Digest of the representation this was compiled from, so a derived
+    /// pack can be tied to the exact bytes it derives from even after it
+    /// is copied out of the container that holds them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_representation_digest: Option<String>,
+    /// Which compilation algorithm chose these values.
+    ///
+    /// Separate from [`Self::codec`] on purpose: the codec is the decode
+    /// contract, this is the encode recipe. Nearest-rounding and a
+    /// Hessian-aware encoder emit the same ABI and different numbers, so
+    /// only this field decides whether a pack is byte-reproducible by the
+    /// build reading it. A mismatch is never a refusal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encoder: Option<crate::format::vindex3::represent::nvfp4_pack::EncoderRecipe>,
+}
+
+/// Whether a container carries the authority for its own bytes.
+///
+/// A canonical container holds bit-authoritative source bytes and can
+/// recompile any derived representation from them. A deployment image
+/// holds only what execution needs: compiled representations plus the
+/// surfaces a precision policy protected, with the authority named by
+/// digest rather than carried.
+///
+/// The distinction is not "smaller" — it is what the bytes *claim*. A
+/// derived image cannot recompile itself, and saying so is the difference
+/// between an artifact that is missing something and one that never
+/// promised it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ContainerAuthority {
+    /// Source bytes present; derived representations can be recompiled.
+    #[default]
+    Canonical,
+    /// Executable, not re-compilable without the source it names.
+    Derived,
 }
 
 pub use super::profile::PROFILE_EXACT;
@@ -57,17 +115,77 @@ pub struct Vindex3Index {
     pub hidden_size: usize,
     pub num_layers: usize,
     /// Filename of the MoE programme manifest, relative to the root.
-    /// `None` on a system container with no routed programme — a dense
-    /// system has nothing for a MoE manifest to describe, and inventing an
-    /// empty one would be a fabricated authority.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `None` when no routed programme is declared; inventing an empty one
+    /// would be a fabricated authority.
+    ///
+    /// Absence is **not** evidence the model is dense. This manifest is an
+    /// artifact of the import path; a graph-encoded container carries none
+    /// whether or not it routes — `gpt-oss-20b.vindex3` is a routed MoE with a
+    /// `target.expert_bank` representation and `moe_manifest: None`. Read
+    /// [`Self::representations`] to learn what a container actually holds.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "container_path::serde_rules::optional_relative"
+    )]
     pub moe_manifest: Option<String>,
     /// Filename of the system-graph manifest
     /// ([`super::graph::SystemGraph`]), relative to the root. Absent on
     /// containers written before the graph existed — absence means "no
     /// graph recorded", never "single-component assumed".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "container_path::serde_rules::optional_relative"
+    )]
     pub system_graph: Option<String>,
+    /// SHA-256 of the graph file's bytes as written, lowercase hex. A graph
+    /// that hashes to anything else is refused by every reader. Absent on
+    /// containers written before the field existed: those stay readable, and
+    /// verification reports that the graph is not covered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_graph_sha256: Option<String>,
+    /// Filename of the auxiliary reference table
+    /// ([`super::auxiliary_references::AuxiliaryReferences`]), relative to
+    /// the root: which represented object stands for each codec's named
+    /// dependency. Absent on every container that declares none — absence
+    /// means "no dependency is declared", never "the dependencies follow
+    /// from a naming rule". A table this names and the container does not
+    /// hold is a refusal, not an empty table.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "container_path::serde_rules::optional_relative"
+    )]
+    pub auxiliary_references: Option<String>,
+    /// Filename of the representation attestation table
+    /// ([`super::representation_attestations::RepresentationAttestations`]),
+    /// relative to the root: what each represented operand instance
+    /// ACHIEVED at an extent, as measured, as opposed to what its codec's
+    /// scheme guarantees. Absent on every container that attests nothing
+    /// — and absence means the guarantee is UNAVAILABLE, never that the
+    /// error is zero. A table this names and the container does not hold
+    /// is a refusal, not an empty table.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "container_path::serde_rules::optional_relative"
+    )]
+    pub representation_attestations: Option<String>,
+    /// Filename of the weight-patch ledger
+    /// ([`super::weight_patch::WeightPatchLedger`]), relative to the root:
+    /// how this container was derived from another by a declared edit of
+    /// stored weights. Absent on every container not produced by a weight
+    /// patch. A ledger this names and the container does not hold is a
+    /// refusal, and inspection checks the ledger against the catalogue and
+    /// the stored bytes. Inspection checks CONSISTENCY, not the correctness
+    /// of the patch: that is a separate, independent verifier's claim.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "container_path::serde_rules::optional_relative"
+    )]
+    pub weight_patches: Option<String>,
     /// Representation directory: representation id
     /// (`{object_id}@{encoding}`) → where its bytes physically live.
     /// Graph edges and objects never reference source tensor names — once
@@ -90,7 +208,53 @@ pub struct Vindex3Index {
     #[serde(default, skip_serializing_if = "VariantCatalogue::is_empty")]
     pub variants: VariantCatalogue,
     /// Segment key → physical file count.
+    #[serde(deserialize_with = "container_path::serde_rules::relative_keys")]
     pub segments: BTreeMap<String, u32>,
+    /// Whether this container carries the authority for its own bytes.
+    ///
+    /// Defaulted to [`ContainerAuthority::Canonical`], because every
+    /// container written before deployment images existed carries its
+    /// source. An absent field means "canonical", never "unknown".
+    #[serde(default, skip_serializing_if = "is_canonical")]
+    pub authority: ContainerAuthority,
+    /// The precision program this container's representations were
+    /// compiled under.
+    ///
+    /// The authority, not a description. `stored` checks its pack conforms
+    /// to this; `transient` manufactures exactly what this says is
+    /// represented, reading no pack; `auto` fills in what is missing. A
+    /// compiled artifact cannot be the authority for its own correctness,
+    /// which is what reading the decisions back out of a pack's tensor
+    /// table amounted to.
+    ///
+    /// `None` on containers with no compiled representation, and on those
+    /// written before the map was explicit — for which the pack's tensor
+    /// table remains the only available statement of what was done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precision_map: Option<crate::format::vindex3::represent::map::PrecisionMap>,
+    /// Identity of the model this image derives from, when derived.
+    ///
+    /// A deployment image's representations name the digests they were
+    /// compiled from, but those digests resolve against a container that is
+    /// no longer present — so the image also names the model itself, which
+    /// is what an operator needs to find the authority again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_from_model: Option<String>,
+    /// Fields this build does not understand, carried verbatim.
+    ///
+    /// The compatibility rules (candidate spec §5.7) bind the writer, not
+    /// just the reader: additive 3.x vocabulary must survive a rewrite.
+    /// Ontology-drill finding F13 was exactly this loss — COMPILE
+    /// round-tripped the index through this struct and dropped newer
+    /// fields, while COMPACT (which carries the file byte-identically)
+    /// preserved them. The flatten map closes that asymmetry for every
+    /// struct round-trip at once.
+    #[serde(flatten, default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+fn is_canonical(a: &ContainerAuthority) -> bool {
+    matches!(a, ContainerAuthority::Canonical)
 }
 
 impl Vindex3Index {
@@ -111,10 +275,18 @@ impl Vindex3Index {
             num_layers,
             moe_manifest: Some(moe_manifest.into()),
             system_graph: None,
+            system_graph_sha256: None,
+            auxiliary_references: None,
+            representation_attestations: None,
+            weight_patches: None,
             representations: BTreeMap::new(),
             profiles: vec![Profile::exact()],
             variants: VariantCatalogue::new(),
             segments,
+            authority: ContainerAuthority::Canonical,
+            precision_map: None,
+            derived_from_model: None,
+            extra: BTreeMap::new(),
         }
     }
 

@@ -9,9 +9,9 @@ use crate::common::*;
 #[test]
 fn decode_token_with_moe_layer_no_callback_drives_local_fallback() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
         Activation, MoeLayerWeights, MoeRoutingPolicy, MoeWeightLayout, QuantFormat,
@@ -30,7 +30,7 @@ fn decode_token_with_moe_layer_no_callback_drives_local_fallback() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -79,9 +79,9 @@ fn decode_token_with_moe_layer_no_callback_drives_local_fallback() {
 #[test]
 fn decode_token_with_moe_and_dump_l0_drives_moe_intermediate_dump() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
         Activation, MoeLayerWeights, MoeRoutingPolicy, MoeWeightLayout, QuantFormat,
@@ -109,7 +109,7 @@ fn decode_token_with_moe_and_dump_l0_drives_moe_intermediate_dump() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -166,9 +166,9 @@ fn decode_token_with_moe_and_dump_l0_drives_moe_intermediate_dump() {
 #[test]
 fn decode_token_with_moe_and_dump_residuals_drives_record_layer() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
         Activation, MoeLayerWeights, MoeRoutingPolicy, MoeWeightLayout, QuantFormat,
@@ -195,7 +195,7 @@ fn decode_token_with_moe_and_dump_residuals_drives_record_layer() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -253,9 +253,9 @@ fn decode_token_with_moe_and_dump_residuals_drives_record_layer() {
 #[test]
 fn decode_token_with_moe_remote_ffn_drives_remote_path() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
@@ -275,7 +275,7 @@ fn decode_token_with_moe_remote_ffn_drives_remote_path() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -311,9 +311,9 @@ fn decode_token_with_moe_remote_ffn_drives_remote_path() {
 #[test]
 fn decode_token_with_moe_fn_drives_interleave_path() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
@@ -336,7 +336,7 @@ fn decode_token_with_moe_fn_drives_interleave_path() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -379,9 +379,9 @@ fn decode_token_with_moe_fn_drives_interleave_path() {
 #[test]
 fn decode_token_with_moe_split_fn_drives_split_mode_path() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::backend::DecodeBackend;
     use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
     use larql_compute::{
@@ -401,7 +401,7 @@ fn decode_token_with_moe_split_fn_drives_split_mode_path() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -456,9 +456,9 @@ fn decode_token_with_moe_split_fn_drives_split_mode_path() {
 #[test]
 fn pure_moe_layer_skips_dense_ffn_and_adds_expert_output_directly() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::cpu::ops::q4_common::quantize_q4_k;
     use larql_compute::{
         Activation, MoeLayerWeights, MoeRoutingPolicy, MoeWeightLayout, QuantFormat,
@@ -474,7 +474,7 @@ fn pure_moe_layer_skips_dense_ffn_and_adds_expert_output_directly() {
         fused_row_layout: larql_compute::MoeFusedRowLayout::ContiguousHalves,
         experts_gate_up: Vec::new(),
         experts_down: Vec::new(),
-        routing_policy: MoeRoutingPolicy::default(),
+        routing_policy: MoeRoutingPolicy::top_k_renorm_scaled(),
         weight_layout: MoeWeightLayout::default(),
         router_proj: &[],
         router_scale: &[],
@@ -565,6 +565,99 @@ fn pure_moe_layer_skips_dense_ffn_and_adds_expert_output_directly() {
         assert!(
             (delta - EXPERT_CONST).abs() < 1e-4,
             "combine is not h_post_attn + moe_out at element {i}: delta={delta}"
+        );
+    }
+}
+
+/// The two diagnostic knobs on the legacy MoE wait, exercised because
+/// each replaces the shipped `wait_until_completed` with something else
+/// and a broken one would hang or busy-loop rather than fail a check.
+///
+/// `LARQL_SPIN_WAIT=1` spins on `cmd.status()` instead of blocking — the
+/// lever that measured +1.8 ms/token before S2 obsoleted it.
+/// `LARQL_EXTRA_BARRIERS=N` injects N empty commit+wait pairs per layer;
+/// it is the dose-response control that falsified the "213 µs per command
+/// buffer" hypothesis, so it has to keep working to stay usable.
+#[test]
+fn legacy_moe_wait_honours_spin_wait_and_extra_barriers() {
+    let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
+    use larql_compute::backend::DecodeBackend;
+    use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
+
+    let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
+    let wk = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.2));
+    let wv = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.3));
+    let wo = quantize_q4_k(&synth_weight_f32(HIDDEN * Q_DIM, 0.4));
+    let gate = quantize_q4_0(&synth_weight_f32(INTER * HIDDEN, 0.5));
+    let up = quantize_q4_0(&synth_weight_f32(INTER * HIDDEN, 0.6));
+    let down = quantize_q4_0(&synth_weight_f32(HIDDEN * INTER, 0.7));
+    let norm_w: Vec<f32> = (0..HIDDEN).map(|i| 1.0 + (i as f32 * 0.001)).collect();
+
+    let run = || {
+        // The backend's KV cache is persistent across `decode_token_with_moe`
+        // calls, so identical inputs are NOT identical decodes — each call
+        // appends another row and the next one attends over a longer,
+        // RoPE-rotated history. Resetting makes `run` a function of its
+        // arguments again, which is what the equality below assumes.
+        //
+        // This was invisible until issue #227 was fixed: with `Q_DIM = 128`
+        // the O-projection emitted zeros, so the cache could not reach the
+        // output and every repeat matched no matter how much history had
+        // accumulated.
+        metal.reset_kv_cache();
+        let mut layer = build_synth_layer(&wq, &wk, &wv, &wo, &gate, &up, &down, &norm_w);
+        layer.moe = Some(null_moe_layer());
+        let x = synth_input(HIDDEN, 0.9);
+        let mut moe_fn = |_l: usize, h: &[f32]| -> Vec<f32> { vec![0.0f32; h.len()] };
+        metal
+            .decode_token_with_moe(&[layer], &x, HIDDEN, INTER, &mut moe_fn)
+            .expect("decode returns Some")
+    };
+
+    // Baseline: the shipped blocking wait.
+    let baseline = run();
+    assert_eq!(baseline.len(), HIDDEN);
+
+    // CONTROL, and it must come first: the claim below is "changing the
+    // wait does not change the values", which is only meaningful if NOT
+    // changing the wait doesn't change them either. Without this, a decode
+    // that is simply non-deterministic reads as "the env var broke it".
+    // Sampled repeatedly, not once: a single repeat agreed by luck while
+    // the knob arms below disagreed, and which arm "failed" moved between
+    // runs — the signature of instability in the baseline, not the knob.
+    for i in 0..8 {
+        let repeat = run();
+        let diff = repeat
+            .iter()
+            .zip(&baseline)
+            .filter(|(a, b)| a.to_bits() != b.to_bits())
+            .count();
+        assert_eq!(
+            diff, 0,
+            "repeat {i} of an IDENTICAL decode differed from the baseline in \
+             {diff}/{HIDDEN} lanes, so this test cannot attribute anything to \
+             the wait knobs — decode itself is non-deterministic here"
+        );
+    }
+
+    // Both knobs change HOW the host waits, never WHAT is computed, so the
+    // output must be bit-identical — that equality is the actual claim.
+    for (var, value) in [("LARQL_SPIN_WAIT", "1"), ("LARQL_EXTRA_BARRIERS", "2")] {
+        let prev = std::env::var_os(var);
+        unsafe { std::env::set_var(var, value) };
+        let out = run();
+        match prev {
+            Some(v) => unsafe { std::env::set_var(var, v) },
+            None => unsafe { std::env::remove_var(var) },
+        }
+        assert_eq!(
+            out.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            baseline.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            "{var}={value} changed the decoded values; it may only change \
+             how the host waits"
         );
     }
 }

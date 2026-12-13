@@ -27,15 +27,20 @@ fn dirs_or_home() -> Option<std::path::PathBuf> {
 
 /// Run the interactive REPL.
 pub fn run_repl() {
+    run_repl_in(Session::new());
+}
+
+/// Run the interactive REPL in `session`, configured by the embedder (e.g.
+/// with a [`crate::ModelResolver`]).
+pub fn run_repl_in(mut session: Session) {
     println!("{BANNER}");
 
-    let mut session = Session::new();
     let mut rl = match DefaultEditor::new() {
         Ok(rl) => rl,
         Err(e) => {
             eprintln!("Failed to initialise line editor: {e}");
             eprintln!("Falling back to basic mode.");
-            run_repl_basic();
+            run_repl_basic(session);
             return;
         }
     };
@@ -100,10 +105,9 @@ pub fn run_repl() {
 }
 
 /// Basic fallback REPL without line editing (used if rustyline fails).
-fn run_repl_basic() {
+fn run_repl_basic(mut session: Session) {
     use std::io::{self, BufRead, Write};
 
-    let mut session = Session::new();
     let stdin = io::stdin();
     let mut reader = stdin.lock();
     let mut line_buf = String::new();
@@ -155,33 +159,131 @@ pub fn run_statement(input: &str) -> Result<Vec<String>, Box<dyn std::error::Err
     Ok(session.execute(&stmt)?)
 }
 
-/// Run a batch of LQL statements from a file or string.
+/// Every statement completed, and every verification contract was satisfied.
+pub const EXIT_OK: i32 = 0;
+/// A statement failed to parse, was refused or failed to execute. A contract
+/// that could not be evaluated is one of these, never a success.
+pub const EXIT_ERROR: i32 = 1;
+/// Every statement completed, and a contract was evaluated and violated.
+pub const EXIT_CONTRACT_VIOLATED: i32 = 2;
+
+/// What a batch did. Its `lines` are the same whatever happened: each
+/// statement's output, or `Error: ...` where a statement failed.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BatchOutcome {
+    pub lines: Vec<String>,
+    /// Statements that failed to parse, were refused or failed to execute.
+    pub errors: usize,
+    /// `VERIFY REPRESENTATION` statements that reported `violated`.
+    pub contract_violations: usize,
+}
+
+impl BatchOutcome {
+    /// The command-level result. An error outranks a violation, because a
+    /// statement that failed may have been a contract that never ran.
+    pub fn exit_code(&self) -> i32 {
+        if self.errors > 0 {
+            EXIT_ERROR
+        } else if self.contract_violations > 0 {
+            EXIT_CONTRACT_VIOLATED
+        } else {
+            EXIT_OK
+        }
+    }
+}
+
+/// Run a batch of LQL statements from a file or string, returning only the
+/// output. A statement's failure is in that output and nowhere else; use
+/// [`run_batch_outcome`] to act on it.
 pub fn run_batch(input: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let mut session = Session::new();
-    let mut all_output = Vec::new();
+    Ok(run_batch_outcome(input).lines)
+}
+
+/// Run a batch of LQL statements, continuing after a failed statement, and
+/// report what happened.
+///
+/// After any statement has failed, a statement that writes an artifact
+/// ([`crate::ast::Statement::writes_artifact`]: `COMPILE`, `EXTRACT`, `SAVE PATCH`, ...)
+/// is refused rather than run, and counts as a failure. A batch never writes
+/// an output built on a session its author did not intend, such as a
+/// container compiled after its `APPLY PATCH` was refused. Statements that
+/// write nothing still run, so every diagnostic is still reported.
+pub fn run_batch_outcome(input: &str) -> BatchOutcome {
+    run_batch_outcome_in(&mut Session::new(), input)
+}
+
+/// [`run_batch_outcome`] in a session the embedder configured (e.g. with a
+/// [`crate::ModelResolver`]).
+pub fn run_batch_outcome_in(session: &mut Session, input: &str) -> BatchOutcome {
+    let mut outcome = BatchOutcome::default();
 
     // Split on semicolons, handling strings
-    for stmt_text in split_statements(input) {
-        // Strip leading comment lines so "-- comment\nSTATS;" isn't skipped
-        let trimmed: String = stmt_text
-            .lines()
-            .filter(|l| !l.trim().starts_with("--"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        let trimmed = trimmed.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
+    for trimmed in batch_statements(input) {
+        let trimmed = trimmed.as_str();
         match parser::parse(trimmed) {
+            Ok(stmt) if outcome.errors > 0 && stmt.writes_artifact() => {
+                outcome.lines.push(format!(
+                    "Error: refused `{}`: {} earlier statement(s) in this batch failed, \
+                     and a batch writes nothing after a failure",
+                    statement_label(trimmed),
+                    outcome.errors
+                ));
+                outcome.errors += 1;
+            }
             Ok(stmt) => match session.execute(&stmt) {
-                Ok(lines) => all_output.extend(lines),
-                Err(e) => all_output.push(format!("Error: {e}")),
+                Ok(lines) => outcome.lines.extend(lines),
+                Err(e) => {
+                    outcome.lines.push(format!("Error: {e}"));
+                    outcome.errors += 1;
+                }
             },
-            Err(e) => all_output.push(format!("Error: {e}")),
+            Err(e) => {
+                outcome.lines.push(format!("Error: {e}"));
+                outcome.errors += 1;
+            }
         }
     }
 
-    Ok(all_output)
+    outcome.contract_violations = session.contract_violations();
+    outcome
+}
+
+/// Longest statement text a refusal message quotes in full.
+const REFUSAL_LABEL_CHARS: usize = 60;
+
+/// The statement as written, shortened, for a refusal message. The whole
+/// text rather than its keyword, so a pipe names its writing half too.
+/// A batch's statements, split on semicolons outside strings, with comment lines dropped (so
+/// "-- comment\nSTATS;" is not skipped) and empty statements left out.
+pub(crate) fn batch_statements(input: &str) -> Vec<String> {
+    split_statements(input)
+        .into_iter()
+        .map(|text| {
+            text.lines()
+                .filter(|l| !l.trim().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim()
+                .to_string()
+        })
+        .filter(|text| !text.is_empty())
+        .collect()
+}
+
+pub(crate) fn statement_label(statement: &str) -> String {
+    let flat = statement
+        .trim_end_matches(';')
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if flat.chars().count() <= REFUSAL_LABEL_CHARS {
+        flat
+    } else {
+        format!(
+            "{}…",
+            flat.chars().take(REFUSAL_LABEL_CHARS).collect::<String>()
+        )
+    }
 }
 
 fn is_complete_statement(s: &str) -> bool {
@@ -279,11 +381,17 @@ fn split_statements(input: &str) -> Vec<String> {
     let mut current = String::new();
     let mut in_string = false;
     let mut string_char = '"';
+    // The lexer decodes `\"` inside a string as a quote, so the split must not end the string there.
+    let mut escaped = false;
 
     for ch in input.chars() {
         if in_string {
             current.push(ch);
-            if ch == string_char {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == string_char {
                 in_string = false;
             }
         } else if ch == '"' || ch == '\'' {
@@ -306,45 +414,21 @@ fn split_statements(input: &str) -> Vec<String> {
     stmts
 }
 
+/// The REPL's own commands, which are not LQL statements.
+const META_COMMANDS: &str = "
+REPL commands (no semicolon):
+  help, \\h, \\?     this overview
+  clear             clear the screen
+  exit, quit, \\q    leave the REPL
+";
+
+/// `help` at the prompt: the same overview `HELP;` prints, from the help
+/// catalogue, then the REPL's own commands.
 fn print_help() {
-    println!(
-        r#"
-LQL Commands:
-
-  Lifecycle:
-    EXTRACT MODEL <id> INTO <path>;     Decompile model → vindex
-    COMPILE <vindex> INTO MODEL <path>;  Recompile vindex → weights
-    USE <path>;                          Set active vindex
-    USE MODEL <id>;                      Set active model (live weights)
-
-  Query (pure vindex, no model needed):
-    WALK <prompt> [TOP n];               Feature scan for a token
-    SELECT ... FROM EDGES WHERE ...;     Query edges
-    DESCRIBE <entity>;                   Knowledge about an entity
-    EXPLAIN WALK <prompt>;               Feature trace (no attention)
-    EXPLAIN INFER <prompt>;              Feature trace (with attention)
-
-  Inference (requires model weights):
-    INFER <prompt> [TOP n] [COMPARE];    Full prediction with attention
-
-  Mutation:
-    INSERT INTO EDGES (...) VALUES (...); Add edge
-    DELETE FROM EDGES WHERE ...;          Remove edges
-    UPDATE EDGES SET ... WHERE ...;       Modify edges
-
-  Introspection:
-    SHOW RELATIONS;                      List relation types
-    SHOW LAYERS;                         Layer summary
-    SHOW FEATURES <layer>;               Feature details
-    SHOW MODELS;                         List vindexes
-    STATS;                               Summary stats
-
-  Meta:
-    clear                                Clear the screen
-    help, \h, \?                         Show this help
-    exit, quit, \q                       Exit REPL
-"#
-    );
+    for line in crate::help::render::overview() {
+        println!("{line}");
+    }
+    println!("{META_COMMANDS}");
 }
 
 #[cfg(test)]

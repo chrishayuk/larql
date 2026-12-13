@@ -12,6 +12,10 @@ on:
     branches: [main]
     paths:
       - 'crates/larql-vindex/**'
+      # tests/weight_patch/vlp_numerics{,_v2}.rs include the frozen VLP numerics vectors
+      - 'conformance/vlp-numerics/**'
+      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
+      - 'crates/larql-compute-metal/**'
       - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
       - 'crates/larql-compute/src/cpu/ops/q4k_q8k_dot.rs'
       - 'Cargo.toml'
@@ -22,6 +26,10 @@ on:
     branches: [main]
     paths:
       - 'crates/larql-vindex/**'
+      # tests/weight_patch/vlp_numerics{,_v2}.rs include the frozen VLP numerics vectors
+      - 'conformance/vlp-numerics/**'
+      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
+      - 'crates/larql-compute-metal/**'
       - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
       - 'crates/larql-compute/src/cpu/ops/q4k_q8k_dot.rs'
       - 'Cargo.toml'
@@ -29,6 +37,21 @@ on:
       - 'Makefile'
       - '.github/workflows/larql-vindex.yml'
   workflow_dispatch: {}
+
+# Supersede in-flight pull-request runs: pushing a new commit to a PR
+# cancels the runs still compiling the previous one.
+#
+# Non-PR runs (main pushes, schedules, manual dispatch) are keyed by
+# `run_id`, which is unique per run, so they are each alone in their
+# group. That is deliberate and not the same as `cancel-in-progress:
+# false`: a concurrency group holds at most one running and one pending
+# run, and a newer pending run EVICTS the older pending one. Grouping
+# every main push under `refs/heads/main` would therefore still destroy
+# the CI record for an intermediate main commit when merges land close
+# together, with cancellation disabled or not.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   LARQL_VINDEX_COVERAGE_MIN: 71
@@ -49,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-15]
 
     steps:
       - uses: actions/checkout@v7
@@ -80,19 +103,29 @@ jobs:
       # (added in #96 for MLA absorption integration tests).
       - name: Install protoc (Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install protoc -y --no-progress
+        uses: ./.github/actions/install-protoc-windows
 
-      - name: Cache cargo registry + build artefacts
+      - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-vindex-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-reg2-vindex-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-vindex-
+            ${{ runner.os }}-cargo-reg2-vindex-
+
+      - name: No compiled workspace artefacts may be restored
+        shell: bash
+        run: |
+          # The cache above carries downloads only. A target/ restored from
+          # another commit can satisfy a link against stale code, so a green
+          # matrix would be evidence about an artefact that is not in this
+          # commit. Fail loudly rather than build on one.
+          if [ -e target ]; then
+            echo "::error::target/ was restored from cache - the cache key or path is wrong"
+            exit 1
+          fi
 
       - name: Format check
         run: cargo fmt -p larql-vindex -- --check
@@ -102,6 +135,20 @@ jobs:
 
       - name: Check examples
         run: cargo check -p larql-vindex --examples
+
+      # The `gpu` feature pulls in larql-compute-metal, so this can only
+      # build on macOS. It is a TYPE-CHECK, not a test run: the gate it
+      # guards (`opplan::exec::tests::kimi_moe_metal`) needs a ~245 MiB
+      # fixture that only exists on a developer machine, and skips
+      # everywhere else.
+      #
+      # Why it earns a CI step anyway: Kimi execution now depends on the
+      # bf16 Metal API, and nothing else in CI compiles this module. A
+      # rename or signature change in larql-compute-metal would break it
+      # silently and stay broken until someone next ran it by hand.
+      - name: Check gpu feature (macOS only)
+        if: runner.os == 'macOS'
+        run: cargo check -p larql-vindex --features gpu --all-targets
 
       - name: Clippy
         run: cargo clippy -p larql-vindex --all-targets -- -D warnings
@@ -118,10 +165,33 @@ jobs:
       - name: E0 - VINDEX2 preservation (generation boundary)
         run: cargo test -p larql-vindex --test e0_generation_boundary
 
+      # macOS runs the suite WITH `gpu`, a superset of the default one: the
+      # gpu-gated modules carry device-free unit tests that no other job
+      # runs — the Metal lowered session's (`opplan::exec::metal_lowered`,
+      # moved here from larql-cli, whose default features used to run
+      # them) plus 51 fixture-gated Metal tests that skip without their
+      # fixtures. Replacing the macOS test run rather than adding a second
+      # keeps the job's cost where it was.
       - name: Tests
+        if: runner.os != 'macOS'
         run: cargo test -p larql-vindex
 
+      - name: Tests (with gpu feature, macOS)
+        if: runner.os == 'macOS'
+        run: cargo test -p larql-vindex --features gpu
+
+      # Linux only. These are generic criterion targets with no
+      # platform-specific code path, so compiling them a second and third
+      # time buys no correctness evidence — and on Windows it cost 8m43 of
+      # a 31m13 leg on a recent run, on the critical path of every PR that
+      # touches this crate.
+      #
+      # What the other two platforms keep: `cargo check --all-targets`
+      # above type-checks the bench targets on all three. What they give
+      # up is link-and-run evidence for benches specifically, which for
+      # portable criterion harnesses is not a platform-sensitive claim.
       - name: Benchmark compile/tests
+        if: runner.os == 'Linux'
         run: cargo test -p larql-vindex --benches
 
   coverage:

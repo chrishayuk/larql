@@ -10,6 +10,15 @@
 /// rather than only recognise it (see `RopeScaling::to_config_json`).
 pub const ROPE_TYPE_DEFAULT: &str = "default";
 
+/// The one value `position_embedding_type` may take that means "rotate".
+///
+/// A different key from `rope_scaling.rope_type` and a different
+/// question: `rope_type` says WHICH rotary a rotating model uses, while
+/// this says WHETHER it rotates. `granitemoehybrid` documents
+/// `[None, "rope"]` and builds no rotary embedding for anything else —
+/// so on that family absence is NoPE, not a default rotation.
+pub const POSITION_EMBEDDING_TYPE_ROPE: &str = "rope";
+
 /// Divide the position by `factor`. Gemma 3 applies this to global layers only,
 /// via the structured per-layer-type form.
 pub const ROPE_TYPE_LINEAR: &str = "linear";
@@ -21,3 +30,12 @@ pub const ROPE_TYPE_LLAMA3: &str = "llama3";
 /// Ramped interpolation/extrapolation frequency blend **plus** an amplitude on
 /// `cos`/`sin`. GPT-OSS and DeepSeek.
 pub const ROPE_TYPE_YARN: &str = "yarn";
+
+/// Partial rotary whose inverse frequencies are taken over the FULL head
+/// width (`base^(2i/head_dim)`, first `partial_rotary_factor · head_dim`
+/// dims rotated, the rest at zero frequency) — HF
+/// `_compute_proportional_rope_parameters`. Gemma 4 declares it on its
+/// full-attention layers, over `global_head_dim`. Distinct from the plain
+/// partial rotary (`default` + `partial_rotary_factor`), whose frequencies
+/// are taken over the rotary width: same rotated dims, different angles.
+pub const ROPE_TYPE_PROPORTIONAL: &str = "proportional";

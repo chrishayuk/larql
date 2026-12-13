@@ -4,8 +4,15 @@
 //! Granite Vision variants additionally declare a multi-modal protocol
 //! for SigLIP2 + MLP GELU connector + AnyRes tiling (Phase 2).
 
-use crate::config::{ModelArchitecture, ModelConfig};
+use crate::config::{
+    default_position_policy_for_layer, ModelArchitecture, ModelConfig, PositionPolicy,
+    POSITION_EMBEDDING_TYPE_ROPE,
+};
 use crate::multimodal::{MultiModalProtocol, PlaceholderProtocol, PrecomputedScaling, TokenBudget};
+
+/// The one `model_type` in this family whose rotary embedding is
+/// conditional. See [`GraniteArch::position_policy_for_layer`].
+const GRANITE_MOE_HYBRID: &str = "granitemoehybrid";
 
 /// Multi-modal contract for Granite Vision models.
 pub struct GraniteVisionMultiModal;
@@ -52,7 +59,9 @@ impl GraniteArch {
     }
 }
 
-impl ModelArchitecture for GraniteArch {
+use crate::config::architecture_prelude::*;
+
+impl ArchitectureCore for GraniteArch {
     fn family(&self) -> &str {
         &self.config.model_type
     }
@@ -68,8 +77,51 @@ impl ModelArchitecture for GraniteArch {
             None
         }
     }
+}
 
-    // ── MoE (granitemoe) ──
+impl Position for GraniteArch {
+    /// `granitemoehybrid` rotates only when it says so.
+    ///
+    /// `GraniteMoeHybridConfig` documents `position_embedding_type` as
+    /// *"defaults to None. Allowed options: `[None, "rope"]`"*, and
+    /// `modeling_granitemoehybrid.py` builds
+    ///
+    /// ```text
+    /// self.rotary_emb = GraniteMoeHybridRotaryEmbedding(config)
+    ///                   if config.position_embedding_type == "rope" else None
+    /// ```
+    ///
+    /// So for this one `model_type` the key is not a restatement of a
+    /// default — it is the **opt-in that turns rotation on at all**, and
+    /// its absence means no positional encoding anywhere in the model.
+    /// `rope_theta` is declared regardless (granite-4.0-micro ships
+    /// `10000000`), so a resolver that reads the theta and rotates would
+    /// be right about this checkpoint by luck and wrong about any
+    /// `granitemoehybrid` that omits the opt-in — rotating every position
+    /// against the model's own instruction.
+    ///
+    /// Scoped to `granitemoehybrid` deliberately. `granite`, `granitemoe`
+    /// and `granitemoeshared` all construct their rotary embedding
+    /// unconditionally and never mention the key, so applying this rule
+    /// across the family would turn every one of them into a NoPE model.
+    /// That check is the whole content of the fix, and the test named
+    /// `a_dense_granite_still_rotates_without_the_key` is its control.
+    fn position_policy_for_layer(&self, layer: usize) -> PositionPolicy {
+        if self.config.model_type == GRANITE_MOE_HYBRID {
+            // Matching the reference exactly, including its treatment of
+            // an out-of-contract value: HF compares against `"rope"` and
+            // takes every other string — and absence — down the `else`
+            // branch that builds no rotary at all.
+            if self.config.position_embedding_type.as_deref() != Some(POSITION_EMBEDDING_TYPE_ROPE)
+            {
+                return PositionPolicy::None;
+            }
+        }
+        default_position_policy_for_layer(self, layer)
+    }
+}
+
+impl FeedForward for GraniteArch {
     //
     // GraniteMoE stacks its experts into three tensors per layer rather than
     // storing them per-expert, so it uses the PACKED keys — the same shape
@@ -187,6 +239,13 @@ impl ModelArchitecture for GraniteArch {
     }
 }
 
+impl TensorKeys for GraniteArch {}
+impl Norms for GraniteArch {}
+impl Attention for GraniteArch {}
+impl LatentAttention for GraniteArch {}
+impl Embeddings for GraniteArch {}
+impl ModelArchitecture for GraniteArch {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +258,7 @@ mod tests {
             num_layers: 28,
             hidden_size: 2048,
             intermediate_size: 8192,
+            ffn_intermediate_size_by_layer: None,
             head_dim: 64,
             num_q_heads: 32,
             num_kv_heads: 8,
@@ -207,19 +267,38 @@ mod tests {
             layer_rope_theta: None,
             rope_local_base: None,
             sliding_window: None,
+            use_sliding_window: None,
+            position_embedding_type: None,
+            no_rope_layers: None,
+            no_rope_layer_interval: None,
+            rope_interleaved: None,
+            use_mrope: None,
+            ffn_shape_name: None,
+            is_llama_config: None,
+            max_window_layers: None,
             num_experts: None,
             num_experts_per_token: None,
             num_shared_experts: None,
+            shared_expert_intermediate_size: None,
+            hc_streams: None,
+            hc_sinkhorn_iters: None,
+            hc_eps: None,
+            attn_res_block_size: None,
             enable_moe_block: false,
             top_k_experts: None,
             moe_intermediate_size: None,
             swiglu_limit: None,
             norm_topk_prob: None,
+            routed_expert_hidden_size: None,
+            latent_moe_use_norm: None,
             kv_lora_rank: None,
             q_lora_rank: None,
             qk_nope_head_dim: None,
             qk_rope_head_dim: None,
             v_head_dim: None,
+            index_topk: None,
+            index_n_heads: None,
+            index_head_dim: None,
             rope_scaling: None,
             attn_logit_softcapping: None,
             final_logit_softcapping: None,
@@ -242,7 +321,16 @@ mod tests {
             output_multiplier: None,
             post_norm_eps: None,
             attention_bias: None,
+            qkv_bias: None,
+            declares_rotary: false,
+            scale_attn_weights: None,
+            scale_attn_by_inverse_layer_idx: None,
+            reorder_and_upcast_attn: None,
+            add_cross_attention: None,
+            mlp_bias: None,
             hidden_act: None,
+            activation_situ_beta: None,
+            activation_situ_linear_beta: None,
             max_position_embeddings: None,
             image_token_id: None,
             video_token_id: None,
@@ -252,6 +340,49 @@ mod tests {
             target_layer_ids: None,
             draft_block_size: None,
             mask_token_id: None,
+            use_double_wide_mlp: None,
+            vocab_size_per_layer_input: None,
+            linear_conv_kernel_dim: None,
+            linear_key_head_dim: None,
+            linear_value_head_dim: None,
+            linear_num_key_heads: None,
+            linear_num_value_heads: None,
+            linear_attn_interleave: crate::config::DeclaredInterleave::Absent,
+            mtp_interleave: crate::config::DeclaredInterleave::Absent,
+            kda_geometry: None,
+            kda_gate_lower_bound: None,
+            kda_safe_gate: None,
+            kda_use_full_rank_gate: None,
+            mla_use_output_gate: None,
+            router_activation: None,
+            routed_scaling_factor: None,
+            expert_groups: None,
+            topk_group: None,
+            use_grouped_topk: None,
+            moe_layer_freq: None,
+            first_k_dense_replace: None,
+            mla_use_nope: None,
+            model_max_length: None,
+            d_rel: None,
+            rel_extent: None,
+            mamba_ssm_dtype: None,
+            mamba2_geometry: None,
+            mamba2_provenance: None,
+            conv_qkv_attn: None,
+            conv_qkv_provenance: None,
+            attn_causal: None,
+            pad_vocab_size_multiple: None,
+            fused_add_norm: None,
+            mlp_intermediate_size: None,
+            mlp_padding_size: None,
+            use_mlp_bias: None,
+            residual_in_fp32: None,
+            attn_output_gate: None,
+            output_gate_type: None,
+            mtp_num_hidden_layers: None,
+            mtp_use_dedicated_embeddings: None,
+            mrope_interleaved: None,
+            mrope_section: None,
         }
     }
 

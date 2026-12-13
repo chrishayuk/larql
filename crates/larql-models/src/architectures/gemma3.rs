@@ -11,11 +11,14 @@
 //! so norm_weight_offset is 0.0 (the saved weight IS the final multiplier).
 
 use crate::config::{Activation, ModelArchitecture, ModelConfig, PostNormEps};
+use crate::detect::LayerBandSplit;
 use crate::multimodal::{MultiModalProtocol, PlaceholderProtocol, PrecomputedScaling, TokenBudget};
 use crate::tensor_keys::qk_norm;
 
-/// Gemma 3 sliding window pattern: every 6th layer (0-indexed: 5, 11, 17, ...)
-/// uses full attention, the rest use sliding window.
+/// Gemma 3's class-default sliding window period (`Gemma3TextConfig`'s
+/// `sliding_window_pattern` default): every 6th layer (0-indexed: 5, 11,
+/// 17, ...) uses full attention, the rest use sliding window. Consulted
+/// only when the checkpoint declares neither `layer_types` nor a period.
 const GEMMA3_SLIDING_WINDOW_PATTERN: usize = 6;
 
 /// Multi-modal contract for Gemma 3.
@@ -83,7 +86,9 @@ impl Gemma3Arch {
     }
 }
 
-impl ModelArchitecture for Gemma3Arch {
+use crate::config::architecture_prelude::*;
+
+impl ArchitectureCore for Gemma3Arch {
     fn family(&self) -> &str {
         "gemma3"
     }
@@ -92,8 +97,19 @@ impl ModelArchitecture for Gemma3Arch {
         &self.config
     }
 
-    // ── Gemma 3 has QK norm ──
+    fn multimodal(&self) -> Option<&dyn MultiModalProtocol> {
+        // Always-on for Gemma 3 — the *protocol* is part of the family
+        // contract. Whether a given checkpoint actually ships SigLIP
+        // weights is decided at encoder-load time (Phase 1b). Text-only
+        // Gemma 3 1B variants will simply never construct an encoder;
+        // the protocol's presence does not perturb their forward pass
+        // because `embed_plan` only consults `multimodal()` for the
+        // mixed-modality path.
+        Some(&GEMMA3_MULTIMODAL)
+    }
+}
 
+impl TensorKeys for Gemma3Arch {
     fn attn_q_norm_key(&self, layer: usize) -> Option<String> {
         qk_norm::q(&self.layer_prefix(layer))
     }
@@ -101,9 +117,9 @@ impl ModelArchitecture for Gemma3Arch {
     fn attn_k_norm_key(&self, layer: usize) -> Option<String> {
         qk_norm::k(&self.layer_prefix(layer))
     }
+}
 
-    // ── Gemma-specific behavior ──
-
+impl Norms for Gemma3Arch {
     // All Gemma 3 norms (layer + QK) use 1.0 + learned_weight at runtime.
     fn norm_weight_offset(&self) -> f32 {
         1.0
@@ -111,14 +127,6 @@ impl ModelArchitecture for Gemma3Arch {
 
     fn qk_norm_weight_offset(&self) -> f32 {
         1.0
-    }
-
-    fn activation(&self) -> Activation {
-        Activation::GeluTanh
-    }
-
-    fn embed_scale(&self) -> Option<f32> {
-        Some((self.config.hidden_size as f32).sqrt())
     }
 
     fn has_post_norms(&self) -> bool {
@@ -132,13 +140,9 @@ impl ModelArchitecture for Gemma3Arch {
     fn post_norm_eps(&self) -> Option<PostNormEps> {
         Some(PostNormEps::Shared)
     }
+}
 
-    fn is_sliding_window_layer(&self, layer: usize) -> bool {
-        // Full attention on every Nth layer, sliding window on the rest.
-        // Layer indices 5, 11, 17, 23, 29 are full attention (0-indexed).
-        !(layer + 1).is_multiple_of(GEMMA3_SLIDING_WINDOW_PATTERN)
-    }
-
+impl Position for Gemma3Arch {
     fn rope_base_for_layer(&self, layer: usize) -> f64 {
         if self.is_sliding_window_layer(layer) {
             // Local layers use a lower RoPE base.
@@ -163,34 +167,71 @@ impl ModelArchitecture for Gemma3Arch {
     /// `scaling_type = linear` as global-only because that matches what
     /// `Gemma3TextConfig` produces from the same input.
     fn rope_position_divisor_for_layer(&self, layer: usize) -> f64 {
-        let rs = match self.config.rope_scaling.as_ref() {
-            Some(rs) => rs,
-            None => return 1.0,
+        let Some(factor) = self.linear_rope_scaling() else {
+            return crate::config::UNSCALED_POSITION_DIVISOR;
         };
-        if !rs
-            .scaling_type
-            .eq_ignore_ascii_case(crate::ROPE_TYPE_LINEAR)
-        {
-            return 1.0;
-        }
         if self.is_sliding_window_layer(layer) {
-            1.0
+            crate::config::UNSCALED_POSITION_DIVISOR
         } else {
-            rs.factor
+            factor
         }
-    }
-
-    fn multimodal(&self) -> Option<&dyn MultiModalProtocol> {
-        // Always-on for Gemma 3 — the *protocol* is part of the family
-        // contract. Whether a given checkpoint actually ships SigLIP
-        // weights is decided at encoder-load time (Phase 1b). Text-only
-        // Gemma 3 1B variants will simply never construct an encoder;
-        // the protocol's presence does not perturb their forward pass
-        // because `embed_plan` only consults `multimodal()` for the
-        // mixed-modality path.
-        Some(&GEMMA3_MULTIMODAL)
     }
 }
+
+impl Attention for Gemma3Arch {
+    /// The interleave in HF's own order of authority
+    /// (`Gemma3TextConfig.__post_init__`): an explicit `layer_types`
+    /// array, else the declared `sliding_window_pattern` period, else the
+    /// class default of 6. The flat `gemma3_text` checkpoints (270M, 1B)
+    /// declare the array or the period at the root; the composite 4B+
+    /// declare neither and take the default.
+    fn is_sliding_window_layer(&self, layer: usize) -> bool {
+        if let Some(sliding) = crate::config::layer_types::is_sliding_from_layer_types(
+            self.config.layer_types.as_ref(),
+            layer,
+        ) {
+            return sliding;
+        }
+        let period = self
+            .config
+            .sliding_window_pattern
+            .filter(|&period| period > 0)
+            .unwrap_or(GEMMA3_SLIDING_WINDOW_PATTERN);
+        !crate::config::is_full_at_period(layer, period)
+    }
+}
+
+impl FeedForward for Gemma3Arch {
+    fn activation(&self) -> Activation {
+        Activation::GeluTanh
+    }
+}
+
+impl Embeddings for Gemma3Arch {
+    fn embed_scale(&self) -> Option<f32> {
+        Some((self.config.hidden_size as f32).sqrt())
+    }
+}
+
+impl LatentAttention for Gemma3Arch {}
+impl ModelArchitecture for Gemma3Arch {}
+
+/// DESCRIBE layer bands for this family at the depths they were set for.
+/// Exact `model_type` only: a lookalike falls back to the proportional split.
+pub(crate) const GEMMA3_LAYER_BANDS: &[LayerBandSplit] = &[
+    LayerBandSplit {
+        model_type: "gemma3",
+        num_layers: 34,
+        syntax_last: 13,
+        knowledge_last: 27,
+    },
+    LayerBandSplit {
+        model_type: "gemma3",
+        num_layers: 42,
+        syntax_last: 16,
+        knowledge_last: 34,
+    },
+];
 
 #[cfg(test)]
 mod tests {
@@ -204,6 +245,7 @@ mod tests {
             num_layers: 34,
             hidden_size: 2560,
             intermediate_size: 10240,
+            ffn_intermediate_size_by_layer: None,
             head_dim: 256,
             num_q_heads: 8,
             num_kv_heads: 4,
@@ -212,19 +254,38 @@ mod tests {
             layer_rope_theta: None,
             rope_local_base: Some(10_000.0),
             sliding_window: Some(1024),
+            use_sliding_window: None,
+            position_embedding_type: None,
+            no_rope_layers: None,
+            no_rope_layer_interval: None,
+            rope_interleaved: None,
+            use_mrope: None,
+            ffn_shape_name: None,
+            is_llama_config: None,
+            max_window_layers: None,
             num_experts: None,
             num_experts_per_token: None,
             num_shared_experts: None,
+            shared_expert_intermediate_size: None,
+            hc_streams: None,
+            hc_sinkhorn_iters: None,
+            hc_eps: None,
+            attn_res_block_size: None,
             enable_moe_block: false,
             top_k_experts: None,
             moe_intermediate_size: None,
             swiglu_limit: None,
             norm_topk_prob: None,
+            routed_expert_hidden_size: None,
+            latent_moe_use_norm: None,
             kv_lora_rank: None,
             q_lora_rank: None,
             qk_nope_head_dim: None,
             qk_rope_head_dim: None,
             v_head_dim: None,
+            index_topk: None,
+            index_n_heads: None,
+            index_head_dim: None,
             rope_scaling,
             attn_logit_softcapping: None,
             final_logit_softcapping: None,
@@ -247,7 +308,16 @@ mod tests {
             output_multiplier: None,
             post_norm_eps: None,
             attention_bias: None,
+            qkv_bias: None,
+            declares_rotary: false,
+            scale_attn_weights: None,
+            scale_attn_by_inverse_layer_idx: None,
+            reorder_and_upcast_attn: None,
+            add_cross_attention: None,
+            mlp_bias: None,
             hidden_act: None,
+            activation_situ_beta: None,
+            activation_situ_linear_beta: None,
             max_position_embeddings: None,
             image_token_id: None,
             video_token_id: None,
@@ -257,6 +327,49 @@ mod tests {
             target_layer_ids: None,
             draft_block_size: None,
             mask_token_id: None,
+            use_double_wide_mlp: None,
+            vocab_size_per_layer_input: None,
+            linear_conv_kernel_dim: None,
+            linear_key_head_dim: None,
+            linear_value_head_dim: None,
+            linear_num_key_heads: None,
+            linear_num_value_heads: None,
+            linear_attn_interleave: crate::config::DeclaredInterleave::Absent,
+            mtp_interleave: crate::config::DeclaredInterleave::Absent,
+            kda_geometry: None,
+            kda_gate_lower_bound: None,
+            kda_safe_gate: None,
+            kda_use_full_rank_gate: None,
+            mla_use_output_gate: None,
+            router_activation: None,
+            routed_scaling_factor: None,
+            expert_groups: None,
+            topk_group: None,
+            use_grouped_topk: None,
+            moe_layer_freq: None,
+            first_k_dense_replace: None,
+            mla_use_nope: None,
+            model_max_length: None,
+            d_rel: None,
+            rel_extent: None,
+            mamba_ssm_dtype: None,
+            mamba2_geometry: None,
+            mamba2_provenance: None,
+            conv_qkv_attn: None,
+            conv_qkv_provenance: None,
+            attn_causal: None,
+            pad_vocab_size_multiple: None,
+            fused_add_norm: None,
+            mlp_intermediate_size: None,
+            mlp_padding_size: None,
+            use_mlp_bias: None,
+            residual_in_fp32: None,
+            attn_output_gate: None,
+            output_gate_type: None,
+            mtp_num_hidden_layers: None,
+            mtp_use_dedicated_embeddings: None,
+            mrope_interleaved: None,
+            mrope_section: None,
         }
     }
 
@@ -313,6 +426,44 @@ mod tests {
         // Layers 5, 11, 17, ... are full attention; everyone else sliding.
         assert_eq!(arch.rope_position_divisor_for_layer(5), 8.0);
         assert_eq!(arch.rope_position_divisor_for_layer(4), 1.0);
+    }
+
+    /// The per-layer policy the container carries: the declared divisor
+    /// reaches a full-attention layer as `Linear` at the global base, and
+    /// a sliding layer rotates plain at the local base — HF's per-layer-
+    /// type expansion of the flat block, layer by layer.
+    #[test]
+    fn linear_rope_policy_reaches_full_attention_layers_only() {
+        use crate::config::PositionPolicy;
+        let arch = Gemma3Arch::from_config(synth_config(Some(RopeScaling {
+            scaling_type: "linear".into(),
+            factor: 8.0,
+            llama3_low_freq_factor: None,
+            llama3_high_freq_factor: None,
+            llama3_original_max_position_embeddings: None,
+            yarn_beta_fast: None,
+            yarn_beta_slow: None,
+            yarn_truncate: None,
+            yarn_mscale: None,
+            yarn_mscale_all_dim: None,
+            gemma3_global_only: true,
+        })));
+        assert_eq!(
+            arch.position_policy_for_layer(5),
+            PositionPolicy::Linear {
+                theta: arch.rope_base_for_layer(5),
+                factor: 8.0
+            }
+        );
+        assert_eq!(
+            arch.position_policy_for_layer(4),
+            PositionPolicy::Rope { theta: 10_000.0 }
+        );
+        assert_ne!(
+            arch.rope_base_for_layer(5),
+            10_000.0,
+            "the two spans rotate at different bases"
+        );
     }
 
     // ─── Phase 1a: MultiModalProtocol contract ────────────────────────────

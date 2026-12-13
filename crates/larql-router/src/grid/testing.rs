@@ -29,6 +29,7 @@ pub(crate) fn entry(
         layer_start,
         layer_end,
         vindex_hash: format!("hash-{server_id}"),
+        shard_sha256: String::new(),
         cpu_pct: 0.0,
         ram_used: 1024,
         requests_in_flight: 0,
@@ -40,6 +41,9 @@ pub(crate) fn entry(
         // shards mutate these fields after construction.
         expert_start: 0,
         expert_end: 0,
+        // N0-router: compute shard by default. OpenAI-proxy tests
+        // mutate this after construction.
+        serves_openai: false,
     }
 }
 

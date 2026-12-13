@@ -1,0 +1,7 @@
+# cargo-audit configuration. The policy and the reasoning for every entry
+# live in deny.toml; this file only mirrors the vulnerability ignores, because
+# `cargo audit` fails on vulnerabilities and reads its ignores from here.
+# Unmaintained/unsound notices are warnings for cargo-audit and need no entry.
+
+[advisories]
+ignore = []

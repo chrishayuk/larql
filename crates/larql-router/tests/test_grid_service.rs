@@ -41,6 +41,9 @@ async fn spawn_router(grid_key: Option<String>) -> (std::net::SocketAddr, Arc<Rw
     (addr, state)
 }
 
+// The Err shape is tonic's own `Status` (>128 bytes), matching what the
+// service under test returns (clippy::result_large_err, rust 1.98).
+#[allow(clippy::result_large_err)]
 async fn join_with_auth(
     addr: std::net::SocketAddr,
     bearer: Option<&'static str>,
@@ -82,8 +85,10 @@ async fn announce_then_heartbeat_then_dropping() {
             ram_bytes: 1,
             listen_url: "http://srv".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -200,6 +205,7 @@ async fn available_followed_by_ready_registers_as_serving() {
             listen_url: "http://spare:9999".into(),
             expert_start: 0,
             expert_end: 0,
+            shard_sha256: String::new(),
         })),
     })
     .await
@@ -252,8 +258,10 @@ async fn status_rpc_returns_current_grid() {
             ram_bytes: 1,
             listen_url: "http://srv".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -283,8 +291,10 @@ async fn unassign_via_serving_sender_reaches_client() {
             ram_bytes: 1,
             listen_url: "http://srv".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -345,8 +355,10 @@ async fn available_with_under_replication_triggers_replicate() {
                 ram_bytes: 1,
                 listen_url: "http://serving".into(),
                 vindex_hash: "h".into(),
+                shard_sha256: String::new(),
                 expert_start: 0,
                 expert_end: 0,
+                serves_openai: false,
             })),
         })
         .await
@@ -406,8 +418,10 @@ async fn serving_disconnect_triggers_post_stream_replicate() {
             ram_bytes: 1,
             listen_url: "http://srv-a".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -421,8 +435,10 @@ async fn serving_disconnect_triggers_post_stream_replicate() {
             ram_bytes: 1,
             listen_url: "http://srv-b".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -474,8 +490,10 @@ async fn payload_none_is_silently_skipped() {
             ram_bytes: 1,
             listen_url: "http://srv".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -513,8 +531,10 @@ async fn dropping_under_replicated_shard_triggers_replicate_log() {
             ram_bytes: 1,
             listen_url: "http://srv-a".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await
@@ -528,8 +548,10 @@ async fn dropping_under_replicated_shard_triggers_replicate_log() {
             ram_bytes: 1,
             listen_url: "http://srv-b".into(),
             vindex_hash: "h".into(),
+            shard_sha256: String::new(),
             expert_start: 0,
             expert_end: 0,
+            serves_openai: false,
         })),
     })
     .await

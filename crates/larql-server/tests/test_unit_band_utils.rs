@@ -7,7 +7,6 @@ use larql_server::band_utils::{
     INFER_MODE_COMPARE, INFER_MODE_DENSE, INFER_MODE_WALK, INSERT_MODE_CONSTELLATION,
     INSERT_MODE_EMBEDDING,
 };
-use larql_server::ffn_l2_cache::FfnL2Cache;
 use larql_server::state::LoadedModel;
 use larql_vindex::ndarray::Array2;
 use larql_vindex::{
@@ -164,8 +163,9 @@ fn make_minimal_model(layer_bands: Option<LayerBands>) -> Arc<LoadedModel> {
         release_mmap_after_request: false,
         weights: std::sync::OnceLock::new(),
         weights_init: std::sync::Mutex::new(()),
+        bitnet_model: std::sync::OnceLock::new(),
+        bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),

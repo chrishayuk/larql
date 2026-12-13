@@ -6,9 +6,18 @@
 # build artifacts, versioned by tag, with no semver/API-stability
 # commitment attached.
 #
-# Feature flags mirror larql-cli.yml exactly: default features (Metal) on
-# macOS, --no-default-features (CPU-only) on Linux/Windows — a release
-# build should exercise the same configuration CI already proves green.
+# Feature flags: `gpu` (Metal) on macOS, CPU-only on Linux/Windows, and
+# never larql-cli's `research` feature. `research` is a larql-cli default
+# (dev builds and CI keep the `larql dev` tree, k3-ledger, parity,
+# moe-locality, optimizer-mcp and `shannon verify`), so every leg passes
+# --no-default-features and macOS re-adds only `larql-cli/gpu`. larql-server
+# has no default features, so this changes nothing for it. larql-cli.yml
+# carries a clippy step for exactly these release shapes.
+#
+# `dec-bench` is deliberately NOT research-gated: the DEC drivers
+# (scripts/dec0-arm-l.sh, scripts/dec0p5-x86.sh) run `dec-bench replay`
+# from the archive this workflow publishes — that is what ADR-0026 exists
+# to serve.
 
 name: release
 
@@ -27,9 +36,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
-            features: ""
+            features: "--no-default-features --features larql-cli/gpu"
           # Pinned to 22.04, NOT ubuntu-latest: the runner's glibc sets the
           # binary's minimum. 24.04 (glibc 2.39) emitted a GLIBC_2.38
           # requirement, which will not load on Colab or any 22.04-class rented
@@ -70,21 +79,34 @@ jobs:
       # files for the rationale.
       - name: Install protoc (Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install protoc -y --no-progress
+        uses: ./.github/actions/install-protoc-windows
 
-      - name: Cache cargo registry + build artefacts
+      - name: Cache cargo registry (downloads only, never target/)
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-reg2-release-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-release-
+            ${{ runner.os }}-cargo-reg2-release-
+
+      - name: No compiled workspace artefacts may be restored
+        shell: bash
+        run: |
+          # The cache above carries downloads only. A target/ restored from
+          # another commit can satisfy a link against stale code, so a green
+          # matrix would be evidence about an artefact that is not in this
+          # commit. Fail loudly rather than build on one.
+          if [ -e target ]; then
+            echo "::error::target/ was restored from cache - the cache key or path is wrong"
+            exit 1
+          fi
 
       - name: Build (release-dist profile)
+        # The commit the binaries declare in `larql --version` and in their evidence records.
+        env:
+          LARQL_BUILD_COMMIT: ${{ github.sha }}
         run: cargo build --profile release-dist --target ${{ matrix.target }} -p larql-cli -p larql-server ${{ matrix.features }}
 
       - name: Package (Unix)
@@ -124,13 +146,48 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Before the download: checkout cleans the workspace.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
+      # The workspace version must be bumped to the tag before tagging. The
+      # version is workspace-wide, so this host's (Linux) archive speaks for
+      # all three; a mismatch stops here, before anything is published.
+      # The Linux binary links OpenBLAS at runtime. The README lists it as a Linux prerequisite; ubuntu-latest
+      # (26.04) no longer ships it, so install it here exactly as a user is told to.
+      - name: Install the OpenBLAS runtime (README's Linux prerequisite)
+        run: sudo apt-get update && sudo apt-get install -y libopenblas0
+
+      - name: Archived binaries report the tag's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: bash scripts/release-smoke.sh archive "$GITHUB_REF_NAME" dist "$RUNNER_TEMP/release-archive"
+
+      # The README and docs/getting-started.md install from
+      # releases/latest/download/larql-<target>.*, so a larql release must
+      # always be the one GitHub marks "latest". vindex-release.yml opts its
+      # releases out of "latest" for the same reason.
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           generate_release_notes: true
+          make_latest: true
+
+  # Post-publish gate: install the archives just published, the README way,
+  # on every platform, and run + serve an offline fixture with them. A red
+  # leg here means the release is live but broken for new users. Re-run
+  # just this job (`gh run rerun <id> --failed`) after a transient
+  # download error; it never rebuilds or republishes.
+  smoke:
+    name: post-publish smoke
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/release-smoke.yml
+    with:
+      tag: ${{ github.ref_name }}

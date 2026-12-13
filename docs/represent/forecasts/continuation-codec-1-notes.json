@@ -1,0 +1,254 @@
+{
+  "programme": "CONTINUATION-CODEC-1",
+  "forecast": "continuation-codec-1.json (frozen against main a47ffa1a, rebased and merged #614 → ba929ecf; not edited)",
+  "rule": "The execution record. The forecast is not edited; a wave that finds the design must change writes the change and the reason here.",
+  "freeze_provenance": "#614 merged at the maintainer's direction with all 13 checks green; docs only (forecast, token bank, passage). Preflights P0a and P0b held before the freeze was committed",
+  "waves": {
+    "C1": {
+      "name": "read-contract addition",
+      "status": "built and held",
+      "base": "main ba929ecf",
+      "decision": "prepare_layer(&mut self, layer: usize) is a REQUIRED trait method — no default body",
+      "reason": "Several of the thirteen implementors forward to an inner provider (the survey first named two — Measured<P> and Perturbed; wiring the method found six). With a defaulted no-op, a forwarding wrapper that forgot it would compile and silently never prepare its inner provider: codec/v1 under the MEM-1 harness would serve a stale scratch. The frozen range check would refuse that loudly, so it could not become wrong attention — but it would surface only when a codec provider is wrapped, at run time, in the one harness that adjudicates C3. A required method makes the compiler name every implementor, so every wrapper forwards it by construction and every plain provider states, in one line, that it has nothing to prepare. This is the repo's 'a checked default, never an assumed one' applied to the trait itself.",
+      "cost_accepted": "a one-line no-op in each of the seven providers that lend what they hold (row/v1, canonical/v1, window/v1, ExactRetention, HostileRows — also the plugin fixture's provider — RowsOnly, RowsOnlyLatent), and real forwarding in the six wrappers",
+      "signature": "fn prepare_layer(&mut self, layer: usize) — no Result: a provider's own state is complete by construction (every row it holds it appended), so preparing it cannot fail on input; an out-of-range layer is the same invariant violation rows(layer) already treats as one",
+      "call_sites": "immediately before every rows(layer) the executor makes: decode/run.rs softmax step and conv-QKV step, attention_ops.rs attention_into_kv (resumed prefill, per position), layer_exec.rs conv-QKV (batch); batched prefill at position 0 reads no rows and makes no call. No library code outside the executor reads provider rows",
+      "implementors_at_base": [
+        "lend what they hold (no-op): larql-vindex opplan/exec/kv.rs RowKvState (row/v1); larql-kv vindex3/mod.rs CanonicalKvState (canonical/v1); larql-kv vindex3/window.rs WindowKvState (window/v1); larql-kv tests/continuation_mem_1/retaining.rs ExactRetention; larql-kv tests/external_continuation_provider/provider.rs HostileRows (also compiled into larql-continuation-fixture); larql-vindex opplan/exec/tests/continuation.rs RowsOnly, RowsOnlyLatent",
+        "forward to an inner provider: larql-kv tests/continuation_mem_1/measured.rs Measured<P> (recorded as Method::PrepareLayer in its own scope); larql-kv vindex3/tests/registry_parity.rs Perturbed; larql-vindex opplan/exec/tests/hybrid_traversal.rs KvOnly; larql-vindex opplan/exec/tests/kv.rs RecordingKvState; larql-vindex opplan/tests/kda_mla_exec.rs NoLatent; larql-vindex represent/calibration/tests/mod.rs RefusingState"
+      ],
+      "abi": "larql-plugin/3 → /4; /3 refused by name beside /1 and /2",
+      "acceptance_restated": "Every continuation-row read in V3 is preceded by preparation of that exact layer, across fresh prefill, resumed prefill, decode and conv-QKV paths, and wrappers cannot silently omit the preparation boundary. Witnessed dynamically for batched prefill, resumed prefill and decode (prepare_layer.rs; the MEM-1 record); the conv-QKV call sites are structurally present, not dynamically witnessed here (no in-crate conv-QKV fixture). Wrappers cannot omit it silently because the method is required (compile-enforced); a wrapper that implements it as a no-op is refused by name at the step (tested). Forwarding bodies in wrappers that refuse at announcement (NoLatent, RefusingState) never run — the lifecycle boundary working, not a gap",
+      "survey_correction": "the pre-code survey classified KvOnly, RecordingKvState, NoLatent and RefusingState as plain providers; a first mechanical pass gave them no-op bodies, and reviewing the diff showed each lends self.0/self.inner's rows. Corrected to forward before any build. The required method is what made the four visible: each needed an explicit body, so each was read",
+      "conv_qkv_sites": "no in-crate fixture has conv-QKV layers (only real containers in the MEM-1 harness), so the two conv-QKV call sites are covered by construction, not by a fixture test. codec/v1 declares only the Kv region; a conv-QKV plan needs Recurrent and refuses it at selection",
+      "tests": [
+        "larql-vindex opplan/exec/tests/prepare_layer.rs: a provider lending ONLY its last-prepared layer (materialised into one contiguous scratch, as a codec provider will) is bit-identical to row/v1 through batched prefill, resumed prefill and decode on the sliding fixture; a wrapper that skips the hook is refused by the step's range check ('continuation view holds positions …')",
+        "larql-kv tests/continuation_mem_1/codec_1_prepare_layer.rs: in Measured's record every executor rows(layer) is immediately preceded by prepare_layer(layer)",
+        "larql-vindex plugin_tests.rs: /4 stamped; /3, /2 and /1 refused by name"
+      ],
+      "result": "HELD: existing providers unchanged (every existing suite green, bit-identity and golden tests included); the prepared-only provider exact through all three phases; the skipping wrapper refused by name; /3 refused",
+      "gates": {
+        "cargo fmt --all --check": "clean",
+        "clippy -D warnings": "clean at each crate's CI flags: larql-vindex --all-targets; larql-kv --all-targets --no-deps; larql-demos --all-targets --no-deps; larql-cli --bins --tests --no-deps",
+        "tests (--no-fail-fast)": "larql-vindex 5,713 / 0 failed; larql-kv 1,371 / 0 (includes the C5 external provider and the C6 dylib journeys); larql-inference 1,900 / 0; larql-cli 1,043 / 0; larql-server 0 failed; larql-demos and larql-continuation-fixture compile (no own tests)",
+        "coverage larql-kv": "policy PASSED — 96.54% total; vindex3/window.rs 100%, vindex3/mod.rs 96.3%",
+        "coverage larql-vindex": "touched files: attention_ops.rs 99.40%, decode/run.rs 94.26%, layer_exec.rs 94.34%, plugin.rs 100%, kv.rs 88.69% (debt baseline 87.2 — above it). The local policy run flags three files C1 does not touch (cpu/integer/q8_register.rs 84.29, cpu/integer/q8_sdot.rs 85.50, cpu/physical/projection.rs 89.74): aarch64 SDOT kernels and their arm selection, which compile differently on the macOS host than on CI's ubuntu job; main's own CI coverage job at 83768fd9 passes the same policy (95.16%). Local ≠ CI, not a C1 regression"
+      },
+      "handed_forward": {
+        "C2": "codec/v1 storage and scratch decode behind the hook — the hook itself stays as it is",
+        "C3": "Measured<P> reads its inner provider's rows internally (append-traffic classification, inventory_of) without a preceding prepare_layer. Harmless for providers that lend what they hold; for codec/v1 those instrument reads must prepare first, and their scratch allocations must be attributed — C3's Inspect work, not C1's"
+      },
+      "merge_provenance": "#620 merged at the maintainer's direction → 1c576f61 with 27 checks green and 10 pending. #617 (bus2 one-shot) had merged 14 minutes earlier with a new implementor, Spy, that lacked the now-required method; main (941c9740) stopped compiling larql-vindex's lib tests. Spotted by a peer session; repaired by #623 (Spy forwards prepare_layer) → 669e1b6c. Each PR's CI was green against the main it was based on — the required method did its job (the gap was a compile error, never a silent skip), but the merge was not re-checked against the main it landed on"
+    },
+    "C2": {
+      "name": "provider",
+      "status": "built and held",
+      "base": "main 669e1b6c",
+      "claims": {
+        "can_prove": [
+          "compressed authority is pluggable under the same continuation contract",
+          "per-layer preparation is sufficient for 3/4-bit storage",
+          "mixed precision by layer can later be expressed as provider config (each layer decodes independently in its own prepare_layer)",
+          "fidelity and memory can be measured cleanly against the frozen yardstick (C3)"
+        ],
+        "cannot_prove": [
+          "that compressed continuation is fast (every read decodes the layer's retained range to f32: O(retained rows) block decodes per layer per token)",
+          "that attention can operate directly on compressed state (the executor never sees codes)",
+          "that the storage saving translates to end-to-end speedup"
+        ]
+      },
+      "design_finding_head_dim": {
+        "found": "the freeze requires blocks of 'the model's head_dim (from the plan's layer geometry — never inferred from kv_dim)', but LayerKvGeometry carries only kv_dim = num_kv_heads × head_dim; the plan's op has head_dim and the geometry drops it",
+        "change": "LayerKvGeometry gains `head_dim: usize`, filled from op.head_dim (softmax) and op.geometry.head_dim (conv-QKV) in plan_continuation_geometry; every struct literal states it (36 at base, mostly tests: agnostic test literals use head_dim = kv_dim, one head). The type crosses the plugin boundary (prepare(&[LayerKvGeometry])), so larql-plugin/4 → /5 with /4 refused by name",
+        "coordination": "peer sessions with open larql-vindex work were told before code; none constructs the type (confirmed)"
+      },
+      "design_finding_refusal": {
+        "found": "the codec's WHT requires a power-of-two block; head_dims of 80 or 96 exist in real models, and the codec would panic on one — library code must refuse untrusted input, not panic",
+        "change": "ContinuationError gains GeometryUnsupported { provider, layer, reason }. codec/v1 overrides prepare_continuation (the only announcement both executor entry points use, and it returns Result) to refuse, by name, any layer whose head_dim is not a power of two or does not divide kv_dim, before a row exists; prepare() treats the same as an invariant"
+      },
+      "representation": {
+        "decision": "per layer, one allocation per retained POSITION holding that position's encoded K then V blocks (Vec<u8>, exact capacity), in a list with a draining front — window/v1's shape with encoded rows instead of adopted f32 rows",
+        "reason": "the same reasons W1 recorded for window/v1 (exact base/end, physical release of each dropped position witnessable on its own allocation, drain = a pointer memmove, no wrap-around) plus: append-born live bytes are then exactly rows × encoded_row_bytes, which is the frozen residency formula with the row list as the declared fixed capacity. A per-layer contiguous byte buffer would make every drain a memmove of the whole window's codes (~0.5 MB per sliding layer per token on gemma) and is not smaller",
+        "encoded_row_bytes": "2 × (kv_dim / head_dim) × (4 + head_dim × bits / 8) — K blocks then V blocks, each block the codec's f32 norm followed by packed indices",
+        "fixed_capacity_declared": "per layer, the list of row allocations (Vec<Vec<u8>>): on a sliding layer its length never exceeds w + 1, so its capacity stops growing after warm-up (as window/v1's)"
+      },
+      "scratch": {
+        "decision": "one pair of f32 buffers (K, V) owned by the provider and reused across layers; prepare_layer(layer) resizes them to (end − base) × kv_dim and decodes every retained position's blocks into place; rows(layer) lends them through KvView::contiguous(base, kv_dim, ..) only when they hold THAT layer at its current end, and otherwise lends an empty view, which the step refuses by name",
+        "bound": "capacity ≤ 2 × max_layer(end − base) × kv_dim × 4 bytes, as frozen; it only grows",
+        "codec_change": "TurboQuant gains decode_block_into(&self, encoded, out: &mut [f32], scratch_u8) and decode_vector_into becomes a call to it — one decode path, writing into the scratch slice directly"
+      },
+      "config": "exactly `bits` ∈ {3, 4}; validate_config refuses a missing bits, any other value, and any other key, by name — no default",
+      "identity": "codec/v1 (family `codec`, revision 1)",
+      "what_landed": [
+        "crates/larql-kv/src/vindex3/codec.rs: CodecKvState (codec/v1) and CodecFactory — per-head TurboQuant encode once at append into one exact-capacity allocation per position, window/v1's retention, one decode scratch reused across layers lent via KvView::contiguous only for the layer and range it holds",
+        "registry.rs: shipped_continuations registers codec/v1 as the fourth built-in; re-exported from larql-kv's root; defaults unchanged",
+        "LayerKvGeometry.head_dim (filled from the plan) and ContinuationError::GeometryUnsupported; plugin ABI larql-plugin/5, /4 refused by name",
+        "TurboQuant::decode_block_into (slice form); decode_vector_into now calls it — one decode path",
+        "larql-kv README names codec/v1 and its required --continuation-option bits=N"
+      ],
+      "witnesses": {
+        "crates/larql-kv/src/vindex3/tests/codec.rs (9)": "shipped and KV-only (a hybrid plan refused at selection); bits required, named, ∈ {3,4}, any other key refused, and bits=3 / bits=4 are distinct config digests; head_dim 96 and a kv_dim that is not whole heads refused by GeometryUnsupported naming the layer, before any row; every stored position exactly 2 × heads × (4 + head_dim·bits/8) bytes at exact capacity, unchanged by a read (never re-encoded); mean per-head round-trip cosine ≥ the codec's own pinned floors (0.995 at 4 bits, 0.982 at 3) on Gaussian rows at head_dim 128; the scratch lent only for the prepared layer (another layer reads the empty view) and stale after an append until re-prepared; retention (base, end) identical to window/v1 on every layer through batched prefill, resumed prefill and decode on the sliding fixture, logits finite; a sealed 4-bit handoff refused under the 3-bit authority, and resumed under its own at a non-zero base decodes bit-identically to the uninterrupted codec run",
+        "larql-vindex opplan/exec/tests/kv.rs": "the GeometryUnsupported message names provider, layer and reason (its own crate's coverage)",
+        "plugin_tests.rs": "/5 stamped; /4, /3, /2, /1 refused"
+      },
+      "updated_existing_tests": [
+        "larql-kv shipped_continuations_is_a_fresh_value_holding_every_built_in: names four built-ins and selects codec/v1 with bits=4",
+        "larql-cli continuation_plugin::loaded_factories_overlay_the_shipped_set: selected every shipped identity with no options; codec/v1 now gets --continuation-option bits=4 (the full gate run caught this — codec/v1 correctly refused a missing width)"
+      ],
+      "gates": {
+        "cargo fmt --all --check": "clean",
+        "clippy -D warnings": "clean: larql-vindex --all-targets; larql-kv --all-targets --no-deps; larql-demos --all-targets --no-deps; larql-cli --bins --tests --no-deps",
+        "tests": "larql-vindex 5,716 / 0 failed; larql-kv 1,380 / 0; larql-inference 1,916 / 0; larql-cli 1,043 / 0 (after the overlay test fix); larql-server 1,299 / 0; larql-demos and larql-continuation-fixture compile",
+        "coverage larql-kv": "policy PASSED 96.52%: vindex3/codec.rs 93.69%, registry.rs 100%, turbo_quant compressed.rs 100%",
+        "coverage larql-vindex": "touched: kv.rs 89.02% (baseline 87.2 — up from 88.69), continuation.rs 90.32%, attention_ops 99.40%, layer_exec 94.34%, plugin.rs 100%. The local policy run flags the same three untouched aarch64 SDOT files as at C1 (Mac ≠ ubuntu; main's CI passes)"
+      },
+      "correction_before_merge": {
+        "found_by": "the C3 instrument's exact residency equation, on fixtures, before any model arm ran (developed stacked on this branch)",
+        "defects": {
+          "packed_size": "pack_3bit writes 3 bytes per group of up to 8 indices but packed_size(n, 3) declared ⌈3n/8⌉; for a head_dim not a multiple of 8 each 3-bit row outgrew its exact capacity and blocks were read back at a stride shorter than written (misaligned decode). V2's CompressedLayer strides by the same size. packed_size is now 3·⌈n/8⌉ — unchanged for every multiple of 8, so head_dims 64/128/256 were never affected",
+          "codebook_static": "the codec's Lloyd-Max table is a process-wide static built lazily on first encode — inside the first append, where it counted as append-born storage; now built at construction",
+          "workspace_and_scratch": "the encode workspace was first allocated inside append (now sized at announcement), and the scratch grew by amortised doubling, able to overshoot the frozen scratch bound (now exact growth)"
+        },
+        "fix": "all in the provider and codec (codec.rs, packing.rs), on this branch; codec/v1's append asserts the encoded length equals the declared one; tests: packing packed_size_is_what_pack_writes (widths 1..64, both depths) and codec blocks_are_read_back_at_the_stride_they_were_written_at_every_width. The inspection accessors the instrument reads (encoded_rows, rows_base, scratch) are public provider API and land here with them",
+        "wave_boundary": "C3 falsified the initial C2 implementation before any model arm ran; C2 was corrected; C3 measures the corrected provider"
+      },
+      "merge_provenance": "#626 (40b12840 + correction 14645a18) merged at the maintainer's direction → 9a91ac60 with 32 checks green, 6 still running and 1 cancelled (the run superseded by the correction push). Drift-checked first (C1's lesson): C2 merged onto then-current main e0026f21 compiled `cargo check --workspace --tests` clean and no LayerKvGeometry literal lacked head_dim; every check then concluded on 14645a18: 39 SUCCESS, 1 CANCELLED (a superseded `no generated attribution` run), none failed"
+    },
+    "C3": {
+      "name": "measurement",
+      "status": "RUN COMPLETE — quality UNINFORMATIVE by the frozen yardstick guard (R→C top-1 79.6% < 90%; H and H3 neither pass nor fail); residency ESTABLISHED (exact at every rung, 0 strays)",
+      "boundary": "No model-level CODEC-1 measurement exists before the measurement instrument is committed on top of merged C2. The instrument is developed stacked on C2; real R/NULL/H/H3/C arms run only after #626 merges, C3 is rebased onto that main, the instrument gates re-run there, and one release binary is built from the C3 PR head at the time of the run — the implementation SHA every record carries",
+      "instrument": {
+        "codec_storage_visibility": "Inspect gains codes(layer) -> the layer's encoded-row allocation pointers, its row-list pointer, base and encoded_row_bytes (None for every other provider, stated per impl, no default); codec/v1 gains the public inspection accessors it needs (encoded_rows, scratch buffers) — the instrument reads provider storage by pointer, never the provider's own byte report",
+        "append_classification": "inside each append: an Alloc of a pointer that is a NEW encoded row after the append → encoded_allocs/encoded_bytes; an Alloc/Realloc of the row-list pointer → header (row list); a Free of an incoming f32 row → incoming_freed; a Free of an encoded row held before and not after → evicted_frees; anything else → unclassified, which must be 0",
+        "deallocation_and_residency": "the frozen rule for storage the provider allocates itself, in two parts. Per append (cheap, every append): exactly one encoded-row allocation of exactly encoded_row_bytes, the two incoming f32 rows freed, dropped encoded rows freed by pointer, 0 unclassified events. At every evaluation point (fixture controls; each rung's end in the real run): the live table's append-born bytes equal EXACTLY Σ_layers held_rows × encoded_row_bytes + Σ_layers live size of the row list, and every append-born live pointer is an encoded row or a row list",
+        "scratch": "measured separately: live K + V scratch ≤ 2 × max_layer(end − base) × kv_dim × 4 bytes at every phase end",
+        "inspection_reads": "inventory_of calls prepare_layer(layer) before rows(layer) (C1's hand-off); Measured::append's post-append classification reads codes(), never rows(), for a codec provider"
+      },
+      "provider_fixes_found_by_the_instrument_design": {
+        "encode_workspace": "codec/v1's encode buffers (head_dim f32 + head_dim indices) were first allocated inside append, so the live table would count them as append-born retained storage and break the exact residency equation; they are now sized at announcement (prepare), outside every append",
+        "scratch_growth": "Vec::resize grows by amortised doubling, which can overshoot the frozen scratch bound by up to 2×; the scratch now grows with reserve_exact, so its capacity is the largest range decoded so far",
+        "codec_workspace_declared": "the only other provider-owned buffers are the codec workspaces (encode f32 head_dim×4 B, encode and decode indices head_dim B each): fixed, O(head_dim), born at announcement or first prepare_layer, never in append — declared here, reported, not counted as K/V",
+        "where_fixed": "C2 correction 14645a18"
+      },
+      "guards": {
+        "null": "window/v1 vs R must be KL exactly 0 and top-1 identical at EVERY scored position; otherwise the run aborts UNINFORMATIVE and no H/H3 adjudication follows",
+        "yardstick_binding": "arm C's recorded store selection must show target.decoder_stack → encoding Q4_K, stored, codec Q4_K rev 1; otherwise abort UNINFORMATIVE. Every arm records its selection",
+        "bank": "every arm consumes the committed token bank, its ids digest verified at load; any other sequence aborts"
+      },
+      "order": "instrument gates (fixture controls only) → commit → C2 merge (literal/implementor drift check first) → rebase → re-run instrument gates → one release binary from that SHA → NULL → C admissibility → R/H/H3/C → rule, residency, secondary observations",
+      "findings_before_any_measurement": {
+        "codebook_static": "the codec's Lloyd-Max table (unit_codebook) is a process-wide static built lazily on first encode — inside codec/v1's first append, where the live table counted its centroids (64 B) and boundaries (60 B) as 2 stray append-born allocations. codec/v1 now builds it at construction; it is a process constant, not K/V, and declared here",
+        "packed_size_defect": "pack_3bit writes 3 bytes per group of up to 8 indices, but packed_size(n, 3) declared ⌈3n/8⌉ — equal only when n is a multiple of 8. At 3 bits and a head_dim not a multiple of 8 every encoded row outgrew its exact capacity (the equation: 840 B live vs 660 declared, 0 strays) and blocks read back at the declared stride were misaligned; V2's CompressedLayer strides by the same size. packed_size is now 3·⌈n/8⌉ (unchanged for every multiple of 8, so real head_dims 64/128/256 were never affected, and no gemma measurement is), pinned by packed_size_is_what_pack_writes over widths 1..64 at both depths, and codec/v1's append asserts the encoded length equals the declared one",
+        "where_fixed": "in the provider, on C2 before its merge (14645a18, 'C2 correction'); C3 carries only the instrument that found them"
+      },
+      "fixture_controls": [
+        "the_bank_is_the_frozen_authority: 8,193 ids, sha256 c5631dee… verified at load, position 0 is <bos>",
+        "the_null_guard_passes_identity_and_stops_on_one_ulp",
+        "the_yardstick_guard_refuses_a_store_that_did_not_bind_the_pack (a fixture store bound canonically)",
+        "codec_residency_is_exact_and_every_append_event_is_accounted: at 4 and 3 bits on the sliding fixture across the window, every append accounted (1 encoded alloc of exactly row bytes, 2 incoming freed, 0 unclassified), rows dropped > 0, the residency equation exact with 0 strays, scratch within its bound, the inventory sees every held encoded row",
+        "residency_catches_a_hidden_copy (RED control): codec/v1 plus a hidden f32 copy of each key is caught by pointer — strays > 0, not holds",
+        "real_codec_1_arms_gemma3_4b: IGNORED — the frozen arms; runs only per the order below"
+      ],
+      "record_authorities": "every C3 record carries four authorities: implementation (git SHA of the working tree it ran in — the rebased C3 commit on merged C2), binary (sha256 of the running test executable, read from itself via current_exe, so the record cannot cite a binary other than the one that ran), containers (each index.json sha256 plus the store selection it actually bound), and the token bank (ids sha256). The implementation is read-only evidence authority for the duration of the arms: a failure is recorded, never repaired mid-run",
+      "run_attempts": [
+        {
+          "attempt": 1,
+          "implementation": "3631d453 (#629 head), binary sha256 5c1df421…",
+          "started": "2026-09-27 ~23:15 BST",
+          "outcome": "STOPPED by the maintainer after ~5 minutes, inside rung 1,024, before any arm had completed or any result had been written or seen: the arms held everything in memory and wrote only at the end, so the run could not be stopped and resumed. The yardstick guard had passed at open (it aborts immediately otherwise); nothing else was observed"
+        }
+      ],
+      "progressive": {
+        "why": "a multi-hour frozen run on a shared machine must be stoppable and resumable without losing completed work or mixing evidence",
+        "design": "each rung × arm is a checkpoint written atomically (temp file then rename) into LARQL_CODEC1_RUN_DIR: R's decode logits per rung (raw f32 LE + an index written last), the NULL verdict per rung, and C/H/H3 scored positions plus residency and seconds per rung. A restart skips every checkpoint present and recomputes only the arm in progress. The directory is stamped with the four authorities at first open; a directory stamped with any other (code, binary, containers, bank) is refused, so a resume never mixes binaries. A recorded NULL stop is re-raised on resume. The pooled record is written once every checkpoint exists",
+        "durability": "the run directory and the fixed binary live under the worktree's target/ (gitignored), not the /private/tmp scratchpad, which macOS clears",
+        "tested": "checkpoints_resume_under_their_own_authorities_and_refuse_others: logits round-trip bit for bit, a write is whole or absent, a resume under the same stamp reads back, another binary's stamp is refused"
+      },
+      "result": {
+        "record": "continuation-codec-1-records.json (pooled record as written by the binary + sha256 of every per-rung checkpoint)",
+        "authorities": "implementation fbed6fbf; binary sha256 56a53df0d456395ee9287a59a085e750031512d673b47a5fa13196334e4cb34e; exact container index.json 4d0287a4…; yardstick container index.json fa91746f…; bank ids c5631dee…",
+        "stop_guards": {
+          "bank": "HELD — every arm consumed the frozen bank (digest verified at load)",
+          "null": "HELD — window/v1 vs R KL 0 and identical top-1 at every scored position on all three rungs (1,536 positions)",
+          "yardstick_binding": "HELD — C bound target.decoder_stack → Q4_K, stored, Q4_K rev 1 ggml-q4_k ggml-block-144; embedding/final_norm BF16 as R",
+          "yardstick_informativeness": "FIRED — R→C top-1 agreement pooled 0.7962 (n1024 0.754, n4096 0.816, n8192 0.818) against the frozen floor 0.90. By the frozen guard the run is UNINFORMATIVE"
+        },
+        "verdict_h": "UNINFORMATIVE (not adjudicated)",
+        "verdict_h3_secondary": "UNINFORMATIVE (not adjudicated)",
+        "residency": "HELD EXACTLY at every rung for H and H3: append-born live bytes == Σ held_rows × encoded_row_bytes + row lists, 0 strays; scratch at its frozen bound exactly (8/32/64 MiB at n 1024/4096/8192). H append-born live 37.6 / 54.9 / 77.0 MB; H3 28.7 / 42.1 / 58.9 MB. This is the one adjudicated claim of the run — codec/v1 keeps nothing it does not declare — and it does not depend on the yardstick",
+        "descriptive_not_a_verdict": {
+          "caveat": "reported because the record exists, NOT as an adjudication: the frozen guard makes the rule's comparison uninformative, and these numbers must not be quoted as 'H passes/fails'",
+          "pooled_kl_mean": {
+            "H": 0.0672,
+            "H3": 0.2019,
+            "C": 0.2432
+          },
+          "pooled_kl_p99": {
+            "H": 0.9667,
+            "H3": 1.965,
+            "C": 2.3552
+          },
+          "pooled_top1": {
+            "H": 0.8984,
+            "H3": 0.8216,
+            "C": 0.7962
+          },
+          "confident_band_top1_margin_ge_0.5": {
+            "H": 0.9847,
+            "H3": 0.9501,
+            "C": 0.9412,
+            "positions": 782
+          }
+        },
+        "findings": {
+          "F-yardstick-coarse": "the Q4_K-weight yardstick moves top-1 on ~20% of the bank's decode positions; P0a's 8/8 over 8 positions established only that the arm was real. The 90% floor was never measured on the bank before freezing — it was a forecast, and the run falsified it",
+          "F-rule-mixed-authority": "rules (1) mean and (2) tail are RELATIVE to the yardstick, but (3) the confident band is ABSOLUTE (≥ 99.5%). On this bank the yardstick itself scores 94.1% on that band, so (3) is a bar that no yardstick-equivalent codec can clear — the rule set mixes two authorities. Recorded for the successor freeze; CODEC-1's rule is not edited",
+          "F-low-margin-bank": "251 of 1,536 scored positions have R margin < 0.1 and 503 more < 0.5: continuous prose (Pride and Prejudice) is margin-poor, which is what makes a top-1 floor fragile as an informativeness test"
+        },
+        "timing": "wall time under MEM-1 instrumentation, not a decode-cost measurement (rule agreed 2026-09-27): per-rung seconds are in the record; no slowdown factor is derived. The conditional materialisation-cost rung ('if H passes') is NOT triggered",
+        "ci_repair_after_the_run": "#629's MSRV job failed: larql-server's continuation_mem_1_handoff includes measured.rs by #[path], and C3's split of measured.rs into inspect.rs/inventory.rs left super::inspect/super::inventory unresolved in that target. Fixed by including both by path (test-only, server target); the harness and the binary the arms ran from are unchanged",
+        "next": "CODEC-1 is preserved exactly as run and is NOT re-run with altered thresholds; it closes as 'quality UNINFORMATIVE, residency ESTABLISHED'. The successor is a new freeze (CODEC-2) that separates the three questions CODEC-1 entangled: A calibration — is the yardstick adequate (R↔C), measured on the bank BEFORE freezing, its guard narrowed to 'C is not so broken that incremental comparison is meaningless'; B the codec question — the INCREMENTAL damage of KV compression over the already-quantised execution (C↔H, C↔H3), judged paired per position, e.g. loss(R,H) − loss(R,C), with a confident-band rule relative to C (agreement(H,R) ≥ agreement(C,R) − δ) rather than an absolute 99.5%; C end-to-end — total system error (R↔H, R↔H3), reported, and an acceptance test only if separately declared. Hypothesis worth freezing, not a CODEC-1 claim: H sat closer to R than C did on every recorded measure. Decode cost comes only after CODEC-2 adjudicates"
+      },
+      "merge_provenance": "#629 (instrument 3631d453 + resumable arms fbed6fbf, the SHA every record carries; then ef0d84df = this run record + the larql-server path-module repair) merged at the maintainer's direction → 57f9fa97. At merge every check was green except cargo-audit and cargo-deny · advisories, which failed on RUSTSEC-2026-0314/-0316 (wasmtime, published 2026-09-29 — after main's last green quality run; #629 changes no manifest or lockfile). Those advisories were fixed on main first by #644 (lockfile-only wasmtime 36.0.16, 59/59 green) → 843e5b01, and #629 merged on top of it"
+    }
+  },
+  "closure": {
+    "status": "CLOSED 2026-09-30. This record is final; nothing in it changes after this entry.",
+    "answer": "Partly. codec/v1 holds the plan-required K/V range compressed, serves every read through one per-layer decode scratch, and cuts resident K/V by the codec's ratio with exact, accountable residency. Whether it adds output error no larger than the shipped Q4_K weight quantisation is UNANSWERED: the frozen guard found the yardstick too coarse on the frozen text, and the quality question is not adjudicated",
+    "verdicts": {
+      "quality": "UNINFORMATIVE — the frozen informativeness guard fired: R→C top-1 agreement 0.7962 pooled (0.754 / 0.816 / 0.818 at n 1,024 / 4,096 / 8,192) against the frozen floor 0.90. H and H3 neither pass nor fail. No H-vs-C number in this record is a verdict",
+      "residency": "ESTABLISHED — at every rung and both bit widths, codec/v1's append-born live bytes equal the declared formula exactly (Σ held rows × encoded row bytes + row lists), 0 stray allocations, no f32 copy of a retained row, scratch within its frozen bound (at it: 8 / 32 / 64 MiB). The C3 instrument reads storage by pointer and caught a hidden-f32-copy RED control, so this is the claim 'stored continuation = declared encoded rows + declared row metadata + bounded decode scratch, and nothing else'",
+      "retention": "HELD — derived from the record: H − H3 = 70,656 × 256 B at n 8,192 (34,816 × 256 B at 1,024), where 256 B is the per-position-layer encoded difference between 4 and 3 bits, so the held position-layers are exactly 29 × 1,024 + 5 × 8,192 — window/v1's retention. Compression changed bytes per row, never which rows are held",
+      "bytes_vs_forecast": "HELD — encoded K/V at n 8,192, bits 4 = 70,656 × 1,056 B = 74,612,736 B, the forecast's 74.6 MB exactly; the remaining 2,408,448 B is identical at bits 4 and 3 (bits-independent) and is the per-layer row-list capacity the formula admits. Resident 77.0 MB (H) and 58.9 MB (H3) vs window/v1's 578.8 MB of K/V (WINDOW-1 record): 7.5× and 9.8× including row lists; encoded rows alone 7.76× at 4 bits as forecast. The transient scratch (67.1 MB at 8,192) is additional and bounded",
+      "read_path": "HELD — every arm executed end to end through prepare_layer (C1, ABI /4 → /5 in C2) with the NULL arm (window/v1) bit-identical to R at all 1,536 scored positions: the read-contract addition changed no exact provider's output",
+      "H3_secondary": "quality UNINFORMATIVE by the same guard; residency ESTABLISHED (58.9 MB at 8,192)"
+    },
+    "authority_chain": {
+      "freeze": "#614 → ba929ecf",
+      "C1 prepare_layer + ABI /4": "#620 → 1c576f61 (main briefly broken by #617's new implementor; repaired #623 → 669e1b6c)",
+      "C2 codec/v1 + ABI /5 (with the C3-found correction 14645a18)": "#626 → 9a91ac60",
+      "C3 instrument + frozen run + record": "#629 → 57f9fa97 (arms from fbed6fbf, binary sha256 56a53df0…)",
+      "advisory repair the C3 merge sat on": "#644 → 843e5b01"
+    },
+    "provenance": {
+      "rule": "stated as it happened; none of it changes a verdict, and none of it is smoothed over",
+      "defects_found_before_measurement": "the C3 instrument's exact residency equation falsified the first C2 on fixtures before any model arm: the 3-bit packed_size/stride defect, the lazily-built codebook static born inside the first append, and encode-workspace/scratch growth. Fixed in C2 (14645a18) before C2 merged; no gemma measurement was affected (head_dim 256 is a multiple of 8)",
+      "run": "attempt 1 (3631d453) stopped inside rung 1,024 before any result, discarded; attempt 2 (fbed6fbf) paused after rung 1,024 for a peer GPU block and resumed from checkpoints stamped with the same four authorities; timings are wall time under MEM-1 instrumentation, not decode cost",
+      "merges": "C1, C2 and C3 each merged at the maintainer's direction — C1 with 10 checks pending, C2 with 6 running, C3 with only the wasmtime advisory checks red (fixed on main by #644 first)",
+      "not_rerun": "CODEC-1 is preserved exactly as run. It is not re-run, and its thresholds are not changed after the result"
+    },
+    "findings_handed_forward": {
+      "yardstick_unmeasured": "the 0.90 floor was a forecast, never measured on the bank (P0a saw 8/8 over 8 positions); Q4_K weights move top-1 on ~20% of the bank's decode positions",
+      "mixed_authority_rule": "rules (1) mean and (2) tail were relative to C while (3) the confident band was absolute (≥ 99.5%); C itself scores 0.941 on that band, so (3) could reject a codec for error already present in the yardstick",
+      "margin_poor_text": "251 of 1,536 scored positions have R margin < 0.1 and 503 more < 0.5 — continuous prose makes any top-1 floor fragile",
+      "hypothesis_not_claim": "on every recorded measure H sat closer to R than C did (KL mean 0.067 vs 0.243; p99 0.97 vs 2.36; confident band 0.985 vs 0.941). A hypothesis for the successor to test, never a CODEC-1 result"
+    },
+    "handed_forward": {
+      "CONTINUATION-CODEC-2": "a NEW freeze, not an amendment. It separates the three questions CODEC-1 entangled: A calibration — is C a usable baseline (R↔C), measured on the exact intended bank as a DISTRIBUTION (per position, per margin band, per rung) before any threshold is chosen, its guard narrowed to 'C is not so broken that incremental comparison is meaningless'; B the codec question — the incremental damage KV compression adds to the already-quantised execution (C↔H, C↔H3), paired per position, with every rule relative to C (e.g. agreement(H,R) ≥ agreement(C,R) − δ, δ chosen from the calibration); C end-to-end — total error (R↔H, R↔H3), reported, an acceptance test only if separately declared",
+      "decode_cost": "the materialisation-cost rung (prepare_layer per layer/row, uninstrumented, AGENTS.md brackets) waits for CODEC-2's quality verdict",
+      "then": "CODEC-NVFP4-1 as a comparator, CODEC-MAP-1, AUTO-CONTINUATION-REP-1, STATE-REP-1 — each its own freeze"
+    }
+  },
+  "status": "CLOSED 2026-09-30 — quality UNINFORMATIVE, residency ESTABLISHED; see closure"
+}

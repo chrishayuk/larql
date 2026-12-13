@@ -43,7 +43,10 @@ impl MetalBackend {
         );
         enc.end_encoding();
         cmd.commit();
-        cmd.wait_until_completed();
+        crate::cb_status::wait_or_abort(
+            cmd,
+            "crates/larql-compute-metal/src/moe_gpu_route/forward.rs:46",
+        );
         crate::buffers::try_read_buffer_f32(&new_h, hidden)
     }
 
@@ -153,7 +156,10 @@ impl MetalBackend {
         );
         enc.end_encoding();
         cmd.commit();
-        cmd.wait_until_completed();
+        crate::cb_status::wait_or_abort(
+            cmd,
+            "crates/larql-compute-metal/src/moe_gpu_route/forward.rs:156",
+        );
         crate::buffers::try_read_buffer_f32(&new_h, hidden)
     }
 }
@@ -264,8 +270,7 @@ impl MetalBackend {
 
         let t0 = std::time::Instant::now();
         let mut windows: Vec<(f64, f64)> = Vec::with_capacity(layers);
-        let cmd_bufs;
-        if pre_encode {
+        let cmd_bufs = if pre_encode {
             let cmd = self.queue.new_command_buffer();
             let enc = cmd.new_compute_command_encoder();
             let mut prev = h0.clone();
@@ -275,13 +280,16 @@ impl MetalBackend {
             }
             enc.end_encoding();
             cmd.commit();
-            cmd.wait_until_completed();
+            crate::cb_status::wait_or_abort(
+                cmd,
+                "crates/larql-compute-metal/src/moe_gpu_route/forward.rs:278",
+            );
             windows.push(unsafe {
                 let start: f64 = msg_send![cmd, GPUStartTime];
                 let end: f64 = msg_send![cmd, GPUEndTime];
                 (start, end)
             });
-            cmd_bufs = 1;
+            1
         } else {
             let mut prev = h0.clone();
             for out in &new_hs {
@@ -290,7 +298,10 @@ impl MetalBackend {
                 encode_layer(enc, &prev, out);
                 enc.end_encoding();
                 cmd.commit();
-                cmd.wait_until_completed();
+                crate::cb_status::wait_or_abort(
+                    cmd,
+                    "crates/larql-compute-metal/src/moe_gpu_route/forward.rs:293",
+                );
                 windows.push(unsafe {
                     let start: f64 = msg_send![cmd, GPUStartTime];
                     let end: f64 = msg_send![cmd, GPUEndTime];
@@ -298,8 +309,8 @@ impl MetalBackend {
                 });
                 prev = out.clone();
             }
-            cmd_bufs = layers;
-        }
+            layers
+        };
         let wall_ms = t0.elapsed().as_secs_f64() * 1e3;
 
         let gpu_busy_ms: f64 = windows.iter().map(|(s, e)| (e - s) * 1e3).sum();

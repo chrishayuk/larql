@@ -47,14 +47,19 @@ pub struct ExtractIndexArgs {
     level: larql_vindex::ExtractLevel,
 
     /// Expert-bank route: `legacy` (inline k-quant, today's behaviour),
-    /// `native` (VINDEX3 container in the checkpoint's own representation
-    /// — refuses rather than downgrades if the source cannot supply it),
-    /// or `auto` (admission policy decides). Native/auto require
-    /// `--expert-banks-out`.
+    /// `native` (a separate legacy LYRW bank-shape container in the
+    /// checkpoint's own representation — refuses rather than downgrades if
+    /// the source cannot supply it), or `auto` (admission policy decides).
+    /// Native/auto require `--expert-banks-out`.
+    ///
+    /// The bank container is the input to `run`/`bench --routed-from`,
+    /// not a VINDEX3 3.0 model (ADR-0027: the graph container is the sole
+    /// normative shape). For VINDEX3 use `--generation v3` or
+    /// `larql vindex3 encode`.
     #[arg(long, default_value = "legacy", value_parser = parse_expert_banks)]
     expert_banks: larql_vindex::ExtractionRequest,
 
-    /// Destination directory for the native expert-bank container.
+    /// Destination directory for the legacy LYRW bank-shape container.
     #[arg(long)]
     expert_banks_out: Option<std::path::PathBuf>,
 
@@ -121,6 +126,25 @@ pub struct ExtractIndexArgs {
     /// Skip stages that already have output files (resume interrupted builds).
     #[arg(long)]
     resume: bool,
+
+    /// Container generation to write: `v2` or `v3`, explicitly. Omitted =
+    /// no preference — the vindex crate's extraction-generation policy
+    /// decides (the default-flip gate), never a CLI default. `v3` refuses
+    /// on this surface rather than downgrading: VINDEX3 containers are
+    /// produced by `larql vindex3 encode` from HF checkpoint artifacts.
+    #[arg(long, value_parser = parse_generation)]
+    generation: Option<larql_vindex::format::generation::ContainerGeneration>,
+}
+
+fn parse_generation(
+    s: &str,
+) -> Result<larql_vindex::format::generation::ContainerGeneration, String> {
+    use larql_vindex::format::generation::ContainerGeneration;
+    match s.to_lowercase().as_str() {
+        "v2" | "vindex2" => Ok(ContainerGeneration::V2),
+        "v3" | "vindex3" => Ok(ContainerGeneration::V3),
+        other => Err(format!("unknown container generation '{other}' (v2 | v3)")),
+    }
 }
 
 fn parse_quant(s: &str) -> Result<larql_vindex::QuantFormat, String> {
@@ -247,7 +271,94 @@ impl IndexBuildCallbacks for CliBuildCallbacks {
     }
 }
 
+/// The V3 arm: HF checkpoint artifacts → `encode_checkpoint` (plan gate
+/// with itemised blocking findings, segments, capability snapshot).
+///
+/// The V2 route's knobs shape a *transcoding* extraction; none of them
+/// applies to a verbatim encode, so any that was explicitly set refuses
+/// by name rather than being silently ignored.
+fn run_v3(args: &ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
+    let refused: &[(&str, bool)] = &[
+        ("--from-vectors", args.from_vectors.is_some()),
+        ("--quant", args.quant != larql_vindex::QuantFormat::None),
+        (
+            "--expert-banks",
+            args.expert_banks != larql_vindex::ExtractionRequest::Legacy,
+        ),
+        ("--include-weights", args.include_weights),
+        ("--compact", args.compact),
+        ("--drop-gate-vectors", args.drop_gate_vectors),
+        ("--down-q4k", args.down_q4k),
+        ("--feature-major-down", args.feature_major_down),
+        (
+            "--summary-features-per-expert",
+            args.summary_features_per_expert != 0,
+        ),
+    ];
+    if let Some((flag, _)) = refused.iter().find(|(_, set)| *set) {
+        return Err(format!(
+            "{flag} shapes the V2 transcoding route and does not apply to a VINDEX3 \
+             encode; drop it or use --generation v2"
+        )
+        .into());
+    }
+
+    let model = args
+        .model
+        .as_deref()
+        .ok_or("a model path or HF id is required for a VINDEX3 extraction")?;
+    let model_path = larql_models::resolve_model_path(model)?;
+    if model_path.is_file() {
+        return Err(format!(
+            "{} is a GGUF file; the VINDEX3 encoder consumes HF checkpoint artifacts \
+             (config.json + safetensors) and a container may not transcode on the way \
+             in. Use --generation v2 for GGUF sources.",
+            model_path.display()
+        )
+        .into());
+    }
+
+    let encoded = larql_vindex::format::vindex3::encode::checkpoint::encode_checkpoint(
+        &model_path,
+        &args.output,
+    )?;
+    if encoded.capabilities.is_empty() {
+        eprintln!(
+            "note: no tokenizer.json beside the checkpoint — the container will bind \
+             with token-id capability only"
+        );
+    } else {
+        eprintln!("capabilities: {}", encoded.capabilities.join(", "));
+    }
+    eprintln!(
+        "encoded {} ({} representation(s), {:.2} GB payload) → {}",
+        encoded.artifact,
+        encoded.outcome.representations,
+        encoded.outcome.total_payload_bytes as f64 / 1e9,
+        encoded.outcome.container.display(),
+    );
+    Ok(())
+}
+
 pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
+    // Resolve the container generation before any bytes move. Omitted =
+    // Auto, decided by the one policy site in larql-vindex (the
+    // default-flip gate). An admitted V3 takes the encode pipeline; a V3
+    // request this surface cannot honour refuses by name — it is never
+    // downgraded to a V2 extraction.
+    {
+        use larql_vindex::format::generation::{
+            admit_extraction_generation, ContainerGeneration, GenerationRequest,
+        };
+        let request = match args.generation {
+            None => GenerationRequest::Auto,
+            Some(generation) => GenerationRequest::Explicit(generation),
+        };
+        if admit_extraction_generation(request) == ContainerGeneration::V3 {
+            return run_v3(&args);
+        }
+    }
+
     let mut callbacks = CliBuildCallbacks::new();
     let build_start = Instant::now();
 

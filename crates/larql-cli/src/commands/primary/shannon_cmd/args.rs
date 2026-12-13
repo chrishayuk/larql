@@ -29,12 +29,19 @@ pub enum ShannonCommand {
     /// Rust, in-process) plus optional MLX and HF/PyTorch reference scorers
     /// (subprocesses); prints a delta table and exits non-zero if any pair-wise
     /// delta exceeds `--threshold`. See `scripts/README_shannon_score.md`.
+    /// Research builds only: it drives repo-relative Python scorers.
+    #[cfg(feature = "research")]
     Verify(VerifyArgs),
 
     /// Dump every end-of-layer residual of one forward pass as raw f32 planes.
     /// The *where* half of Gate B — `verify` says two engines disagree, this
     /// says at which layer. See [`crate::commands::primary::shannon_trace`].
     LayerDump(crate::commands::primary::shannon_trace::LayerDumpArgs),
+
+    /// BW12-0's static half: dump every (layer, expert)'s down-projection
+    /// column norms through `LARQL_MOE_BLOCK_CONTRIB_TRACE`. See
+    /// [`crate::commands::primary::shannon_trace::block_norms`].
+    BlockNorms(crate::commands::primary::shannon_trace::BlockNormsArgs),
 
     /// Compare two `layer-dump` directories layer by layer and name the first
     /// capture that drifts.
@@ -187,6 +194,7 @@ pub struct DecodeArgs {
     pub(super) metal: bool,
 }
 
+#[cfg(feature = "research")]
 #[derive(Args)]
 pub struct VerifyArgs {
     /// Model path or HuggingFace model ID.

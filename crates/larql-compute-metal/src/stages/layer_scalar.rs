@@ -64,10 +64,8 @@ mod tests {
     /// math too.
     #[test]
     fn encode_scales_each_position_in_place() {
-        let device = match metal::Device::system_default() {
-            Some(d) => d,
-            None => return,
-        };
+        let device =
+            metal::Device::system_default().expect("a Metal device must exist for this test");
         let src = shaders::all_shaders();
         let lib = device
             .new_library_with_source(&src, &metal::CompileOptions::new())
@@ -91,7 +89,10 @@ mod tests {
         encode(enc, &pipeline, &h_buf, seq_len, hidden, scalar);
         enc.end_encoding();
         cmd.commit();
-        cmd.wait_until_completed();
+        crate::cb_status::wait_or_abort(
+            cmd,
+            "crates/larql-compute-metal/src/stages/layer_scalar.rs:94",
+        );
 
         let out_ptr = h_buf.contents() as *const f32;
         let metal_out: Vec<f32> =
@@ -111,10 +112,8 @@ mod tests {
     /// without touching the buffer.
     #[test]
     fn encode_zero_scalar_is_noop() {
-        let device = match metal::Device::system_default() {
-            Some(d) => d,
-            None => return,
-        };
+        let device =
+            metal::Device::system_default().expect("a Metal device must exist for this test");
         let src = shaders::all_shaders();
         let lib = device
             .new_library_with_source(&src, &metal::CompileOptions::new())
@@ -136,7 +135,10 @@ mod tests {
         encode(enc, &pipeline, &h_buf, 1, hidden, 0.0);
         enc.end_encoding();
         cmd.commit();
-        cmd.wait_until_completed();
+        crate::cb_status::wait_or_abort(
+            cmd,
+            "crates/larql-compute-metal/src/stages/layer_scalar.rs:139",
+        );
 
         let out_ptr = h_buf.contents() as *const f32;
         let out: Vec<f32> = unsafe { std::slice::from_raw_parts(out_ptr, hidden).to_vec() };

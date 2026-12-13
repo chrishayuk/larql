@@ -63,6 +63,12 @@ pub(super) fn build_arch_json(
     if let Some(v) = model_cfg.per_layer_embed_dim {
         obj.insert("hidden_size_per_layer_input".into(), v.into());
     }
+    if let Some(v) = model_cfg.use_double_wide_mlp {
+        obj.insert("use_double_wide_mlp".into(), v.into());
+    }
+    if let Some(v) = model_cfg.vocab_size_per_layer_input {
+        obj.insert("vocab_size_per_layer_input".into(), v.into());
+    }
     if let Some(v) = model_cfg.rope_local_base {
         obj.insert("rope_local_base_freq".into(), v.into());
     }
@@ -87,11 +93,30 @@ pub(super) fn build_arch_json(
     if let Some(v) = model_cfg.attention_bias {
         obj.insert("attention_bias".into(), v.into());
     }
+    if let Some(v) = model_cfg.qkv_bias {
+        obj.insert("qkv_bias".into(), v.into());
+    }
     if let Some(ref v) = model_cfg.hidden_act {
         obj.insert("hidden_act".into(), v.clone().into());
     }
+    // The softcaps of the combine `hidden_act` may name. Reinserted beside
+    // it, because the name alone rebuilds a SiTU FFN at the reference's
+    // `beta or 1.0` fallback — a different function that closes every
+    // shape.
+    if let Some(v) = model_cfg.activation_situ_beta {
+        obj.insert("activation_situ_beta".into(), v.into());
+    }
+    if let Some(v) = model_cfg.activation_situ_linear_beta {
+        obj.insert("activation_situ_linear_beta".into(), v.into());
+    }
     if let Some(v) = model_cfg.max_position_embeddings {
         obj.insert("max_position_embeddings".into(), v.into());
+    }
+    if let Some(ref v) = model_cfg.ffn_intermediate_size_by_layer {
+        obj.insert(
+            "larql_ffn_intermediate_size_by_layer".into(),
+            serde_json::json!(v),
+        );
     }
     if let Some(v) = model_cfg.final_logit_softcapping {
         obj.insert("final_logit_softcapping".into(), v.into());
@@ -225,6 +250,60 @@ mod tests {
         }
         // Named explicitly: the global layers are the whole point.
         assert_eq!(rebuilt.rope_position_divisor_for_layer(5), 8.0);
+    }
+
+    /// A declared per-layer FFN width survives the vindex round-trip
+    /// verbatim: `from_arch` persists it, the emitter writes it under its
+    /// config key, and the detector reads it back. Without all three a
+    /// sliced checkpoint would be rebuilt at the dense width and refuse
+    /// its own tensors.
+    #[test]
+    fn per_layer_ffn_width_round_trips_verbatim() {
+        let widths = vec![2048usize, 640, 2048, 1536];
+        let source = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "llama",
+            "hidden_size": 512,
+            "num_hidden_layers": 4,
+            "intermediate_size": 2048,
+            "num_attention_heads": 8,
+            "num_key_value_heads": 8,
+            "larql_ffn_intermediate_size_by_layer": widths,
+        }));
+        let model_cfg = VindexModelConfig::from_arch(&*source);
+        assert_eq!(
+            model_cfg.ffn_intermediate_size_by_layer,
+            Some(widths.clone())
+        );
+        let json = build_arch_json(&minimal_config(model_cfg.clone()), &model_cfg);
+        assert_eq!(
+            json["larql_ffn_intermediate_size_by_layer"],
+            serde_json::json!(widths)
+        );
+        let rebuilt = larql_models::detect_from_json(&json);
+        assert_eq!(
+            rebuilt.config().ffn_intermediate_size_by_layer,
+            Some(widths)
+        );
+    }
+
+    /// A model without the declaration must not acquire one: the emitter
+    /// writes the key only when the source carried it.
+    #[test]
+    fn absent_per_layer_ffn_width_stays_absent_across_the_round_trip() {
+        let source = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "llama",
+            "hidden_size": 512,
+            "num_hidden_layers": 4,
+            "intermediate_size": 2048,
+            "num_attention_heads": 8,
+            "num_key_value_heads": 8,
+        }));
+        let model_cfg = VindexModelConfig::from_arch(&*source);
+        assert!(model_cfg.ffn_intermediate_size_by_layer.is_none());
+        let json = build_arch_json(&minimal_config(model_cfg.clone()), &model_cfg);
+        assert!(json.get("larql_ffn_intermediate_size_by_layer").is_none());
+        let rebuilt = larql_models::detect_from_json(&json);
+        assert!(rebuilt.config().ffn_intermediate_size_by_layer.is_none());
     }
 
     /// A model with no `rope_scaling` must not acquire one. The emitter
@@ -378,7 +457,7 @@ mod tests {
         let v = build_arch_json(&config, &model_cfg);
         let arch = larql_models::detect_from_json(&v);
         assert_eq!(arch.qk_scale_factor(), Some(3.87));
-        assert_eq!(arch.output_multiplier(), Some(0.196));
+        assert_eq!(arch.logit_scale(), Some(0.196));
         assert_eq!(
             arch.post_norm_eps(),
             Some(larql_models::config::PostNormEps::Value(1e-8))
@@ -428,6 +507,7 @@ mod tests {
             num_experts: 8,
             top_k: 2,
             shared_expert: false,
+            shared_expert_intermediate_size: None,
             router_type: "softmax".into(),
             moe_intermediate_size: Some(1024),
             hybrid: false,
@@ -450,6 +530,7 @@ mod tests {
             num_experts: 128,
             top_k: 8,
             shared_expert: true,
+            shared_expert_intermediate_size: None,
             router_type: "topk".into(),
             moe_intermediate_size: None, // no override
             hybrid: true,

@@ -16,6 +16,24 @@ use metal::{Buffer, MTLResourceOptions};
 
 use super::{BufferCache, PAGE_SIZE};
 
+/// Byte alignment a weight binding's offset must satisfy.
+///
+/// **Measured, not taken from a feature table** — see
+/// `the_binding_alignment_requirement_is_measured_not_assumed`, which
+/// dispatches the real grouped kernel through a registered file mapping
+/// at each residue: only an ODD offset misreads; 2, 4, 8 and 12 all
+/// agree with the staged-copy arm bit for bit.
+///
+/// Four rather than that measured two, because two is bf16's own
+/// element size and a weight buffer is also bound as `float` elsewhere
+/// in this crate. Four covers every element type a weight binding uses
+/// (bf16's `ushort`, a quantised format's `uchar`, `float`) without
+/// demanding an alignment a real container may not have: at sixteen,
+/// the Kimi container's 94 GB expert segment — whose payload starts at
+/// 2,438,284, divisible by four and not by sixteen — would have had to
+/// be rewritten to change nothing.
+pub const WEIGHT_BINDING_ALIGN: usize = 4;
+
 /// One registered region: `[start, start + len)` in host memory, plus the
 /// no-copy Metal buffer that aliases it.
 pub(super) struct Region {
@@ -110,6 +128,14 @@ impl BufferCache {
 
     /// Resolve `sub` to `(buffer, byte_offset)` if it lies wholly inside a
     /// registered region. `None` → the caller stages a copy instead.
+    ///
+    /// **A misaligned offset MISSES rather than resolving.** A kernel
+    /// binding `device const ushort*` at an odd byte offset reads
+    /// garbage on Metal with no error and a successful command buffer —
+    /// the exact silent-wrong-answer shape this codebase keeps paying
+    /// for. Missing costs a staged copy, which is slow and correct; the
+    /// caller that cares about the cost is told why by whoever knows the
+    /// alignment's cause, which is the container, not this cache.
     pub fn resolve_region(&self, sub: &[u8]) -> Option<(Buffer, u64)> {
         if sub.is_empty() {
             return None;
@@ -118,7 +144,11 @@ impl BufferCache {
         let regions = self.regions.lock().unwrap();
         for r in regions.iter() {
             if p >= r.start && p + sub.len() <= r.start + r.len {
-                return Some((r.buf.clone(), (p - r.start) as u64));
+                let offset = p - r.start;
+                if !offset.is_multiple_of(WEIGHT_BINDING_ALIGN) {
+                    return None;
+                }
+                return Some((r.buf.clone(), offset as u64));
             }
         }
         None
@@ -131,75 +161,4 @@ impl BufferCache {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::BufferCache;
-    use metal::Device;
-
-    fn dev() -> Device {
-        Device::system_default().expect("Metal device available on test host")
-    }
-
-    /// Page-aligned by construction — the production contract's shape.
-    fn anon_region(len: usize) -> memmap2::Mmap {
-        let mut m = memmap2::MmapMut::map_anon(len).expect("anon mmap");
-        for (i, b) in m.iter_mut().enumerate() {
-            *b = (i % 251) as u8;
-        }
-        m.make_read_only().expect("read-only")
-    }
-
-    /// Sub-slices anywhere inside a registered region resolve to the
-    /// region's buffer at the right byte offset; slices outside miss.
-    #[test]
-    fn resolve_returns_offset_within_registered_region() {
-        let cache = BufferCache::new(&dev());
-        let region = anon_region(3 * super::PAGE_SIZE / 2); // non-page-multiple len
-        assert!(cache.register_region(&region[..]));
-
-        let sub = &region[4096..4096 + 512];
-        let (buf, off) = cache.resolve_region(sub).expect("inside must resolve");
-        assert_eq!(off, 4096);
-        // The buffer aliases the region: bytes at the offset match.
-        let p = buf.contents() as *const u8;
-        let via_buf = unsafe { std::slice::from_raw_parts(p.add(off as usize), sub.len()) };
-        assert_eq!(via_buf, sub);
-
-        let other = anon_region(super::PAGE_SIZE);
-        assert!(
-            cache.resolve_region(&other[..64]).is_none(),
-            "unregistered allocation must miss"
-        );
-    }
-
-    /// A sub-slice extending past the region's logical end must miss —
-    /// the rounded-up buffer tail is allocation padding, never data.
-    #[test]
-    fn resolve_rejects_slices_past_the_logical_end() {
-        let cache = BufferCache::new(&dev());
-        let len = super::PAGE_SIZE + 100; // logical end mid-page
-        let region = anon_region(len);
-        assert!(cache.register_region(&region[..]));
-        assert!(cache.resolve_region(&region[len - 50..len]).is_some());
-        // Reconstruct a slice crossing the logical end via raw parts —
-        // the mmap maps the whole final page, so this is readable memory
-        // that is nonetheless OUTSIDE the registered data.
-        let past = unsafe { std::slice::from_raw_parts(region.as_ptr().add(len - 10), 20) };
-        assert!(cache.resolve_region(past).is_none());
-    }
-
-    /// Re-registering the same base is a no-op; misaligned bases and
-    /// empty regions refuse.
-    #[test]
-    fn register_dedupes_and_rejects_unusable_regions() {
-        let cache = BufferCache::new(&dev());
-        let region = anon_region(super::PAGE_SIZE);
-        assert!(cache.register_region(&region[..]));
-        assert!(cache.register_region(&region[..]), "re-register is a no-op");
-        assert_eq!(cache.region_count(), 1);
-
-        // Interior pointer — not page-aligned.
-        assert!(!cache.register_region(&region[8..]));
-        assert!(!cache.register_region(&region[..0]));
-        assert_eq!(cache.region_count(), 1);
-    }
-}
+mod tests;

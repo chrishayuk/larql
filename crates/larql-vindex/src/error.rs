@@ -37,6 +37,84 @@ pub enum VindexError {
         required: &'static str,
     },
 
+    /// A legacy bank-shape container reached a surface that reads only the
+    /// normative graph shape (ADR-0027).
+    #[error(
+        "this is a legacy bank-shape VINDEX3 container (moe_manifest + LYRW segments, no \
+         system graph), not a VINDEX3 3.0 container (ADR-0027); {}",
+        crate::format::vindex3::LEGACY_BANK_MIGRATION
+    )]
+    LegacyBankContainer,
+
+    /// A container named a file outside itself — an absolute path, a
+    /// `..` component, or a name that would mean a different file on a
+    /// different host. Refused before any path is composed from it.
+    #[error(
+        "the container names `{name}` as one of its files, which is refused: {reason}; \
+         every name a container uses must be a relative path inside it"
+    )]
+    UnsafeContainerPath { name: String, reason: &'static str },
+
+    /// A downloaded container's segment bytes are not the bytes its own
+    /// index seals. Transport integrity is the host's; this is the
+    /// container's word about itself, checked on arrival.
+    #[error(
+        "the container at {} does not match its own index: {}; remove it from the \
+         download cache and fetch it again",
+        container.display(),
+        mismatches.join("; ")
+    )]
+    PayloadDigestMismatch {
+        container: PathBuf,
+        mismatches: Vec<String>,
+    },
+
+    /// A verb that writes a new vindex directory was pointed at a
+    /// destination it must not touch: the source, something containing or
+    /// inside it, a symlink, or a path that already holds anything.
+    /// Refused before any write (`format::fresh_output`).
+    #[error("refusing to write output `{}`: {reason}", out.display())]
+    UnsafeOutputDestination { out: PathBuf, reason: String },
+
+    /// Staging or promoting a new vindex directory failed at the
+    /// filesystem. Nothing was left at the destination.
+    #[error("{step} {}: {source}", path.display())]
+    OutputStaging {
+        step: &'static str,
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    /// The output was renamed into place, so it may already be visible, but
+    /// the sync that makes the rename durable failed. Nothing was rolled
+    /// back or deleted (Gate B, B6, D3).
+    #[error(
+        "published {} but its durability is not confirmed: syncing the parent directory \
+         failed: {source}. The output is in place and was not removed; re-run the sync or \
+         remove it by hand",
+        out.display()
+    )]
+    PublishedNotDurable {
+        out: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    /// Writing a new vindex directory failed, and removing its staging
+    /// directory afterwards failed too, so the staging directory is still on
+    /// disk. The destination was not touched.
+    #[error(
+        "{cause}; the staging directory {} could not be removed ({cleanup}) and is left \
+         behind: remove it by hand",
+        staging.display()
+    )]
+    StagingLeftBehind {
+        cause: String,
+        staging: PathBuf,
+        cleanup: std::io::Error,
+    },
+
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
     #[error("model error: {0}")]

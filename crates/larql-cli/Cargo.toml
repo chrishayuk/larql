@@ -5,13 +5,14 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "CLI for LARQL knowledge graph extraction and querying"
+description = "LARQL command-line interface for artifacts, execution, observation, representation, LQL and serving."
 
 [[bin]]
 name = "larql"
 path = "src/main.rs"
 
 [dependencies]
+larql-router = { path = "../larql-router", default-features = false }
 larql-core = { path = "../larql-core" }
 larql-compute = { path = "../larql-compute" }
 larql-compute-metal = { path = "../larql-compute-metal", optional = true }
@@ -24,7 +25,7 @@ larql-vindex-spec = { path = "../larql-vindex-spec" }
 larql-factory = { path = "../larql-factory" }
 clap = { version = "4", features = ["derive", "env"] }
 indicatif = "0.17"
-reqwest = { version = "0.12", features = ["blocking", "json"] }
+reqwest = { workspace = true, features = ["blocking", "json"] }
 base64 = "0.22"
 tokenizers = "0.21"
 safetensors = "0.7"
@@ -32,6 +33,7 @@ memmap2 = "0.9"
 ndarray = "0.16"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+sha2 = "0.10"
 thiserror = { workspace = true }
 minijinja = "2"
 libc = "0.2"
@@ -44,8 +46,18 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # is omitted — not test-only, the CLI needs this at runtime.
 tempfile = "3"
 
+[target.'cfg(windows)'.dependencies]
+# `larql doctor`'s free-disk check (GetDiskFreeSpaceExW). Already in the
+# lockfile through larql-vindex, which uses it for physical memory.
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
 [features]
-default = ["gpu"]
+default = ["gpu", "research"]
+# Research / interpretability tooling: the `larql dev` tree (incl. ov-rd),
+# `k3-ledger`, `parity`, `moe-locality`, `optimizer-mcp` and
+# `shannon verify`. On for dev builds and CI; tagged release binaries
+# (.github/workflows/release.yml) are built without it.
+research = []
 gpu = [
     "dep:larql-compute-metal",
     "larql-inference/gpu",
@@ -54,6 +66,8 @@ gpu = [
 ]
 
 [dev-dependencies]
+# v3_block_check example: wraps the expert transport to count frames
+larql-router-protocol = { path = "../larql-router-protocol" }
 # `test-utils` exposes `larql_models::test_fixtures::make_test_weights`,
 # used by run_cmd_image tests to borrow a real ModelConfig without
 # enumerating every field by hand. Production builds don't compile it.
@@ -62,3 +76,7 @@ larql-models = { path = "../larql-models", features = ["test-utils"] }
 # used by card_cmd tests to build a real VindexManifest without
 # enumerating every field by hand.
 larql-vindex-spec = { path = "../larql-vindex-spec", features = ["test-utils"] }
+larql-vindex = { path = "../larql-vindex", features = ["test-utils"] }
+
+[lints]
+workspace = true

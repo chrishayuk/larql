@@ -15,6 +15,22 @@ use super::{gelu_tanh, sigmoid, FfnActivations, SparseActivations};
 use crate::forward::add_bias;
 use crate::model::ModelWeights;
 
+/// The gathered buffers are built with exactly this shape a few lines above.
+const GATHERED_SHAPE: &str = "gathered FFN rows were built as (k, hidden)";
+
+/// A dense FFN tensor the sparse path requires. Sparse FFN runs only on
+/// dense-FFN layers; a layer without one (MoE, hybrid, a truncated
+/// checkpoint) is a caller error, reported by name.
+fn dense_ffn_tensor<'w>(
+    weights: &'w ModelWeights,
+    key: &str,
+    layer: usize,
+) -> &'w larql_models::WeightArray {
+    weights.tensors.get(key).unwrap_or_else(|| {
+        panic!("sparse FFN on layer {layer}: no dense FFN tensor `{key}` (MoE or hybrid layer?)")
+    })
+}
+
 /// Compute FFN output for a pre-selected set of features.
 ///
 /// Architecture-correct: reads ffn_type, activation, and bias from the model.
@@ -110,8 +126,8 @@ fn sparse_ffn_forward_impl(
     observe: bool,
 ) -> (Array2<f32>, Option<FfnActivations>) {
     let arch = &*weights.arch;
-    let w_up = weights.tensors.get(&arch.ffn_up_key(layer)).unwrap();
-    let w_down = weights.tensors.get(&arch.ffn_down_key(layer)).unwrap();
+    let w_up = dense_ffn_tensor(weights, &arch.ffn_up_key(layer), layer);
+    let w_down = dense_ffn_tensor(weights, &arch.ffn_down_key(layer), layer);
     let hidden = x.shape()[1];
     let intermediate = w_up.shape()[0];
     let seq_len = x.shape()[0];
@@ -137,13 +153,13 @@ fn sparse_ffn_forward_impl(
 
     // Gather weight rows for selected features
     let up_buf = gather_rows(w_up, features, hidden);
-    let up_sub = ndarray::ArrayView2::from_shape((k, hidden), &up_buf).unwrap();
+    let up_sub = ndarray::ArrayView2::from_shape((k, hidden), &up_buf).expect(GATHERED_SHAPE);
 
     let _gate_buf;
     let gate_sub = if is_gated {
-        let w_gate = weights.tensors.get(&arch.ffn_gate_key(layer)).unwrap();
+        let w_gate = dense_ffn_tensor(weights, &arch.ffn_gate_key(layer), layer);
         _gate_buf = gather_rows(w_gate, features, hidden);
-        Some(ndarray::ArrayView2::from_shape((k, hidden), &_gate_buf).unwrap())
+        Some(ndarray::ArrayView2::from_shape((k, hidden), &_gate_buf).expect(GATHERED_SHAPE))
     } else {
         _gate_buf = Vec::new();
         None
@@ -151,7 +167,7 @@ fn sparse_ffn_forward_impl(
 
     // Gather down-projection columns: w_down[:, features] → [hidden, K]
     let down_sub = gather_columns(w_down, features, hidden);
-    let down_view = ndarray::ArrayView2::from_shape((hidden, k), &down_sub).unwrap();
+    let down_view = ndarray::ArrayView2::from_shape((hidden, k), &down_sub).expect(GATHERED_SHAPE);
 
     // Override lookup (only built when overrides are present)
     let override_map: std::collections::HashMap<usize, &[f32]> = if overrides.is_empty() {
@@ -261,8 +277,8 @@ fn sparse_ffn_forward_full_impl(
     observe: bool,
 ) -> (Array2<f32>, Option<FfnActivations>) {
     let arch = &*weights.arch;
-    let w_up = weights.tensors.get(&arch.ffn_up_key(layer)).unwrap();
-    let w_down = weights.tensors.get(&arch.ffn_down_key(layer)).unwrap();
+    let w_up = dense_ffn_tensor(weights, &arch.ffn_up_key(layer), layer);
+    let w_down = dense_ffn_tensor(weights, &arch.ffn_down_key(layer), layer);
     let hidden = x.shape()[1];
     let intermediate = w_up.shape()[0];
     let seq_len = x.shape()[0];
@@ -283,20 +299,20 @@ fn sparse_ffn_forward_full_impl(
     // overridden slots only — the unchanged slots use the gathered
     // values from the dense weights.
     let up_buf = gather_rows(w_up, features, hidden);
-    let up_sub = ndarray::ArrayView2::from_shape((k, hidden), &up_buf).unwrap();
+    let up_sub = ndarray::ArrayView2::from_shape((k, hidden), &up_buf).expect(GATHERED_SHAPE);
 
     let _gate_buf;
     let gate_sub = if is_gated {
-        let w_gate = weights.tensors.get(&arch.ffn_gate_key(layer)).unwrap();
+        let w_gate = dense_ffn_tensor(weights, &arch.ffn_gate_key(layer), layer);
         _gate_buf = gather_rows(w_gate, features, hidden);
-        Some(ndarray::ArrayView2::from_shape((k, hidden), &_gate_buf).unwrap())
+        Some(ndarray::ArrayView2::from_shape((k, hidden), &_gate_buf).expect(GATHERED_SHAPE))
     } else {
         _gate_buf = Vec::new();
         None
     };
 
     let down_sub = gather_columns(w_down, features, hidden);
-    let down_view = ndarray::ArrayView2::from_shape((hidden, k), &down_sub).unwrap();
+    let down_view = ndarray::ArrayView2::from_shape((hidden, k), &down_sub).expect(GATHERED_SHAPE);
 
     // Per-feature override lookup. Built once.
     let override_map: std::collections::HashMap<usize, &FeatureSlotOverride<'_>> =
@@ -491,7 +507,7 @@ fn gather_rows(
     hidden: usize,
 ) -> Vec<f32> {
     let k = features.len();
-    let raw = w.as_slice().unwrap();
+    let raw = crate::row_major::row_major(w);
     let mut buf = vec![0.0f32; k * hidden];
     for (i, &feat) in features.iter().enumerate() {
         let src = feat * hidden;
@@ -509,7 +525,7 @@ fn gather_columns(
 ) -> Vec<f32> {
     let k = features.len();
     let cols = w.shape()[1];
-    let raw = w.as_slice().unwrap();
+    let raw = crate::row_major::row_major(w);
     let mut buf = vec![0.0f32; hidden * k];
     for row in 0..hidden {
         let row_start = row * cols;
@@ -532,10 +548,10 @@ pub fn select_top_k_features(
     let use_gelu = arch.activation().uses_gelu_tanh_gate_up();
 
     let proj = if is_gated {
-        let w_gate = weights.tensors.get(&arch.ffn_gate_key(layer)).unwrap();
+        let w_gate = dense_ffn_tensor(weights, &arch.ffn_gate_key(layer), layer);
         w_gate.dot(x_row)
     } else {
-        let w_up = weights.tensors.get(&arch.ffn_up_key(layer)).unwrap();
+        let w_up = dense_ffn_tensor(weights, &arch.ffn_up_key(layer), layer);
         let mut p = w_up.dot(x_row);
         if let Some(bias) = arch
             .ffn_up_bias_key(layer)
@@ -566,7 +582,7 @@ pub fn select_top_k_features(
         .collect();
 
     if k > 0 && k < indexed.len() {
-        indexed.select_nth_unstable_by(k, |a, b| b.1.abs().partial_cmp(&a.1.abs()).unwrap());
+        indexed.select_nth_unstable_by(k, |a, b| b.1.abs().total_cmp(&a.1.abs()));
         indexed.truncate(k);
     }
     indexed.sort_unstable_by_key(|(id, _)| *id);
@@ -574,397 +590,4 @@ pub fn select_top_k_features(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_utils::make_test_weights;
-    use ndarray::Array2;
-
-    fn input(seq: usize, hidden: usize) -> Array2<f32> {
-        let data: Vec<f32> = (0..seq * hidden).map(|i| (i as f32 + 1.0) * 0.01).collect();
-        Array2::from_shape_vec((seq, hidden), data).unwrap()
-    }
-
-    // ── sparse_ffn_forward ────────────────────────────────────────────────────
-
-    #[test]
-    fn sparse_forward_empty_features_returns_zeros() {
-        let weights = make_test_weights();
-        let x = input(2, weights.hidden_size);
-        let (out, obs) = sparse_ffn_forward_observed(&weights, 0, &x, &[]);
-        assert_eq!(out.shape(), &[2, weights.hidden_size]);
-        assert!(
-            out.iter().all(|v| v.abs() < 1e-9),
-            "empty features → zero output"
-        );
-        // Honest observation: nothing was computed, so the sparse
-        // record is empty — not a fabricated zero matrix.
-        match obs {
-            FfnActivations::Sparse(s) => {
-                assert_eq!(s.seq_len(), 2);
-                assert!(s.position(0).is_empty() && s.position(1).is_empty());
-            }
-            other => panic!("expected Sparse observation, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn sparse_forward_single_feature_output_shape() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let out = sparse_ffn_forward(&weights, 0, &x, &[0]);
-        assert_eq!(out.shape(), &[1, weights.hidden_size]);
-        assert!(out.iter().all(|v| v.is_finite()));
-    }
-
-    #[test]
-    fn sparse_forward_multi_token_observed_emits_only_computed_features() {
-        let weights = make_test_weights();
-        let x = input(3, weights.hidden_size);
-        let feats = [0usize, 1, 2];
-        let (out, obs) = sparse_ffn_forward_observed(&weights, 0, &x, &feats);
-        assert_eq!(out.shape(), &[3, weights.hidden_size]);
-        assert!(out.iter().all(|v| v.is_finite()));
-        // The plain forward is the same computation minus observation.
-        assert_eq!(out, sparse_ffn_forward(&weights, 0, &x, &feats));
-        match obs {
-            FfnActivations::Sparse(s) => {
-                assert_eq!(s.seq_len(), 3);
-                for pos in 0..3 {
-                    let recorded: Vec<usize> = s.position(pos).iter().map(|e| e.feature).collect();
-                    assert_eq!(recorded, feats, "exactly the K computed features");
-                }
-            }
-            other => panic!("expected Sparse observation, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn sparse_forward_top_k_selection_is_sorted() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let x_row = x.row(0);
-        let feats = select_top_k_features(&weights, 0, &x_row, 4);
-        // select_top_k_features sorts by feature index (ascending)
-        for w in feats.windows(2) {
-            assert!(w[0] <= w[1], "features not sorted: {:?}", feats);
-        }
-    }
-
-    #[test]
-    fn sparse_forward_top_k_respects_k() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let x_row = x.row(0);
-        for k in [1, 4, 8] {
-            let feats = select_top_k_features(&weights, 0, &x_row, k);
-            assert!(
-                feats.len() <= k,
-                "got {} features but requested {k}",
-                feats.len()
-            );
-        }
-    }
-
-    #[test]
-    fn sparse_forward_all_features_matches_dense_fallback() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        // When K >= 80% of intermediate, sparse_ffn_forward falls back to dense.
-        // Request all features to trigger that path.
-        let all: Vec<usize> = (0..weights.intermediate_size).collect();
-        let sparse_out = sparse_ffn_forward(&weights, 0, &x, &all);
-        let (dense_out, _) = crate::ffn::weight::dense_ffn_forward(
-            larql_models::WeightsView::dense(&weights),
-            0,
-            &x,
-        );
-        for (s, d) in sparse_out.iter().zip(dense_out.iter()) {
-            assert!((s - d).abs() < 1e-4, "sparse/dense mismatch: {s} vs {d}");
-        }
-        // The observed variant reports the dense fallback honestly: a
-        // Dense observation, since every feature was computed.
-        let (_, obs) = sparse_ffn_forward_observed(&weights, 0, &x, &all);
-        assert!(
-            matches!(obs, FfnActivations::Dense(_)),
-            "≥80%-K fallback computes densely and must observe densely"
-        );
-    }
-
-    // ── sparse_ffn_forward_with_overrides ─────────────────────────────────────
-
-    #[test]
-    fn overrides_replace_down_contribution() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let feats = &[0usize];
-        let custom_down = vec![99.0f32; weights.hidden_size];
-        let out_override =
-            sparse_ffn_forward_with_overrides(&weights, 0, &x, feats, &[(0, &custom_down)]);
-        let out_baseline = sparse_ffn_forward(&weights, 0, &x, feats);
-        // The two outputs should differ because the down vector was replaced.
-        let diff: f32 = out_override
-            .iter()
-            .zip(out_baseline.iter())
-            .map(|(a, b)| (a - b).abs())
-            .sum();
-        assert!(diff > 0.0, "override had no effect on output");
-    }
-
-    // ── gather_rows / gather_columns (indirectly) ─────────────────────────────
-
-    #[test]
-    fn gather_rows_all_features_produces_correct_shape() {
-        // Test via sparse_ffn_forward by requesting two specific features
-        let weights = make_test_weights();
-        let x = input(2, weights.hidden_size);
-        let out = sparse_ffn_forward(&weights, 0, &x, &[0, weights.intermediate_size - 1]);
-        assert_eq!(out.shape(), &[2, weights.hidden_size]);
-    }
-
-    // ── sparse_ffn_forward_with_full_overrides ─────────────────────────
-
-    #[test]
-    fn full_overrides_with_no_overrides_matches_baseline() {
-        // FeatureSlotOverride with all None fields → behave like baseline.
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let feats = &[0usize, 1];
-        let overrides = vec![
-            FeatureSlotOverride {
-                feature: 0,
-                gate: None,
-                up: None,
-                down: None,
-            },
-            FeatureSlotOverride {
-                feature: 1,
-                gate: None,
-                up: None,
-                down: None,
-            },
-        ];
-        let out_full = sparse_ffn_forward_with_full_overrides(&weights, 0, &x, feats, &overrides);
-        let out_baseline = sparse_ffn_forward(&weights, 0, &x, feats);
-        for (a, b) in out_full.iter().zip(out_baseline.iter()) {
-            assert!(
-                (a - b).abs() < 1e-4,
-                "no-op overrides should match baseline: {a} vs {b}"
-            );
-        }
-    }
-
-    #[test]
-    fn full_overrides_with_gate_only_changes_output() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let feats = &[0usize];
-        let custom_gate = vec![5.0f32; weights.hidden_size];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: Some(&custom_gate),
-            up: None,
-            down: None,
-        }];
-        let out_override =
-            sparse_ffn_forward_with_full_overrides(&weights, 0, &x, feats, &overrides);
-        let out_baseline = sparse_ffn_forward(&weights, 0, &x, feats);
-        let diff: f32 = out_override
-            .iter()
-            .zip(out_baseline.iter())
-            .map(|(a, b)| (a - b).abs())
-            .sum();
-        assert!(diff > 0.0, "gate override should change output");
-    }
-
-    #[test]
-    fn full_overrides_with_up_only_changes_output() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let feats = &[0usize];
-        let custom_up = vec![3.0f32; weights.hidden_size];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: None,
-            up: Some(&custom_up),
-            down: None,
-        }];
-        let out_override =
-            sparse_ffn_forward_with_full_overrides(&weights, 0, &x, feats, &overrides);
-        let out_baseline = sparse_ffn_forward(&weights, 0, &x, feats);
-        let diff: f32 = out_override
-            .iter()
-            .zip(out_baseline.iter())
-            .map(|(a, b)| (a - b).abs())
-            .sum();
-        assert!(diff > 0.0, "up override should change output");
-    }
-
-    #[test]
-    fn full_overrides_with_all_three_changes_output() {
-        let weights = make_test_weights();
-        let x = input(2, weights.hidden_size);
-        let feats = &[0usize];
-        let custom_gate = vec![1.5f32; weights.hidden_size];
-        let custom_up = vec![2.0f32; weights.hidden_size];
-        let custom_down = vec![10.0f32; weights.hidden_size];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: Some(&custom_gate),
-            up: Some(&custom_up),
-            down: Some(&custom_down),
-        }];
-        let out = sparse_ffn_forward_with_full_overrides(&weights, 0, &x, feats, &overrides);
-        assert_eq!(out.shape(), &[2, weights.hidden_size]);
-        assert!(out.iter().all(|v| v.is_finite()));
-    }
-
-    #[test]
-    fn full_overrides_empty_features_returns_zeros() {
-        let weights = make_test_weights();
-        let x = input(2, weights.hidden_size);
-        let (out, obs) = sparse_ffn_forward_with_full_overrides_observed(&weights, 0, &x, &[], &[]);
-        assert_eq!(out.shape(), &[2, weights.hidden_size]);
-        assert!(out.iter().all(|v| v.abs() < 1e-9));
-        match obs {
-            FfnActivations::Sparse(s) => {
-                assert_eq!(s.seq_len(), 2);
-                assert!(s.position(0).is_empty() && s.position(1).is_empty());
-            }
-            other => panic!("expected empty Sparse observation, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn full_overrides_observed_reports_post_override_activations() {
-        // The observation must carry the POST-override slot activation
-        // (phase 2's recompute), not the baseline value the dense rows
-        // would have produced.
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let feats = &[0usize, 1];
-        let custom_gate = vec![5.0f32; weights.hidden_size];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: Some(&custom_gate),
-            up: None,
-            down: None,
-        }];
-        let (_, obs_base) =
-            sparse_ffn_forward_with_full_overrides_observed(&weights, 0, &x, feats, &[]);
-        let (_, obs_ov) =
-            sparse_ffn_forward_with_full_overrides_observed(&weights, 0, &x, feats, &overrides);
-        let (FfnActivations::Sparse(base), FfnActivations::Sparse(ov)) = (obs_base, obs_ov) else {
-            panic!("both observations must be Sparse");
-        };
-        let lookup = |s: &SparseActivations, feat: usize| {
-            s.position(0)
-                .iter()
-                .find(|e| e.feature == feat)
-                .map(|e| e.activation)
-                .expect("computed feature must be recorded")
-        };
-        assert!(
-            (lookup(&base, 0) - lookup(&ov, 0)).abs() > 0.0,
-            "gate override must change the observed slot activation"
-        );
-        assert_eq!(
-            lookup(&base, 1),
-            lookup(&ov, 1),
-            "non-overridden slot observation must be untouched"
-        );
-    }
-
-    // ── select_top_k_features additional cases ─────────────────────────
-
-    #[test]
-    fn select_top_k_features_zero_k_returns_empty() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let row = x.row(0);
-        let feats = select_top_k_features(&weights, 0, &row, 0);
-        // k=0 short-circuit — result is empty since `select_nth_unstable_by`
-        // wouldn't be called and we'd return whatever was indexed-and-sorted.
-        // The function sorts and returns; with k=0 it returns whatever was
-        // accumulated (empty after the truncate-to-0 doesn't happen here).
-        // In practice, the implementation returns all features when k=0 because
-        // the truncate condition is `k > 0 && k < indexed.len()`. So we just
-        // check that the call is valid.
-        assert!(feats.len() <= weights.intermediate_size);
-    }
-
-    #[test]
-    fn select_top_k_features_large_k_returns_at_most_intermediate_size() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let row = x.row(0);
-        let feats = select_top_k_features(&weights, 0, &row, 1_000_000);
-        assert!(feats.len() <= weights.intermediate_size);
-    }
-
-    // ── Non-gated FFN path (Starcoder2 arch) ───────────────────────────
-
-    #[test]
-    fn sparse_forward_starcoder2_runs_non_gated_branch() {
-        // Starcoder2's `ffn_type == NonGated` puts `gate_sub` into the
-        // `else` branch (lines 120-121) and routes per-token through the
-        // non-gated activation loop (lines 158-180).
-        let weights = crate::test_utils::make_starcoder2_test_weights();
-        let x = input(2, weights.hidden_size);
-        let out = sparse_ffn_forward(&weights, 0, &x, &[0, 5, 17]);
-        assert_eq!(out.shape(), &[2, weights.hidden_size]);
-        assert!(out.iter().all(|v| v.is_finite()));
-    }
-
-    #[test]
-    fn sparse_forward_starcoder2_full_overrides_runs_non_gated_with_overrides() {
-        // Same path as above but via `_with_full_overrides` so the override
-        // re-compute loop also runs against non-gated weights.
-        let weights = crate::test_utils::make_starcoder2_test_weights();
-        let x = input(1, weights.hidden_size);
-        let custom_up = vec![0.5f32; weights.hidden_size];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: None,
-            up: Some(&custom_up),
-            down: None,
-        }];
-        let out = sparse_ffn_forward_with_full_overrides(&weights, 0, &x, &[0], &overrides);
-        assert_eq!(out.shape(), &[1, weights.hidden_size]);
-        assert!(out.iter().all(|v| v.is_finite()));
-    }
-
-    // ── Override length-mismatch fall-through ──────────────────────────
-
-    #[test]
-    fn full_overrides_with_wrong_length_falls_through_to_original_row() {
-        // gate override with wrong length triggers the fall-through path
-        // (uses the original gathered row instead of the override).
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        // Gate override with a wrong length.
-        let bad_gate = vec![0.5f32; weights.hidden_size + 5];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: Some(&bad_gate),
-            up: None,
-            down: None,
-        }];
-        let out = sparse_ffn_forward_with_full_overrides(&weights, 0, &x, &[0], &overrides);
-        assert!(out.iter().all(|v| v.is_finite()));
-    }
-
-    #[test]
-    fn full_overrides_with_wrong_length_up_falls_through() {
-        let weights = make_test_weights();
-        let x = input(1, weights.hidden_size);
-        let bad_up = vec![0.5f32; weights.hidden_size - 1];
-        let overrides = vec![FeatureSlotOverride {
-            feature: 0,
-            gate: None,
-            up: Some(&bad_up),
-            down: None,
-        }];
-        let out = sparse_ffn_forward_with_full_overrides(&weights, 0, &x, &[0], &overrides);
-        assert!(out.iter().all(|v| v.is_finite()));
-    }
-}
+mod tests;

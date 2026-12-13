@@ -38,7 +38,7 @@ use larql_models::ModelArchitecture;
 /// fails a test here rather than surfacing as spurious "unrecognised" tensors
 /// on somebody's extraction run.
 #[cfg(test)]
-pub(crate) const KEY_ACCESSOR_COUNT: usize = 62;
+pub(crate) const KEY_ACCESSOR_COUNT: usize = 67;
 
 /// Output projection, resolved by `WeightSource::lm_head()` rather than by a
 /// key accessor. Mirrors the name the safetensors loader looks up.
@@ -133,10 +133,15 @@ pub fn collect(arch: &dyn ModelArchitecture, num_layers: usize) -> HashSet<Strin
             arch.shared_expert_gate_key(layer),
             arch.shared_expert_up_key(layer),
             arch.shared_expert_down_key(layer),
+            arch.shared_expert_branch_gate_key(layer),
             arch.mla_kv_a_key(layer),
             arch.mla_kv_b_key(layer),
             arch.mla_q_a_key(layer),
             arch.mla_q_b_key(layer),
+            arch.dsa_indexer_wq_b_key(layer),
+            arch.dsa_indexer_wk_key(layer),
+            arch.dsa_indexer_k_norm_key(layer),
+            arch.dsa_indexer_weights_proj_key(layer),
         ] {
             push_opt(k, &mut keys);
         }
@@ -188,11 +193,22 @@ mod tests {
     /// constant. Do not bump it alone.
     #[test]
     fn every_key_accessor_is_enumerated() {
-        // The trait's own file, not the `config` module root — a trait is one
-        // item, so every `*_key` accessor is declared here or nowhere.
-        let src = include_str!("../../../../larql-models/src/config/architecture.rs");
-        let declared = src
-            .lines()
+        // The trait's own files, not the `config` module root: every
+        // `*_key` accessor is declared in one of its supertraits or nowhere.
+        let sources = [
+            include_str!("../../../../larql-models/src/config/architecture/attention.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/embeddings.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/feed_forward.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/identity.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/latent_attention.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/model_architecture.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/norms.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/position.rs"),
+            include_str!("../../../../larql-models/src/config/architecture/tensor_keys.rs"),
+        ];
+        let declared = sources
+            .iter()
+            .flat_map(|src| src.lines())
             .filter(|l| {
                 let l = l.trim_start();
                 l.starts_with("fn ") && l.contains("_key(&self")
@@ -295,5 +311,42 @@ mod tests {
         let keys = collect(&*a, 1);
         assert!(keys.contains(a.embed_key()));
         assert!(keys.contains(a.final_norm_key()));
+    }
+
+    /// GLM-5.2 layers a DSA indexer over MLA. Its four per-layer tensors are
+    /// named by trait accessors, so an extraction audit must count them as
+    /// recognised rather than report them as unrecognised.
+    #[test]
+    fn names_the_glm52_dsa_indexer_tensors() {
+        let a = arch(serde_json::json!({
+            "architectures": ["GlmMoeDsaForCausalLM"],
+            "model_type": "glm_moe_dsa",
+            "num_hidden_layers": 1,
+            "hidden_size": 64,
+            "intermediate_size": 128,
+            "num_attention_heads": 4,
+            "num_key_value_heads": 4,
+            "kv_lora_rank": 16,
+            "q_lora_rank": 32,
+            "qk_nope_head_dim": 8,
+            "qk_rope_head_dim": 8,
+            "v_head_dim": 8,
+            "index_topk": 4,
+            "index_n_heads": 2,
+            "index_head_dim": 8,
+        }));
+        let keys = collect(&*a, 1);
+        for k in [
+            a.dsa_indexer_wq_b_key(0),
+            a.dsa_indexer_wk_key(0),
+            a.dsa_indexer_k_norm_key(0),
+            a.dsa_indexer_weights_proj_key(0),
+        ] {
+            let k = k.expect("a glm_moe_dsa architecture names every indexer tensor");
+            assert!(
+                keys.contains(&k),
+                "collect() does not name indexer tensor {k}"
+            );
+        }
     }
 }

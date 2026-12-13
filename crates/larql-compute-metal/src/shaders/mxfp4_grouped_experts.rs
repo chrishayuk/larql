@@ -53,6 +53,9 @@
 
 /// Output rows per threadgroup — one simdgroup each.
 pub const ROWS_PER_TG: u64 = 4;
+
+mod kernels;
+use kernels::*;
 /// 4 simdgroups x 32 lanes.
 pub const THREADS_PER_TG: u64 = 128;
 
@@ -102,146 +105,6 @@ inline float mxg_e8m0(uchar b) {
     if (b == 0)   { return 0.0f; }
     if (b == 255) { return NAN;  }
     return as_type<float>(uint(b) << 23);
-}
-"#;
-
-/// Arm A: separate scale stream, 16-entry LUT decode.
-///
-/// The only arm that takes `s_offsets` and a row walk, and it takes both for
-/// the same reason: it is the arm that serves a **stored** bank rather than a
-/// bench fixture, so it cannot assume anything about where the container put
-/// the streams or how the fused rows are arranged.
-///
-/// `s_offsets` replaces a derived `offsets[slot] / 16`. That derivation was a
-/// physical-placement invariant — "the exponent for a payload byte at `o`
-/// lives at `o/16`" — which holds for two parallel contiguous banks and not
-/// for a VINDEX3 container, whose paired regions are placed by the writer and
-/// bound by `pair_id`. Nothing established the invariant, so nothing would
-/// have caught it being false; the failure is silent wrong numbers.
-///
-/// `ROWBASE`/`ROWSTRIDE` express which fused rows this dispatch's half owns:
-/// `(half * inter, 1)` for contiguous halves, `(half, 2)` for the
-/// checkpoint's interleaving. Expressing the half as a byte offset — the way
-/// every inline-scale call site does — can only say the former.
-const KERNEL_A: &str = r#"
-kernel void mxfp4g_split_lut16(
-    device const uchar*  Wp        [[buffer(0)]],
-    device const uint*   offsets   [[buffer(1)]],
-    device const uchar*  Ws        [[buffer(2)]],
-    device const uint*   s_offsets [[buffer(3)]],
-    device const float*  X         [[buffer(4)]],
-    device float*        out       [[buffer(5)]],
-    constant uint&       N         [[buffer(6)]],
-    constant uint&       K         [[buffer(7)]],
-    constant uint&       XSTRIDE   [[buffer(8)]],
-    constant uint&       ROWBASE   [[buffer(9)]],
-    constant uint&       ROWSTRIDE [[buffer(10)]],
-    uint2 tg_id [[threadgroup_position_in_grid]],
-    uint  lane  [[thread_index_in_simdgroup]],
-    uint  sg_id [[simdgroup_index_in_threadgroup]])
-{
-    const uint slot = tg_id.y;
-    const uint row  = tg_id.x * MXG_ROWS_PER_TG + sg_id;
-    if (row >= N) { return; }
-
-    const uint groups = K / MXG_GROUP_ELEMS;
-    // Output row `row` of this half is fused row `frow` of the stored region.
-    // `out` stays keyed on `row`: the destination is dense per half however
-    // the source rows are spaced.
-    const uint frow = ROWBASE + row * ROWSTRIDE;
-    const ulong pbase = (ulong)offsets[slot]   + (ulong)frow * groups * MXG_GROUP_BYTES;
-    const ulong sbase = (ulong)s_offsets[slot] + (ulong)frow * groups;
-    device const uchar* row_p = Wp + pbase;
-    device const uchar* row_s = Ws + sbase;
-    device const float* Xs = X + (ulong)slot * XSTRIDE;
-
-    float acc = 0.0f;
-    for (uint g = lane; g < groups; g += 32u) {
-        const float scale = mxg_e8m0(row_s[g]);
-        device const uchar* blk = row_p + (ulong)g * MXG_GROUP_BYTES;
-        const uint base = g * MXG_GROUP_ELEMS;
-        float part = 0.0f;
-        for (uint b = 0u; b < MXG_GROUP_BYTES; ++b) {
-            const uchar byte = blk[b];
-            part += MXG_LUT[byte & 0x0Fu]         * Xs[base + 2u * b];
-            part += MXG_LUT[(byte >> 4u) & 0x0Fu] * Xs[base + 2u * b + 1u];
-        }
-        acc += scale * part;
-    }
-    acc = simd_sum(acc);
-    if (lane == 0u) { out[slot * N + row] = acc; }
-}
-"#;
-
-/// Arm A2: arm A's layout and math with a vectorised skeleton.
-///
-/// The tournament's ceiling probes said the split kernel's deficit on the
-/// gpt-oss down shape is the **skeleton**, not the decode: arm A streams
-/// each 16-byte group with sixteen single-`uchar` loads, so consecutive
-/// lanes read addresses 16 bytes apart and every load moves one byte. Here
-/// each group is one `uint4` load — consecutive lanes read consecutive
-/// 16-byte chunks (the coalescing shape `q6k_grouped_experts` already has)
-/// and the issue rate drops 16×. X moves through `float4`s the same way.
-///
-/// Alignment contract, stated because `uint4`/`float4` device loads
-/// require it: every payload region base must be 16-byte aligned and
-/// `XSTRIDE` a multiple of 4 floats. Both hold for the bench fixture and
-/// for VINDEX3 payload regions (per-expert payloads are whole groups of
-/// 16 bytes); a caller that cannot guarantee them keeps arm A.
-const KERNEL_A2: &str = r#"
-inline float mxg_dot8(uint v, float4 xa, float4 xb) {
-    return MXG_LUT[v         & 0x0Fu] * xa.x
-         + MXG_LUT[(v >>  4u) & 0x0Fu] * xa.y
-         + MXG_LUT[(v >>  8u) & 0x0Fu] * xa.z
-         + MXG_LUT[(v >> 12u) & 0x0Fu] * xa.w
-         + MXG_LUT[(v >> 16u) & 0x0Fu] * xb.x
-         + MXG_LUT[(v >> 20u) & 0x0Fu] * xb.y
-         + MXG_LUT[(v >> 24u) & 0x0Fu] * xb.z
-         + MXG_LUT[(v >> 28u) & 0x0Fu] * xb.w;
-}
-
-kernel void mxfp4g_split_lut16_vec(
-    device const uchar*  Wp        [[buffer(0)]],
-    device const uint*   offsets   [[buffer(1)]],
-    device const uchar*  Ws        [[buffer(2)]],
-    device const uint*   s_offsets [[buffer(3)]],
-    device const float*  X         [[buffer(4)]],
-    device float*        out       [[buffer(5)]],
-    constant uint&       N         [[buffer(6)]],
-    constant uint&       K         [[buffer(7)]],
-    constant uint&       XSTRIDE   [[buffer(8)]],
-    constant uint&       ROWBASE   [[buffer(9)]],
-    constant uint&       ROWSTRIDE [[buffer(10)]],
-    uint2 tg_id [[threadgroup_position_in_grid]],
-    uint  lane  [[thread_index_in_simdgroup]],
-    uint  sg_id [[simdgroup_index_in_threadgroup]])
-{
-    const uint slot = tg_id.y;
-    const uint row  = tg_id.x * MXG_ROWS_PER_TG + sg_id;
-    if (row >= N) { return; }
-
-    const uint groups = K / MXG_GROUP_ELEMS;
-    const uint frow = ROWBASE + row * ROWSTRIDE;
-    const ulong pbase = (ulong)offsets[slot]   + (ulong)frow * groups * MXG_GROUP_BYTES;
-    const ulong sbase = (ulong)s_offsets[slot] + (ulong)frow * groups;
-    device const uint4* row_p = (device const uint4*)(Wp + pbase);
-    device const uchar* row_s = Ws + sbase;
-    device const float4* Xs4 =
-        (device const float4*)(X + (ulong)slot * XSTRIDE);
-
-    float acc = 0.0f;
-    for (uint g = lane; g < groups; g += 32u) {
-        const float scale = mxg_e8m0(row_s[g]);
-        const uint4 w = row_p[g];
-        const uint xb = g * 8u; // group g's X span, in float4s
-        float part = mxg_dot8(w.x, Xs4[xb],      Xs4[xb + 1u])
-                   + mxg_dot8(w.y, Xs4[xb + 2u], Xs4[xb + 3u])
-                   + mxg_dot8(w.z, Xs4[xb + 4u], Xs4[xb + 5u])
-                   + mxg_dot8(w.w, Xs4[xb + 6u], Xs4[xb + 7u]);
-        acc += scale * part;
-    }
-    acc = simd_sum(acc);
-    if (lane == 0u) { out[slot * N + row] = acc; }
 }
 "#;
 
@@ -393,6 +256,13 @@ pub fn shader() -> String {
     s.push_str(&pair_table());
     s.push_str(KERNEL_A);
     s.push_str(KERNEL_A2);
+    s.push_str(KERNEL_A2X2);
+    s.push_str(KERNEL_A2X2M);
+    s.push_str(KERNEL_A2X2S);
+    s.push_str(KERNEL_A2X2P);
+    s.push_str(KERNEL_A2X4);
+    s.push_str(KERNEL_A2X2GU);
+    s.push_str(KERNEL_A2DC);
     s.push_str(&interleaved("mxfp4g_inter_lut16", DECODE_LUT16));
     s.push_str(&interleaved("mxfp4g_inter_pair", DECODE_PAIR));
     s.push_str(&interleaved("mxfp4g_inter_magsign", DECODE_MAG_SIGN));
@@ -415,6 +285,61 @@ macro_rules! arm {
 
 arm!(KernelSplitLut16, "mxfp4g_split_lut16");
 arm!(KernelSplitLut16Vec, "mxfp4g_split_lut16_vec");
+/// A2dc — down + weighted combine for top-4, 2 rows per threadgroup.
+pub struct KernelDownCombine4;
+impl crate::kernels::TiledKernel for KernelDownCombine4 {
+    const KERNEL_NAME: &'static str = "mxfp4g_down_combine4";
+    const ROWS_PER_TG: u64 = 2;
+    const THREADS_PER_TG: u64 = 256;
+}
+/// A2x2gu — gate+up in one dispatch, 8 logical rows per threadgroup.
+pub struct KernelSplitLut16VecX2Gu;
+impl crate::kernels::TiledKernel for KernelSplitLut16VecX2Gu {
+    const KERNEL_NAME: &'static str = "mxfp4g_split_lut16_vec_x2_gu";
+    const ROWS_PER_TG: u64 = 8;
+    const THREADS_PER_TG: u64 = 128;
+}
+/// A2x2p — x2 with the byte-pair LUT, 8 rows per threadgroup.
+pub struct KernelSplitLut16VecX2P;
+impl crate::kernels::TiledKernel for KernelSplitLut16VecX2P {
+    const KERNEL_NAME: &'static str = "mxfp4g_split_lut16_vec_x2p";
+    const ROWS_PER_TG: u64 = 8;
+    const THREADS_PER_TG: u64 = 128;
+}
+/// A2x4 — 16 rows per threadgroup (4 simdgroups × 4 rows), 128 threads.
+pub struct KernelSplitLut16VecX4;
+impl crate::kernels::TiledKernel for KernelSplitLut16VecX4 {
+    const KERNEL_NAME: &'static str = "mxfp4g_split_lut16_vec_x4";
+    const ROWS_PER_TG: u64 = 16;
+    const THREADS_PER_TG: u64 = 128;
+}
+/// A2x2m — x2 over a block's distinct experts (VERIFY-N rung 5b): grid
+/// `(row tiles, slots)`, one distinct expert per `y`; at most
+/// [`MULTI_MAX_SLOTS`] slots per expert.
+pub struct KernelSplitLut16VecX2Multi;
+impl crate::kernels::TiledKernel for KernelSplitLut16VecX2Multi {
+    const KERNEL_NAME: &'static str = "mxfp4g_split_lut16_vec_x2_multi";
+    const ROWS_PER_TG: u64 = 8;
+    const THREADS_PER_TG: u64 = 128;
+}
+/// A2x2s — the x2 arm over a block's slots in expert-sorted order, grid
+/// `(slots, row tiles)` (VERIFY-N rung 5b).
+pub struct KernelSplitLut16VecX2Sorted;
+impl crate::kernels::TiledKernel for KernelSplitLut16VecX2Sorted {
+    const KERNEL_NAME: &'static str = "mxfp4g_split_lut16_vec_x2_sorted";
+    const ROWS_PER_TG: u64 = 8;
+    const THREADS_PER_TG: u64 = 128;
+}
+/// Most slots one distinct expert may carry in the multi arm (its
+/// `MXG_MULTI_MAX`): a block's rows, since an expert appears once per row.
+pub const MULTI_MAX_SLOTS: usize = 8;
+/// A2x2 — 8 rows per threadgroup (4 simdgroups × 2 rows), 128 threads.
+pub struct KernelSplitLut16VecX2;
+impl crate::kernels::TiledKernel for KernelSplitLut16VecX2 {
+    const KERNEL_NAME: &'static str = "mxfp4g_split_lut16_vec_x2";
+    const ROWS_PER_TG: u64 = 8;
+    const THREADS_PER_TG: u64 = 128;
+}
 arm!(KernelInterLut16, "mxfp4g_inter_lut16");
 arm!(KernelInterPair, "mxfp4g_inter_pair");
 arm!(KernelInterMagSign, "mxfp4g_inter_magsign");
@@ -497,137 +422,4 @@ impl Mxfp4Arm {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_interleaved_superblock_is_four_and_a_sixteenth_bits_per_weight() {
-        let bpw = (SB_BYTES * 8) as f64 / (GROUPS_PER_SB * GROUP_ELEMS) as f64;
-        assert!((bpw - 4.0625).abs() < 1e-12, "got {bpw}");
-        // ...against the split layout's 4.25.
-        let split = ((GROUP_BYTES + 1) * 8) as f64 / GROUP_ELEMS as f64;
-        assert!((split - 4.25).abs() < 1e-12, "got {split}");
-    }
-
-    #[test]
-    fn the_pair_table_decodes_each_byte_to_its_two_nibbles() {
-        // Guards the generated table against LUT drift, without eyeballing 256
-        // literals: spot-check the corners and the sign boundary.
-        for b in [0usize, 0x37, 0x8F, 0xFF] {
-            let want = (LUT[b & 0x0F], LUT[b >> 4]);
-            let text = format!("float2({:.1}f, {:.1}f)", want.0, want.1);
-            assert!(pair_table().contains(&text), "byte {b:#04x} -> {text}");
-        }
-    }
-
-    #[test]
-    fn the_pair_table_has_exactly_two_hundred_and_fifty_six_entries() {
-        assert_eq!(pair_table().matches("float2(").count(), 256);
-    }
-
-    #[test]
-    fn every_arm_appears_in_the_emitted_source_exactly_once() {
-        let src = shader();
-        for name in [
-            "mxfp4g_split_lut16",
-            "mxfp4g_split_lut16_vec",
-            "mxfp4g_inter_lut16",
-            "mxfp4g_inter_pair",
-            "mxfp4g_inter_magsign",
-            "mxfp4g_inter_bits",
-            "mxfp4g_inter_affine",
-            "mxfp4g_inter_nox",
-        ] {
-            // The `(` closes the name: `mxfp4g_split_lut16` must not also
-            // count its `_vec` sibling.
-            assert_eq!(
-                src.matches(&format!("kernel void {name}(")).count(),
-                1,
-                "{name}"
-            );
-        }
-    }
-
-    #[test]
-    fn only_the_split_arm_binds_scale_offsets_and_a_row_walk() {
-        let src = shader();
-        // The binding table in `ExpertScaleBinding`'s docs is what call sites
-        // encode against, so pin it at the source rather than trusting prose.
-        // Whitespace is column alignment, not contract — collapse it first.
-        let flat = KERNEL_A.split_whitespace().collect::<Vec<_>>().join(" ");
-        for (name, slot) in [
-            ("Wp", 0),
-            ("offsets", 1),
-            ("Ws", 2),
-            ("s_offsets", 3),
-            ("X", 4),
-            ("out", 5),
-            ("N", 6),
-            ("K", 7),
-            ("XSTRIDE", 8),
-            ("ROWBASE", 9),
-            ("ROWSTRIDE", 10),
-        ] {
-            assert!(
-                flat.contains(&format!("{name} [[buffer({slot})]]")),
-                "arm A must bind {name} at buffer({slot})"
-            );
-        }
-        // Arm A2 binds the identical table — same slots, same names — so the
-        // two split arms are interchangeable at every call site.
-        let flat_vec = KERNEL_A2.split_whitespace().collect::<Vec<_>>().join(" ");
-        for (name, slot) in [("s_offsets", 3), ("ROWBASE", 9), ("ROWSTRIDE", 10)] {
-            assert!(
-                flat_vec.contains(&format!("{name} [[buffer({slot})]]")),
-                "arm A2 must bind {name} at buffer({slot})"
-            );
-        }
-        // The interleaved arms deliberately do NOT carry either: they keep the
-        // shared inline-scale arity, which is also why they can only serve a
-        // contiguous-halves bank. A call site holding an interleaved bank must
-        // refuse rather than pick one of them.
-        let interleaved_src: String = src.replace(KERNEL_A, "").replace(KERNEL_A2, "");
-        assert!(!interleaved_src.contains("s_offsets"));
-        assert!(!interleaved_src.contains("ROWSTRIDE"));
-    }
-
-    /// Every interleaved kernel — the three candidates plus the bit-math arm and
-    /// the two ceiling probes.
-    const INTERLEAVED_ARMS: usize = 6;
-
-    #[test]
-    fn all_interleaved_arms_share_one_addressing_body() {
-        // C-B, D-B, G-D and the probe subtractions are only pure decode effects
-        // if the addressing, tiling and scale decode are byte-identical.
-        let src = shader();
-        assert_eq!(
-            src.matches("const uint sb   = g / MXG_GROUPS_PER_SB;")
-                .count(),
-            INTERLEAVED_ARMS
-        );
-        // Each decode strategy appears in exactly one arm.
-        assert_eq!(src.matches("MXG_PAIR[blk[b]]").count(), 1);
-        assert_eq!(src.matches("MXG_MAG[lo & 7u]").count(), 1);
-        assert_eq!(
-            src.matches("as_type<float>(((c & 8u) << 28u) | mag)")
-                .count(),
-            1
-        );
-    }
-
-    #[test]
-    fn the_ceiling_probes_are_the_only_arms_that_change_the_arithmetic() {
-        // E drops the fp4 grid, F drops X entirely. Nothing else may.
-        let src = shader();
-        assert_eq!(src.matches("- 8.0f)").count(), 2, "affine probe only");
-        let no_x = src.matches("part += float(byte & 0x0Fu) + float((byte >> 4u) & 0x0Fu);");
-        assert_eq!(no_x.count(), 1, "exactly one arm skips the X gather");
-    }
-
-    #[test]
-    fn the_lut_matches_the_fp4_value_set() {
-        assert_eq!(LUT[7], 6.0);
-        assert_eq!(LUT[15], -6.0);
-        assert_eq!(LUT[8], -0.0);
-    }
-}
+mod tests;

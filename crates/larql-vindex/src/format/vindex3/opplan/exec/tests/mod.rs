@@ -9,172 +9,233 @@
 //! about *semantics* — plan interpretation, operand binding, norm
 //! placement, RoPE convention, residual order — not shared arithmetic.
 
+mod accounting;
+mod attention_kv_parity;
+mod attested_fidelity;
+mod attn_res_2a_decode;
+mod attn_res_2b_batch;
+mod attn_res_2b_controls;
+mod attn_res_substrate;
+mod backend_rows;
+mod bf16_gemv_bench;
+mod bf16_residency;
+mod bf16_zlib_execution;
+mod carrier_address;
+mod carrier_entry;
+mod carrier_sequence;
+mod carrier_transition;
+mod carrier_write;
+mod carrier_write_real;
+mod codec_owned_weight;
+mod compact_consumption;
+mod composed_floor;
+mod consumption_real;
+mod continuation;
+mod continuation_handoff;
+mod continuation_identity;
+mod continuation_registry;
 mod controls;
+mod coverage_backend_decode;
+mod coverage_device;
+mod coverage_exec_paths;
+mod coverage_experts_production;
+mod coverage_load_weight;
+mod coverage_operand_store;
+mod coverage_prepared_hybrid;
+mod coverage_prepared_slices;
+mod coverage_production_arms;
+mod coverage_traverse_exits;
+mod decode;
+mod dense_ffn_placement;
+mod dense_rows;
+mod device;
+mod device_gate_refusal;
+mod down_input_capture;
+mod draft_slice;
+mod execution_identity;
+mod exit_last_row;
+mod external_embedding;
+mod f32_planes_execution;
+mod ffn_down_input_admission;
+mod ffn_restore;
+mod fixed_edge;
+mod fixed_edge_rules;
+mod fp8_carriage;
+mod gated_delta_parity;
+mod gated_delta_tiny;
+mod gpt2;
+mod gpt2_real;
+mod gpt_neo;
+mod gpt_neo_real;
+mod head_replay;
+mod history_range;
+mod hybrid_traversal;
+mod hyper_connection;
+mod i5_real;
+mod i5_support;
+mod intervene;
+mod intervene_heads;
+mod intervene_points;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod kda_metal;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod kda_native_parity;
+mod kda_parity;
+mod kda_parity_full_rank_gate;
+mod kda_parity_real;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod kda_q8_real;
+mod kda_state;
+mod kimi_kda_layer_real;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod kimi_layer_metal;
+mod kimi_mla_layer_real;
+mod kimi_moe_block;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod kimi_moe_metal;
+mod kimi_moe_real;
+mod kimi_router;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod kimi_two_layer;
+mod kv_view;
+mod lowering_identity;
+mod lowering_pin;
+mod lowering_registry;
+mod mamba2_exec;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod mla_metal;
+mod mla_parity;
+mod mla_parity_output_gate;
+mod mla_parity_q_lora;
+mod mla_state;
+mod mrope_parity;
+mod nvfp4_decode;
+mod nvfp4_projection;
+mod output_gate_fused;
+mod placement_rows;
+mod placement_seams;
+mod plan_fixtures;
+mod projection_bench;
+mod provenance;
+mod qwen2_moe;
+mod realization;
+mod residency_record;
+mod residency_record_real;
+mod vq8_shared_execution;
+// Each module carries its OWN cfg: inserting a bare `mod` line above a
+// gated one hands the attribute to the newcomer and silently un-gates
+// the original — that exact capture broke six CI jobs on PR #346.
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod q2a_decode_bench;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod q2a_teacher_forced;
+mod qw36c_layer0;
+mod stack_dispatch_refusal;
+mod stack_parity;
+mod stack_real;
+mod token2_real;
+mod token_real;
+mod token_tiny;
+mod wave19_hc_batch;
+mod wave19_hc_decode;
+mod wave19_hc_substrate;
+#[rustfmt::skip]
+mod qw2_tiny_fixture;
+mod advance_settlement;
+mod decode_sequences;
+mod gated_delta_refusal;
+mod gated_delta_repeat_one;
+mod gemma4;
+mod gemma4_refusals;
+mod generate_baseline;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+mod generate_metal;
+mod generate_real;
 mod golden;
+mod hc_public_fixture;
+mod head_observation;
+mod head_observation_gates;
+mod instance_identity;
+mod intervene_rows;
 mod kernels;
+mod kimi_per_expert_prepared;
+mod kquant_projection;
+mod kquant_projection_real;
+mod kv;
+mod kv_truncate;
+mod lens;
+mod linear_rope;
+mod llama3_rope;
+mod observe;
+mod observe_stats;
+mod overrides;
 mod parity;
+mod partial_residency;
+mod payload_prefix;
+mod position_exits;
+mod position_logits;
+mod prepare_layer;
+mod recurrence_shape;
+mod reference_mrope;
+mod reference_refusal_arms;
+mod replay_capture;
+mod requirements;
+mod residency;
+mod residency_budget;
+mod residency_census;
+mod residency_clone_identity;
+mod residency_observation;
+mod rope_angles;
+mod routed;
 mod seam;
+mod selected_output_head;
+mod shared_projection;
+mod sinks_bias;
+mod site_capture;
 mod smoke;
+mod source_head;
+mod step_many_logits;
+mod streaming;
+mod system_clock;
+mod timing;
 
-use std::io::Write;
-use std::path::Path;
+// The fixture writers and geometry moved to the public
+// `format::vindex3::fixtures` module (so sibling crates' integration
+// tests can encode the same containers these gates certify). The
+// re-exports keep every test file's `super::*` imports stable, with
+// the dense geometry under its historical short names.
+pub(super) use crate::format::vindex3::fixtures::{
+    dense_f32_model, lcg_values, norm_values, ShardBuilder, DENSE_HEAD_DIM as HEAD_DIM,
+    DENSE_HIDDEN as HIDDEN, DENSE_INTERMEDIATE as INTERMEDIATE, DENSE_LAYERS as LAYERS,
+    DENSE_Q_HEADS as Q_HEADS, DENSE_VOCAB as VOCAB,
+};
+mod latent_moe_execution;
+mod latent_moe_parity;
+mod one_shot_continuation;
+mod prefetch;
+mod sigmoid_router;
+mod stages_and_routing;
+mod step_many;
 
-/// Deterministic small weights: LCG over the flat index, scaled to
-/// ±0.05 so activations stay in a well-conditioned range.
-pub(super) fn lcg_values(n: usize, seed: u64) -> Vec<f32> {
-    let mut state = seed
-        .wrapping_mul(6364136223846793005)
-        .wrapping_add(1442695040888963407);
-    (0..n)
-        .map(|_| {
-            state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let unit = ((state >> 33) as f64) / ((1u64 << 31) as f64);
-            ((unit - 0.5) * 0.1) as f32
-        })
-        .collect()
+/// `step_many`'s gates run on the same encoded hybrid stack the
+/// traversal gates use — one fixture, so the two cannot drift.
+mod hybrid_traversal_fixture {
+    pub(super) use super::hybrid_traversal::hybrid;
 }
 
-/// Norm weights near 1.0 (never all-zero: that would mask norm bugs).
-pub(super) fn norm_values(n: usize, seed: u64) -> Vec<f32> {
-    lcg_values(n, seed).into_iter().map(|v| 1.0 + v).collect()
-}
-
-/// Write one F32 tensor into a safetensors header/payload pair.
-pub(super) struct ShardBuilder {
-    header: serde_json::Map<String, serde_json::Value>,
-    payload: Vec<u8>,
-}
-
-impl ShardBuilder {
-    pub(super) fn new() -> Self {
-        Self {
-            header: serde_json::Map::new(),
-            payload: Vec::new(),
-        }
-    }
-
-    pub(super) fn push(&mut self, name: &str, shape: &[usize], values: &[f32]) {
-        assert_eq!(shape.iter().product::<usize>(), values.len());
-        let start = self.payload.len();
-        for v in values {
-            self.payload.extend_from_slice(&v.to_le_bytes());
-        }
-        self.header.insert(
-            name.to_string(),
-            serde_json::json!({
-                "dtype": "F32",
-                "shape": shape,
-                "data_offsets": [start, self.payload.len()],
-            }),
-        );
-    }
-
-    pub(super) fn write(self, dir: &Path) {
-        let header_bytes = serde_json::to_vec(&serde_json::Value::Object(self.header)).unwrap();
-        let mut file = std::fs::File::create(dir.join("model.safetensors")).unwrap();
-        file.write_all(&(header_bytes.len() as u64).to_le_bytes())
-            .unwrap();
-        file.write_all(&header_bytes).unwrap();
-        file.write_all(&self.payload).unwrap();
-    }
-}
-
-/// Fixture geometry, shared by both sides of the parity gate.
-pub(super) const HIDDEN: usize = 64;
-pub(super) const INTERMEDIATE: usize = 256;
-pub(super) const VOCAB: usize = 128;
-pub(super) const Q_HEADS: usize = 8;
-pub(super) const KV_HEADS: usize = 2;
-pub(super) const HEAD_DIM: usize = 8;
-pub(super) const LAYERS: usize = 2;
-
-/// A dense Llama-shaped checkpoint with real F32 weights — loadable by
-/// the production path and encodable into a VINDEX3 container.
-pub(super) fn dense_f32_model(dir: &Path) {
-    std::fs::write(
-        dir.join("config.json"),
-        serde_json::json!({
-            "architectures": ["LlamaForCausalLM"],
-            "torch_dtype": "float32",
-            "model_type": "llama",
-            "hidden_size": HIDDEN,
-            "num_hidden_layers": LAYERS,
-            "intermediate_size": INTERMEDIATE,
-            "num_attention_heads": Q_HEADS,
-            "num_key_value_heads": KV_HEADS,
-            "head_dim": HEAD_DIM,
-            "vocab_size": VOCAB,
-            "rms_norm_eps": 1e-5,
-            "rope_theta": 10000.0
-        })
-        .to_string(),
-    )
-    .unwrap();
-
-    let q_rows = Q_HEADS * HEAD_DIM;
-    let kv_rows = KV_HEADS * HEAD_DIM;
-    let mut shard = ShardBuilder::new();
-    shard.push(
-        "model.embed_tokens.weight",
-        &[VOCAB, HIDDEN],
-        &lcg_values(VOCAB * HIDDEN, 1),
-    );
-    shard.push("model.norm.weight", &[HIDDEN], &norm_values(HIDDEN, 2));
-    shard.push(
-        "lm_head.weight",
-        &[VOCAB, HIDDEN],
-        &lcg_values(VOCAB * HIDDEN, 3),
-    );
-    for layer in 0..LAYERS {
-        let seed = 100 + layer as u64 * 10;
-        let prefix = format!("model.layers.{layer}");
-        shard.push(
-            &format!("{prefix}.self_attn.q_proj.weight"),
-            &[q_rows, HIDDEN],
-            &lcg_values(q_rows * HIDDEN, seed),
-        );
-        shard.push(
-            &format!("{prefix}.self_attn.k_proj.weight"),
-            &[kv_rows, HIDDEN],
-            &lcg_values(kv_rows * HIDDEN, seed + 1),
-        );
-        shard.push(
-            &format!("{prefix}.self_attn.v_proj.weight"),
-            &[kv_rows, HIDDEN],
-            &lcg_values(kv_rows * HIDDEN, seed + 2),
-        );
-        shard.push(
-            &format!("{prefix}.self_attn.o_proj.weight"),
-            &[HIDDEN, q_rows],
-            &lcg_values(HIDDEN * q_rows, seed + 3),
-        );
-        shard.push(
-            &format!("{prefix}.input_layernorm.weight"),
-            &[HIDDEN],
-            &norm_values(HIDDEN, seed + 4),
-        );
-        shard.push(
-            &format!("{prefix}.post_attention_layernorm.weight"),
-            &[HIDDEN],
-            &norm_values(HIDDEN, seed + 5),
-        );
-        shard.push(
-            &format!("{prefix}.mlp.gate_proj.weight"),
-            &[INTERMEDIATE, HIDDEN],
-            &lcg_values(INTERMEDIATE * HIDDEN, seed + 6),
-        );
-        shard.push(
-            &format!("{prefix}.mlp.up_proj.weight"),
-            &[INTERMEDIATE, HIDDEN],
-            &lcg_values(INTERMEDIATE * HIDDEN, seed + 7),
-        );
-        shard.push(
-            &format!("{prefix}.mlp.down_proj.weight"),
-            &[HIDDEN, INTERMEDIATE],
-            &lcg_values(HIDDEN * INTERMEDIATE, seed + 8),
-        );
-    }
-    shard.write(dir);
+/// `row/v1` selected for `plan` — the explicit continuation a test names
+/// now that the executor has no default (CONTINUATION-PLUGIN-1, C3).
+pub(crate) fn row_continuation(
+    plan: &super::super::ComponentOpPlan,
+) -> super::continuation_registry::SelectedContinuation {
+    let mut registry = super::continuation_registry::ContinuationRegistry::new();
+    registry.register(Box::new(super::kv::RowFactory)).unwrap();
+    let geometry = super::continuation::plan_continuation_geometry(plan).unwrap();
+    registry
+        .select(
+            &super::kv::RowKvState::identity(),
+            &super::continuation_authority::ContinuationConfig::empty(),
+            &geometry,
+        )
+        .unwrap()
 }

@@ -20,6 +20,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 
+pub mod block_norms;
 pub mod compare;
 pub mod decode_diff;
 pub mod dump;
@@ -59,8 +60,20 @@ pub struct LayerDumpArgs {
     pub model: String,
 
     /// UTF-8 corpus file supplying the token window.
-    #[arg(long, value_name = "FILE")]
-    pub corpus: PathBuf,
+    #[arg(
+        long,
+        value_name = "FILE",
+        required_unless_present = "tokens",
+        conflicts_with = "tokens"
+    )]
+    pub corpus: Option<PathBuf>,
+
+    /// Comma-separated token ids to run instead of tokenising a corpus —
+    /// given, never tokenised here, so this dump can be diffed against a
+    /// `vindex3 exec --dump-layers` run of the *same* ids: the two engines
+    /// then cannot silently score different token sequences.
+    #[arg(long, value_name = "IDS", conflicts_with = "corpus")]
+    pub tokens: Option<String>,
 
     /// Limit input to the first N bytes, truncated on a UTF-8 boundary.
     #[arg(long)]
@@ -74,6 +87,13 @@ pub struct LayerDumpArgs {
     /// Output directory for the planes and manifest.
     #[arg(long, value_name = "DIR")]
     pub out: PathBuf,
+}
+
+/// `block-norms` — BW12-0's static half. See [`block_norms`].
+#[derive(Args)]
+pub struct BlockNormsArgs {
+    /// Model path, HuggingFace model ID, or cache shorthand.
+    pub model: String,
 }
 
 #[derive(Args)]
@@ -108,7 +128,8 @@ pub struct LayerDiffArgs {
 /// week once already.
 #[derive(Args)]
 pub struct DecodeDiffArgs {
-    /// Vindex directory to load.
+    /// Vindex to load: a directory, `hf://owner/name`, `owner/name` or a
+    /// cache shorthand such as `Qwen3-0.6B`; never downloaded.
     #[arg(value_name = "VINDEX")]
     pub vindex: PathBuf,
 

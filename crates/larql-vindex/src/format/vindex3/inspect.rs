@@ -14,9 +14,12 @@ use serde::Serialize;
 use super::encode::segment::read_segment_header;
 use super::graph::policy::AttentionSpan;
 use super::graph::{SystemGraph, GRAPH_SCHEMA};
+use super::graph_seal::read_graph;
 use super::index::Vindex3Index;
+use super::shape::ContainerShape;
 use crate::error::VindexError;
 use crate::format::filenames::INDEX_JSON;
+use crate::format::generation::{detect_generation, ContainerGeneration};
 
 /// A structural problem found while inspecting a container.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -36,9 +39,14 @@ pub struct ComponentSummary {
     pub role: String,
     pub num_layers: usize,
     pub hidden_size: usize,
-    /// (sliding, full) layer counts when the policy table exists.
+    /// Per-operator layer counts when the policy table exists. Softmax
+    /// spans and recurrences are counted apart: a hybrid stack whose
+    /// recurrences were folded into `full_layers` reports a tower it does
+    /// not have.
     pub sliding_layers: Option<usize>,
     pub full_layers: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recurrent_layers: Option<usize>,
     /// Layers with no positional encoding.
     pub nope_layers: Option<usize>,
     pub window: Option<usize>,
@@ -98,21 +106,35 @@ pub fn inspect_container(
     root: &Path,
     verify_payloads: bool,
 ) -> Result<SystemInspection, VindexError> {
+    // The generation before any other byte. `index.json`'s `version` is
+    // the sole schema discriminator, and this is the opening step for
+    // every graph-path consumer (`vindex3 exec`, the runtime opener,
+    // represent, compile, the download validator), so an old VINDEX2
+    // directory, a future schema this build does not read, or an index
+    // with no version at all must be refused here by name — not parsed
+    // as if it were current and reported as a defect in something else.
+    match detect_generation(root)? {
+        ContainerGeneration::V3 => {}
+        ContainerGeneration::V2 => {
+            return Err(VindexError::WrongContainerGeneration {
+                found: "VINDEX2",
+                required: "VINDEX3",
+            })
+        }
+    }
     let index: Vindex3Index = serde_json::from_str(
         &std::fs::read_to_string(root.join(INDEX_JSON))
             .map_err(|e| VindexError::Parse(format!("read {INDEX_JSON}: {e}")))?,
     )
     .map_err(|e| VindexError::Parse(format!("parse {INDEX_JSON}: {e}")))?;
 
-    let graph_name = index.system_graph.as_deref().ok_or_else(|| {
-        VindexError::Parse(
-            "container records no system graph — nothing to reconstruct \
-             (a routed-MoE container opens via `larql show`, not here)"
-                .into(),
-        )
-    })?;
-    let graph_text = std::fs::read_to_string(root.join(graph_name))
-        .map_err(|e| VindexError::Parse(format!("read {graph_name}: {e}")))?;
+    // A bank container is recognised and refused by name (ADR-0027), not
+    // reported as a graph with something missing.
+    let graph_name = match (index.shape()?, index.system_graph.as_deref()) {
+        (ContainerShape::Graph, Some(name)) => name,
+        _ => return Err(VindexError::LegacyBankContainer),
+    };
+    let graph_text = read_graph(root, graph_name, index.system_graph_sha256.as_deref())?;
     // Read the schema before the graph. A version field nothing checks is
     // not a version field: without this, an older container fails as a
     // parse error pointing at whichever line happens to have changed
@@ -185,6 +207,15 @@ pub fn inspect_container(
         }
     }
 
+    // A weight-patch ledger the index names is checked against the catalogue
+    // and the edited bytes. This is consistency of the description, not a
+    // verdict on the patch: see `weight_patch::check_ledger`.
+    for defect in super::weight_patch::check_ledger(root, &index) {
+        defects.push(InspectionDefect::DirectoryIncoherent(format!(
+            "weight patch: {defect}"
+        )));
+    }
+
     let components = graph
         .components
         .iter()
@@ -192,7 +223,7 @@ pub fn inspect_container(
             let table = c.attention.as_ref();
             let sliding = table.map(|t| {
                 t.iter()
-                    .filter(|l| matches!(l.span, AttentionSpan::Sliding))
+                    .filter(|l| matches!(l.span, Some(AttentionSpan::Sliding)))
                     .count()
             });
             ComponentSummary {
@@ -201,7 +232,18 @@ pub fn inspect_container(
                 num_layers: c.num_layers,
                 hidden_size: c.hidden_size,
                 sliding_layers: sliding,
-                full_layers: table.map(|t| t.len()).zip(sliding).map(|(n, s)| n - s),
+                // `n - sliding` counted every recurrence as a full-
+                // attention layer, so the first real hybrid container
+                // read back "0 sliding / 64 full" for a stack that is 48
+                // recurrent. Counted by operator instead, and the
+                // recurrent count is reported rather than folded away.
+                full_layers: table.map(|t| {
+                    t.iter()
+                        .filter(|l| l.span == Some(AttentionSpan::Full))
+                        .count()
+                }),
+                recurrent_layers: table
+                    .map(|t| t.iter().filter(|l| l.operator.is_gated_delta()).count()),
                 nope_layers: table.map(|t| {
                     t.iter()
                         .filter(|l| l.position == PositionPolicy::None)
@@ -226,12 +268,29 @@ fn verify_segment_hash(
     entry: &super::index::RepresentationEntry,
     defects: &mut Vec<InspectionDefect>,
 ) -> Result<(), VindexError> {
-    let actual = crate::format::checksums::sha256_file(&root.join(&entry.segment))?;
-    if actual != entry.segment_sha256 {
-        defects.push(InspectionDefect::PayloadCorrupt(format!(
-            "`{}` hashes {actual}, directory says {}",
-            entry.segment, entry.segment_sha256
-        )));
+    if let Some(mismatch) = segment_digest_mismatch(root, entry)? {
+        defects.push(InspectionDefect::PayloadCorrupt(mismatch));
     }
     Ok(())
 }
+
+/// Whether one segment's bytes are the bytes its directory entry seals.
+///
+/// The single comparison behind both `inspect --verify` and the `hf://`
+/// pull: `None` when the file hashes to the declared `segment_sha256`,
+/// otherwise the disagreement, worded for a refusal.
+pub fn segment_digest_mismatch(
+    root: &Path,
+    entry: &super::index::RepresentationEntry,
+) -> Result<Option<String>, VindexError> {
+    let actual = crate::format::checksums::sha256_file(&root.join(&entry.segment))?;
+    Ok((actual != entry.segment_sha256).then(|| {
+        format!(
+            "`{}` hashes {actual}, directory says {}",
+            entry.segment, entry.segment_sha256
+        )
+    }))
+}
+
+#[cfg(test)]
+mod tests;

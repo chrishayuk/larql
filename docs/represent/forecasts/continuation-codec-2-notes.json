@@ -1,0 +1,134 @@
+{
+  "programme": "CONTINUATION-CODEC-2",
+  "forecast": "continuation-codec-2.json (frozen: #647 → c08cc7f1, including its revision_before_merge 18b0884a; not edited)",
+  "rule": "The execution record. The forecast is not edited; a wave that finds the design must change writes the change and the reason here, and a change to the question is a new freeze",
+  "freeze_provenance": "#647 merged at the maintainer's direction → c08cc7f1 with all 13 checks green on their latest attempt. The PR was stacked on the reconnaissance #646 (→ ade6e246) and retargeted to main; retargeting did not start quality/mutants, and a close/reopen to start them raced the repository's 'cancel closed PR runs' workflow, which cancelled 11 jobs — those jobs were re-run (attempt 2) and passed. CODEC-1's close #645 → 2650fe19 merged first",
+  "waves": {
+    "W1": {
+      "name": "instrument",
+      "status": "built and held on fixtures; NO model arm has run",
+      "base": "main c08cc7f1",
+      "boundary": "No model arm runs in W1, on bank 2 or otherwise. The instrument is exercised on fixtures and hand-built vectors only. codec/v1 and CODEC-1's modules (codec_1_c3.rs, codec_1_c3_run.rs) are not edited: CODEC-2 calls their public-to-the-harness helpers (decode_rows, score, null_guard, yardstick_guard, file_sha256) as they are",
+      "decisions": {
+        "modules": "crates/larql-kv/tests/continuation_mem_1/: codec_2.rs (bank-2 authority, binding guards, guard A, the verdict), codec_2_stats.rs (pure statistics: SplitMix64, nearest-rank percentile, the paired McNemar bound, the stratified block bootstrap), codec_2_controls.rs (the known-answer controls), codec_2_run.rs (the resumable real run, ignored)",
+        "checkpoint_store": "CODEC-1's checkpoint store is private to its frozen run module. Rather than widen a frozen module's visibility, codec_2_run.rs restates the same store (atomic temp-then-rename writes, an authority stamp that refuses a resume under other authorities, raw f32 LE logits with a trailing index). One copy is the price of keeping CODEC-1's code exactly as it ran",
+        "percentile": "nearest-rank: sort ascending, rank = max(1, ceil(p · n)), value at rank − 1 — the definition of represent/bank.rs nearest_rank_percentile, which is pub(crate) in larql-vindex and not reachable from a test target. Restated in codec_2_stats.rs and pinned by a control that it equals metrics::summarise's kl_p99 on the same positions",
+        "splitmix64": "state += 0x9E3779B97F4A7C15; z = state; z = (z ^ (z >> 30)) · 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) · 0x94D049BB133111EB; out = z ^ (z >> 31) (wrapping). Seed 0xC0DEC2 (frozen). Pinned by a control against the published first outputs for seed 0",
+        "bootstrap_draw": "per replicate, rungs in ladder order 2,048 → 4,096 → 8,192, 32 draws each, block index = next_u64() mod 32 (modulo bias ≤ 32 / 2^64, stated not corrected). The replicate pools its 3,072 positions; its mean and nearest-rank p99 of d are recorded. Upper bound = nearest-rank 0.95 of the 10,000 replicate statistics. B2 and B3 read the SAME replicates",
+        "mcnemar": "b = #(CH agrees, C does not), c = #(C agrees, CH does not); diff = (b − c)/n; se = sqrt(max(0, (b + c) − (b − c)²/n))/n; lower = diff − 1.6449 · se. With b + c = 0 the bound is 0 (no discordance, no evidence of loss)",
+        "verdict_order": "guards first (bank, NULL per rung, bindings, residency regression, A); any guard failure → UNINFORMATIVE with no rule adjudicated. Then B1–B4: any adjudicated FAIL → NOT ACCEPTABLE; else B4 below N_MIN → UNINFORMATIVE; else ACCEPTABLE",
+        "bindings": "C and CH: CODEC-1's yardstick_guard (decoder_stack → Q4_K, stored, rev 1). R, NULL and H: decoder_stack recorded as NOT a stored pack (stored: false) — the full-precision representation a plain open binds",
+        "arm_order_per_rung": "R (logits kept) → NULL (guard) → C (logits kept) → CH → H; each a checkpoint",
+        "per_position_record": "every scored arm's PositionMetrics against R, unchanged from CODEC-1's score(); plus, for CH, KL(C‖CH) per position from C's kept logits (reported, not adjudicated)",
+        "environment": "LARQL_CODEC2_F32, LARQL_CODEC2_Q4K, LARQL_CODEC2_RUN_DIR — CODEC-1's variable names are not reused, so a CODEC-1 run directory cannot be mistaken for a CODEC-2 one (the authority stamp would also refuse it)",
+        "per_rung_report": "the forecast says each rule is also reported per rung; each rung's thresholds (ε, the tail bound) come from THAT rung's C, and its bootstrap is the same stratified procedure over one stratum — the rules are relative to C, and each rung is a different passage. Per-rung outcomes are findings beside the pooled verdict, never the verdict"
+      },
+      "controls_planned": {
+        "B1": "hand-built agreement vectors with a closed-form lower bound; a pair built to sit just above −δ holds and one just below fails; b + c = 0 holds at 0",
+        "B4": "the same bound restricted to margin ≥ 0.9; 349 band positions → UNINFORMATIVE regardless of agreement; 350 → adjudicated",
+        "bootstrap_reproducible": "same seed → identical replicate statistics; a different seed → different ones",
+        "bootstrap_closed_form": "constant d = k in every position → every replicate mean and p99 equal k, so both bounds equal k exactly",
+        "stratification": "rungs of constant d = 0, 1, 2 → every replicate mean is exactly 1 (each rung contributes exactly 1,024 positions). NEGATIVE control: the same fixture under an unstratified sampler (96 blocks drawn freely) gives replicate means that vary — so the control can detect reweighting",
+        "guard_A": "top-1 0.699 or KL mean 0.501 refuses; 0.70 and 0.50 admit",
+        "verdict": "each tri-state path reached by a constructed case",
+        "percentile": "equals metrics::summarise's kl_p99 on the same positions"
+      },
+      "result": {
+        "controls": "10 known-answer controls in codec_2_controls.rs, all green: bank-2 authority and ladder fit; SplitMix64 = the published seed-0 outputs; nearest-rank = metrics::summarise's p50/p99; B1 = its closed form, 54 losses of 1,000 (lower −0.02993) hold and 55 (−0.03101) fail, b + c = 0 → 0; B4 at 349 band positions UNINFORMATIVE with B1–B3 holding, at 350 adjudicated; every verdict path reached, and an adjudicated failure outranks missing support; guard A admits at 0.70 / 0.50 exactly and refuses 0.699 / 0.501, and a failed guard adjudicates nothing; the bootstrap reproducible per seed, different across seeds, exactly k on constant d; stratification: rungs of constant 0/1/2 give every replicate mean exactly 1, while the NEGATIVE control (the same fixture drawn from all 96 blocks freely) does not; binding guards tell a full-precision fixture from a stored pack and refuse a missing binding",
+        "mutation_checks": "two seeded defects, each caught by exactly its control and reverted: B4's support test `<` → `<=` (b4_below_n_min... fails); the bootstrap drawing each rung's blocks from a randomly chosen stratum (the_stratified_bootstrap_never_reweights_a_rung fails)",
+        "finding_process_global_allocator": "the first gate run failed mechanism_dense_softmax deterministically (3/3): the MEM-1 harness's measuring allocator is process-global, and the new controls' bootstrap allocations on other threads exceeded the measured tests' bounded foreign-allocation retry. It passed alone and with codec_2 skipped. Fixed by the harness's own convention: every CODEC-2 control holds serial(). Then 29 passed / 0 failed, three runs in a row",
+        "real_run_module": "codec_2_run.rs (real_codec_2_arms_gemma3_4b, ignored) compiles under clippy -D warnings; its helpers are the controlled ones. It has not executed: its first execution is W2's frozen run, from a binary built at W1's merge SHA",
+        "gates": "cargo fmt --all --check clean; clippy -D warnings clean for larql-kv --tests and larql-server --tests; larql-kv tests --no-fail-fast green after the serialisation fix (continuation_mem_1: 29 passed, 9 ignored); larql-server continuation_mem_1_handoff 1 passed; scripts/test_codec2_token_bank.py OK; doc links resolve"
+      }
+    },
+    "W2": {
+      "name": "the frozen run and its record",
+      "status": "VERDICT: CH NOT ACCEPTABLE (B3 fails; B1, B2, B4 hold; guard A passed). Record assembled by the erratum and committed unedited before it was read",
+      "run": {
+        "implementation": "main 74e8ead9 (#648 merge), run from a worktree detached at that SHA",
+        "binary_sha256": "c6dc0cbe3fa39431a2ca8cbf7cb9cf1f098c14a2b73abe8bc0c006ddd503e63a (cargo test --release -p larql-kv --test continuation_mem_1 --no-run; the 10 codec_2 controls passed with this exact binary before the run)",
+        "authorities_stamped": "implementation 74e8ead9; binary c6dc0cbe…; bank 5120445c…; exact container index.json 4d0287a4… bound full precision (decoder stack not a stored pack); yardstick index.json fa91746f… bound the stored Q4_K pack",
+        "timeline": "started 2026-09-30T13:00Z; exited 17:20:53Z after 15,601.89 s",
+        "arms": "n 2,048: R 203 s, NULL passed 434 s, C 3,055 s, CH 2,770 s, H 887 s; n 4,096: R 647 s, NULL passed 336 s, C 335 s, CH 1,062 s, H 831 s; n 8,192: R 621 s, NULL passed 653 s, C 710 s, CH 1,570 s, H 1,244 s. Wall time under MEM-1 instrumentation and, for most of n 2,048, a peer session's 12-worker CPU job (recorded in provenance at 13:01Z) — not decode cost",
+        "peers": "math-fun-2d notified before the start; it ran a CPU-heavy labelling job then MPS training concurrently; neither side's result depends on wall time"
+      },
+      "fault": {
+        "what": "after every arm had completed and checkpointed, pooling panicked at codec_2_run.rs:274 — `invalid type: null, expected a sequence` — reading arm C's per-position scores",
+        "cause": "a W1 instrument defect: arm C wrote its scores to n{n}-c.json, then write_logits(\"n{n}-c\") wrote its logits index to n{n}-c.json — the same file — overwriting the scores with {rows, width}. CODEC-1 kept only R's logits, which had no scores file of the same name, so the pattern never collided there",
+        "why_W1_missed_it": "W1's controls covered every statistic, guard and verdict path, but the run module was never EXECUTED — it needs real containers — so its glue (file names, resume, pooling) was untested; W1's own notes recorded that the run module had only compiled",
+        "what_survived": "everything measured: R's and C's full decode logits at every rung (1,024 × 262,208 f32 each), CH's and H's per-position scores, CH's KL(C‖CH), every NULL result and residency. C's scores are an exact deterministic function of the kept R and C logits (CODEC-1's score()). Only C's per-rung wall time is lost",
+        "preserved": "the as-run store was hashed at exit (22 files, checkpoint-sha256-at-exit.txt beside it) and made read-only; the exit and cause were appended to its provenance.txt. No statistic of the run was computed or inspected before the maintainer's decision"
+      },
+      "decision": "maintainer, 2026-09-30, choosing among: erratum assembly / record as a fault with no verdict / fix and re-run every arm — ERRATUM ASSEMBLY. Rationale: the fault is in record-keeping after measurement, independent of the result (no result was seen), and C's scores are exactly derivable, so assembling from the untouched checkpoints adds no forking path; re-running would re-measure what already exists",
+      "erratum": {
+        "changes": "instrument only, in crates/larql-kv/tests/continuation_mem_1: codec_2_store.rs (the checkpoint store; logits under their own base n{n}-{arm}.logits; W2's as-run layout kept as a named reader), codec_2_arms.rs (the arms and pooling, parameterised by a Ladder so a fixture can execute them), codec_2_run.rs (the frozen entry, unchanged behaviour on a fresh store; plus assemble_codec_2_w2_record), codec_2_e2e.rs (executed controls). The forecast, codec/v1, codec_2.rs (rule, thresholds, verdict), codec_2_stats.rs and the bank are unchanged",
+        "assembly": "reads the as-run store read-only; refuses unless every file matches the exit hash list (no file added, missing or changed); re-scores C with the unchanged score() from the kept R and C logits; pools with the unchanged record()/adjudicate(); writes to a separate directory, once. No model arm runs",
+        "executed_controls": "the_run_module_runs_resumes_and_pools_end_to_end (every arm on a fixture ladder of three one-block rungs; exactly one file per (rung, arm, kind); pooled record with a verdict; a resume rewrites nothing) and the_assembly_from_w2s_layout_reproduces_the_runs_own_record (a run store rewritten into W2's as-run layout, collision included; re-scored C equals the run's C scores exactly; the assembled verdict and reported comparisons equal the run's; a changed input is refused)",
+        "mutation_check": "reverting the logits base to W1's n{n}-{arm} makes BOTH executed controls fail; restored, both pass",
+        "merge": "#649 merged at the maintainer's direction → d6a54ef8 with all 21 checks green"
+      },
+      "assembly": {
+        "implementation": "d6a54ef8 (#649 merge), from a worktree detached at that SHA",
+        "binary_sha256": "f22756f3b3836380bd00545ca48c720de502b2fd0ed3962421e6affa6782c731 (the 12 codec_2 tests, both executed end-to-end controls included, passed with this exact binary first)",
+        "inputs": "the 22 as-run files verified twice against the exit hash list — independently with shasum -c (22 OK), then by the assembler's own refusal check — with the store still read-only",
+        "run": "once, 106.9 s, into a separate directory; the record (sha256 72a0a9770040e89a9fe65f563b6067067127c2fca2c2a7dae012f372d3f7e03b) was made read-only, copied byte for byte to continuation-codec-2-w2-record.json and committed (1d320a01) with continuation-codec-2-w2-provenance.json BEFORE its contents were read; only the verdict label printed by the binary was seen before that commit"
+      },
+      "result": {
+        "verdict": "NOT ACCEPTABLE — on the held-out bank, 4-bit codec/v1 stacked on the Q4_K execution fails the frozen incremental-tail rule B3; the other three rules hold",
+        "guards": "bank, bindings and NULL (KL 0, same top-1 at every scored position, all three rungs) held; residency held exactly for CH and H at every rung (CH append-born live 43.8 / 54.9 / 77.0 MB at 2,048 / 4,096 / 8,192); guard A passed: R↔C top-1 0.8278, KL mean 0.1357",
+        "B1_top1": "HOLDS — b = 80, c = 130 of 3,072; diff −0.0163, se 0.0047, lower −0.0240 ≥ −0.03",
+        "B2_mean": "HOLDS, narrowly — stratified-bootstrap upper of mean d 0.03319 ≤ ε 0.03392 (0.25 × KL(R‖C) mean 0.1357)",
+        "B3_tail": "FAILS — stratified-bootstrap upper of the paired p99 of d 0.6171 > bound 0.2899 (0.25 × KL(R‖C) p99 1.1597), by more than 2×",
+        "B4_band": "HOLDS — 509 positions with R margin ≥ 0.9 (≥ N_MIN 350); b = 0, c = 3; lower −0.0115 ≥ −0.03",
+        "per_rung_findings": "every rung is NOT ACCEPTABLE on its own thresholds: B3 fails at all three (upper 0.747 / 0.598 / 0.697 against 0.318 / 0.294 / 0.226); B2 fails at all three (0.0438 / 0.0339 / 0.0315 against 0.0381 / 0.0321 / 0.0315) although the pool holds; B1 fails at 2,048 (−0.0321) and 4,096 (−0.0358) and holds at 8,192 (−0.0212); B4 lacks support at every rung (199 / 173 / 137 < 350). Recorded as findings, not smoothed: the pooled B2 pass is close to its bound and does not hold rung by rung",
+        "reported_not_adjudicated": {
+          "R_C (weight quantisation)": "top-1 0.8278, KL mean 0.1357, p50 0.0710, p99 1.160, max 8.03",
+          "R_CH (end to end)": "top-1 0.8115, KL mean 0.1639, p50 0.0870, p99 1.327, max 7.25",
+          "C_CH (what compression changes on the quantised execution)": "top-1 0.9154, KL mean 0.0281, p50 0.0132, p99 0.249, max 0.88",
+          "R_H (isolated codec on full precision)": "top-1 0.9281, KL mean 0.0318, p50 0.0125, p99 0.294, max 2.50"
+        },
+        "reading": "4-bit continuation compression adds little average damage to the Q4_K execution (B2 within ε, if narrowly) and does not disturb the reference's confident decisions (B4: 3 losses in 509), but it produces a heavy incremental TAIL: at the 99th percentile of positions it adds well over a quarter of the weight quantisation's own p99 error. By the frozen rule that is material degradation. The claim is confined to gemma3-4b-it, this held-out text, 4 bits and these three rungs",
+        "not_claimed": "that codec/v1 is unusable (the mean and confident-band rules held); anything about 3 bits, other models or texts; any decode cost; any cause of the tail (the record does not localise it by layer, K/V or position)",
+        "wall_time": "C's per-rung seconds were lost with its scores file; the other arms' seconds are in the record — wall time under instrumentation and, for n 2,048, peer contention; not decode cost"
+      }
+    }
+  },
+  "next": "CODEC-2's question is answered (NOT ACCEPTABLE by B3). Per the forecast, a failure is followed by a representation question, each its own freeze — the natural first one is CODEC-MAP-1: where does the incremental tail come from (by layer, K vs V, sliding vs full, position/context age)? That is reconnaissance first, on bank 1 or a new calibration text, never re-adjudicating bank 2. The decode-cost rung stays unstarted: the forecast conditioned it on CH holding. Owed before any more long runs: the executed end-to-end control is now the standard for every run module (W2 lesson)",
+  "closure": {
+    "status": "CLOSED 2026-09-30. This record is final; nothing in it changes after this entry.",
+    "verdict": "NOT ACCEPTABLE",
+    "answer": "No, not by the frozen margins. On the held-out bank, 4-bit codec/v1 stacked on the shipped Q4_K execution materially worsens that execution's agreement with the full-precision reference in the tail",
+    "why": "B3 failed materially: the stratified-bootstrap upper bound of the pooled paired 99th-percentile incremental KL, d = KL(R‖CH) − KL(R‖C), was 0.617 against a frozen limit of 0.290 (0.25 × KL(R‖C) p99 1.160) — more than 2×",
+    "what_held": {
+      "guard_A": "C was a usable baseline: R↔C top-1 0.828, KL mean 0.136 (bounds 0.70 / 0.50)",
+      "B1": "top-1 non-inferiority held: lower −0.024 ≥ −0.03 (80 gains, 130 losses of 3,072)",
+      "B2": "mean non-inferiority held pooled: upper 0.0332 ≤ ε 0.0339",
+      "B4": "confident band held: 509 positions with R margin ≥ 0.9, 3 losses, lower −0.011 ≥ −0.03",
+      "integrity": "NULL (window/v1) bit-identical to R at every scored position of every rung; bank and bindings verified; codec residency exact for CH and H at every rung (the memory claim CODEC-1 established still holds on the stacked path)"
+    },
+    "nuance": "B2 held only barely in the pool (0.0332 against 0.0339) and FAILED at every rung on its own thresholds; B1 failed at 2,048 and 4,096. So the result is not 'tail-only but otherwise comfortably safe': the mean is at its limit, and the tail is well past it",
+    "scope": "gemma3-4b-it; one held-out text (The Warden, bank 5120445c…); codec/v1 at 4 bits; rungs 2,048 / 4,096 / 8,192 × 1,024 scored positions. Nothing about 3 bits, other models or texts, decode cost, or where the tail originates",
+    "consequence": "no threshold change, no retry, no decode-cost rung (the forecast conditioned it on CH holding). The next question is representation diagnosis, a new freeze",
+    "authority_chain": {
+      "reconnaissance": "#646 → ade6e246",
+      "freeze (incl. revision_before_merge)": "#647 → c08cc7f1",
+      "W1 instrument": "#648 → 74e8ead9",
+      "W2 frozen run": "from 74e8ead9, binary c6dc0cbe… (no PR; its record is below)",
+      "W2 erratum": "#649 → d6a54ef8",
+      "W2 record (unedited, 72a0a977…) and verdict": "#651 → 5a5734d0"
+    },
+    "provenance": {
+      "rule": "stated as it happened; none of it changes the verdict, and none of it is smoothed over",
+      "merges": "every CODEC-2 PR merged at the maintainer's direction with all checks green; #647 needed its cancelled jobs re-run after a close/reopen raced the repository's cancel workflow",
+      "W2_fault": "all 15 arms completed with every guard holding, then pooling panicked: arm C's scores file was overwritten by its logits index (same name). The as-run store was hashed and made read-only before any statistic was computed; by maintainer decision the record was assembled by an erratum (#649) that re-scored C from the kept R/C logits with the unchanged score() and rule, refusing any input that differed from the exit hashes. The executed end-to-end control the erratum added fails if the W1 naming is restored",
+      "W2_contention": "a peer session's 12-worker CPU job overlapped most of rung 2,048; wall times are recorded but not adjudicated. C's per-rung wall times were lost with its scores file",
+      "record_order": "the assembled record was committed byte for byte (1d320a01) before its contents were read; the verdict and reading followed in a separate commit (4785232c)"
+    },
+    "handed_forward": {
+      "CODEC-MAP-1": "reconnaissance first, then its own freeze: WHERE does the incremental tail originate? Axes: layer/depth (incl. sliding vs full attention); K versus V; context age/distance of the compressed rows a position attends to; token/position characteristics of the bad 1%. Aim: whether the tail is concentrated enough to support a MIXED continuation representation (mostly 4-bit, with a small protected subset of layers, K or V, or recent/old state). Measured on calibration text (bank 1 or a new one), never re-adjudicating bank 2",
+      "decode_cost": "not started; conditional on a stacked codec that holds",
+      "later": "CODEC-NVFP4-1 (comparator), AUTO-CONTINUATION-REP-1 — after CODEC-MAP-1"
+    }
+  },
+  "status": "CLOSED 2026-09-30 — CH NOT ACCEPTABLE (B3 incremental tail); see closure"
+}
