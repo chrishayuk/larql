@@ -487,20 +487,31 @@ fn a_pinned_pool_size_is_honoured_and_nonsense_is_not() {
 }
 
 /// A hardware fact is read once per process and then answered from memory,
-/// with the same value, so selection repeated per call starts no process.
+/// with the same value, so selection repeated per call starts no process —
+/// and neither do threads asking for it at once. A name that has no answer
+/// is remembered as having none.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_sysctl_is_read_once_and_answered_the_same_again() {
-    use super::super::executor::sysctl_usize;
-    let name = "hw.logicalcpu";
-    let first = sysctl_usize(name);
-    assert!(first.is_some_and(|n| n >= 1), "{first:?}");
-    let started = std::time::Instant::now();
-    for _ in 0..1000 {
-        assert_eq!(sysctl_usize(name), first);
+    use super::super::executor::{sysctl_processes_for, sysctl_usize};
+    const THREADS: usize = 8;
+    const CALLS: usize = 200;
+    for name in ["hw.ncpu", "hw.no-such-larql-name"] {
+        let answers: Vec<Vec<Option<usize>>> = std::thread::scope(|s| {
+            let workers: Vec<_> = (0..THREADS)
+                .map(|_| s.spawn(|| (0..CALLS).map(|_| sysctl_usize(name)).collect()))
+                .collect();
+            workers.into_iter().map(|w| w.join().unwrap()).collect()
+        });
+        let first = answers[0][0];
+        assert!(answers.iter().flatten().all(|a| *a == first), "{name}");
+        assert_eq!(sysctl_processes_for(name), 1, "{name}");
     }
-    // A thousand process starts take seconds; a thousand map reads do not.
-    assert!(started.elapsed() < std::time::Duration::from_millis(500));
+    assert!(sysctl_usize("hw.ncpu").is_some_and(|n| n >= 1));
     assert_eq!(sysctl_usize("hw.no-such-larql-name"), None);
-    assert_eq!(sysctl_usize("hw.no-such-larql-name"), None);
+    // The question selection asks for every operand, asked as selection asks it.
+    for _ in 0..CALLS {
+        super::super::physical::compact_threshold_bytes();
+    }
+    assert!(sysctl_processes_for("hw.perflevel0.l2cachesize") <= 1);
 }
