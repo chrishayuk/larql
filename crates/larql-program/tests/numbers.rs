@@ -199,3 +199,39 @@ fn same_bits_tells_zeros_and_types_apart() {
     assert!(reals(&[f64::NAN]).same_bits(&reals(&[f64::NAN])));
     assert!(!ints(&[0]).same_bits(&reals(&[0.0])));
 }
+
+/// QLM-VINDEX-003: `sin`, `cos` and `pow` are the platform's, in each type,
+/// and a result that is not finite is refused rather than carried.
+#[test]
+fn sine_cosine_and_power_are_the_platforms_and_refuse_what_is_not_finite() {
+    let x = reals(&[0.0, 0.5, -3.0, 1e6]);
+    let sin = map(&x, Func::Sin).unwrap();
+    let cos = map(&x, Func::Cos).unwrap();
+    for (i, v) in [0.0f64, 0.5, -3.0, 1e6].into_iter().enumerate() {
+        assert_eq!(sin.as_f64().unwrap()[i].to_bits(), v.sin().to_bits());
+        assert_eq!(cos.as_f64().unwrap()[i].to_bits(), v.cos().to_bits());
+    }
+    let narrow = cast(&x, DType::F32).unwrap();
+    let s32 = map(&narrow, Func::Sin).unwrap();
+    assert_eq!(s32.as_f32().unwrap()[1].to_bits(), 0.5f32.sin().to_bits());
+
+    let base = reals(&[10_000.0]);
+    let p = arithmetic(&base, &reals(&[-0.25, 0.0, -0.75]), &Op::Pow {}).unwrap();
+    for (i, e) in [-0.25f64, 0.0, -0.75].into_iter().enumerate() {
+        assert_eq!(
+            p.as_f64().unwrap()[i].to_bits(),
+            10_000f64.powf(e).to_bits()
+        );
+    }
+    let e = arithmetic(&base, &reals(&[400.0]), &Op::Pow {}).unwrap_err();
+    assert!(e.to_string().contains("not finite"), "{e}");
+    let e = arithmetic(&reals(&[-8.0]), &reals(&[0.5]), &Op::Pow {}).unwrap_err();
+    assert!(e.to_string().contains("not finite"), "{e}");
+    let infinite = reals(&[f64::INFINITY]);
+    for f in [Func::Sin, Func::Cos] {
+        let e = map(&infinite, f).unwrap_err();
+        assert!(e.to_string().contains("not finite"), "{f:?}: {e}");
+    }
+    assert!(arithmetic(&ints(&[2]), &ints(&[3]), &Op::Pow {}).is_err());
+    assert!(arithmetic(&base, &narrow, &Op::Pow {}).is_err());
+}

@@ -30,7 +30,7 @@ pub struct Shape {
 }
 
 /// `out`, `args`: names separated by spaces.
-fn s(out: &str, op: Value, args: &str) -> Stmt {
+pub(crate) fn s(out: &str, op: Value, args: &str) -> Stmt {
     let words = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
     let mut v = op;
     v["let"] = json!(words(out));
@@ -38,35 +38,35 @@ fn s(out: &str, op: Value, args: &str) -> Stmt {
     serde_json::from_value(v).expect("a statement")
 }
 
-fn op(name: &str) -> Value {
+pub(crate) fn op(name: &str) -> Value {
     json!({ "op": name })
 }
 
-fn lit(dtype: &str, value: impl ToString) -> Value {
+pub(crate) fn lit(dtype: &str, value: impl ToString) -> Value {
     json!({ "op": "const", "dtype": dtype, "value": value.to_string() })
 }
 
-fn map(func: &str) -> Value {
+pub(crate) fn map(func: &str) -> Value {
     json!({ "op": "map", "func": func })
 }
 
-fn total(func: &str) -> Value {
+pub(crate) fn total(func: &str) -> Value {
     json!({ "op": "reduce", "func": func, "keep": true })
 }
 
-fn cast(to: &str) -> Value {
+pub(crate) fn cast(to: &str) -> Value {
     json!({ "op": "cast", "to": to })
 }
 
-fn sum(spec: &str) -> Value {
+pub(crate) fn sum(spec: &str) -> Value {
     json!({ "op": "contract", "spec": spec })
 }
 
-fn call(def: &str, label: String) -> Value {
+pub(crate) fn call(def: &str, label: String) -> Value {
     json!({ "op": "call", "def": def, "as": label })
 }
 
-fn define(params: &str, body: Vec<Stmt>, returns: &str) -> Definition {
+pub(crate) fn define(params: &str, body: Vec<Stmt>, returns: &str) -> Definition {
     let words = |t: &str| t.split_whitespace().map(String::from).collect::<Vec<_>>();
     Definition {
         params: words(params),
@@ -137,7 +137,7 @@ fn project_descending() -> Definition {
     )
 }
 
-fn softmax() -> Definition {
+pub(crate) fn softmax() -> Definition {
     define(
         "v",
         vec![

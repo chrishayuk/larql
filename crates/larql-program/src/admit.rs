@@ -472,7 +472,7 @@ impl Check<'_> {
             }
             Op::Contract { spec } => contract(spec, &a[0], &a[1])?,
             Op::Add {} | Op::Sub {} | Op::Mul {} => align(&a[0], &a[1])?,
-            Op::Div {} | Op::Max {} | Op::Min {} => {
+            Op::Div {} | Op::Max {} | Op::Min {} | Op::Pow {} => {
                 real(&a[0])?;
                 align(&a[0], &a[1])?
             }
@@ -603,7 +603,8 @@ fn arity(op: &Op) -> Option<usize> {
         | Op::Mul {}
         | Op::Div {}
         | Op::Max {}
-        | Op::Min {} => 2,
+        | Op::Min {}
+        | Op::Pow {} => 2,
         Op::Concat {} | Op::Call { .. } => return None,
         _ => 1,
     })

@@ -52,6 +52,9 @@ trait Real: Copy + PartialOrd {
     fn ln(self) -> Self;
     fn sqrt(self) -> Self;
     fn tanh(self) -> Self;
+    fn sin(self) -> Self;
+    fn cos(self) -> Self;
+    fn pow(self, o: Self) -> Self;
     fn neg(self) -> Self;
     fn finite(self) -> bool;
     fn above_twenty(self) -> bool;
@@ -92,6 +95,15 @@ macro_rules! real {
             }
             fn tanh(self) -> Self {
                 $t::tanh(self)
+            }
+            fn sin(self) -> Self {
+                $t::sin(self)
+            }
+            fn cos(self) -> Self {
+                $t::cos(self)
+            }
+            fn pow(self, o: Self) -> Self {
+                $t::powf(self, o)
             }
             fn neg(self) -> Self {
                 -self
@@ -467,6 +479,7 @@ fn real_operator<T: Real>(op: &Op) -> Option<fn(T, T) -> T> {
         Op::Div {} => T::div,
         Op::Max {} => T::max,
         Op::Min {} => T::min,
+        Op::Pow {} => T::pow,
         _ => return None,
     })
 }
@@ -500,7 +513,24 @@ pub fn arithmetic(x: &Tensor, y: &Tensor, op: &Op) -> Result<Tensor> {
         }
         _ => return step("mixed types: a conversion must be written as a cast"),
     };
-    Tensor::new(shape, data)
+    let out = Tensor::new(shape, data)?;
+    if matches!(op, Op::Pow {}) {
+        all_finite(&out, "pow")?;
+    }
+    Ok(out)
+}
+
+/// Refuses a real result with a value that is not finite.
+fn all_finite(t: &Tensor, what: &str) -> Result<()> {
+    let ok = match &t.data {
+        Data::F64(v) => v.iter().all(|x| x.is_finite()),
+        Data::F32(v) => v.iter().all(|x| x.is_finite()),
+        Data::I64(_) => true,
+    };
+    if ok {
+        return Ok(());
+    }
+    step(format!("{what} gave a value that is not finite"))
 }
 
 pub fn map(t: &Tensor, func: Func) -> Result<Tensor> {
@@ -512,6 +542,8 @@ pub fn map(t: &Tensor, func: Func) -> Result<Tensor> {
             Func::Square => |x| x.mul(x),
             Func::Sqrt => T::sqrt,
             Func::Tanh => T::tanh,
+            Func::Sin => T::sin,
+            Func::Cos => T::cos,
             Func::Softplus => |x| {
                 if x.above_twenty() {
                     x
@@ -523,7 +555,11 @@ pub fn map(t: &Tensor, func: Func) -> Result<Tensor> {
         v.iter().map(|&x| f(x)).collect()
     }
     let data = per_real!(t, v => each(v, func));
-    Tensor::new(t.shape.clone(), data)
+    let out = Tensor::new(t.shape.clone(), data)?;
+    if matches!(func, Func::Sin | Func::Cos) {
+        all_finite(&out, &format!("map.{func:?}").to_lowercase())?;
+    }
+    Ok(out)
 }
 
 pub fn reduce(t: &Tensor, func: Red, keep: bool) -> Result<Tensor> {
