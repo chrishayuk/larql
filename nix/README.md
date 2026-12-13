@@ -18,6 +18,7 @@ Feedback and pull requests are welcome. If we're missing a tool, please open an 
 - [LARQL — Nix Flake Development Environment](#larql--nix-flake-development-environment)
   - [Goals](#goals)
   - [Background](#background)
+  - [Platform coverage](#platform-coverage)
   - [Quick Start](#quick-start)
     - [1. Install Nix](#1-install-nix)
     - [2. Enter Development Environment](#2-enter-development-environment)
@@ -41,7 +42,7 @@ This repository includes `flake.nix`, `flake.lock`, and modular Nix files in `ni
 
 - **`flake.nix`** — Main entry point; imports modules from `nix/` and wires up the package and development shell
 - **`flake.lock`** — Pins exact versions so all developers use **identical** inputs
-- **`nix/package.nix`** — Rust package derivation (`rustPlatform.buildRustPackage`)
+- **`nix/package.nix`** — Rust package derivation (`rustPlatform.buildRustPackage`) for the `larql` and `larql-server` binaries
 - **`nix/shell.nix`** — Development shell configuration (Rust tools, Python, debuggers)
 - **`nix/README.md`** — This file
 
@@ -49,19 +50,44 @@ Running `nix develop` spawns a shell with the correct Rust toolchain, system lib
 
 ### Current Toolchain Versions
 
-The Nix development environment provides the following (from nixpkgs unstable):
+The Nix development environment provides the following. The Rust toolchain
+comes from [rust-overlay](https://github.com/oxalica/rust-overlay) and is read
+from the repository's `rust-toolchain.toml`, so Nix compiles with exactly the
+rustc CI uses (1.98.0 at the time of writing). Everything else is from nixpkgs
+unstable, as locked in `flake.lock`.
 
 | Package | Purpose |
 |---------|---------|
-| Rust (~1.92) | Compiler and cargo (above the `rust-version = "1.88"` minimum) |
+| Rust (`rust-toolchain.toml`) | Compiler, cargo, clippy and rustfmt — the pinned toolchain, which is also the workspace MSRV |
 | OpenBLAS | BLAS backend for `ndarray` (Linux) |
 | Accelerate | BLAS backend (macOS, via Apple framework) |
 | protobuf | gRPC code generation for `larql-server` |
 | OpenSSL | TLS for HTTP clients (`reqwest`) |
 | rust-analyzer | LSP server for IDE integration |
-| clippy / rustfmt | Linting and formatting |
 | cargo-watch | Auto-rebuild on file changes |
 | Python 3 + pytest + maturin | PyO3 bindings development |
+
+---
+
+## Platform coverage
+
+What is actually tested, as opposed to what the flake evaluates on:
+
+| Platform | `nix build .#larql` | How it is checked |
+|----------|---------------------|-------------------|
+| Linux x86_64 | **Tested** | `.github/workflows/nix.yml` builds it and runs `larql --version` on pull requests that touch the flake, `nix/`, `Cargo.toml`/`Cargo.lock` or `rust-toolchain.toml`, on `main`, and weekly |
+| macOS (aarch64 / x86_64) | **Untested** | The Darwin branch of `nix/package.nix` (default features, i.e. Metal) has never been built in CI or confirmed by hand. Reports welcome |
+| Linux aarch64 | **Untested** | Same derivation as x86_64; not built in CI |
+
+Only the `larql` package is built in CI. The dev shell (`nix develop`), the OCI
+containers (`.#container`, `.#container-cli`) and the demo/model targets are
+not exercised by CI either.
+
+What the package contains: the `larql` and `larql-server` binaries, the same
+pair the release workflow ships. On Linux they are built with
+`--no-default-features` (the default `gpu` feature is Metal-only); on macOS with
+default features. Both keep `larql-cli/research`, because the demo apps use
+`larql walk`; the tagged release binaries are built without it.
 
 ---
 
@@ -204,13 +230,12 @@ nix run github:chrishayuk/larql/<commit-sha>#demo
 |------|---------|
 | `flake.nix` | Main entry point — imports from `nix/`, defines packages and devShell |
 | `flake.lock` | Pins nixpkgs and flake-utils to exact revisions |
-| `nix/package.nix` | Rust package derivation: source filtering, native deps (OpenBLAS, protobuf), build flags |
+| `nix/package.nix` | Rust package derivation: source filtering, native deps (OpenBLAS, protobuf), build flags, pinned Swagger UI |
 | `nix/shell.nix` | Development shell: inherits build deps + adds Rust tools, Python/maturin, debuggers |
 | `nix/banner.nix` | ASCII art banner displayed on `nix develop` |
 | `nix/container.nix` | OCI container images for larql-server and larql CLI (Linux only) |
 | `nix/models.nix` | Model catalog: HuggingFace models fetched as fixed-output derivations via git-lfs |
 | `nix/demo.nix` | Demo apps: per-model vindex extraction and `nix run` targets |
-| `nix/patches/use-system-protoc.patch` | Build patch: uses nixpkgs protoc instead of bundled protobuf-src |
 | `nix/README.md` | This documentation |
 
 ### Adding New Modules
@@ -358,8 +383,9 @@ pytest tests/ -v
 
 ## Notes
 
-- **`Cargo.lock` is committed** — `rustPlatform.buildRustPackage` requires a lock file for reproducible builds. This is best practice for application repositories (per Cargo documentation).
-- **Cross-platform** — The flake supports both Linux (OpenBLAS) and macOS (Accelerate framework). Metal GPU support is available on Apple Silicon via `--features metal` in the dev shell.
+- **`Cargo.lock` is the vendoring source** — `nix/package.nix` uses `cargoLock.lockFile`, so there is no `cargoHash` to update when dependencies change. If a `git` dependency is ever added to `Cargo.lock`, it needs an entry in `cargoLock.outputHashes`.
+- **No network at build time** — The Nix sandbox has none. Two build scripts would otherwise reach for it: `larql-server`/`larql-router-protocol` use the nixpkgs `protoc` through `PROTOC`, and `utoipa-swagger-ui` gets a hash-pinned Swagger UI zip through `SWAGGER_UI_DOWNLOAD_URL`. Keep that zip's version equal to the default in the locked `utoipa-swagger-ui`'s `build.rs` when bumping the crate.
+- **Platforms** — Linux uses OpenBLAS; macOS would use Accelerate and Metal from the default Apple SDK. Only Linux x86_64 is tested; see [Platform coverage](#platform-coverage).
 - **`result` symlinks** — `nix build` creates a `result` symlink in the repo root. These are gitignored.
 
 ---

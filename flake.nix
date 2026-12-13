@@ -26,6 +26,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # Supplies the exact rustc pinned in rust-toolchain.toml (nixpkgs'
+    # own rustc can lag it, and the workspace's MSRV is that toolchain).
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -33,16 +39,32 @@
       self,
       nixpkgs,
       flake-utils,
+      rust-overlay,
     }:
     flake-utils.lib.eachDefaultSystem (
       system:
       let
         nixDir = ./nix;
-        pkgs = nixpkgs.legacyPackages.${system};
+        pkgs = import nixpkgs {
+          inherit system;
+          overlays = [ rust-overlay.overlays.default ];
+        };
         lib = pkgs.lib;
 
+        # The toolchain rust-toolchain.toml pins, so `nix build` compiles
+        # with the same rustc as CI and `cargo` under rustup.
+        rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+        rustPlatform = pkgs.makeRustPlatform {
+          cargo = rustToolchain;
+          rustc = rustToolchain;
+        };
+
         # Import modular package definition
-        larql = import (nixDir + "/package.nix") { inherit pkgs lib; src = self; };
+        larql = import (nixDir + "/package.nix") {
+          inherit pkgs lib rustPlatform;
+          src = self;
+          commit = self.rev or self.dirtyRev or null;
+        };
 
         # Import OCI container images (Linux only)
         containers = lib.optionalAttrs pkgs.stdenv.isLinux (
@@ -67,7 +89,7 @@
         apps = demo.apps;
 
         # Import modular development shell
-        devShells.default = import (nixDir + "/shell.nix") { inherit pkgs lib larql; };
+        devShells.default = import (nixDir + "/shell.nix") { inherit pkgs lib larql rustToolchain; };
       }
     );
 }
