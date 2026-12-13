@@ -488,8 +488,29 @@ pub(super) fn workers_from(reported: Option<usize>) -> usize {
 /// threshold read the machine through one path — they are two questions
 /// about the same hardware, and two spellings of the query is how they
 /// start disagreeing about which machine they are on.
+///
+/// Read once per name and process: the hardware does not change while a
+/// process runs, and selection asks for every operand of every image, so
+/// a resident runtime that re-derives its identity per call would
+/// otherwise start one `sysctl` process per operand per call.
 #[cfg(target_os = "macos")]
 pub(super) fn sysctl_usize(name: &str) -> Option<usize> {
+    use std::collections::BTreeMap;
+    use std::sync::{Mutex, OnceLock, PoisonError};
+    static READ: OnceLock<Mutex<BTreeMap<String, Option<usize>>>> = OnceLock::new();
+    let read = READ.get_or_init(Mutex::default);
+    if let Some(known) = read.lock().unwrap_or_else(PoisonError::into_inner).get(name) {
+        return *known;
+    }
+    let value = read_sysctl_usize(name);
+    read.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(name.to_string(), value);
+    value
+}
+
+#[cfg(target_os = "macos")]
+fn read_sysctl_usize(name: &str) -> Option<usize> {
     std::process::Command::new("sysctl")
         .args(["-n", name])
         .output()

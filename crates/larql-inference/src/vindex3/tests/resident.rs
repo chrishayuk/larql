@@ -341,3 +341,38 @@ fn settings_child() {
     digests.dedup();
     assert_eq!(digests.len(), 2, "the setting names another execution");
 }
+
+/// A device whose arithmetic is never reached: residency is refused first.
+struct Unreached;
+
+impl larql_compute::backend::MatMul for Unreached {
+    fn matmul(
+        &self,
+        _a: ndarray::ArrayView2<f32>,
+        _b: ndarray::ArrayView2<f32>,
+    ) -> ndarray::Array2<f32> {
+        unreachable!("refused before any execution")
+    }
+
+    fn matmul_transb(
+        &self,
+        _a: ndarray::ArrayView2<f32>,
+        _b: ndarray::ArrayView2<f32>,
+    ) -> ndarray::Array2<f32> {
+        unreachable!("refused before any execution")
+    }
+}
+
+/// A backend that does not state the settings that change its values cannot
+/// keep an image, so it never runs one prepared under other settings.
+#[test]
+fn a_backend_that_does_not_state_its_settings_is_refused_residency() {
+    use larql_vindex::format::vindex3::opplan::exec::backend::WeightFormat;
+    use larql_vindex::format::vindex3::opplan::exec::device::DevicePlanBackend;
+    let container = container_with(miniature_glimmer);
+    let device = DevicePlanBackend::new(Unreached, "resident-refusal", WeightFormat::F32);
+    let mut runtime = Vindex3Runtime::open(container.path(), COMPONENT, device).unwrap();
+    let why = runtime.stay_resident(UNLIMITED).unwrap_err().to_string();
+    assert!(why.contains("cannot stay resident"), "{why}");
+    assert_eq!(runtime.residency(), None, "nothing is kept");
+}

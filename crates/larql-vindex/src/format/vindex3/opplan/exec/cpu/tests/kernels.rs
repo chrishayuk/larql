@@ -485,3 +485,22 @@ fn a_pinned_pool_size_is_honoured_and_nonsense_is_not() {
     assert_eq!(parse_workers(Some("")), None);
     assert_eq!(parse_workers(None), None);
 }
+
+/// A hardware fact is read once per process and then answered from memory,
+/// with the same value, so selection repeated per call starts no process.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_sysctl_is_read_once_and_answered_the_same_again() {
+    use super::super::executor::sysctl_usize;
+    let name = "hw.logicalcpu";
+    let first = sysctl_usize(name);
+    assert!(first.is_some_and(|n| n >= 1), "{first:?}");
+    let started = std::time::Instant::now();
+    for _ in 0..1000 {
+        assert_eq!(sysctl_usize(name), first);
+    }
+    // A thousand process starts take seconds; a thousand map reads do not.
+    assert!(started.elapsed() < std::time::Duration::from_millis(500));
+    assert_eq!(sysctl_usize("hw.no-such-larql-name"), None);
+    assert_eq!(sysctl_usize("hw.no-such-larql-name"), None);
+}
