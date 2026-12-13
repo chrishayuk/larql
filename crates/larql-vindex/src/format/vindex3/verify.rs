@@ -344,7 +344,10 @@ mod validate_downloaded_container_tests {
             serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap()).unwrap();
         let stale = GRAPH_SCHEMA - 1;
         graph["schema"] = serde_json::json!(stale);
-        std::fs::write(&graph_path, serde_json::to_string(&graph).unwrap()).unwrap();
+        crate::format::vindex3::fixtures::replace_graph(
+            &graph_path,
+            serde_json::to_string(&graph).unwrap(),
+        );
 
         let err = super::check_container_structure(container.path(), false)
             .expect_err("an old graph schema is not openable");

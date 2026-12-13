@@ -160,6 +160,9 @@ pub(super) fn run_inspect(args: InspectArgs) -> Result<(), Box<dyn std::error::E
         )
         .into());
     }
+    for gap in inspection.index.uncovered() {
+        eprintln!("not covered: {gap}");
+    }
     if inspection.is_coherent() {
         eprintln!(
             "container coherent{}",

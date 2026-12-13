@@ -6,9 +6,8 @@
 //!
 //!   * B-row (`seq_len = B`) binary requests return `B × hidden` outputs for
 //!     every negotiated wire format (f32 / f16 / i8);
-//!   * `top_k = 0` requests bypass the FfnL2Cache — repeated identical
-//!     requests re-run compute (asserted via the layer-latency tracker, not
-//!     timing values);
+//!   * repeated identical requests re-run compute whatever `top_k` is
+//!     (asserted via the layer-latency tracker, not timing values);
 //!   * `/v1/stats` exposes the `layer_latency` snapshot and the
 //!     `ffn_weights.per_layer_dense_bytes` movement-ratio denominator;
 //!   * Q8K batch entries with a duplicate layer id round-trip in wire order.
@@ -20,6 +19,8 @@ use axum::http::{header, Request, StatusCode};
 use tower::ServiceExt;
 
 const SYN_HIDDEN: usize = 8;
+/// What `RemoteWalkBackend` sends.
+const CLIENT_TOP_K: usize = 8092;
 
 fn residual_rows(batch: usize) -> Vec<f32> {
     let mut v = vec![0.0_f32; batch * SYN_HIDDEN];
@@ -32,7 +33,12 @@ fn residual_rows(batch: usize) -> Vec<f32> {
 /// Production replay frame: single layer, `seq_len = batch`, full_output,
 /// `top_k = 0` — built through the same encoder `larql dec-bench` uses.
 fn replay_frame(layer: usize, batch: usize) -> Vec<u8> {
-    larql_inference::encode_binary_request(Some(layer), None, &residual_rows(batch), batch, true, 0)
+    frame(layer, batch, 0)
+}
+
+fn frame(layer: usize, batch: usize, top_k: usize) -> Vec<u8> {
+    let rows = residual_rows(batch);
+    larql_inference::encode_binary_request(Some(layer), None, &rows, batch, true, top_k)
 }
 
 async fn post_walk_ffn_binary(
@@ -243,25 +249,23 @@ async fn walk_ffn_asymmetric_pair_directions_are_independent() {
 }
 
 #[tokio::test]
-async fn walk_ffn_top_k_zero_recomputes_on_repeat() {
-    // The FfnL2Cache serves cached output when `seq_len == 1 && top_k > 0`
-    // (routes/walk_ffn/core.rs) — a replayed B=1 point with a non-zero
-    // top_k would measure cache hits from the second request on. `top_k=0`
-    // must re-run compute every time; each compute records into the
-    // layer-latency tracker, so the sample count is the timing-free proof.
+async fn walk_ffn_recomputes_on_repeat() {
+    // A replayed point measures the FFN only if every request computes it.
+    // Each compute records into the layer-latency tracker, so the sample
+    // count is the timing-free proof.
     let (model, _fixture) = common::model_with_real_weights("synthetic");
     let tracker = model.layer_latency_tracker.clone();
     let state = common::state(vec![model]);
 
     assert_eq!(tracker.recorded_count(0), 0);
-    for expected in 1..=2 {
+    for (expected, top_k) in [(1, 0), (2, 0), (3, CLIENT_TOP_K), (4, CLIENT_TOP_K)] {
         let app = larql_server::routes::single_model_router(state.clone());
-        let resp = post_walk_ffn_binary(app, replay_frame(0, 1), larql_inference::BINARY_CT).await;
+        let resp = post_walk_ffn_binary(app, frame(0, 1, top_k), larql_inference::BINARY_CT).await;
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             tracker.recorded_count(0),
             expected,
-            "request {expected} with top_k=0 must run compute, not hit the L2 cache"
+            "request {expected} (top_k {top_k}) must run compute"
         );
     }
 }
