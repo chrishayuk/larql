@@ -232,7 +232,7 @@ impl ExecutionIdentity {
         let lowering = backend.identity().to_string();
         let why = if self.model.is_none() {
             NO_MODEL.to_string()
-        } else if self.lowering != [lowering.clone()] {
+        } else if !matches!(self.lowering.as_slice(), [only] if *only == lowering) {
             format!("`{lowering}` did not prepare it; {:?} did", self.lowering)
         } else if !backend.identity_covers_settings() {
             format!("`{lowering}` has settings that change values and does not state them")
