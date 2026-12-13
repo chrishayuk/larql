@@ -561,6 +561,26 @@ impl Check<'_> {
                 self.region(region, depth)?;
                 return Ok(None);
             }
+            Op::WriteAt { region, .. } => {
+                let r = self.region(region, depth)?;
+                if r.growth != Growth::Fixed || r.shape.is_empty() {
+                    return refused(format!("write_at needs a fixed region with rows, not {region}"));
+                }
+                if a[0].dtype != DType::I64 || a[0].shape.len() != 1 {
+                    return refused("write_at takes its rows as a list of integers");
+                }
+                let row = fixed(r.dtype, &r.shape[1..]).shape;
+                if a[1].dtype != r.dtype || a[1].shape.len() != r.shape.len() || a[1].shape[1..] != row[..] {
+                    return refused(format!("region {region} holds another type of row"));
+                }
+                if let (Dim::Known(n), Dim::Known(m)) = (&a[0].shape[0], &a[1].shape[0]) {
+                    if n != m {
+                        return refused("write_at needs one row of values for each index");
+                    }
+                }
+                self.written.insert(region.clone());
+                return Ok(None);
+            }
             Op::Call { .. } => return refused("a call is not an operation"),
         }))
     }
@@ -598,6 +618,7 @@ fn arity(op: &Op) -> Option<usize> {
         Op::Take { .. }
         | Op::Contract { .. }
         | Op::Group { .. }
+        | Op::WriteAt { .. }
         | Op::Add {}
         | Op::Sub {}
         | Op::Mul {}

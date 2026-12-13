@@ -646,6 +646,23 @@ pub(crate) fn append(to: &mut Tensor, row: &Tensor) -> Result<()> {
     Ok(())
 }
 
+/// Rows `at` of `to` replaced by the rows of `values`, in order.
+pub(crate) fn write_rows(to: &mut Tensor, at: &[usize], values: &Tensor) -> Result<()> {
+    let width = to.len() / to.shape[0].max(1);
+    fn put<T: Copy>(x: &mut [T], y: &[T], at: &[usize], width: usize) {
+        for (i, &k) in at.iter().enumerate() {
+            x[k * width..(k + 1) * width].copy_from_slice(&y[i * width..(i + 1) * width]);
+        }
+    }
+    match (&mut to.data, &values.data) {
+        (Data::F64(x), Data::F64(y)) => put(x, y, at, width),
+        (Data::F32(x), Data::F32(y)) => put(x, y, at, width),
+        (Data::I64(x), Data::I64(y)) => put(x, y, at, width),
+        _ => return step("mixed types: a conversion must be written as a cast"),
+    }
+    Ok(())
+}
+
 pub fn group(values: &Tensor, keys: &Tensor, func: Red, size: usize) -> Result<Tensor> {
     let keys = keys.as_i64()?;
     if values.len() != keys.len() {

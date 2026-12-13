@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::admit::{Admitted, Dim};
 use crate::error::{refused, step, ProgramError, Result};
-use crate::ir::{Growth, Init, Op, Region, Stmt};
+use crate::ir::{Conflict, Growth, Init, Op, Region, Stmt};
 use crate::kernel::{Kernels, Ran};
 use crate::tensor::{self, size, Data, Tensor, Value};
 
@@ -260,8 +260,8 @@ impl<'a> Machine<'a> {
                     self.call(def, args, &format!("{path}{label}/"))?
                 }
                 Op::Read { region } => vec![self.regions[region].clone()],
-                Op::Write { .. } | Op::Append { .. } | Op::Clear { .. } => {
-                    self.change(&stmt.op, args.first())
+                Op::Write { .. } | Op::Append { .. } | Op::Clear { .. } | Op::WriteAt { .. } => {
+                    self.change(&stmt.op, &args)
                         .map_err(|e| e.at(&format!("{path}{}", stmt.op.name())))?;
                     vec![]
                 }
@@ -353,9 +353,12 @@ impl<'a> Machine<'a> {
             .collect())
     }
 
-    fn change(&mut self, op: &Op, value: Option<&Value>) -> Result<()> {
+    fn change(&mut self, op: &Op, args: &[Value]) -> Result<()> {
         let program = self.admitted.program();
-        match (op, value) {
+        if let Op::WriteAt { region, conflict } = op {
+            return self.write_at(region, *conflict, args);
+        }
+        match (op, args.first()) {
             (Op::Clear { region }, _) => {
                 let initial = self.initial(&program.regions[region])?;
                 self.regions.insert(region.clone(), initial);
@@ -379,6 +382,46 @@ impl<'a> Machine<'a> {
                 }
             }
             _ => return step("a state operation without its value"),
+        }
+        Ok(())
+    }
+}
+
+impl Machine<'_> {
+    /// `write_at`: everything is checked, then the rows are written in order.
+    fn write_at(&mut self, region: &str, conflict: Conflict, args: &[Value]) -> Result<()> {
+        let [rows, values] = args else {
+            return step("write_at takes rows and values");
+        };
+        let (n, held_len, row_shape) = {
+            let held = &self.regions[region];
+            (held.shape[0], held.len(), held.shape[1..].to_vec())
+        };
+        let index = rows.as_i64()?;
+        if values.shape.first() != Some(&index.len()) || values.shape[1..] != row_shape[..] {
+            return step(format!("write_at: {} indices for values of shape {:?}", index.len(), values.shape));
+        }
+        let mut seen = vec![false; if conflict == Conflict::Refuse { n } else { 0 }];
+        let mut at = Vec::with_capacity(index.len());
+        for &k in index {
+            let Some(k) = usize::try_from(k).ok().filter(|&k| k < n) else {
+                return step(format!("write_at: row {k} outside 0..{n} of region {region}"));
+            };
+            if conflict == Conflict::Refuse {
+                if seen[k] {
+                    return step(format!("write_at: row {k} of region {region} named twice"));
+                }
+                seen[k] = true;
+            }
+            at.push(k);
+        }
+        if at.is_empty() {
+            return Ok(());
+        }
+        // the state before the step is still held, so the first change copies it
+        self.spend(held_len + values.len())?;
+        if let Some(held) = self.regions.get_mut(region) {
+            tensor::write_rows(Arc::make_mut(held), &at, values)?;
         }
         Ok(())
     }
@@ -444,6 +487,7 @@ fn evaluate(op: &Op, a: &[Value]) -> Result<Tensor> {
         | Op::Write { .. }
         | Op::Append { .. }
         | Op::Clear { .. }
+        | Op::WriteAt { .. }
         | Op::Call { .. } => step("not a pure operation"),
     }
 }

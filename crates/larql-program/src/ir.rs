@@ -199,6 +199,15 @@ pub enum Ties {
     HighestIndex,
 }
 
+/// What `write_at` does when one row is named more than once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Conflict {
+    /// The rows are written in the order given, so the last one named wins.
+    Last,
+    /// A row named twice refuses the step.
+    Refuse,
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Op {
@@ -281,6 +290,18 @@ pub enum Op {
     /// The region back to its declared initial value.
     Clear {
         region: String,
+    },
+    /// Rows of a fixed region replaced, from `(rows, values)`: `rows` holds
+    /// integer indices along the region's first axis, and `values` holds one
+    /// row for each. Every index is checked before anything changes, so an
+    /// index outside the region (or, under `refuse`, a row named twice)
+    /// refuses the step and leaves the region as it was. Otherwise the rows
+    /// are written in the order given. No rows is no change. Later reads in
+    /// the step see the new rows, as after `write`.
+    #[serde(rename = "write_at")]
+    WriteAt {
+        region: String,
+        conflict: Conflict,
     },
     Call {
         def: String,
