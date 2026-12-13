@@ -210,6 +210,16 @@ fn models(fx: &Fixture) -> [PathBuf; 2] {
 
 #[test]
 fn random_sequences_compute_what_a_clean_session_computes() {
+    sequences(None);
+}
+
+/// The same sequences in a session that keeps its weights. The clean sessions never do.
+#[test]
+fn random_sequences_compute_the_same_with_weights_kept_in_memory() {
+    sequences(Some(u64::MAX));
+}
+
+fn sequences(resident: Option<u64>) {
     let fx = inferable();
     let vlps: Vec<_> = PATCHES
         .iter()
@@ -224,7 +234,10 @@ fn random_sequences_compute_what_a_clean_session_computes() {
         let mut draw = Draw(seed);
         let mut effect = Effect::default();
         let mut taken = Vec::new();
-        let mut s = session_on(&models[EDITABLE]);
+        let mut s = Session::new();
+        s.set_resident_memory(resident);
+        run(&mut s, &format!("USE \"{}\";", q(&models[EDITABLE])));
+        let mut reused = 0;
         for at in 0..STEPS {
             let step = if at + 1 == STEPS {
                 Step::Infer
@@ -269,6 +282,11 @@ fn random_sequences_compute_what_a_clean_session_computes() {
                 }
                 Step::Infer => {
                     let got = computed(&mut s);
+                    // Two executions of one state: the second has nothing left to prepare.
+                    if let Some(report) = s.residency() {
+                        assert!(report.held.is_some() && report.reused > 0, "{report:?}");
+                        reused += 1;
+                    }
                     let want = clean
                         .entry(effect.clone())
                         .or_insert_with(|| from_scratch(&fx, &models, &vlps, &effect));
@@ -276,6 +294,7 @@ fn random_sequences_compute_what_a_clean_session_computes() {
                 }
             }
         }
+        assert_eq!(reused > 0, resident.is_some(), "seed {seed}");
     }
     // The sequences have to reach states worth comparing, and those states have to differ.
     assert!(clean.len() >= 8, "only {} states reached", clean.len());

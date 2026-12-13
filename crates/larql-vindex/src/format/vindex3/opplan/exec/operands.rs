@@ -420,6 +420,11 @@ impl SourceStamp {
     pub fn is_overlaid(&self) -> bool {
         self.overlay.is_some()
     }
+
+    /// Whether both come from one open store, whatever edits stand on it.
+    pub fn same_store(&self, other: &Self) -> bool {
+        self.store == other.store
+    }
 }
 
 #[derive(Clone, Copy)]

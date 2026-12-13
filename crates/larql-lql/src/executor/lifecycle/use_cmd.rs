@@ -156,7 +156,12 @@ impl Session {
         path: std::path::PathBuf,
     ) -> Result<Vec<String>, LqlError> {
         let source = self.representation_source;
-        let (runtime, tokenizer, knowledge) = crate::executor::vindex3::bind(&path, source)?;
+        let (mut runtime, tokenizer, knowledge) = crate::executor::vindex3::bind(&path, source)?;
+        if let Some(bytes) = self.resident_memory {
+            runtime
+                .stay_resident(&path, bytes)
+                .map_err(|e| LqlError::exec("cannot keep this container resident", e))?;
+        }
         let plan_layers = runtime.plan().layers.len();
         let mut out = vec![
             format!(
@@ -188,6 +193,11 @@ impl Session {
             "Execution: representation source {}.",
             crate::executor::vindex3::describe_source(source)
         ));
+        if let Some(bytes) = self.resident_memory {
+            out.push(format!(
+                "Residency: weights stay in memory between statements, at most {bytes} bytes."
+            ));
+        }
         // A compiled container carries its L0 knowledge as
         // `knn_store.bin` (the same file V2 binds) — load it into the
         // overlay's store, exactly as the V2 arm does.

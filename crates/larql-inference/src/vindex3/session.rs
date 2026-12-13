@@ -1,5 +1,7 @@
 //! The format-neutral session contract and its VINDEX3 realisation.
 
+use std::sync::Arc;
+
 use larql_vindex::format::vindex3::opplan::exec::backend::PlanBackend;
 use larql_vindex::format::vindex3::opplan::exec::continuation_registry::BoxedContinuation;
 use larql_vindex::format::vindex3::opplan::exec::decode::DecodeSession;
@@ -16,6 +18,13 @@ fn headless_plan_error(component: &str) -> InferenceError {
     InferenceError::Parse(format!(
         "component `{component}` carries no output head — a logits session cannot serve it"
     ))
+}
+
+pub(super) fn refuse_headless(plan: &ComponentOpPlan) -> Result<(), InferenceError> {
+    match plan.output {
+        Some(_) => Ok(()),
+        None => Err(headless_plan_error(&plan.component)),
+    }
 }
 
 fn empty_prompt_error() -> InferenceError {
@@ -71,9 +80,7 @@ impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
         backend: &'a B,
         state: BoxedContinuation,
     ) -> Result<Self, InferenceError> {
-        if plan.output.is_none() {
-            return Err(headless_plan_error(&plan.component));
-        }
+        refuse_headless(plan)?;
         Ok(Self {
             inner: DecodeSession::new(plan, store, backend, state)?,
         })
@@ -93,9 +100,7 @@ impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
         backend: &'a B,
         kv: &'a mut dyn KvState,
     ) -> Result<Self, InferenceError> {
-        if plan.output.is_none() {
-            return Err(headless_plan_error(&plan.component));
-        }
+        refuse_headless(plan)?;
         Ok(Self {
             inner: DecodeSession::with_kv_state(plan, store, backend, kv)?,
         })
@@ -103,6 +108,32 @@ impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
 }
 
 impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
+    /// [`new`](Self::new) over an image a runtime prepared and may keep.
+    pub(super) fn over_shared(
+        plan: &'a ComponentOpPlan,
+        operands: Arc<PreparedOperands>,
+        backend: &'a B,
+        state: BoxedContinuation,
+    ) -> Result<Self, InferenceError> {
+        refuse_headless(plan)?;
+        Ok(Self {
+            inner: DecodeSession::over_shared(plan, operands, backend, state)?,
+        })
+    }
+
+    /// [`with_kv_state`](Self::with_kv_state) over such an image.
+    pub(super) fn over_shared_with_kv(
+        plan: &'a ComponentOpPlan,
+        operands: Arc<PreparedOperands>,
+        backend: &'a B,
+        kv: &'a mut dyn KvState,
+    ) -> Result<Self, InferenceError> {
+        refuse_headless(plan)?;
+        Ok(Self {
+            inner: DecodeSession::over_shared_with_kv(plan, operands, backend, kv)?,
+        })
+    }
+
     /// Open a session over operands the caller already prepared — the
     /// resident-model path. Nothing is loaded here; the session is
     /// per-request state over a per-model image.
@@ -112,9 +143,7 @@ impl<'a, B: PlanBackend> Vindex3Session<'a, B> {
         backend: &'a B,
         kv: &'a mut dyn KvState,
     ) -> Result<Self, InferenceError> {
-        if plan.output.is_none() {
-            return Err(headless_plan_error(&plan.component));
-        }
+        refuse_headless(plan)?;
         Ok(Self {
             inner: DecodeSession::over_prepared(plan, operands, backend, kv)?,
         })

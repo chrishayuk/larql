@@ -68,6 +68,29 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
         )
     }
 
+    /// [`new`](Self::new) over an image that is already prepared and may be
+    /// in use elsewhere. Nothing is loaded here.
+    pub fn over_shared(
+        plan: &'a ComponentOpPlan,
+        ops: std::sync::Arc<PreparedOperands>,
+        backend: &'a B,
+        state: BoxedContinuation,
+    ) -> Result<Self, VindexError> {
+        let kv = KvSlot::Owned(state);
+        Self::assemble(plan, OperandsSlot::Shared(ops), backend, kv)
+    }
+
+    /// [`with_kv_state`](Self::with_kv_state) over a shared image.
+    pub fn over_shared_with_kv(
+        plan: &'a ComponentOpPlan,
+        ops: std::sync::Arc<PreparedOperands>,
+        backend: &'a B,
+        kv: &'a mut dyn KvState,
+    ) -> Result<Self, VindexError> {
+        let kv = KvSlot::Borrowed(kv);
+        Self::assemble(plan, OperandsSlot::Shared(ops), backend, kv)
+    }
+
     pub(super) fn build(
         plan: &'a ComponentOpPlan,
         store: OperandSource<'_>,

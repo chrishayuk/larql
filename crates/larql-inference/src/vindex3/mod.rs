@@ -46,6 +46,7 @@ mod explain;
 mod generate;
 pub mod input;
 mod prompt;
+mod resident;
 mod runtime;
 mod session;
 
@@ -65,6 +66,7 @@ pub use prompt::{
     declared_prompt_bos, encode_raw_prompt, PromptEncodeError, ADD_BOS_TOKEN_KEY,
     BOS_DECLARING_FILES, BOS_TOKEN_ID_KEY,
 };
+pub use resident::ResidencyReport;
 pub use runtime::{
     open_component, open_component_in, OpenPolicy, OpenedComponent, PreparedVindex3, Vindex3Runtime,
 };

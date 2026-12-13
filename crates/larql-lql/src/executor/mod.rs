@@ -5,6 +5,7 @@
 
 mod attention;
 mod backend;
+mod binding_policy;
 pub(crate) mod compact;
 mod extract_hint;
 mod facts;
@@ -131,6 +132,8 @@ pub struct Session {
     /// Whether a VINDEX3 container this session binds may have a representation manufactured for it at load.
     /// See [`Self::set_representation_source`].
     pub(crate) representation_source: RepresentationSource,
+    /// See [`Self::set_resident_memory`].
+    pub(crate) resident_memory: Option<u64>,
     /// Prompts `LET` named. Kept across `USE`: a prompt is text or ids, checked when it runs.
     pub(crate) prompts: std::collections::BTreeMap<String, attention::NamedPrompt>,
     /// Cached-row captures by name. Dropped by `USE`: rows belong to the model they came from.
@@ -174,6 +177,7 @@ impl Session {
             install_fault: crate::executor::install_fault::FaultSlot::default(),
             model_resolver: None,
             representation_source: DEFAULT_REPRESENTATION_SOURCE,
+            resident_memory: None,
             prompts: std::collections::BTreeMap::new(),
             captures: std::collections::BTreeMap::new(),
             reports: report::Reports::default(),
@@ -240,6 +244,7 @@ impl Session {
             install_fault: _,
             model_resolver: _,
             representation_source: _,
+            resident_memory: _,
             prompts: _,
             reports: _,
             // Reset: everything the previous binding's statements built.
@@ -264,33 +269,6 @@ impl Session {
         self.mutations_since_minor = mutations_since_minor;
         self.mutations_since_major = mutations_since_major;
         self.captures = captures;
-    }
-
-    /// Choose where a VINDEX3 container bound by a LATER `USE` may take its execution representation from.
-    ///
-    /// The default, [`RepresentationSource::Stored`], executes the stored weights: the loader manufactures
-    /// nothing. [`RepresentationSource::Auto`] lets the CPU loader quantise a matrix whose stored image does
-    /// not fit the host's cache, which is faster on large models and changes the arithmetic, and so the
-    /// logits. It is a performance choice the embedding program makes explicitly. A container already bound
-    /// keeps the source it was bound under.
-    pub fn set_representation_source(&mut self, source: RepresentationSource) {
-        self.representation_source = source;
-    }
-
-    /// The tensors of the bound VINDEX3 container that were quantised at load so far, by name: the operands
-    /// this session does not execute from their stored bytes. `None` without a VINDEX3 binding. Empty under
-    /// [`RepresentationSource::Stored`]. Operands load when first needed, so ask after the statement whose
-    /// execution is in question.
-    pub fn runtime_quantised_tensors(&self) -> Option<Vec<String>> {
-        match &self.backend {
-            Backend::Vindex3 { runtime, .. } => Some(runtime.store().runtime_quantised_tensors()),
-            _ => None,
-        }
-    }
-
-    /// The source a later `USE` will bind a VINDEX3 container under.
-    pub fn representation_source(&self) -> RepresentationSource {
-        self.representation_source
     }
 
     /// Sets (or, with `None`, removes) the hook `USE` asks about a literal

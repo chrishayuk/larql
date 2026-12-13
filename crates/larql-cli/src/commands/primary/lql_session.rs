@@ -16,6 +16,20 @@ use super::cache;
 /// `--representation-source` flag does not. The default is the session's own: `stored`.
 pub const REPRESENTATION_SOURCE_ENV: &str = "LARQL_LQL_REPRESENTATION_SOURCE";
 
+/// The bytes of weights `larql lql` and `larql repl` may keep in memory between statements, when the
+/// `--resident-memory` flag does not say. Unset: none are kept.
+pub const RESIDENT_MEMORY_ENV: &str = "LARQL_LQL_RESIDENT_MEMORY";
+
+/// A number of bytes as `--resident-memory` spells it.
+fn parse_resident_memory(spec: &str) -> Result<u64, String> {
+    match spec.trim().parse() {
+        Ok(bytes) if bytes > 0 => Ok(bytes),
+        _ => Err(format!(
+            "resident memory `{spec}` is not a number of bytes above zero"
+        )),
+    }
+}
+
 /// A representation source as `--representation-source` spells it, here and on `larql vindex3 exec`.
 pub fn parse_representation_source(spec: &str) -> Result<RepresentationSource, String> {
     match spec.trim() {
@@ -32,12 +46,16 @@ pub fn parse_representation_source(spec: &str) -> Result<RepresentationSource, S
 /// under [`REPRESENTATION_SOURCE_ENV`] when `source` is `None`, or else under the session's default. An
 /// unrecognised word is an error rather than a silent fall back to a default: the word selects the
 /// arithmetic a run performs.
-pub fn session_with(source: Option<&str>) -> Result<Session, String> {
+pub fn session_with(source: Option<&str>, resident: Option<&str>) -> Result<Session, String> {
     let mut session = Session::new();
     session.set_model_resolver(Some(Box::new(resolve_use_literal)));
     let from_env = std::env::var(REPRESENTATION_SOURCE_ENV).ok();
     if let Some(spec) = source.or(from_env.as_deref()) {
         session.set_representation_source(parse_representation_source(spec)?);
+    }
+    let from_env = std::env::var(RESIDENT_MEMORY_ENV).ok();
+    if let Some(spec) = resident.or(from_env.as_deref()) {
+        session.set_resident_memory(Some(parse_resident_memory(spec)?));
     }
     Ok(session)
 }
