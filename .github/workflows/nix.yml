@@ -1,0 +1,110 @@
+# Nix packaging: `nix build .#larql` on Linux x86_64.
+#
+# The flake is the only build path that vendors dependencies from
+# Cargo.lock inside a network-less sandbox, so it is the one that notices
+# a build script that downloads at build time (utoipa-swagger-ui did) or a
+# toolchain pin nixpkgs has not caught up with. Nothing else in CI builds
+# it, which is how it stayed broken unnoticed; this workflow exists so it
+# cannot rot silently again. The weekly run catches drift in inputs that
+# no pull request touches.
+#
+# macOS is not built here: the Darwin path of nix/package.nix is untested
+# (nix/README.md says so).
+
+name: nix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'crates/larql-server/build.rs'
+      - 'crates/larql-router-protocol/build.rs'
+      - '.github/workflows/nix.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'crates/larql-server/build.rs'
+      - 'crates/larql-router-protocol/build.rs'
+      - '.github/workflows/nix.yml'
+  schedule:
+    # Mondays 05:17 UTC
+    - cron: '17 5 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Supersede in-flight pull-request runs; every non-PR run is alone in its
+# group (see larql-cli.yml for why non-PR runs are keyed by run_id).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: nix build .#larql (x86_64-linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # A cold release build of larql-cli + larql-server, plus the Rust
+      # toolchain and vendored crates, does not fit in the runner's free
+      # disk alongside the preinstalled SDKs it never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install Nix
+        # v32.1.0
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # flake.lock must cover every input in flake.nix. Lock here, keep the
+      # result as an artifact, and fail at the end if it changed, so the
+      # build below still runs and reports when the lock is incomplete.
+      - name: Lock flake inputs
+        run: |
+          nix flake lock
+          git diff --stat -- flake.lock
+
+      - name: Upload flake.lock
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-lock
+          path: flake.lock
+
+      - name: nix build .#larql
+        run: nix build .#larql -L --print-out-paths
+
+      - name: Smoke test
+        run: |
+          ./result/bin/larql --version
+          ./result/bin/larql --help > /dev/null
+          test -x ./result/bin/larql-server
+
+      - name: flake.lock is committed and complete
+        run: |
+          if ! git diff --exit-code -- flake.lock; then
+            echo "::error::flake.lock does not lock every input in flake.nix; commit the flake-lock artifact from this run"
+            exit 1
+          fi
