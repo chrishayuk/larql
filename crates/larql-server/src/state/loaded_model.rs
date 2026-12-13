@@ -13,8 +13,6 @@ use larql_models::ModelWeights;
 use larql_vindex::{ndarray::Array2, tokenizers, PatchedVindex, VindexConfig};
 use tokio::sync::RwLock;
 
-use crate::ffn_l2_cache::FfnL2Cache;
-
 /// A single loaded model.
 pub struct LoadedModel {
     /// Model ID derived from config (e.g., "gemma-3-4b-it").
@@ -89,8 +87,6 @@ pub struct LoadedModel {
     /// Probe-confirmed feature labels: (layer, feature) → relation name.
     /// Loaded from feature_labels.json if present.
     pub probe_labels: HashMap<(usize, usize), String>,
-    /// L2 FFN output cache — shared across all clients, persists for server lifetime.
-    pub ffn_l2_cache: FfnL2Cache,
     /// Per-layer latency tracker — records compute time per walk-ffn layer.
     /// Snapshots are sent to the router in HeartbeatMsg.layer_stats (GT3).
     pub layer_latency_tracker: std::sync::Arc<crate::metrics::LayerLatencyTracker>,

@@ -34,7 +34,6 @@ use larql_vindex::{
 
 use larql_server::{
     cache::DescribeCache,
-    ffn_l2_cache::FfnL2Cache,
     routes::single_model_router,
     session::SessionManager,
     state::{AppState, LoadedModel},
@@ -399,7 +398,6 @@ fn make_loaded_model(
         bitnet_model: std::sync::OnceLock::new(),
         bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
