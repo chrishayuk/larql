@@ -2,6 +2,7 @@
 //! the executed bytes, the annotation implements the V2 extractor's
 //! contract, and the KNN statistic matches the V2 gate scan.
 
+mod compose_target;
 mod overlay;
 
 use ndarray::Array1;

@@ -327,6 +327,10 @@ impl Session {
                         },
                     })
                     .map_err(refused)?;
+                // A vector op on a layout a slot edit cannot change exactly
+                // (an FFN with biases, an ungated FFN) is refused whole (#907).
+                larql_vindex::format::vindex3::knowledge::check_patch_compose_targets(&patch, plan)
+                    .map_err(refused)?;
                 overlay.try_apply_patch(patch).map_err(refused)?;
                 patch_files.push(crate::executor::vindex3::AppliedPatchFile {
                     path: path.to_string(),
