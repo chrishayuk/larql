@@ -1,7 +1,9 @@
 # ADR-0003 — FFN Router: Transparent Dispatch Tier
 
 **Status:** Accepted — Phase 1 (dense HTTP router) implemented  
-**Depends on:** ADR-0002 (Three-Tier Cache)
+**Depends on:** ADR-0002 (Three-Tier Cache)  
+**Phase 4 (the router's L2 cache) is withdrawn** (2026-12-12). It would have reused a key that does not determine the
+output; see [FFN output cache](../ffn-cache.md).
 
 ---
 
