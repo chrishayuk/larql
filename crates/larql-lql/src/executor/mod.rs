@@ -743,7 +743,7 @@ impl Session {
                 match self.prompt_text(prompt)? {
                     Some(text) if analysis.is_empty() => self.remote_infer(&text, *top, *compare),
                     _ => Err(LqlError::Execution(
-                        "INFER with PROBE, WATCH, WITH or a token prompt is not supported on a remote backend"
+                        "INFER with PROBE, WATCH, SCORE, WITH or a token prompt is not supported on a remote backend"
                             .into(),
                     )),
                 }

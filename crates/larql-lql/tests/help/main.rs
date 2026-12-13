@@ -11,5 +11,6 @@ mod catalogue;
 mod live_effect;
 mod lookup;
 mod parse_errors;
+mod skeleton;
 mod statement;
 mod support;
