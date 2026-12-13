@@ -462,6 +462,7 @@ fn foreign_handoff(model: &larql_server::vindex3::V3Model, ids: &[u32]) -> V3KvH
         .unwrap();
     V3KvHandoff {
         continuation,
+        source: Some(model.runtime.operands().source_stamp()),
         absorbed_ids: ids.to_vec(),
     }
 }

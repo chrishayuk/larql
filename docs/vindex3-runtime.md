@@ -191,6 +191,45 @@ cache as V3 continuation state, `cache()` / `into_cache()` hand it back
 to the existing KV machinery, and `geometry()` exposes what the plan
 declared.
 
+### 4.1 Three identities, and what each one settles
+
+Keep these apart. Each answers a different question, and none can stand in for another.
+
+| Identity | Names | Today |
+|---|---|---|
+| **Artifact** | the stored model and its contents | `artifact_identity`: the index, with its payload digests, the graph and the plan |
+| **Execution** | the computation actually run: the artifact, the ordered edits, the representation chosen, the numerical policy and the backend | `ExecutionIdentity` (schema 2): the model authority, the ordered edits (`EditIdentity`), the slice, each operand's pinned realization, the process's arithmetic settings and the host (platform, BLAS linkage, the CPU features the kernels choose between). An edited image is named but still unanchored, so it is refused for exact claims. `SourceStamp` names one load, but only within a process |
+| **Continuation** | the execution and the input history that produced a mutable state | the provider's identity and configuration (`ContinuationAuthority`), the `SourceStamp` that wrote the state, and the ids it absorbed |
+
+State resumes only when its continuation identity matches: the provider can read it, this
+load of the model wrote it, and the new prompt extends what it absorbed. A model id is none of the
+three; it is a name that can point to other weights after a reload.
+
+What the execution identity settles, and what it does not:
+
+- **Declared, not verified.** The model authority covers the payload hashes a container
+  declares. It does not show that the bytes were read and checked against them.
+- **What was done, not what resulted.** Edits are named by content and by the order each
+  operand applies them. Two orders that give the same weights get two identities, so a reuse
+  can be missed but never wrongly allowed.
+- **In-process reuse, not a portable identity.** `ensure_reusable` decides whether a
+  prepared image may be used again in this process. It refuses any backend that doesn't
+  declare that the identity covers its settings (`PlanBackend::identity_covers_settings`,
+  false unless the backend says so). The version of a system BLAS isn't known, so two
+  machines with equal identities aren't shown to give equal bits.
+- **Ambient settings.** The settings the executor reads itself are listed, each with its
+  fate, in `SETTING_FATES`. For the kernels below it, every `LARQL_*` name in
+  `larql-compute` is set to 0, 1 and then 7, all at once, in a child process. The production
+  backend's logits on a small test fixture must stay bit-equal
+  (`exec/tests/ambient_settings.rs`). That is one fixture and one route, so it shows that
+  these settings don't change that result. It doesn't show that they can't change any. A
+  setting that does change values belongs in the identity, not in the environment.
+
+Nothing in a continuation identity may assume that the state is attention keys and values. A
+provider decides what it holds: KV rows and recurrent state today, and possibly a working
+graph or a program's state later. Geometry is therefore the provider's to check, not part of
+the identity.
+
 ---
 
 ## 5. Serving — binding fork, `V3Model`, the OpenAI surfaces
