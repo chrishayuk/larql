@@ -58,3 +58,41 @@ fn a_cycle_is_refused_before_anything_is_expanded() {
     assert!(refusal(&p).contains("cycle"), "{}", refusal(&p));
     assert!(admit(parse(&p).unwrap(), LIMITS).is_err());
 }
+
+/// Identity is of the parsed, canonical program, not of the source bytes: a
+/// statement written without `let` and one written with `"let": []` are the
+/// same statement (QLM-VINDEX-003 stage H, H2), in an entry and in a
+/// definition. Key order and spacing do not matter either.
+#[test]
+fn an_omitted_and_an_empty_let_are_one_program() {
+    let program = |explicit: bool| {
+        let mut write = json!({"op": "write", "region": "m", "in": ["r1"]});
+        let mut inner = json!({"op": "map", "func": "exp", "let": ["b"], "in": ["a"]});
+        if explicit {
+            write["let"] = json!([]);
+            inner = json!({"in": ["a"], "let": ["b"], "func": "exp", "op": "map"});
+        }
+        let mut p = declaration(
+            vec![
+                s("r", json!({"op": "cast", "to": "f64"}), "x"),
+                s("e", call("f"), "r"),
+                s("r1", json!({"op": "reshape", "shape": [1]}), "e"),
+                write,
+                s("y", json!({"op": "read", "region": "m"}), ""),
+            ],
+            json!({"f": {"params": ["a"], "body": [inner], "returns": ["b"]}}),
+            json!({}),
+        );
+        p["program"]["regions"] = json!({"m": {"dtype": "f64", "shape": [1], "growth": "fixed", "init": "zeros", "reset": "sequence"}});
+        p
+    };
+    let (omitted, empty) = (program(false), program(true));
+    assert_ne!(
+        omitted.to_string(),
+        empty.to_string(),
+        "the source bytes differ"
+    );
+    let (a, b) = (admitted(&omitted), admitted(&empty));
+    assert_eq!(a.program_id(), b.program_id());
+    assert_eq!(a.definition_ids(), b.definition_ids());
+}
