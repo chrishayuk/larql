@@ -6,3 +6,4 @@ mod gpt2_small;
 mod llama;
 mod llama_program;
 mod program;
+mod smollm;

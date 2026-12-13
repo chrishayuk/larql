@@ -34,18 +34,30 @@ const BUDGET: Budget = Budget {
     work_per_step: 1 << 24,
 };
 
-struct Model {
-    _checkpoint: tempfile::TempDir,
+pub(crate) struct Model {
+    _checkpoint: Option<tempfile::TempDir>,
     _container: tempfile::TempDir,
-    component: String,
-    plan: ComponentOpPlan,
-    store: OperandStore,
+    pub(crate) component: String,
+    pub(crate) plan: ComponentOpPlan,
+    pub(crate) store: OperandStore,
+}
+
+/// Stage A's model, for comparing ids.
+pub(crate) fn model_a() -> Model {
+    model()
 }
 
 fn model() -> Model {
     let checkpoint = tempfile::tempdir().unwrap();
     dense_f32_model(checkpoint.path());
-    let inventory = larql_models::inventory::build_inventory(checkpoint.path()).unwrap();
+    let mut m = model_of(checkpoint.path());
+    m._checkpoint = Some(checkpoint);
+    m
+}
+
+/// A checkpoint where it is, encoded by LARQL into a new ordinary container.
+pub(crate) fn model_of(checkpoint: &std::path::Path) -> Model {
+    let inventory = larql_models::inventory::build_inventory(checkpoint).unwrap();
     let container = tempfile::tempdir().unwrap();
     let component = "target".to_string();
     encode_system(&[(component.clone(), inventory)], container.path()).unwrap();
@@ -63,7 +75,7 @@ fn model() -> Model {
         plan: outcome.plan.unwrap(),
         store,
         component,
-        _checkpoint: checkpoint,
+        _checkpoint: None,
         _container: container,
     }
 }
@@ -71,7 +83,7 @@ fn model() -> Model {
 impl Model {
     /// What the program calls each operand, and a check that the plan has
     /// nothing this program leaves out.
-    fn operands(&self) -> BTreeMap<String, Value> {
+    pub(crate) fn operands(&self) -> BTreeMap<String, Value> {
         let mut out = BTreeMap::new();
         let mut bind = |name: String, operand: &OperandRef| {
             let data = self.store.load(operand).unwrap();
@@ -120,7 +132,7 @@ impl Model {
         out
     }
 
-    fn shape(&self) -> Shape {
+    pub(crate) fn shape(&self) -> Shape {
         let first = &self.plan.layers[0];
         let attention = first.attention.softmax().unwrap();
         let PositionPolicy::Rope { theta } = attention.position else {
@@ -141,14 +153,18 @@ impl Model {
             (last.eps, last.weight_offset),
             (norm.eps, norm.weight_offset)
         );
+        let embedding = self.plan.embedding.as_ref().unwrap();
+        let Some(LayerFfn::Dense(ffn)) = &first.ffn else {
+            panic!("a dense FFN")
+        };
         Shape {
-            vocab: DENSE_VOCAB,
-            width: DENSE_HIDDEN,
-            layers: DENSE_LAYERS,
-            q_heads: DENSE_Q_HEADS,
-            kv_heads: DENSE_KV_HEADS,
-            head: DENSE_HEAD_DIM,
-            inner: DENSE_INTERMEDIATE,
+            vocab: embedding.vocab_size,
+            width: embedding.table.shape[1],
+            layers: self.plan.layers.len(),
+            q_heads: attention.num_q_heads,
+            kv_heads: attention.num_kv_heads,
+            head: attention.head_dim,
+            inner: ffn.intermediate_size,
             eps: format!("{:?}", norm.eps),
             gain_offset: format!("{:?}", norm.weight_offset),
             theta: format!("{theta:?}"),
@@ -157,7 +173,7 @@ impl Model {
     }
 }
 
-type Stages = BTreeMap<String, Vec<f32>>;
+pub(crate) type Stages = BTreeMap<String, Vec<f32>>;
 
 #[derive(Default)]
 struct Watch(Stages);
@@ -175,7 +191,7 @@ impl StepObserver for Watch {
     }
 }
 
-fn stepped(m: &Model, tokens: &[u32]) -> Vec<Stages> {
+pub(crate) fn stepped(m: &Model, tokens: &[u32]) -> Vec<Stages> {
     let state = Box::new(RowKvState::default());
     let mut session = DecodeSession::new(&m.plan, &m.store, &ReferenceBackend, state).unwrap();
     tokens
@@ -189,7 +205,7 @@ fn stepped(m: &Model, tokens: &[u32]) -> Vec<Stages> {
         .collect()
 }
 
-fn stages_of(machine: &Machine<'_>, returned: &[Value]) -> Stages {
+pub(crate) fn stages_of(machine: &Machine<'_>, returned: &[Value]) -> Stages {
     let mut stages: Stages = machine
         .observed()
         .iter()
@@ -200,9 +216,19 @@ fn stages_of(machine: &Machine<'_>, returned: &[Value]) -> Stages {
 }
 
 fn declared(m: &Model, defect: Defect, tokens: &[u32]) -> Vec<Stages> {
-    let admitted = admit(llama(&m.shape(), defect), LIMITS).unwrap();
+    declared_with(m, defect, tokens, LIMITS, BUDGET)
+}
+
+pub(crate) fn declared_with(
+    m: &Model,
+    defect: Defect,
+    tokens: &[u32],
+    limits: Limits,
+    budget: Budget,
+) -> Vec<Stages> {
+    let admitted = admit(llama(&m.shape(), defect), limits).unwrap();
     let kernels = Kernels::none();
-    let mut machine = Machine::new(&admitted, m.operands(), &kernels, BUDGET).unwrap();
+    let mut machine = Machine::new(&admitted, m.operands(), &kernels, budget).unwrap();
     tokens
         .iter()
         .map(|&t| {
@@ -213,14 +239,14 @@ fn declared(m: &Model, defect: Defect, tokens: &[u32]) -> Vec<Stages> {
 }
 
 #[derive(Default, Debug)]
-struct Compared {
-    values: usize,
-    other_bits: usize,
-    largest: f32,
+pub(crate) struct Compared {
+    pub(crate) values: usize,
+    pub(crate) other_bits: usize,
+    pub(crate) largest: f32,
 }
 
 impl Compared {
-    fn add(&mut self, want: &[Stages], got: &[Stages]) {
+    pub(crate) fn add(&mut self, want: &[Stages], got: &[Stages]) {
         assert_eq!(want.len(), got.len());
         for (w, g) in want.iter().zip(got) {
             assert!(w.keys().eq(g.keys()), "{:?} {:?}", w.keys(), g.keys());
@@ -251,6 +277,27 @@ const LONG: u64 = 20_261_214;
 #[test]
 fn a1_twelve_positions_are_the_reference_bit_for_bit() {
     let m = model();
+    let shape = m.shape();
+    assert_eq!(
+        (
+            shape.vocab,
+            shape.width,
+            shape.layers,
+            shape.q_heads,
+            shape.kv_heads
+        ),
+        (
+            DENSE_VOCAB,
+            DENSE_HIDDEN,
+            DENSE_LAYERS,
+            DENSE_Q_HEADS,
+            DENSE_KV_HEADS
+        )
+    );
+    assert_eq!(
+        (shape.head, shape.inner),
+        (DENSE_HEAD_DIM, DENSE_INTERMEDIATE)
+    );
     let input = tokens(TWELVE, 12);
     let mut c = Compared::default();
     c.add(&stepped(&m, &input), &declared(&m, Defect::None, &input));
