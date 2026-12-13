@@ -13,14 +13,17 @@ fn program(conflict: &str) -> Json {
         vec![
             s("rows", json!({"op": "take", "axis": 0}), "@at x"),
             s("vals", json!({"op": "take", "axis": 0}), "@v x"),
-            s("", json!({"op": "write_at", "region": "m", "conflict": conflict}), "rows vals"),
+            s(
+                "",
+                json!({"op": "write_at", "region": "m", "conflict": conflict}),
+                "rows vals",
+            ),
             s("y", json!({"op": "read", "region": "m"}), ""),
         ],
         json!({}),
         json!({"at": {"dtype": "i64", "shape": [4, 3]}, "v": {"dtype": "f64", "shape": [4, 3, 2]}}),
     );
-    p["program"]["regions"] =
-        json!({"m": {"dtype": "f64", "shape": [4, 2], "growth": "fixed", "init": "zeros", "reset": "sequence"}});
+    p["program"]["regions"] = json!({"m": {"dtype": "f64", "shape": [4, 2], "growth": "fixed", "init": "zeros", "reset": "sequence"}});
     p
 }
 
@@ -44,9 +47,15 @@ fn rows_are_written_in_order_and_the_last_one_named_wins() {
     let k = Kernels::none();
     let mut m = Machine::new(&a, operands(), &k, BUDGET).unwrap();
     // case 0 writes row 1 with (0.5, 1.5), row 3 with (2.5, 3.5), then row 1 with (4.5, 5.5)
-    assert_eq!(feed(&mut m, 0).unwrap(), [0.0, 0.0, 4.5, 5.5, 0.0, 0.0, 2.5, 3.5]);
+    assert_eq!(
+        feed(&mut m, 0).unwrap(),
+        [0.0, 0.0, 4.5, 5.5, 0.0, 0.0, 2.5, 3.5]
+    );
     // case 1 writes rows 0, 2 and 3; row 1 keeps what it held
-    assert_eq!(feed(&mut m, 1).unwrap(), [6.5, 7.5, 4.5, 5.5, 8.5, 9.5, 10.5, 11.5]);
+    assert_eq!(
+        feed(&mut m, 1).unwrap(),
+        [6.5, 7.5, 4.5, 5.5, 8.5, 9.5, 10.5, 11.5]
+    );
 }
 
 #[test]
@@ -55,8 +64,14 @@ fn a_row_named_twice_is_refused_under_refuse_and_nothing_changes() {
     let k = Kernels::none();
     let mut m = Machine::new(&a, operands(), &k, BUDGET).unwrap();
     let e = feed(&mut m, 0).unwrap_err();
-    assert!(matches!(e, ProgramError::Step(_)) && e.to_string().contains("named twice"), "{e}");
-    assert_eq!(feed(&mut m, 1).unwrap(), [6.5, 7.5, 0.0, 0.0, 8.5, 9.5, 10.5, 11.5]);
+    assert!(
+        matches!(e, ProgramError::Step(_)) && e.to_string().contains("named twice"),
+        "{e}"
+    );
+    assert_eq!(
+        feed(&mut m, 1).unwrap(),
+        [6.5, 7.5, 0.0, 0.0, 8.5, 9.5, 10.5, 11.5]
+    );
 }
 
 #[test]
@@ -69,7 +84,10 @@ fn an_index_outside_the_region_refuses_the_step_before_any_row_is_written() {
         for case in [2, 3] {
             // case 2 names row 0 (in range) before row 4: row 0 must not be written either
             let e = feed(&mut m, case).unwrap_err();
-            assert!(e.to_string().contains("outside 0..4"), "{conflict} {case}: {e}");
+            assert!(
+                e.to_string().contains("outside 0..4"),
+                "{conflict} {case}: {e}"
+            );
             assert_eq!(&before, m.state());
         }
     }
@@ -80,10 +98,22 @@ fn no_rows_is_no_change() {
     let mut p = program("last");
     p["program"]["entries"]["step"]["body"] = json!([
         s("all", json!({"op": "take", "axis": 0}), "@at x"),
-        s("none", json!({"op": "slice", "axis": 0, "from": 0, "to": 0}), "all"),
+        s(
+            "none",
+            json!({"op": "slice", "axis": 0, "from": 0, "to": 0}),
+            "all"
+        ),
         s("vals", json!({"op": "take", "axis": 0}), "@v x"),
-        s("nv", json!({"op": "slice", "axis": 0, "from": 0, "to": 0}), "vals"),
-        s("", json!({"op": "write_at", "region": "m", "conflict": "last"}), "none nv"),
+        s(
+            "nv",
+            json!({"op": "slice", "axis": 0, "from": 0, "to": 0}),
+            "vals"
+        ),
+        s(
+            "",
+            json!({"op": "write_at", "region": "m", "conflict": "last"}),
+            "none nv"
+        ),
         s("y", json!({"op": "read", "region": "m"}), ""),
     ]);
     let a = admitted(&p);
@@ -106,11 +136,19 @@ fn admission_refuses_growing_regions_real_indices_and_other_rows() {
 
     let mut p = program("last");
     p["program"]["regions"]["m"]["shape"] = json!([4, 3]);
-    assert!(refusal(&p).contains("another type of row"), "{}", refusal(&p));
+    assert!(
+        refusal(&p).contains("another type of row"),
+        "{}",
+        refusal(&p)
+    );
 
     let mut p = program("last");
     p["program"]["regions"]["m"]["dtype"] = json!("f32");
-    assert!(refusal(&p).contains("another type of row"), "{}", refusal(&p));
+    assert!(
+        refusal(&p).contains("another type of row"),
+        "{}",
+        refusal(&p)
+    );
 
     let mut p = program("first");
     p["program"]["regions"]["m"]["dtype"] = json!("f64");

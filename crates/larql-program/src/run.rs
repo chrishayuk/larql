@@ -399,13 +399,19 @@ impl Machine<'_> {
         };
         let index = rows.as_i64()?;
         if values.shape.first() != Some(&index.len()) || values.shape[1..] != row_shape[..] {
-            return step(format!("write_at: {} indices for values of shape {:?}", index.len(), values.shape));
+            return step(format!(
+                "write_at: {} indices for values of shape {:?}",
+                index.len(),
+                values.shape
+            ));
         }
         let mut seen = vec![false; if conflict == Conflict::Refuse { n } else { 0 }];
         let mut at = Vec::with_capacity(index.len());
         for &k in index {
             let Some(k) = usize::try_from(k).ok().filter(|&k| k < n) else {
-                return step(format!("write_at: row {k} outside 0..{n} of region {region}"));
+                return step(format!(
+                    "write_at: row {k} outside 0..{n} of region {region}"
+                ));
             };
             if conflict == Conflict::Refuse {
                 if seen[k] {
