@@ -34,7 +34,6 @@ use larql_vindex::{
 
 use larql_server::{
     cache::DescribeCache,
-    ffn_l2_cache::FfnL2Cache,
     routes::single_model_router,
     session::SessionManager,
     state::{AppState, LoadedModel},
@@ -127,6 +126,11 @@ impl TestMoeArch {
                 post_norm_eps: None,
                 attention_bias: None,
                 qkv_bias: None,
+                declares_rotary: false,
+                scale_attn_weights: None,
+                scale_attn_by_inverse_layer_idx: None,
+                reorder_and_upcast_attn: None,
+                add_cross_attention: None,
                 mlp_bias: None,
                 hidden_act: None,
                 activation_situ_beta: None,
@@ -394,7 +398,6 @@ fn make_loaded_model(
         bitnet_model: std::sync::OnceLock::new(),
         bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),

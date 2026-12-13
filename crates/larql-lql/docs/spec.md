@@ -16,7 +16,7 @@ LQL is a query language for neural network weights treated as a graph database. 
 
 1. **Weights are rows.** Every W_gate row is a record. Every W_down column is a record. Every embedding vector is a record. The model IS the database.
 2. **Two backends, one language.** LQL operates on either a `.vindex` (pre-extracted, fast) or directly on model weights via safetensors (live, no extraction needed). The vindex is preferred for production — sub-millisecond lookups from a pre-built index. Direct weight access is for exploration — point at any model, start querying immediately. Same statements, same results, different performance.
-3. **Statements, not scripts.** Each LQL statement is self-contained. No variables that persist across statements (except `USE` context). Pipe results with `|>`.
+3. **Statements, not scripts.** Each LQL statement is self-contained. No variables that persist across statements, except the `USE` context and two kinds of name: prompts bound with `LET` and cached rows bound with `CAPTURE VALUES / KEYS … AS` (§2.8.1). A name stands for a value, never for a computation, and there is no control flow. Pipe results with `|>`.
 4. **Three verbs for the demo.** The video needs exactly: `EXTRACT`, `DESCRIBE`, `INSERT`, `COMPILE`. Everything else is power-user.
 5. **Rust-native.** The parser lives in `larql-lql`. No Python dependency. No runtime. One binary.
 6. **Labels are external.** Relation labels come from the `larql-knowledge` project (probes, Wikidata triples, WordNet, AST pairs). The engine reads label files. It does not contain ingestion or probing code.
@@ -59,8 +59,8 @@ LQL is a query language for neural network weights treated as a graph database. 
 | `UPDATE` | Modify existing edge(s) |
 | `MERGE` | Merge edges from another vindex |
 | `REBALANCE` | Global fixed-point rebalance over compose installs |
-| `COMPACT MINOR` | Promote L0 KNN entries to L1 compose edges |
-| `COMPACT MAJOR` | Promote L1 compose edges to L2 MEMIT (optional `FULL`, `WITH LAMBDA`) |
+| `COMPACT MINOR` | Promote L0 KNN facts to L1 keyed compose installs, recorded and atomic |
+| `COMPACT MAJOR` | Refused: a MEMIT cycle has no ledger representation (Gate B, B6) |
 
 ### 2.5 Patches
 
@@ -111,6 +111,28 @@ LQL is a query language for neural network weights treated as a graph database. 
 | `SHOW TENSORS ["<filter>"]` | List every tensor of every representation by its qualified name `<representation>::<tensor>`, with dtype, shape and whether its bare name is ambiguous |
 | `CAPTURE <site> [AT LAYER <n> \| AT LAYERS (…)] FOR "<prompt>" [CONTINUE "<text>" \| CONTINUE TOKENS (…) \| GENERATE <n>] [POSITIONS PROMPT_END \| REPLY \| ALL \| LAST \| (…)] TO "<file>.npy"` | Run the session's program over the prompt (encoded as INFER encodes it) and continuation, and write the f32 values the executor computed at one site (`residual`, `post_attention`, `ffn.input`, `ffn.down_input`, `ffn.down_output`, `final`, `logits`) to `.npy`, `[positions, width]` or `[layers, positions, width]`; a `<file>.npy.json` sidecar (`larql-capture/v1`) records the sequence's token ids, positions, `executes` (stored/patched), the patches in effect with their digests, the execution path and the file's SHA-256. Logits at the last position equal INFER's bit for bit; computes with pending stored-weight ops or is refused, as INFER; never overwrites |
 | `EXPORT WEIGHT "<tensor>" [ROWS (…)] [COLUMNS (…)] TO "<file>.npy" [AS BITS]` | Write one stored tensor (or the rows and columns given, in order) to NumPy `.npy` 1.0: exact f32 values, or the stored bits with `AS BITS`; a `<file>.npy.json` sidecar records the container's `index_sha256`, the representation, dtypes, shapes, selection and the file's SHA-256. Reads the stored bytes, never a staged or applied edit; never overwrites |
+
+### 2.8.1 Attention heads and cached-row interventions (VINDEX3)
+
+Design and semantics: [attention-statements.md](attention-statements.md). A `<prompt>` is `"<text>"` (encoded as
+INFER encodes it), `TOKENS (<id>, ...)`, or a name bound with `LET`. A head is `L<layer>H<head>`: a query head for
+`ATTENTION`, `INDUCTION` and `WATCH`, a KV head for `VALUES` and `KEYS`.
+
+| Statement | Purpose |
+|---|---|
+| `LET <name> = "<text>" \| TOKENS (<id>, ...) \| TOKENS FROM "<file>"` | Name a prompt for the session; kept across `USE` |
+| `SHOW PROMPTS` / `SHOW CAPTURES` | The prompts and captures the session holds by name |
+| `ATTENTION <prompt> HEAD <head> \| HEADS (…) [AT POSITION <n>] [TOP <k>] [WITH <edit>, ...]` | Where each head looks from a position (default the last): its weights over the positions it can read, largest first |
+| `INDUCTION <prompt> [TOP <k>]` | On a prompt ending in a block written twice: p(next token) at chance, the first time through and the second, and every head's induction score (attention from each repeated token to the token after its first occurrence) |
+| `CAPTURE VALUES \| KEYS FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) HEAD <head> \| HEADS (…) AS <name>` | Run the prompt and hold the cached V (or K) rows of those KV heads at those positions under a name, each with its SHA-256 |
+| `CAPTURE HEAD OUTPUT FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) HEAD <head> \| HEADS (…) AS <name>` | Run the prompt and hold those query heads' mixed values (`ctx_h`, before `o_proj`) at those positions under a name, each with its SHA-256 ([residual-statements.md](residual-statements.md)) |
+| `CAPTURE RESIDUAL \| POST_ATTENTION FROM <prompt> AT POSITION <n> \| AT POSITIONS (…) LAYER <n> \| LAYERS (…) AS <name>` | Run the prompt and hold the residual stream at those positions as it leaves each layer (or its attention) under a name, each with its SHA-256; `EXPORT CAPTURE` writes `observe --capture-out`'s file |
+| `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <k>]` | Every head's previous-token score: the mean attention from each position d ≥ 2 to d − 1, or the weight from n to n − 1 |
+| `COMPARE RESIDUAL <a>, <b> [AT POSITION <n> \| AT POSITIONS (<p>, <q>)] [LAYERS ALL \| LAYERS (…)] [SITES (…)] [HEAD <h> \| HEADS (…)]` | One position's residual stream in two runs: cosine, both norms and the norm of the difference at `embedding`, `post_attention`, `residual`, `attention.write`, `attention.head_write` (one row per query head) and `ffn.write`, layer by layer; warns when p ≠ q |
+| `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>` | Run each prompt and hold the mean of a sublayer's `input` or `write` (each prompt's positions averaged, then the prompts), with its SHA-256, for `WITH SITE … USING` ([site-interventions.md](site-interventions.md)) |
+| `LENS <prompt> [AT POSITION <n>] [LAYERS ALL \| LAYERS (…)] [PROBE (…)] [TOP <k>]` | The logit lens at one position after each layer, through the model's own final norm and output head: top tokens, and each probe's probability and rank ([residual-statements.md](residual-statements.md)) |
+| `EXPORT CAPTURE <name> TO "<file>.json"` / `IMPORT CAPTURE <name> FROM "<file>.json"` | Write or read the capture file `larql vindex3 observe` writes for the capture's kind (`--capture-values-out`, `--capture-keys-out`, `--capture-heads-out`, `--capture-out`) and `--intervene` reads; import checks every vector's hash; export never overwrites |
+| `INFER <prompt> [TOP <k>] [PROBE ("<token>", ...)] [WATCH <head> [TOP <k>]] [GENERATE <n>] [WITH <edit>, ...]` | INFER stepped token by token through the program, as `vindex3 observe` steps it: the predictions, the probability of each probed token, where a head looks from the last position, the greedy continuation; `WITH VALUES \| KEYS <capture> [HEAD … \| HEADS (…)] [AT POSITION … \| AT POSITIONS (…)]` replaces cached rows with captured ones (a value may move to other positions, a key only back where it was captured) and reports how many fired; `WITH OUTPUT <capture> [HEAD …] [AT …]` replaces heads' `ctx_h` with captured ones and `WITH ZERO HEAD … [AT …]` zeroes it (every stepped position without `AT`); `WITH RESIDUAL <capture> [LAYER … \| LAYERS (…)] [AT …]` replaces the residual stream at one position as it leaves one layer, recomputing every later layer and position — a capture of several layers runs once per layer; `WITH SITE <site>.{input \| write} LAYER <n> [AT …] {ZERO \| FROM {EMBEDDING \| <site>.<point> LAYER <m>} \| USING <mean>}` changes only what a sublayer reads or only what it adds, at every stepped position without `AT`; `PROBE TOKENS (<id>, …)` probes by id; `SCORE [TARGETS (<id>, …)]` keeps log p of each position's next token (or of `TARGETS`) and their mean in bits ([site-interventions.md](site-interventions.md)) |
 
 ### 2.9 Help
 
@@ -1098,15 +1120,19 @@ read like introspection from the user's perspective:
 
 ```
 COMPACT MINOR;
--- Promote every L0 (KNN) entry into L1 (arch-A compose edges).
--- Uses exec_insert internally with MODE COMPOSE; requires model
+-- Promote every live L0 (KNN) fact to a keyed L1 compose install at its
+-- layer, in order of layer then fact key. Each promotion is applied and
+-- recorded as delete_knn_fact then the keyed compose insert, so a saved
+-- patch replays it exactly, and the fact keeps its id. One statement is
+-- one transaction: it refuses before any change if a KNN fact is not
+-- active, and a failure part-way restores everything. Requires model
 -- weights. A no-op when L0 is empty.
 
 COMPACT MAJOR [FULL] [WITH LAMBDA = <float>];
--- Promote L1 compose edges to L2 MEMIT-decomposed (key, down) pairs.
--- FULL re-decomposes every L1 edge; default does only the ones the
--- current compose overlay owns. LAMBDA is the MEMIT ridge (default
--- 1e-3).
+-- Refused before any work, on every binding (Gate B, B6 ruling D2): a
+-- MEMIT cycle has no ledger representation, so its result could not be
+-- replayed. A memit_store.json a vindex already carries is still read
+-- on USE.
 ```
 
 ### 3.7 Residual Stream Trace Statements
@@ -1548,7 +1574,7 @@ family metadata.
 | COMPILE INTO MODEL | ✅ | ❌ Error: "requires vindex" | ❌ container→checkpoint export, later |
 | DIFF | ✅ | ⚠️ One side can be weights | ✅ logical-first³ (+ PHYSICAL mode) |
 | MERGE | ✅ | ❌ Error: "requires vindex" | ✅ V2 source into the overlay |
-| COMPACT MINOR/MAJOR | ✅ LSM tier promotion | ❌ | ❌ tier model is V2's; later |
+| COMPACT MINOR/MAJOR | ✅ MINOR promotes (atomic, recorded); MAJOR refuses | ❌ | ❌ tier model is V2's; later |
 | COMPACT INTO VINDEX | — (V3 statement) | ❌ | ✅ physical reorganisation⁴ |
 | UPDATE WEIGHTS / REMOVE DIRECTION / ADD LOW RANK | ❌ Error: bound to a VINDEX2 vindex | ❌ | ✅ staged, written by COMPILE (§3.5.1–3.5.3) |
 | DISCARD WEIGHT EDITS | ❌ Error: bound to a VINDEX2 vindex | ❌ | ✅ (§3.5.4) |
@@ -1723,7 +1749,8 @@ Two profiles exist:
   | `SHOW COMPONENTS / REPRESENTATIONS / PROVENANCE / AUTHORITY` | `INSERT / DELETE / UPDATE / MERGE / REBALANCE` |
   | `SHOW RELATIONS / LAYERS / FEATURES / ENTITIES / MODELS` | `USE / EXTRACT / COMPILE / DIFF` (filesystem paths) |
   | `DESCRIBE / WALK / SELECT / EXPLAIN / STATS` | `BEGIN / SAVE / APPLY / REMOVE PATCH`, `SHOW PATCHES` |
-  | `INFER [TOP n]`, `INFER GENERATE ≤ 32` | `COMPACT` family, `SHOW COMPACT STATUS`, `TRACE` |
+  | `INFER "<text>" [TOP n]`, `INFER GENERATE ≤ 32` | `COMPACT` family, `SHOW COMPACT STATUS`, `TRACE` |
+  | | `INFER` with `PROBE`, `WATCH`, `SCORE`, `WITH`, `COMPARE`, `ROUTE VERIFY`, or a `TOKENS (…)` / named prompt |
   | `HELP`, `HELP <topic>` (documentation: reads no session state) | `UPDATE WEIGHTS`, `REMOVE DIRECTION`, `ADD LOW RANK`, `DISCARD WEIGHT EDITS`, `VERIFY …` |
 
   The binding sequence is the embedding surface's: bind the published
@@ -2250,7 +2277,7 @@ pub enum ExtractLevel {
 | Auto-patch on mutation | ✅ Done — INSERT/DELETE/UPDATE auto-start anonymous patch session |
 | INSERT MODE {KNN, COMPOSE} | ✅ Done — KNN default (Architecture B), COMPOSE FFN-overlay validated exp 14 |
 | REBALANCE | ✅ Done — global fixed-point rebalance over compose installs |
-| COMPACT MINOR / MAJOR | ✅ Done — L0 → L1 → L2 tier promotion, `SHOW COMPACT STATUS` |
+| COMPACT MINOR / MAJOR | ✅ MINOR: L0 → L1, atomic and recorded; MAJOR refused (B6 D2); `SHOW COMPACT STATUS` |
 | SHOW ENTITIES | ✅ Done — named-entity scan across loaded layers |
 | TRACE | ✅ Done — residual decomposition with FOR/DECOMPOSE/POSITIONS/SAVE |
 | Readonly base | ✅ Done — base vindex files never modified, all edits via PatchedVindex overlay |

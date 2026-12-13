@@ -81,6 +81,16 @@ pub enum ResumeRefusal {
         recorded: ConfigDigest,
         resolved: ConfigDigest,
     },
+
+    /// Same provider and configuration, over a model this state was not
+    /// written against. A caller that keeps state beyond a model's lifetime
+    /// compares the [`SourceStamp`](super::operands::SourceStamp) itself:
+    /// the authority names who holds the state, not the weights it came from.
+    #[error(
+        "continuation state held by `{identity}` cannot resume: it was not written by \
+         this load of the model"
+    )]
+    ModelChanged { identity: ContinuationIdentity },
 }
 
 impl ResumeRefusal {
@@ -90,6 +100,7 @@ impl ResumeRefusal {
             Self::ProviderAbsent { .. } => "provider_absent",
             Self::RevisionChanged { .. } => "revision_changed",
             Self::ConfigurationChanged { .. } => "configuration_changed",
+            Self::ModelChanged { .. } => "model_changed",
         }
     }
 

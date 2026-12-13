@@ -53,22 +53,27 @@ pub struct KnowledgeOverlay {
     /// The L0 knowledge the bound container itself carries (its `knn_store.bin`), as it stood when the
     /// container was bound. It is the container's meaning, not an edit: only a difference from it is session
     /// state, and removing a patch replays over it. Set by [`Self::bind_base_knn`].
-    base_knn: KnnStore,
+    pub(super) base_knn: KnnStore,
+    /// The session journal (FACT-ID-1): every knowledge op the session applied
+    /// to this overlay directly, outside `try_apply_patch`, in order. Cleared
+    /// with the rest of the session state by `remove_patch`. See
+    /// [`super::journal`].
+    pub(super) session_ops: Vec<(usize, PatchOp)>,
     /// Patches applied to this session, in application order.
     pub patches: Vec<VindexPatch>,
     /// Feature-meta overrides: `Some(meta)` replaces the base view's
     /// annotation, a pinned `None` (from DELETE) hides it.
-    overrides_meta: HashMap<(usize, usize), Option<FeatureMeta>>,
+    pub(super) overrides_meta: HashMap<(usize, usize), Option<FeatureMeta>>,
     /// Tombstoned feature slots — excluded from every read path until
     /// an UPDATE resurrects them.
-    deleted: HashSet<(usize, usize)>,
+    pub(super) deleted: HashSet<(usize, usize)>,
     /// Compose-install vector state (V3-LQL-3B compose): per-slot gate
     /// and up **rows** and down **columns**, in f32. Browse merges the
     /// gate rows into its scan; execution observes all three through
     /// the operand-source seam ([`Self::operand_overrides`]).
-    overrides_gate: HashMap<(usize, usize), Vec<f32>>,
-    overrides_up: HashMap<(usize, usize), Vec<f32>>,
-    overrides_down: HashMap<(usize, usize), Vec<f32>>,
+    pub(super) overrides_gate: HashMap<(usize, usize), Vec<f32>>,
+    pub(super) overrides_up: HashMap<(usize, usize), Vec<f32>>,
+    pub(super) overrides_down: HashMap<(usize, usize), Vec<f32>>,
     /// Stored-weight edits staged directly in the session, outside any
     /// patch. Each is bound to the container it was staged against.
     /// `remove_patch` leaves these alone: it replays only the patch list.
@@ -90,9 +95,12 @@ impl KnowledgeOverlay {
         let key = (layer, feature);
         self.overrides_meta.insert(key, None);
         self.deleted.insert(key);
-        // V2's contract: deleting the slot drops its gate override
-        // (the per-layer feature set shrinks either way).
+        // A composed slot is its gate, up and down vectors together. All
+        // three go: execution reads each on its own, so an up or down left
+        // behind would run against the stored gate.
         self.overrides_gate.remove(&key);
+        self.overrides_up.remove(&key);
+        self.overrides_down.remove(&key);
     }
 
     /// Override a feature's metadata; a prior tombstone on the slot is
@@ -555,6 +563,7 @@ impl KnowledgeOverlay {
         self.patches.remove(index);
         self.invalidate_live_weights();
         self.knn_store = self.base_knn.clone();
+        self.session_ops.clear();
         self.overrides_meta.clear();
         self.deleted.clear();
         self.overrides_gate.clear();
@@ -593,6 +602,9 @@ impl KnowledgeOverlay {
                 }
                 PatchOp::DeleteKnn { entity } => {
                     self.knn_store.remove_by_entity(entity);
+                }
+                PatchOp::DeleteKnnFact { .. } | PatchOp::UpdateKnnFact { .. } => {
+                    self.knn_store.apply_fact_op(op);
                 }
                 // Stored-weight edits have no slot state: they are read back
                 // from the patch list by `weight_ops`, written into a new
@@ -723,7 +735,10 @@ fn validate_v3_patch(patch: &VindexPatch) -> Result<(), VindexError> {
                     VindexError::Parse(format!("patch op {i}: corrupt key_vector_b64: {e}"))
                 })?;
             }
-            PatchOp::DeleteKnn { .. } | PatchOp::Delete { .. } => {}
+            PatchOp::DeleteKnn { .. }
+            | PatchOp::DeleteKnnFact { .. }
+            | PatchOp::UpdateKnnFact { .. }
+            | PatchOp::Delete { .. } => {}
             PatchOp::WeightDelta(_)
             | PatchOp::StructuredWeight(_)
             | PatchOp::LowRankColumnsWeight(_) => {

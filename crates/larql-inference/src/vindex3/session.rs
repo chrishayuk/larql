@@ -163,6 +163,18 @@ impl<B: PlanBackend> Vindex3Session<'_, B> {
             .ok_or_else(missing_logits_error)
     }
 
+    /// The prepared image this session executes. A reader that runs
+    /// after the steps (LQL's logit lens and head decomposition) uses it
+    /// so that it reads through the same exit and projections the steps did.
+    pub fn operands(&self) -> &PreparedOperands {
+        self.inner.operands()
+    }
+
+    /// The arithmetic backend this session executes with.
+    pub fn backend(&self) -> &B {
+        self.inner.backend()
+    }
+
     /// The step with interventions armed (V3-INTERVENE-1 carrier
     /// addresses, V3-INTERVENE-2 head addresses): both plans are
     /// admitted against the prepared image before the token executes,

@@ -16,6 +16,11 @@ pub fn start_capture() {
     ACTIVE.store(true, Ordering::Release);
 }
 
+/// Whether a capture is open: some caller is observing every routed row.
+pub fn is_capturing() -> bool {
+    ACTIVE.load(Ordering::Acquire)
+}
+
 /// Stop capturing and return every routed call's selected experts, in
 /// the order the calls happened.
 pub fn take_capture() -> Vec<Vec<usize>> {

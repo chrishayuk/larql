@@ -39,7 +39,7 @@ fn encoded(head: HeadStorage, unreuse: bool) -> (tempfile::TempDir, SystemInspec
             .as_object_mut()
             .expect("the text component declares a head surface");
         head.insert("head_reuses_embedding".into(), false.into());
-        std::fs::write(&path, serde_json::to_vec(&graph).unwrap()).unwrap();
+        crate::format::vindex3::fixtures::replace_graph(&path, serde_json::to_vec(&graph).unwrap());
     }
     let inspection = inspect_container(container.path(), false).unwrap();
     (container, inspection)

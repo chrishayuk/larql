@@ -10,8 +10,12 @@
 //! - [`StateFingerprint`]: [`Session::state_fingerprint`] hashes every part of the session an
 //!   install touches, by named component, so a test can say *which* part a failed install changed.
 //!
-//! This is instrumentation only. It adds no rollback: whatever a failed install leaves behind, it
-//! leaves, and the fingerprint reports it.
+//! This is instrumentation only. The rollback that makes a failed install leave the session as it
+//! found it (Gate B, B5) is in `mutation::insert::snapshot`; the fingerprint is how it is measured.
+//!
+//! The points fire on both backends. On VINDEX2 the slot is staged and the layer refined in one step,
+//! so [`InstallFaultPoint::AfterSlotStaged`] and [`InstallFaultPoint::AfterRefine`] both fire after
+//! it.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -40,6 +44,13 @@ pub enum InstallFaultPoint {
     /// After the fact is registered for later cross-fact checks, before the patch operation is
     /// recorded.
     BeforeRecord,
+    /// COMPACT MINOR (Gate B, B6 §4): once the promotions are planned, before any of them runs.
+    CompactBeforePromotions,
+    /// COMPACT MINOR: after promotion `promotion` (counted from 1) removed its KNN fact, before
+    /// its compose install.
+    CompactAfterKnnRemoval { promotion: usize },
+    /// COMPACT MINOR: after promotion `promotion` (counted from 1) installed its compose fact.
+    CompactAfterPromotion { promotion: usize },
 }
 
 impl fmt::Display for InstallFaultPoint {
@@ -52,6 +63,13 @@ impl fmt::Display for InstallFaultPoint {
             Self::DuringBalance { iteration } => write!(f, "during-balance-{iteration}"),
             Self::AfterBalance => write!(f, "after-balance"),
             Self::BeforeRecord => write!(f, "before-record"),
+            Self::CompactBeforePromotions => write!(f, "compact-before-promotions"),
+            Self::CompactAfterKnnRemoval { promotion } => {
+                write!(f, "compact-after-knn-removal-{promotion}")
+            }
+            Self::CompactAfterPromotion { promotion } => {
+                write!(f, "compact-after-promotion-{promotion}")
+            }
         }
     }
 }
@@ -257,6 +275,18 @@ impl Session {
         counters.usize(self.mutations_since_minor);
         counters.usize(self.mutations_since_major);
         c.insert("session.counters", counters.finish());
+
+        // The synonym resolver cache: whether one is built, and for which path.
+        let mut resolver = Hasher::new();
+        match &*self.relation_resolver.borrow() {
+            Some((path, built)) => {
+                resolver.usize(1);
+                resolver.bytes(path.to_string_lossy().as_bytes());
+                resolver.usize(usize::from(built.is_some()));
+            }
+            None => resolver.usize(0),
+        }
+        c.insert("session.relation_resolver", resolver.finish());
 
         StateFingerprint { components: c }
     }

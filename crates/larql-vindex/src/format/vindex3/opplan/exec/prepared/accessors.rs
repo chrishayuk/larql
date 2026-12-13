@@ -310,6 +310,34 @@ impl PreparedOperands {
             })
     }
 
+    /// Refuse token ids this image cannot embed, or positions it cannot encode,
+    /// before anything runs on them: `tokens` sit at `base` onwards.
+    pub(in super::super) fn admit_tokens(
+        &self,
+        tokens: &[u32],
+        base: usize,
+    ) -> Result<(), VindexError> {
+        let table = self.embed_table().ok_or_else(|| {
+            VindexError::Parse(
+                "this prepared image carries no embedding table — a layer-range slice \
+                 consumes hidden states, not token ids"
+                    .into(),
+            )
+        })?;
+        let rows = table.len().checked_div(self.hidden()).unwrap_or(0);
+        if let Some(token) = tokens.iter().find(|token| **token as usize >= rows) {
+            return Err(VindexError::Parse(format!(
+                "token id {token} is outside the embedding table"
+            )));
+        }
+        if let Some(rows) = self.input_position_rows() {
+            if tokens.len() > rows.saturating_sub(base) {
+                return Err(past_position_table(base.max(rows), rows));
+            }
+        }
+        Ok(())
+    }
+
     /// The declared embedding operation, including its scale and optional norm.
     /// Shared by local token execution and distributed coordinators.
     pub fn embed_token<B: PlanBackend + ?Sized>(
@@ -317,6 +345,7 @@ impl PreparedOperands {
         plan: &ComponentOpPlan,
         backend: &B,
         token: u32,
+        position: usize,
     ) -> Result<Vec<f32>, VindexError> {
         let embedding = plan
             .embedding
@@ -326,22 +355,51 @@ impl PreparedOperands {
             VindexError::Parse("this prepared image has no embedding table".into())
         })?;
         let hidden = self.hidden();
-        if hidden == 0 || token as usize >= table.len() / hidden {
-            return Err(VindexError::Parse(format!(
-                "token id {token} is outside the embedding table"
-            )));
-        }
+        self.admit_tokens(&[token], position)?;
         let mut row = backend.embed(table, hidden, token, embedding.scale);
         if let Some(norm) = embedding.norm {
             row = backend.norm(NormCall {
                 kind: norm.kind,
                 x: &row,
                 weight: &[],
+                bias: &[],
                 weight_offset: 0.0,
                 eps: norm.eps,
             });
         }
+        self.add_input_position(backend, &mut row, position)?;
         Ok(row)
+    }
+
+    /// How many rows the learned input position table holds, when the plan
+    /// declares one (GPT-2, GPT-Neo): the first position with no encoding.
+    /// `None` on a plan without a position table.
+    pub fn input_position_rows(&self) -> Option<usize> {
+        let table = self.position_table.as_ref()?;
+        Some(table.len().checked_div(self.hidden()).unwrap_or(0))
+    }
+
+    /// Add the learned input position row for `position`, when the plan
+    /// declares a position table — after the embedding's scale and norm,
+    /// as `h0 = embed(token) + table[position]`. A position past the
+    /// table's last row refuses: it has no learned encoding, and wrapping
+    /// or clamping would run a different model.
+    pub(in super::super) fn add_input_position<B: PlanBackend + ?Sized>(
+        &self,
+        backend: &B,
+        row: &mut [f32],
+        position: usize,
+    ) -> Result<(), VindexError> {
+        let Some(table) = &self.position_table else {
+            return Ok(());
+        };
+        let hidden = self.hidden();
+        let rows = table.len().checked_div(hidden).unwrap_or(0);
+        if position >= rows {
+            return Err(past_position_table(position, rows));
+        }
+        backend.residual_add(row, &table[position * hidden..(position + 1) * hidden]);
+        Ok(())
     }
 
     /// PREC-DIAG-1 E0b: choose how every softmax layer of this image
@@ -565,4 +623,12 @@ impl PreparedOperands {
     pub fn carries_attention_residual(&self) -> bool {
         self.attention_residual_block_size().is_some()
     }
+}
+
+/// The refusal of a position a learned position table has no row for.
+fn past_position_table(position: usize, rows: usize) -> VindexError {
+    VindexError::Parse(format!(
+        "position {position} is past the learned position table's {rows} rows — \
+         the model has no encoding for it"
+    ))
 }

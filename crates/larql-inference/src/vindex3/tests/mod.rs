@@ -16,6 +16,7 @@
 //! known-different input): a diverged prompt stream must produce
 //! diverged logits, or bit-equality above proves nothing.
 
+mod identity;
 mod inputs;
 mod opener;
 mod prompt;
@@ -281,4 +282,5 @@ mod explain_lql_2_the_structured_explanation;
 mod refusals;
 mod routed_block;
 mod routed_expert_rows;
+mod session_image;
 mod speculate;

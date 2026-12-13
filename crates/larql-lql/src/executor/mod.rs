@@ -3,9 +3,11 @@
 //! The base vindex is always readonly. All mutations go through a patch overlay.
 //! INSERT/DELETE/UPDATE auto-start an anonymous patch session if none is active.
 
+mod attention;
 mod backend;
-mod compact;
+pub(crate) mod compact;
 mod extract_hint;
+mod facts;
 mod helpers;
 mod introspection;
 mod knowledge;
@@ -18,6 +20,8 @@ mod predicate;
 pub(crate) mod query;
 mod relation_resolver;
 mod remote;
+mod remove_refusal;
+mod report;
 mod trace;
 pub(crate) mod tuning;
 mod verify;
@@ -127,9 +131,16 @@ pub struct Session {
     /// Whether a VINDEX3 container this session binds may have a representation manufactured for it at load.
     /// See [`Self::set_representation_source`].
     pub(crate) representation_source: RepresentationSource,
+    /// Prompts `LET` named. Kept across `USE`: a prompt is text or ids, checked when it runs.
+    pub(crate) prompts: std::collections::BTreeMap<String, attention::NamedPrompt>,
+    /// Cached-row captures by name. Dropped by `USE`: rows belong to the model they came from.
+    pub(crate) captures: std::collections::BTreeMap<String, attention::NamedCapture>,
+    /// The statement's structured record, for `larql lql --json`. See [`report`].
+    pub(crate) reports: report::Reports,
 }
 
 /// Where a VINDEX3 execution representation may come from, as the session's binding policy.
+pub use facts::{AssertedFact, FactDurability, FactRealization, FactStatus};
 pub use larql_vindex::format::vindex3::opplan::exec::operands::RepresentationSource;
 
 /// What a session binds a VINDEX3 container under unless told otherwise: the stored weights, with nothing
@@ -163,7 +174,96 @@ impl Session {
             install_fault: crate::executor::install_fault::FaultSlot::default(),
             model_resolver: None,
             representation_source: DEFAULT_REPRESENTATION_SOURCE,
+            prompts: std::collections::BTreeMap::new(),
+            captures: std::collections::BTreeMap::new(),
+            reports: report::Reports::default(),
         }
+    }
+
+    /// Refuses a statement that would bind something new while the open
+    /// recording holds unsaved operations (Gate B, B1). Binding again resets
+    /// the recording with the rest of the session, so going ahead would lose
+    /// work the user has not authorised losing. Checked before the statement
+    /// does anything, so a refusal leaves the binding and the recording as
+    /// they were. A recording with no operations holds nothing to lose.
+    pub(crate) fn refuse_rebind_over_unsaved_recording(&self, verb: &str) -> Result<(), LqlError> {
+        let Some(recording) = &self.patch_recording else {
+            return Ok(());
+        };
+        let pending = recording.operations.len();
+        if pending == 0 {
+            return Ok(());
+        }
+        let (held_by, keep) = if recording.path.is_empty() {
+            (
+                "the anonymous recording".to_string(),
+                "name it with BEGIN PATCH \"file.vlp\" and run SAVE PATCH",
+            )
+        } else {
+            (
+                format!("the recording for {}", recording.path),
+                "run SAVE PATCH",
+            )
+        };
+        Err(LqlError::Execution(format!(
+            "{verb} refused: {held_by} holds {pending} unsaved operation(s), and binding again \
+             would discard them. Nothing was changed. To keep them, {keep}, then run {verb} again."
+        )))
+    }
+
+    /// After a successful bind (`USE`, or EXTRACT's auto-bind): give every
+    /// piece of state that derives from the previous binding its fresh value,
+    /// so the session is as one created and bound there (Gate B, B1). Run
+    /// only once the new backend is in place: a bind that fails leaves the
+    /// previous session as it was. The statement has already refused if the
+    /// open recording held anything
+    /// ([`Self::refuse_rebind_over_unsaved_recording`]), so the recording
+    /// this drops is empty.
+    ///
+    /// The destructuring is exhaustive, so a field added to `Session` does
+    /// not compile until it is classified here.
+    pub(crate) fn reset_binding_state(&mut self) {
+        debug_assert!(
+            self.patch_recording
+                .as_ref()
+                .is_none_or(|r| r.operations.is_empty()),
+            "a bind reached the reset with unsaved operations"
+        );
+        let Session {
+            // Kept: the new binding itself, and the session's own
+            // configuration and counts, which no binding derives.
+            backend: _,
+            profile: _,
+            verifier: _,
+            contract_violations: _,
+            balance_trace: _,
+            install_fault: _,
+            model_resolver: _,
+            representation_source: _,
+            prompts: _,
+            reports: _,
+            // Reset: everything the previous binding's statements built.
+            captures,
+            patch_recording,
+            auto_patch,
+            decoy_residual_cache,
+            raw_install_residuals,
+            installed_edges,
+            relation_resolver,
+            epoch,
+            mutations_since_minor,
+            mutations_since_major,
+        } = Session::new();
+        self.patch_recording = patch_recording;
+        self.auto_patch = auto_patch;
+        self.decoy_residual_cache = decoy_residual_cache;
+        self.raw_install_residuals = raw_install_residuals;
+        self.installed_edges = installed_edges;
+        self.relation_resolver = relation_resolver;
+        self.epoch = epoch;
+        self.mutations_since_minor = mutations_since_minor;
+        self.mutations_since_major = mutations_since_major;
+        self.captures = captures;
     }
 
     /// Choose where a VINDEX3 container bound by a LATER `USE` may take its execution representation from.
@@ -434,16 +534,34 @@ impl Session {
                 alpha,
                 mode,
             } => {
-                let mut out = self.ensure_patch_session();
-                out.extend(self.exec_insert(
+                // FACT-ID-1: a live key, an id collision or a multi-token
+                // KNN target refuses before the session is touched.
+                let version = self.check_fact_insert(
                     entity,
                     relation,
                     target,
-                    *layer,
-                    *confidence,
-                    *alpha,
-                    *mode,
-                )?);
+                    matches!(mode, crate::ast::InsertMode::Knn),
+                )?;
+                // The recording must be open for the install to record into,
+                // but a refused or failed INSERT must not leave one it
+                // opened (Gate B, B5).
+                let opened = self.patch_recording.is_none();
+                let mut out = self.ensure_patch_session();
+                match self.exec_insert(entity, relation, target, *layer, *confidence, *alpha, *mode)
+                {
+                    Ok(lines) => out.extend(lines),
+                    Err(e) => {
+                        if opened {
+                            self.patch_recording = None;
+                            self.auto_patch = false;
+                        }
+                        return Err(e);
+                    }
+                }
+                out.push(format!(
+                    "  fact {} (v{version})",
+                    larql_vindex::FactKey::new(entity, relation).fact_id()
+                ));
                 self.advance_epoch();
                 Ok(out)
             }
@@ -453,7 +571,19 @@ impl Session {
                 compare,
                 route,
                 generate,
-            } => self.exec_infer(prompt, *top, *compare, route.as_ref(), *generate),
+                analysis,
+            } => match self.prompt_text(prompt)? {
+                Some(text) if analysis.is_empty() && !self.reports.enabled() => {
+                    self.exec_infer(&text, *top, *compare, route.as_ref(), *generate)
+                }
+                // A token prompt alone prints INFER's default top 5.
+                _ => self.exec_infer_stepped(
+                    prompt,
+                    top.or_else(|| analysis.is_empty().then_some(5)),
+                    *generate,
+                    analysis,
+                ),
+            },
             // DELETE and UPDATE open the auto-patch themselves, once the
             // WHERE clause is validated and has matched something: a
             // refused or no-op statement leaves the session as it was.
@@ -491,7 +621,23 @@ impl Session {
                 max_iters,
                 floor,
                 ceiling,
-            } => self.exec_rebalance(*max_iters, *floor, *ceiling),
+            } => {
+                // REBALANCE rescales the down vectors of earlier installs,
+                // which may sit in saved patches: record each change as a
+                // re-fit so the recording replays to this state (Gate B, B3).
+                let prior = self.prior_install_vectors();
+                let rebalanced = self.exec_rebalance(*max_iters, *floor, *ceiling)?;
+                let refits = self.refits_since(&prior);
+                if refits.is_empty() {
+                    return Ok(rebalanced);
+                }
+                let mut out = self.ensure_patch_session();
+                out.extend(rebalanced);
+                for op in refits {
+                    self.record_knowledge_op(op);
+                }
+                Ok(out)
+            }
 
             // ── Patch commands ──
             Statement::BeginPatch { path } => self.exec_begin_patch(path),
@@ -500,6 +646,65 @@ impl Session {
             Statement::ShowPatches => self.exec_show_patches(),
             Statement::RemovePatch { path } => self.exec_remove_patch(path),
             Statement::Help { topic } => crate::help::help_lines(topic.as_deref()),
+            // ── Attention ──
+            Statement::Let { name, source } => self.exec_let(name, source),
+            Statement::ShowPrompts => self.exec_show_prompts(),
+            Statement::ShowCaptures => self.exec_show_captures(),
+            Statement::Attention {
+                prompt,
+                heads,
+                position,
+                top,
+                edits,
+            } => self.exec_attention(prompt, heads, *position, *top, edits),
+            Statement::Induction { prompt, top } => self.exec_induction(prompt, *top),
+            Statement::CaptureRows {
+                kind,
+                prompt,
+                positions,
+                heads,
+                name,
+            } => self.exec_capture_rows(*kind, prompt, positions, heads, name),
+            Statement::CaptureHeadOutput {
+                prompt,
+                positions,
+                heads,
+                name,
+            } => self.exec_capture_head_output(prompt, positions, heads, name),
+            Statement::CaptureResidual {
+                site,
+                prompt,
+                positions,
+                layers,
+                name,
+            } => self.exec_capture_residual(*site, prompt, positions, layers, name),
+            Statement::CaptureSite {
+                target,
+                prompts,
+                name,
+            } => self.exec_capture_site(target, prompts, name),
+            Statement::PreviousToken {
+                prompt,
+                position,
+                top,
+            } => self.exec_previous_token(prompt, *position, *top),
+            Statement::CompareResidual {
+                a,
+                b,
+                positions,
+                layers,
+                sites,
+                heads,
+            } => self.exec_compare_residual(a, b, *positions, layers, sites, heads),
+            Statement::Lens {
+                prompt,
+                position,
+                layers,
+                probes,
+                top,
+            } => self.exec_lens(prompt, *position, layers, probes, *top),
+            Statement::ExportCapture { name, output } => self.exec_export_capture(name, output),
+            Statement::ImportCapture { name, input } => self.exec_import_capture(name, input),
             // ── Trace commands ──
             Statement::Trace {
                 prompt,
@@ -529,13 +734,19 @@ impl Session {
             Statement::Walk { prompt, top, layers, .. } => {
                 self.remote_walk(prompt, *top, layers.as_ref())
             }
-            Statement::Infer { prompt, top, compare, route: _, generate } => {
+            Statement::Infer { prompt, top, compare, route: _, generate, analysis } => {
                 if generate.is_some() {
                     return Err(LqlError::Execution(
                         "INFER GENERATE is not supported on a remote backend yet".into(),
                     ));
                 }
-                self.remote_infer(prompt, *top, *compare)
+                match self.prompt_text(prompt)? {
+                    Some(text) if analysis.is_empty() => self.remote_infer(&text, *top, *compare),
+                    _ => Err(LqlError::Execution(
+                        "INFER with PROBE, WATCH, WITH or a token prompt is not supported on a remote backend"
+                            .into(),
+                    )),
+                }
             }
             Statement::Stats { .. } => self.remote_stats(),
             Statement::ShowRelations { mode, with_examples, .. } => self.remote_show_relations(*mode, *with_examples),
@@ -560,6 +771,9 @@ impl Session {
             Statement::ShowPatches => self.remote_show_patches(),
             Statement::RemovePatch { path } => self.remote_remove_patch(path),
             Statement::Help { topic } => crate::help::help_lines(topic.as_deref()),
+            // Session names are local: a named text prompt reaches the server as its text.
+            Statement::Let { name, source } => self.exec_let(name, source),
+            Statement::ShowPrompts => self.exec_show_prompts(),
             Statement::Pipe { left, right } => {
                 let mut out = self.execute(left)?;
                 out.extend(self.execute(right)?);

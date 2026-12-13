@@ -47,7 +47,7 @@ fn a_mutated_persisted_attention_window_is_caught() {
         .find(|c| c["id"] == "target")
         .unwrap();
     component["attention"][0]["window"] = serde_json::json!(32);
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
 
     let verification = verify_system(&system.named, system.container.path()).unwrap();
     assert!(!verification.verified);
@@ -95,7 +95,7 @@ fn a_mutated_persisted_attention_scale_is_caught() {
         .find(|c| c["id"] == "target")
         .unwrap();
     component["execution"]["attention"]["query_scale"] = serde_json::json!(1.0);
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
 
     let verification = verify_system(&system.named, system.container.path()).unwrap();
     assert!(!verification.verified);

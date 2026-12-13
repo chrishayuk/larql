@@ -36,7 +36,7 @@ use commands::primary::*;
 use commands::query::*;
 
 #[derive(Parser)]
-#[command(name = "larql", version, about = help_layout::TAGLINE)]
+#[command(name = "larql", version = env!("LARQL_VERSION_LINE"), about = help_layout::TAGLINE)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -383,6 +383,12 @@ struct LqlArgs {
     /// `LARQL_LQL_REPRESENTATION_SOURCE` sets it when this flag does not.
     #[arg(long)]
     representation_source: Option<String>,
+
+    /// Print one JSON object per statement (JSON lines) instead of text: `INFER`, `COMPARE RESIDUAL`,
+    /// `PREVIOUS TOKEN` and `LENS` carry their numbers at full precision; statements that only change the
+    /// session carry their text; any other statement is refused.
+    #[arg(long)]
+    json: bool,
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -502,7 +508,11 @@ fn real_main() -> i32 {
                     return LQL_FAILURE_EXIT;
                 }
             };
-            let outcome = larql_lql::run_batch_outcome_in(&mut session, &args.statement);
+            let outcome = if args.json {
+                larql_lql::run_batch_json_in(&mut session, &args.statement)
+            } else {
+                larql_lql::run_batch_outcome_in(&mut session, &args.statement)
+            };
             for line in &outcome.lines {
                 println!("{line}");
             }

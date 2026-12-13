@@ -227,7 +227,15 @@ fn the_v2_path_refuses_the_container_lql_serves() {
 fn remaining_mutation_statements_refuse_with_capabilities() {
     let container = v3_container();
     let mut session = bound_session(container.path());
-    for stmt in ["COMPACT MINOR;", "COMPACT MAJOR;"] {
+    // COMPACT MAJOR refuses on every binding, before any work (Gate B, B6
+    // ruling D2): a MEMIT cycle has no ledger representation.
+    let err = session
+        .execute(&parse("COMPACT MAJOR;").unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("no ledger representation"), "{err}");
+    {
+        let stmt = "COMPACT MINOR;";
         let parsed = parse(stmt).unwrap();
         let err = session.execute(&parsed).unwrap_err().to_string();
         assert!(
@@ -469,6 +477,16 @@ fn every_statement_is_sensible_on_a_v3_binding() {
     let begin_patch = format!(r#"BEGIN PATCH "{patch_file}";"#);
     let apply_patch = format!(r#"APPLY PATCH "{patch_file}";"#);
     let remove_patch = format!(r#"REMOVE PATCH "{patch_file}";"#);
+    let empty_file = patch_dir.path().join("empty.vlp");
+    std::fs::write(
+        &empty_file,
+        r#"{"version":1,"base_model":"lql-fixture","created_at":"","operations":[]}"#,
+    )
+    .unwrap();
+    let empty_file = lql_path(empty_file);
+    let apply_empty = format!(r#"APPLY PATCH "{empty_file}";"#);
+    let remove_empty = format!(r#"REMOVE PATCH "{empty_file}";"#);
+    let rebind = format!(r#"USE "{}";"#, lql_path(container.path()));
     let cases: Vec<(String, Expect)> =
         vec![
         // ── Serves on V3 ──
@@ -500,11 +518,12 @@ fn every_statement_is_sensible_on_a_v3_binding() {
         // ── Mutation (V3-LQL-3B): the default KNN insert executes;
         // the compose install refuses until the operand-source seam ──
         (
-            r#"INSERT INTO EDGES (entity, relation, target) VALUES ("a", "b", "c");"#.to_string(),
+            r#"INSERT INTO EDGES (entity, relation, target) VALUES ("a", "b", "[3]");"#.to_string(),
             Ok,
         ),
+        // A second fact: one key is asserted once (FACT-ID-1).
         (
-            r#"INSERT INTO EDGES (entity, relation, target) VALUES ("a", "b", "c") MODE COMPOSE;"#
+            r#"INSERT INTO EDGES (entity, relation, target) VALUES ("a", "c", "c") MODE COMPOSE;"#
                 .to_string(),
             Ok,
         ),
@@ -519,11 +538,21 @@ fn every_statement_is_sensible_on_a_v3_binding() {
         // no-op report is honest.
         (r#"REBALANCE;"#.to_string(), Ok),
         (r#"COMPACT MINOR;"#.to_string(), Refuse),
-        (r#"COMPACT MAJOR;"#.to_string(), Refuse),
+        // Refused on every binding (Gate B, B6 ruling D2), not for VINDEX3.
+        (r#"COMPACT MAJOR;"#.to_string(), Err),
         // ── Patch lifecycle (V3-LQL-3C): records and replays over the
         // knowledge overlay ──
         (begin_patch.clone(), Ok),
         (r#"SAVE PATCH;"#.to_string(), Ok), // writes the recording (the INSERT above) to the temp path
+        // The saved facts are still live in the session and no applied
+        // patch holds them, so REMOVE PATCH refuses rather than drop them
+        // (Gate B, B2). Applying the file over them would assert them twice
+        // (FACT-ID-1 I-2): binding the container again resets the session.
+        (apply_empty.clone(), Ok),
+        (remove_empty.clone(), Err),
+        (rebind.clone(), Ok),
+        (apply_empty.clone(), Ok),
+        (remove_empty.clone(), Ok),
         (apply_patch.clone(), Ok),          // applies the file SAVE just wrote
         (remove_patch.clone(), Ok),
         // ── Lifecycle that targets other artifacts: any helpful error ──

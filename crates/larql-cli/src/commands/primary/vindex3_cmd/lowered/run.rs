@@ -102,10 +102,7 @@ pub(in super::super) fn run_lowered(
     }
 
     let prompt_started = std::time::Instant::now();
-    let mut next_id: Option<u32> = None;
-    for &token in tokens {
-        next_id = session.step(token)?;
-    }
+    let next_id = session.prefill(tokens)?;
     // ── decode, kept strictly separate from prefill ─────────────────
     let mut decode_ms: Vec<f64> = Vec::new();
     let mut decode_gpu_ms: Vec<f64> = Vec::new();
