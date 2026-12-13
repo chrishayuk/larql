@@ -4,6 +4,7 @@ use super::super::encode::segment::{read_segment_header, write_segment, PlannedT
 use super::super::encode::REPRESENTATION_ID_SEP;
 use super::super::encode::{SEGMENTS_DIR, SEGMENT_BIN_EXT};
 use super::super::graph::object::{Fidelity, Representation};
+use super::super::graph_seal::read_graph;
 use super::super::index::{ContainerAuthority, RepresentationEntry, Vindex3Index};
 use super::super::inspect::inspect_container;
 use super::super::opplan::exec::operands::{OperandSource, OperandStore};
@@ -486,7 +487,7 @@ pub(super) fn compile_inner(
     let graph_path = out.join(SYSTEM_GRAPH_JSON);
     let src_graph = src.join(SYSTEM_GRAPH_JSON);
     if src_graph.exists() {
-        let graph_raw = std::fs::read_to_string(&src_graph)?;
+        let graph_raw = read_graph(src, SYSTEM_GRAPH_JSON, index.system_graph_sha256.as_deref())?;
         let mut graph: super::super::graph::SystemGraph = serde_json::from_str(&graph_raw)
             .map_err(|e| VindexError::Parse(format!("parse {SYSTEM_GRAPH_JSON}: {e}")))?;
         for object in &mut graph.objects {
@@ -514,7 +515,8 @@ pub(super) fn compile_inner(
         }
         let serialised = serde_json::to_string_pretty(&graph)
             .map_err(|e| VindexError::Parse(format!("serialise {SYSTEM_GRAPH_JSON}: {e}")))?;
-        std::fs::write(&graph_path, serialised)?;
+        std::fs::write(&graph_path, &serialised)?;
+        index.seal_graph(serialised.as_bytes());
     }
 
     // The capability snapshot travels with the representation: a compiled

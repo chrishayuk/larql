@@ -57,6 +57,7 @@ pub mod fixtures_qwen;
 pub mod fixtures_routed;
 pub mod gguf;
 pub mod graph;
+mod graph_seal;
 pub mod import;
 pub mod index;
 pub mod inspect;

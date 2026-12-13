@@ -6,6 +6,29 @@ The format follows the conventions of [Keep a Changelog](https://keepachangelog.
 with dated entries (`YYYY-MM-DD`) instead of semantic versions during the
 pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 
+## [2026-12-12] — VINDEX3 containers record a digest of their system graph
+
+`index.json` gains `system_graph_sha256`, the SHA-256 of the graph file. The graph
+says what a model computes, and until now nothing checked it: an edited graph
+passed verification and ran as a different model.
+
+- Every newly encoded, compiled or represented container carries it. A container
+  with a weight edit carries what the one it edits says: the released verifier
+  allows an edit to change only the weights' digests and the ledger pointer.
+- A graph that does not match is refused by inspection, verification and
+  execution.
+- A container written before this stays readable and unchanged. `larql verify`,
+  `vindex verify`, `vindex3 inspect` and the server's container facts say that its
+  graph is not covered.
+- The index version is still 4, because the field changes nothing that is
+  computed. Release 0.5.0 and earlier ignore it, so opening a container there has
+  not checked its graph.
+- **Mixing releases:** `represent` in 0.5.0, run on a container that carries the
+  digest, rewrites the graph and keeps the old digest. This release refuses the
+  result. Run `represent` again with this release, from the original container.
+- A container keeps the same identity with or without the field, so evidence
+  recorded against it still applies.
+
 ## [2026-07-25] — Windows: non-zero anon mmap length for `make_read_only`
 
 Unbroke `test - windows-latest`, which had failed for **44 consecutive runs**

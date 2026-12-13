@@ -9,6 +9,7 @@ mod cross_language;
 mod direct;
 mod discard;
 mod golden;
+mod graph_digest;
 mod lifecycle;
 mod live;
 mod live_refusals;

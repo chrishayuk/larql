@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use sha2::{Digest, Sha256};
+
 use larql_vindex::format::vindex3::{
     encode::segment::read_segment_header,
     fixtures::{dense_f32_model, encode_fixture_container},
@@ -296,8 +298,19 @@ fn actual_layout_refusal_persists_source_despite_the_requested_encoding() {
 #[test]
 fn executable_root_mutation_refuses_with_untouched_candidate_authority_and_payloads() {
     let f = fixture();
-    for arm in ["segment", "graph-locator", "graph-content"] {
-        let out = compile(&f, arm, &RepresentSpec::nvfp4());
+    // The graph is bound twice: by the index's own digest, read first, and by
+    // the authority. An edit that also corrects or removes the digest passes
+    // the first, so the second has to refuse it.
+    for (arm, digest) in [
+        ("segment", "stale"),
+        ("graph-locator", "stale"),
+        ("graph-locator", "corrected"),
+        ("graph-locator", "removed"),
+        ("graph-content", "stale"),
+        ("graph-content", "corrected"),
+        ("graph-content", "removed"),
+    ] {
+        let out = compile(&f, &format!("{arm}-{digest}"), &RepresentSpec::nvfp4());
         assert_eq!(read_candidate(&out).unwrap().id(), &f.expected);
         let sidecar_before = std::fs::read(out.join(CANDIDATE_INDEX_FILE)).unwrap();
         let root_file = out.join("index.json");
@@ -316,25 +329,41 @@ fn executable_root_mutation_refuses_with_untouched_candidate_authority_and_paylo
             let mut graph: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(&graph_file).unwrap()).unwrap();
             graph["components"][0]["hidden_size"] = serde_json::json!(128);
+            let graph = serde_json::to_vec(&graph).unwrap();
             if arm == "graph-locator" {
-                std::fs::write(
-                    out.join("replacement-graph.json"),
-                    serde_json::to_vec(&graph).unwrap(),
-                )
-                .unwrap();
+                std::fs::write(out.join("replacement-graph.json"), &graph).unwrap();
                 root["system_graph"] = serde_json::json!("replacement-graph.json");
-                std::fs::write(&root_file, serde_json::to_vec(&root).unwrap()).unwrap();
             } else {
-                std::fs::write(&graph_file, serde_json::to_vec(&graph).unwrap()).unwrap();
+                std::fs::write(&graph_file, &graph).unwrap();
             }
+            let recorded = root.as_object_mut().unwrap();
+            match digest {
+                "corrected" => {
+                    let actual = format!("{:x}", Sha256::digest(&graph));
+                    recorded.insert("system_graph_sha256".into(), actual.into());
+                }
+                "removed" => assert!(recorded.remove("system_graph_sha256").is_some()),
+                _ => assert!(recorded.contains_key("system_graph_sha256")),
+            }
+            std::fs::write(&root_file, serde_json::to_vec(&root).unwrap()).unwrap();
         }
         assert_eq!(
             std::fs::read(out.join(CANDIDATE_INDEX_FILE)).unwrap(),
             sidecar_before
         );
+        let refusal = read_candidate(&out).unwrap_err();
+        let refused_where_expected = match &refusal {
+            CandidateAuthorityRefusal::Binding { what, .. } => {
+                what == "executable root" && (arm == "segment" || digest != "stale")
+            }
+            CandidateAuthorityRefusal::Invalid(detail) => {
+                arm != "segment" && digest == "stale" && detail.contains("the index says")
+            }
+            _ => false,
+        };
         assert!(
-            matches!(read_candidate(&out), Err(CandidateAuthorityRefusal::Binding { what, .. }) if what == "executable root"),
-            "{arm}: changed executable artifact must refuse at its root binding"
+            refused_where_expected,
+            "{arm}, digest {digest}: {refusal:?}"
         );
     }
 }

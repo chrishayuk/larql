@@ -147,7 +147,7 @@ fn a_changed_graph_is_a_different_state() {
     let mut document: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&graph).expect("graph")).expect("graph is JSON");
     document["larql_test_marker"] = serde_json::json!(1);
-    std::fs::write(&graph, document.to_string()).expect("rewrite graph");
+    crate::format::vindex3::fixtures::replace_graph(&graph, document.to_string());
 
     let after = read_source_identity(container.path()).expect("identity");
     assert_eq!(

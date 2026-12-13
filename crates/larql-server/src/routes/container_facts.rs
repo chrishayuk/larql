@@ -49,6 +49,7 @@ pub async fn handle_components(
         "objects": inspection.graph.objects.len(),
         "edges": inspection.graph.edges.len(),
         "coherent": inspection.is_coherent(),
+        "not_covered": inspection.index.uncovered(),
     })))
 }
 

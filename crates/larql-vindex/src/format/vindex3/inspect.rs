@@ -14,6 +14,7 @@ use serde::Serialize;
 use super::encode::segment::read_segment_header;
 use super::graph::policy::AttentionSpan;
 use super::graph::{SystemGraph, GRAPH_SCHEMA};
+use super::graph_seal::read_graph;
 use super::index::Vindex3Index;
 use super::shape::ContainerShape;
 use crate::error::VindexError;
@@ -133,8 +134,7 @@ pub fn inspect_container(
         (ContainerShape::Graph, Some(name)) => name,
         _ => return Err(VindexError::LegacyBankContainer),
     };
-    let graph_text = std::fs::read_to_string(root.join(graph_name))
-        .map_err(|e| VindexError::Parse(format!("read {graph_name}: {e}")))?;
+    let graph_text = read_graph(root, graph_name, index.system_graph_sha256.as_deref())?;
     // Read the schema before the graph. A version field nothing checks is
     // not a version field: without this, an older container fails as a
     // parse error pointing at whichever line happens to have changed

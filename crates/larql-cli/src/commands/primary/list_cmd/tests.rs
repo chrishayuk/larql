@@ -76,7 +76,10 @@ fn a_v3_entry_with_an_old_graph_schema_is_unusable_and_says_why() {
         serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap()).unwrap();
     let stale = GRAPH_SCHEMA - 1;
     graph["schema"] = serde_json::json!(stale);
-    std::fs::write(&graph_path, serde_json::to_string(&graph).unwrap()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(
+        &graph_path,
+        serde_json::to_string(&graph).unwrap(),
+    );
 
     let row = describe(&entry("old-model", &container));
     // Identity still reads: the index is fine, only the graph is stale.

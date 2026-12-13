@@ -6,6 +6,9 @@
 //! verifier judges the committed pair, and every mutation of it, as the golden records. A change on either side that
 //! alters the bytes or the verdict fails one of them.
 //!
+//! The base is a container without a graph digest, as releases up to 0.5.0 wrote it. `graph_digest.rs` covers one
+//! that has it.
+//!
 //! Regenerate (only when the compiler's output is meant to change):
 //!   LARQL_REGENERATE_GOLDEN=1 cargo test -p larql-lql --test weight_patch_lql cross_language
 
@@ -109,7 +112,7 @@ fn reachable_by_a_delta(old: u16, new: u16) -> bool {
 
 #[test]
 fn the_committed_golden_is_what_lql_writes_and_compiles() {
-    let fx = Fixture::new();
+    let fx = Fixture::without_graph_digest();
     let ([rows, cols], base) = read_bf16_tensor(&fx.container, TENSOR).unwrap();
     let live =
         |r: usize| (0..rows).find(|&x| x != r && base[x * cols + NEAR_CANCEL_COLUMN] & 0x7fff != 0);

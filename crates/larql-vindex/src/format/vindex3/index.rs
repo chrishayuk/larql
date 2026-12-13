@@ -139,6 +139,12 @@ pub struct Vindex3Index {
         deserialize_with = "container_path::serde_rules::optional_relative"
     )]
     pub system_graph: Option<String>,
+    /// SHA-256 of the graph file's bytes as written, lowercase hex. A graph
+    /// that hashes to anything else is refused by every reader. Absent on
+    /// containers written before the field existed: those stay readable, and
+    /// verification reports that the graph is not covered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_graph_sha256: Option<String>,
     /// Filename of the auxiliary reference table
     /// ([`super::auxiliary_references::AuxiliaryReferences`]), relative to
     /// the root: which represented object stands for each codec's named
@@ -269,6 +275,7 @@ impl Vindex3Index {
             num_layers,
             moe_manifest: Some(moe_manifest.into()),
             system_graph: None,
+            system_graph_sha256: None,
             auxiliary_references: None,
             representation_attestations: None,
             weight_patches: None,
