@@ -170,6 +170,10 @@ pub enum Func {
     Square,
     Sqrt,
     Tanh,
+    /// Sine and cosine of an angle in radians. A result that is not finite
+    /// is refused.
+    Sin,
+    Cos,
     /// `x` above 20, else `ln(1 + e^x)`. The form is part of the meaning.
     Softplus,
 }
@@ -226,6 +230,9 @@ pub enum Op {
     Div {},
     Max {},
     Min {},
+    /// `x` raised to `y`, both real and of one type. A result that is not
+    /// finite is refused.
+    Pow {},
     Map {
         func: Func,
     },

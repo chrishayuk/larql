@@ -397,9 +397,13 @@ fn work(op: &Op, a: &[Value]) -> Result<usize> {
             }
             product(&shape)
         }
-        Op::Add {} | Op::Sub {} | Op::Mul {} | Op::Div {} | Op::Max {} | Op::Min {} => {
-            product(&tensor::broadcast(&a[0].shape, &a[1].shape)?)
-        }
+        Op::Add {}
+        | Op::Sub {}
+        | Op::Mul {}
+        | Op::Div {}
+        | Op::Max {}
+        | Op::Min {}
+        | Op::Pow {} => product(&tensor::broadcast(&a[0].shape, &a[1].shape)?),
         Op::Group { size, .. } => a[0].len().saturating_add(*size),
         Op::Range {} => usize::try_from(a[0].integer()?).unwrap_or(0),
         Op::Const { .. } | Op::Length {} => 1,
@@ -414,9 +418,13 @@ fn evaluate(op: &Op, a: &[Value]) -> Result<Tensor> {
         Op::Slice { axis, from, to } => tensor::slice(&a[0], *axis, *from, *to),
         Op::Reshape { shape } => Tensor::new(shape.clone(), a[0].data.clone()),
         Op::Contract { spec } => tensor::contract(&a[0], &a[1], spec),
-        Op::Add {} | Op::Sub {} | Op::Mul {} | Op::Div {} | Op::Max {} | Op::Min {} => {
-            tensor::arithmetic(&a[0], &a[1], op)
-        }
+        Op::Add {}
+        | Op::Sub {}
+        | Op::Mul {}
+        | Op::Div {}
+        | Op::Max {}
+        | Op::Min {}
+        | Op::Pow {} => tensor::arithmetic(&a[0], &a[1], op),
         Op::Map { func } => tensor::map(&a[0], *func),
         Op::Reduce { func, keep } => tensor::reduce(&a[0], *func, *keep),
         Op::Bucket { edges } => tensor::bucket(&a[0], edges),
