@@ -14,6 +14,31 @@ graded PASS in the audit.
 
 ---
 
+**Implementation status (addendum 2026-12-13, not a definition change).** The
+definitions above are unchanged. These were merged to main after the audit:
+
+| Obligation | Closed by |
+|---|---|
+| B4 | FACT-ID-1, #880 |
+| B2 | #884 (`ccf432288`) |
+| B3 | #885 (`e2b6f3fa4`) |
+| B1 | #888 (`b2852d577`) |
+| B5 | #891 (`741ecdab5`) |
+| B6 | #894 COMPILE (`dc4a8a961`), #898 COMPACT (`dffe0038c`) |
+| B7 | first step only: B7-B0, #900 (`fcfc19f84`) |
+
+Still open, with this document and [`gate-b-b7.md`](gate-b-b7.md) as the authority:
+
+- B7 from B7-B1 onwards.
+- Gate S, S1 to S6. No test on main grades it yet. The server hardening PRs
+  #930–#932 address findings next to it.
+
+[`engine-hardening-inventory.md`](engine-hardening-inventory.md) labels its
+own findings B1–B10. Those labels are a different list from the obligations
+here.
+
+---
+
 ## 1. Why the gates exist
 
 A VLP patch is meant to be a complete, portable description of a change to a
