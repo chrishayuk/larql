@@ -1,5 +1,6 @@
 //! LQL Parser — recursive descent from token stream to AST.
 
+mod attention;
 mod capture;
 mod expected;
 mod export;
@@ -10,6 +11,8 @@ mod lifecycle;
 mod mutation;
 mod patch;
 mod query;
+mod residual;
+mod site;
 mod trace;
 
 #[cfg(test)]
@@ -87,6 +90,15 @@ impl Parser {
             Token::Keyword(Keyword::Remove) => self.parse_remove(),
             Token::Keyword(Keyword::Trace) => self.parse_trace(),
             Token::Keyword(Keyword::Compact) => self.parse_compact(),
+            Token::Keyword(Keyword::Attention) => self.parse_attention(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("LET") => self.parse_let(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("INDUCTION") => self.parse_induction(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("PREVIOUS") => {
+                self.parse_previous_token()
+            }
+            Token::Keyword(Keyword::Compare) => self.parse_compare_residual(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("LENS") => self.parse_lens(),
+            Token::Ident(ref s) if s.eq_ignore_ascii_case("IMPORT") => self.parse_import_capture(),
             // `ADD` is a word in this position, not a reserved keyword.
             Token::Ident(ref s) if s.eq_ignore_ascii_case("ADD") => self.parse_add_low_rank(),
             Token::Ident(ref s) if s.eq_ignore_ascii_case("DISCARD") => {

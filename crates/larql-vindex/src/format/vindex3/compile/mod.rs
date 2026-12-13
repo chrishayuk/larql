@@ -278,6 +278,8 @@ fn bake_into(
         }
     }
 
+    index.seal_graph_in(out)?;
+
     // Index last: a crash mid-bake leaves a directory that is not yet
     // a container (the encode writer's ordering contract).
     let serialised = serde_json::to_string_pretty(&index)

@@ -13,6 +13,8 @@ use super::{
     encode_fixture_container, lcg_values, norm_values, ShardBuilder, DENSE_HEAD_DIM, DENSE_HIDDEN,
     DENSE_INTERMEDIATE, DENSE_KV_HEADS, DENSE_LAYERS, DENSE_Q_HEADS, DENSE_VOCAB,
 };
+use crate::format::filenames::INDEX_JSON;
+use crate::format::vindex3::index::Vindex3Index;
 use crate::format::vindex3::represent::policy::{Protections, RolePolicy};
 use crate::format::vindex3::represent::{compile_representation, RepresentSpec};
 
@@ -130,10 +132,38 @@ fn write_bf16_checkpoint(dir: &Path) {
 /// Build the container under `work` (which must exist) and return its path:
 /// BF16 canonical weights plus a Q8_0 pack compiled by the production compiler.
 pub fn bf16_container_with_q8_pack(work: &Path) -> PathBuf {
+    with_q8_pack(work, &bf16_container(work))
+}
+
+/// [`bf16_container_with_q8_pack`] as releases up to 0.5.0 wrote it: no index
+/// on the way to it records a graph digest.
+pub fn bf16_container_with_q8_pack_without_graph_digest(work: &Path) -> PathBuf {
+    let canonical = bf16_container(work);
+    drop_graph_digest(&canonical);
+    let container = with_q8_pack(work, &canonical);
+    drop_graph_digest(&container);
+    container
+}
+
+fn bf16_container(work: &Path) -> PathBuf {
     let checkpoint = work.join("checkpoint");
     std::fs::create_dir(&checkpoint).unwrap();
     let canonical = work.join("canonical.vindex3");
     encode_fixture_container(write_bf16_checkpoint, &checkpoint, &canonical, "wsp");
+    canonical
+}
+
+fn drop_graph_digest(container: &Path) {
+    let path = container.join(INDEX_JSON);
+    let mut index: Vindex3Index = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    index
+        .system_graph_sha256
+        .take()
+        .expect("a new container records one");
+    std::fs::write(path, serde_json::to_string_pretty(&index).unwrap()).unwrap();
+}
+
+fn with_q8_pack(work: &Path, canonical: &Path) -> PathBuf {
     let container = work.join("source.vindex3");
     let spec = RepresentSpec {
         encoding: Q8_0.to_string(),
@@ -142,6 +172,6 @@ pub fn bf16_container_with_q8_pack(work: &Path) -> PathBuf {
         deployment: false,
         protect: Protections::default(),
     };
-    compile_representation(&canonical, &container, &spec).unwrap();
+    compile_representation(canonical, &container, &spec).unwrap();
     container
 }

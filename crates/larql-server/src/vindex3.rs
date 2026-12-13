@@ -47,6 +47,7 @@ use larql_vindex::format::vindex3::opplan::exec::lowering::{
     LoweringIdentity, LoweringRegistry, SharedProvider,
 };
 use larql_vindex::format::vindex3::opplan::exec::operands::RepresentationSource;
+use larql_vindex::format::vindex3::opplan::exec::operands::SourceStamp;
 use larql_vindex::tokenizers;
 
 use crate::error::ServerError;
@@ -445,6 +446,10 @@ pub struct V3Generation {
 /// travel with the state instead of being re-derived by callers.
 pub struct V3KvHandoff {
     pub continuation: ContinuationHandoff,
+    /// The prepared image the state was computed over. A model id can name
+    /// different weights after a reload; this cannot. `None` is state whose
+    /// writer is unknown, which never resumes.
+    pub source: Option<SourceStamp>,
     pub absorbed_ids: Vec<u32>,
 }
 
@@ -502,7 +507,7 @@ pub fn generate_v3_constrained(
 ///
 /// Before the prompt is compared, the handoff's recorded authority must
 /// resume under this model's continuation (C4). If it refuses — provider
-/// absent, revision changed, configuration changed — the refused state
+/// absent, revision, configuration or model changed — the refused state
 /// is dropped and the generation recovers by a fresh prefill, reporting
 /// the refusal in [`V3Generation::continuation_refused`]. Recovery is
 /// this layer's decision; resume itself never makes it.
@@ -548,6 +553,27 @@ impl Drop for V3GenerationGuard {
     }
 }
 
+/// `handoff` back when this model's continuation holds it and this model's
+/// image wrote it, the refusal otherwise.
+fn resume_on(
+    model: &V3Model,
+    source: SourceStamp,
+    handoff: V3KvHandoff,
+) -> Result<V3KvHandoff, ResumeRefusal> {
+    let continuation = handoff
+        .continuation
+        .resume(model.continuation.authority())?;
+    if handoff.source != Some(source) {
+        return Err(ResumeRefusal::ModelChanged {
+            identity: continuation.authority().identity.clone(),
+        });
+    }
+    Ok(V3KvHandoff {
+        continuation,
+        ..handoff
+    })
+}
+
 /// The one V3 generation body behind the free, resumable, and
 /// constrained entry points — and the direct entry for callers that
 /// need BOTH knobs (a chained Responses request under a
@@ -584,16 +610,11 @@ pub fn generate_v3_request(
     // The recorded authority answers first: state this model's
     // continuation did not write is refused whatever the prompt, and the
     // refusal is kept for the record rather than folded into a miss.
+    let source = model.runtime.operands().source_stamp();
     let (resume, continuation_refused) = match resume {
         None => (None, None),
-        Some(h) => match h.continuation.resume(model.continuation.authority()) {
-            Ok(continuation) => (
-                Some(V3KvHandoff {
-                    continuation,
-                    absorbed_ids: h.absorbed_ids,
-                }),
-                None,
-            ),
+        Some(h) => match resume_on(model, source, h) {
+            Ok(handoff) => (Some(handoff), None),
             Err(refusal) => {
                 tracing::warn!(
                     model = %model.id,
@@ -685,6 +706,7 @@ pub fn generate_v3_request(
         },
         V3KvHandoff {
             continuation,
+            source: Some(source),
             absorbed_ids,
         },
     ))

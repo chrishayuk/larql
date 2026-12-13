@@ -375,11 +375,7 @@ impl Timed<'_> {
         max_tokens: usize,
     ) -> Result<LoweredGeneration, BoxErr> {
         let prefill_started = Instant::now();
-        let mut next = None;
-        for &token in self.prompt_ids {
-            next = session.step(token)?;
-        }
-        let mut next = next.ok_or(NO_HEAD)?;
+        let mut next = session.prefill(self.prompt_ids)?.ok_or(NO_HEAD)?;
         let prefill_ms = prefill_started.elapsed().as_secs_f64() * 1e3;
 
         session.begin_decode();

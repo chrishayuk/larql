@@ -126,3 +126,26 @@ fn the_two_backends_agree_over_a_checkpoint_with_nothing_to_keep() {
     assert_eq!(production.compact(), 0);
     assert_eq!(reference.compact(), 0);
 }
+
+/// A reader that runs after the steps reads through the session's own image and backend: the same objects the
+/// steps used, not a second load.
+#[test]
+fn a_session_hands_out_the_image_and_backend_it_steps_with() {
+    let (_c, plan, store) = f32_container();
+    let backend = ProductionBackend::new();
+    let session = DecodeSession::new(
+        &plan,
+        &store,
+        &backend,
+        Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default()),
+    )
+    .unwrap();
+    assert!(std::ptr::eq(session.backend(), &backend));
+    let hidden = session.operands().hidden();
+    assert!(hidden > 0);
+    let logits = session
+        .operands()
+        .head_logits(session.backend(), &vec![0.0; hidden])
+        .unwrap();
+    assert!(logits.is_some_and(|l| !l.is_empty()));
+}

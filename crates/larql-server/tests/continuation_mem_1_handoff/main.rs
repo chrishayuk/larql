@@ -194,6 +194,7 @@ fn journey(
     let cache = ResponseKvCache::new(4, 600);
     let v3 = V3KvHandoff {
         continuation: handoff,
+        source: None,
         absorbed_ids: tokens.iter().chain(decode).copied().collect(),
     };
     // One scope over insert → take → resume. Its keys and model id are

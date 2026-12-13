@@ -5,7 +5,6 @@
 use axum::response::IntoResponse;
 use larql_server::cache::DescribeCache;
 use larql_server::error::ServerError;
-use larql_server::ffn_l2_cache::FfnL2Cache;
 use larql_server::session::SessionManager;
 use larql_server::state::{load_probe_labels, model_id_from_name, AppState, LoadedModel};
 use larql_vindex::ndarray::Array2;
@@ -95,7 +94,6 @@ fn make_tiny_model(id: &str) -> Arc<LoadedModel> {
         bitnet_model: std::sync::OnceLock::new(),
         bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),
@@ -201,7 +199,6 @@ fn make_loaded_model_for_warmup() -> Arc<LoadedModel> {
         bitnet_model: std::sync::OnceLock::new(),
         bitnet_init: std::sync::Mutex::new(()),
         probe_labels: HashMap::new(),
-        ffn_l2_cache: FfnL2Cache::new(1),
         layer_latency_tracker: std::sync::Arc::new(
             larql_server::metrics::LayerLatencyTracker::new(),
         ),

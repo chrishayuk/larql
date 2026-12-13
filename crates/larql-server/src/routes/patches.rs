@@ -268,6 +268,7 @@ async fn apply_patch_to_model(
         let mut patched = model.patched.write().await;
         assign_requested_slots(&patched, &mut patch, &requested_slots).map_err(refused_patch)?;
         patched.try_apply_patch(patch).map_err(refused_patch)?;
+        state.describe_cache.invalidate();
         let active = patched.num_patches();
         Ok(Json(serde_json::json!({
             "applied": name,
@@ -328,10 +329,10 @@ async fn list_patches_for_model(
     model_id: Option<&str>,
     headers: &HeaderMap,
 ) -> Result<Json<serde_json::Value>, ServerError> {
-    let _model = state.model_or_err(model_id)?;
+    let model = state.model_or_err(model_id)?;
 
     if let Some(sid) = extract_session_id(headers) {
-        let patches = state.sessions.list_patches(&sid).await;
+        let patches = state.sessions.list_patches(&sid, Some(&model.id)).await;
         return Ok(Json(serde_json::json!({
             "patches": patches,
             "session": sid,
@@ -399,9 +400,13 @@ async fn remove_patch_from_model(
     name: &str,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     if let Some(sid) = extract_session_id(headers) {
+        // A route that names a model removes only that model's patches.
+        let model = model_id
+            .map(|id| state.model_or_err(Some(id)))
+            .transpose()?;
         let remaining = state
             .sessions
-            .remove_patch(&sid, name)
+            .remove_patch(&sid, model.as_ref().map(|model| model.id.as_str()), name)
             .await
             .map_err(ServerError::NotFound)?;
         return Ok(Json(serde_json::json!({
@@ -422,6 +427,7 @@ async fn remove_patch_from_model(
         .ok_or_else(|| ServerError::NotFound(format!("patch '{}' not found", name)))?;
 
     patched.remove_patch(idx);
+    state.describe_cache.invalidate();
 
     Ok(Json(serde_json::json!({
         "removed": name,

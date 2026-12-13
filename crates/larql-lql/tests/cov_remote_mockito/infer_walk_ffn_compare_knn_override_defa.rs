@@ -83,3 +83,42 @@ fn infer_errors_on_http_502() {
     let err = run(&mut session, r#"INFER "p";"#).unwrap_err();
     assert!(err.contains("502"), "got: {err}");
 }
+
+#[test]
+fn remote_infer_refuses_analysis_clauses_and_token_prompts_before_any_request() {
+    let (_server, mut session) = connect();
+    for sql in [
+        r#"INFER "x" PROBE ("y");"#,
+        "INFER TOKENS (1, 2);",
+        "INFER x WATCH L0H0;",
+    ] {
+        let err = run(&mut session, sql).unwrap_err();
+        assert!(
+            err.contains("not supported on a remote backend")
+                || err.contains("no prompt named `x`"),
+            "{sql}: {err}"
+        );
+    }
+}
+
+#[test]
+fn a_named_text_prompt_reaches_the_server_as_its_text() {
+    let (mut server, mut session) = connect();
+    server
+        .mock("POST", "/v1/infer")
+        .match_body(mockito::Matcher::PartialJson(
+            serde_json::json!({"prompt": "The capital of France is"}),
+        ))
+        .with_status(200)
+        .with_body(
+            serde_json::json!({
+                "predictions": [{"token": "Paris", "probability": 0.7}],
+                "latency_ms": 1.0,
+            })
+            .to_string(),
+        )
+        .create();
+    ok_joined(&mut session, r#"LET france = "The capital of France is";"#);
+    assert!(ok_joined(&mut session, "SHOW PROMPTS;").contains("france"));
+    assert!(ok_joined(&mut session, "INFER france TOP 1;").contains("Paris"));
+}

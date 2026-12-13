@@ -213,7 +213,10 @@ fn a_container_whose_graph_is_an_older_schema_is_refused_by_name() {
     let mut graph: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     graph["schema"] = 1.into();
-    std::fs::write(&path, serde_json::to_string_pretty(&graph).unwrap()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(
+        &path,
+        serde_json::to_string_pretty(&graph).unwrap(),
+    );
     let err = inspect_container(&src.container, false)
         .unwrap_err()
         .to_string();

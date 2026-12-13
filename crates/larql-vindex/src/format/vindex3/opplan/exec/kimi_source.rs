@@ -101,9 +101,9 @@ fn graph_value(dir: &Path) -> Result<serde_json::Value, VindexError> {
         .as_str()
         .unwrap_or("system_graph.json")
         .to_string();
-    let graph_path = crate::format::vindex3::container_path::resolve(dir, &graph_name)?;
-    serde_json::from_slice(&std::fs::read(graph_path)?)
-        .map_err(|e| VindexError::Parse(format!("system_graph: {e}")))
+    let declared = index["system_graph_sha256"].as_str();
+    let graph = crate::format::vindex3::graph_seal::read_graph(dir, &graph_name, declared)?;
+    serde_json::from_str(&graph).map_err(|e| VindexError::Parse(format!("system_graph: {e}")))
 }
 
 /// Read the geometry from the graph, refusing anything absent — a

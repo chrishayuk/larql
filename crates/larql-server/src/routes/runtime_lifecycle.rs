@@ -313,6 +313,7 @@ async fn unload_model(
     // — every successful unload, not only a reload.
     state.sessions.drop_sessions_bound_to(&model_id).await;
     state.v3_kv.drop_owned_by_model(&model_id);
+    state.describe_cache.invalidate();
 
     // Step 4: report idle.
     *state.lifecycle.lock().unwrap_or_else(|p| p.into_inner()) = LifecycleState::Idle;
@@ -385,7 +386,6 @@ mod tests {
             bitnet_model: std::sync::OnceLock::new(),
             bitnet_init: std::sync::Mutex::new(()),
             probe_labels: std::collections::HashMap::new(),
-            ffn_l2_cache: crate::ffn_l2_cache::FfnL2Cache::new(1),
             layer_latency_tracker: Arc::new(crate::metrics::LayerLatencyTracker::new()),
             requests_in_flight: Arc::new(std::sync::atomic::AtomicU32::new(0)),
             requests_total: Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -621,6 +621,13 @@ mod tests {
             .expect("overlay");
         assert_eq!(state.sessions.session_count().await, 1);
 
+        let describe_key = || {
+            state
+                .describe_cache
+                .key("m1", "France", "knowledge", 1, 0.0, false)
+        };
+        let before_unload = describe_key();
+
         let result = unload_model(&state, Duration::from_secs(1)).await;
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(*state.lifecycle.lock().unwrap(), LifecycleState::Idle);
@@ -630,6 +637,11 @@ mod tests {
             0,
             "a session bound to the unloaded model's id must not survive unload \
              (docs/runtime-lifecycle-design.md §1's id-reuse trap)"
+        );
+        assert_ne!(
+            before_unload,
+            describe_key(),
+            "a describe answer from the unloaded model must not answer for a reload"
         );
     }
 

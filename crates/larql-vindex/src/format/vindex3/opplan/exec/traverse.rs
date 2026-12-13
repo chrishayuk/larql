@@ -3,6 +3,7 @@
 use super::super::ComponentOpPlan;
 use crate::error::VindexError;
 use backend::{NormCall, PlanBackend};
+use exit_demand::ExitDemand;
 use hyper_connection::{Bundle, Mutation};
 use kv::KvState;
 use observe::CarrierTransition;
@@ -20,6 +21,9 @@ use super::*;
 /// recurrent or latent layers cannot run without a provider. The provider
 /// then holds nothing for the layers the resume skipped, which is why a
 /// one-shot entry consumes it rather than lending it (RESIDUAL-BUS-2).
+/// `demand` is what the caller reads from the final layer: with
+/// [`ExitDemand::LastRow`] its unread rows stop once their K/V is stored,
+/// so the final layer's planes and events cover the last position only.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     plan: &ComponentOpPlan,
@@ -30,6 +34,7 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     sink: &mut dyn FnMut(PlaneEvent) -> Result<(), VindexError>,
     mut kv: Option<&mut K>,
     mutation: Mutation,
+    demand: ExitDemand,
 ) -> Result<FinalOutput, VindexError> {
     // A state a failed advance left unusable is refused by every traversal,
     // batch or block, before it is read or written.
@@ -221,6 +226,7 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             (point.next_layer, point.hidden)
         }
         None => {
+            ops.admit_tokens(tokens, base)?;
             let table = ops.embed_table().ok_or_else(|| {
                 VindexError::Parse(
                     "this prepared image carries no embedding table — a layer-range slice \
@@ -243,10 +249,17 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
                         kind: norm.kind,
                         x: row,
                         weight: &[],
+                        bias: &[],
                         weight_offset: 0.0,
                         eps: norm.eps,
                     });
                 }
+            }
+            // The learned input position row, after the scale and norm —
+            // at each row's ABSOLUTE position, so a batch continuing a
+            // provider's sequence reads the rows it actually occupies.
+            for (offset, row) in h.iter_mut().enumerate() {
+                ops.add_input_position(backend, row, base + offset)?;
             }
             // The embedding enters a hyper-connected stack replicated
             // into every stream, per position — after its scale and
@@ -287,6 +300,8 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
         if index < start_layer {
             continue;
         }
+        let is_final_layer = offset + 1 == ops.layers().len();
+        let last_row_only = demand.stops_at_last_row(is_final_layer, &h);
         let capture = kv.as_mut().map(|state| (&mut **state, index));
         let trace = execute_layer(
             &plan.layers[index],
@@ -301,6 +316,7 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             base,
             sink,
             mutation,
+            last_row_only,
         )?;
         sink(PlaneEvent::Layer { index, trace })?;
     }
