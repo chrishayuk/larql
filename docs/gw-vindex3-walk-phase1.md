@@ -114,8 +114,10 @@ relation-swap instrument to a model whose full graph is known. It also seals
 insertion slots for a follow-on (1B) that edits facts while the relational
 machinery stays frozen. The plan is `semantic_graph/GW_SYNTH_1A_PLAN.md` in
 chris-experiments, registered as `gw-synth-1a` under the `semantic-graph`
-programme. It is frozen and has not been executed. Its outcomes describe only
-that synthetic model and are not evidence about Gemma.
+programme. It was executed on 2026-11-18; the sealed results and verdict are
+`semantic_graph/GW_SYNTH_1A_RESULTS.md` (chris-experiments `7a3cacc`), and the
+follow-on studies (1B, 1B-G, GW-SYNTH-2) sit beside it. Its outcomes describe
+only that synthetic model and are not evidence about Gemma.
 
 ## Frozen calibration input
 
