@@ -75,7 +75,12 @@ rustPlatform.buildRustPackage {
   # from taking over configurePhase for the whole (non-cmake) workspace.
   dontUseCmakeConfigure = true;
 
-  buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+  buildInputs = [
+    # openssl-sys: openblas-src's build script depends on ureq/native-tls
+    # (to download OpenBLAS when not using the system library), so it is
+    # compiled on every platform even though `system` never downloads.
+    pkgs.openssl
+  ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
     pkgs.openblas   # openblas-src with the `system` feature
   ];
   # Darwin: Accelerate, Metal and the other frameworks come from the
