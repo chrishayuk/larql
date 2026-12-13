@@ -43,6 +43,7 @@
 //! conformance fixtures this rung gates on; lazy/memoised annotation
 //! for large containers is deliberately later, perf-shaped work.
 
+pub mod compose_target;
 pub mod install_snapshot;
 mod journal;
 pub mod live_weights;
@@ -53,6 +54,7 @@ pub mod reconcile;
 #[cfg(test)]
 mod tests;
 
+pub use compose_target::{check_patch_compose_targets, compose_ffn, ComposeFfn};
 pub use live_weights::{ExecutionBinding, LiveTensor, LiveWeightRefusal, LiveWeightView};
 pub use overlay::KnowledgeOverlay;
 pub use postings::{FeatureAddress, PostingIndex, PostingLookup};

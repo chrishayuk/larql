@@ -46,6 +46,7 @@ pub(crate) use balance::probe_target_prob;
 mod tests;
 
 use larql_inference::vindex3::Vindex3Runtime;
+use larql_vindex::format::vindex3::knowledge::compose_ffn;
 use larql_vindex::format::vindex3::opplan::exec::lowering::SharedProvider;
 use larql_vindex::format::vindex3::opplan::LayerFfn;
 
@@ -167,6 +168,11 @@ impl Session {
                 Some(l) => (l as usize).min(num_layers.saturating_sub(1)),
                 None => num_layers.saturating_sub(2),
             };
+            // A layout a slot edit cannot change exactly — an FFN with biases,
+            // an ungated FFN, a routed layer — is refused before anything is
+            // captured or staged (#907).
+            compose_ffn(runtime.plan(), layer)
+                .map_err(|e| LqlError::exec("INSERT MODE COMPOSE refused", e))?;
             feature = overlay.find_free_feature(view, layer).ok_or_else(|| {
                 LqlError::Execution(format!("no free feature slot at layer {layer}"))
             })?;

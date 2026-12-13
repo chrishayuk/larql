@@ -39,6 +39,8 @@ pub(super) static INSERT: StatementHelp = StatementHelp {
     refusals: &[
         "The container carries no tokenizer.json.",
         "MODE COMPOSE while a stored-weight op is pending: the install is computed on the stored weights.",
+        "MODE COMPOSE on a layer whose FFN has biases (GPT-2, GPT-Neo) or no gate: the slot edit cannot",
+        "carry the bias or keep the gate and up rows apart, so nothing is installed (#907).",
         "On a remote backend ALPHA and MODE are not forwarded.",
     ],
     related: &["DESCRIBE", "INFER", "BEGIN PATCH", "REBALANCE", "COMPILE"],
