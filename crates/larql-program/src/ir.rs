@@ -308,6 +308,27 @@ pub enum Op {
         #[serde(rename = "as", default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
+    /// **Experimental** (QLM-VINDEX-004). An acquired program, named with its
+    /// execution contract by id, run by the host (see `capability`). Inputs
+    /// are integer scalars. It gives `results` integer lists, each of one
+    /// element on success and none otherwise, then the outcome code. Only
+    /// in entries.
+    Invoke {
+        program: String,
+        contract: String,
+        results: usize,
+        refusal: OnRefusal,
+    },
+}
+
+/// What a refused invocation does to the step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OnRefusal {
+    /// The results are empty and the code says why; the step goes on.
+    Empty,
+    /// The step is refused, and the state is what it was before.
+    Abort,
 }
 
 impl Op {

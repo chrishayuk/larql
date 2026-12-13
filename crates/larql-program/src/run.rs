@@ -4,7 +4,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+mod invoke;
+
 use crate::admit::{Admitted, Dim};
+use crate::capability::{CallBudget, Capabilities, InvocationRecord};
 use crate::error::{outcome, refused, step, Cause, ProgramError, Result};
 use crate::ir::{Conflict, Growth, Init, Op, Region, Stmt};
 use crate::kernel::{Kernels, Ran};
@@ -69,6 +72,13 @@ pub struct Machine<'a> {
     ran: BTreeMap<String, BTreeMap<Ran, usize>>,
     /// The `write_at`s of the last step fed, in order.
     writes: Vec<WriteRecord>,
+    /// The host for `invoke`, its budget, and what is left of it.
+    host: Option<&'a dyn Capabilities>,
+    call_budget: Option<CallBudget>,
+    step_calls_left: u64,
+    session_calls_left: u64,
+    /// The invocations of the last step fed, in order.
+    invocations: Vec<InvocationRecord>,
 }
 
 type Scope = HashMap<String, Value>;
@@ -112,6 +122,11 @@ impl<'a> Machine<'a> {
             observed: BTreeMap::new(),
             ran: BTreeMap::new(),
             writes: Vec::new(),
+            host: None,
+            call_budget: None,
+            step_calls_left: 0,
+            session_calls_left: 0,
+            invocations: Vec::new(),
         };
         machine.reset()?;
         Ok(machine)
@@ -128,6 +143,10 @@ impl<'a> Machine<'a> {
         self.fired = 0;
         self.observed.clear();
         self.writes.clear();
+        self.invocations.clear();
+        if let Some(b) = self.call_budget {
+            self.session_calls_left = b.steps_per_session;
+        }
         Ok(())
     }
 
@@ -217,12 +236,17 @@ impl<'a> Machine<'a> {
             let x = i64::try_from(x).map_err(|_| ProgramError::Step("input too large".into()))?;
             scope.insert(declared.name.clone(), Arc::new(Tensor::i64s(&[], vec![x])?));
         }
+        if self.host.is_none() && !self.admitted.report().invocations.is_empty() {
+            return refused("this program invokes acquired programs and no host is bound");
+        }
         let before = self.regions.clone();
         let fired = self.fired;
         self.entry = name;
         self.left = self.budget.work_per_step;
         self.observed.clear();
         self.writes.clear();
+        self.invocations.clear();
+        self.step_calls_left = self.call_budget.map_or(0, |b| b.steps_per_step);
         match self.block(&entry.body, &mut scope, "") {
             Ok(()) => {
                 self.step += 1;
@@ -292,6 +316,16 @@ impl<'a> Machine<'a> {
                     self.call(def, args, &format!("{path}{label}/"))?
                 }
                 Op::Read { region } => vec![self.regions[region].clone()],
+                Op::Invoke {
+                    program,
+                    contract,
+                    results,
+                    refusal,
+                } => {
+                    let here = format!("{path}{}", stmt.out.first().map_or("", |s| s.as_str()));
+                    self.invoke(program, contract, *results, *refusal, &args, &here)
+                        .map_err(|e| e.at(&format!("{path}invoke")))?
+                }
                 Op::Write { .. } | Op::Append { .. } | Op::Clear { .. } | Op::WriteAt { .. } => {
                     self.change(&stmt.op, &args)
                         .map_err(|e| e.at(&format!("{path}{}", stmt.op.name())))?;
@@ -577,6 +611,7 @@ fn evaluate(op: &Op, a: &[Value]) -> Result<Tensor> {
         | Op::Append { .. }
         | Op::Clear { .. }
         | Op::WriteAt { .. }
-        | Op::Call { .. } => step("not a pure operation"),
+        | Op::Call { .. }
+        | Op::Invoke { .. } => step("not a pure operation"),
     }
 }

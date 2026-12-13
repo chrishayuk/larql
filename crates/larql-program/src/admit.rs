@@ -46,6 +46,9 @@ pub struct Report {
     /// `entry:path` to the type of every named value.
     pub values: BTreeMap<String, Type>,
     pub operands_read: BTreeSet<String>,
+    /// Every acquired program invoked, by `(program, contract)`: how many
+    /// integers it takes and gives.
+    pub invocations: BTreeMap<(String, String), (usize, usize)>,
 }
 
 /// A program that passed. The only thing the runtime accepts, and there is no
@@ -394,6 +397,15 @@ impl Check<'_> {
             .iter()
             .map(|n| self.value(scope, n, depth))
             .collect::<Result<Vec<_>>>()?;
+        if let Op::Invoke {
+            program,
+            contract,
+            results,
+            ..
+        } = &stmt.op
+        {
+            return self.invocation(program, contract, *results, &args, depth);
+        }
         let Op::Call { def, label } = &stmt.op else {
             let out = self.operation(&stmt.op, &args, depth)?;
             *self.report.operations.entry(stmt.op.name()).or_default() += 1;
@@ -586,8 +598,59 @@ impl Check<'_> {
                 self.written.insert(region.clone());
                 return Ok(None);
             }
-            Op::Call { .. } => return refused("a call is not an operation"),
+            Op::Call { .. } | Op::Invoke { .. } => return refused("a call is not an operation"),
         }))
+    }
+
+    /// `invoke`: in an entry, integer scalars in; `results` integer lists of
+    /// a length the run decides (one or none), then the outcome code.
+    fn invocation(
+        &mut self,
+        program: &str,
+        contract: &str,
+        results: usize,
+        args: &[Type],
+        depth: usize,
+    ) -> Result<Vec<Type>> {
+        if depth > 0 {
+            return refused("an invocation is made in an entry, not in a definition");
+        }
+        let hex = |id: &str| {
+            id.len() == 64
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        };
+        if !hex(program) || !hex(contract) {
+            return refused(
+                "an invocation names its program and contract by 64-digit lowercase hex ids",
+            );
+        }
+        if results == 0 {
+            return refused("an invocation gives at least one result");
+        }
+        if args
+            .iter()
+            .any(|t| t.dtype != DType::I64 || !t.shape.is_empty())
+        {
+            return refused("an invocation takes integer scalars");
+        }
+        let key = (program.to_string(), contract.to_string());
+        let shape = (args.len(), results);
+        if *self.report.invocations.entry(key).or_insert(shape) != shape {
+            return refused("one program and contract invoked with two shapes");
+        }
+        *self.report.operations.entry("invoke".into()).or_default() += 1;
+        let mut out = vec![
+            Type {
+                dtype: DType::I64,
+                shape: vec![Dim::AtRun(format!("result of {}", &program[..12]))],
+                counts: None,
+            };
+            results
+        ];
+        out.push(fixed(DType::I64, &[]));
+        Ok(out)
     }
 
     fn region(&self, name: &str, depth: usize) -> Result<Region> {
@@ -631,7 +694,7 @@ fn arity(op: &Op) -> Option<usize> {
         | Op::Max {}
         | Op::Min {}
         | Op::Pow {} => 2,
-        Op::Concat {} | Op::Call { .. } => return None,
+        Op::Concat {} | Op::Call { .. } | Op::Invoke { .. } => return None,
         _ => 1,
     })
 }

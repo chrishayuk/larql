@@ -22,6 +22,12 @@ pub enum Cause {
     OutsideDomain,
     /// A row named twice under the `refuse` policy.
     NamedTwice,
+    /// An invocation's program reported no result (reserved).
+    Undefined,
+    /// An invocation failed in its executor.
+    Failed,
+    /// An invocation succeeded with a result outside `i64`.
+    Unrepresentable,
 }
 
 impl Cause {
@@ -29,6 +35,9 @@ impl Cause {
         match self {
             Self::OutsideDomain => "outside domain",
             Self::NamedTwice => "named twice",
+            Self::Undefined => "undefined",
+            Self::Failed => "failed",
+            Self::Unrepresentable => "unrepresentable",
         }
     }
 }

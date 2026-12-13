@@ -14,6 +14,7 @@
 //! acyclic, and there is no control flow.
 
 pub mod admit;
+pub mod capability;
 pub mod continuation;
 pub mod error;
 pub mod identity;
@@ -23,6 +24,9 @@ pub mod run;
 pub mod tensor;
 
 pub use admit::{admit, Admitted, Limits};
+pub use capability::{
+    CallBudget, CallLimits, CallOutcome, Capabilities, InvocationRecord, Receipt, Signature,
+};
 pub use error::{Cause, ProgramError};
 pub use run::{Budget, Machine, WriteRecord};
 pub use tensor::{Data, Tensor, Value};
