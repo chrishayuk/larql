@@ -1,8 +1,10 @@
 # LQL — Lazarus Query Language Specification
 
-**Version:** 0.4  
+**Version:** 0.5  
 **Date:** 2026-08-30 (0.4 first published 2026-04-11; §4's VINDEX3 backend content tracks the 3.0 Candidate spec)  
-**Revised:** 2026-12-13, statement surface reconciled with the parser and executor for larql v0.6.0 (§2.8.1, §3.11). The version number is unchanged: this document states no rule for when it changes.  
+**Revised:** 2026-12-13 (language 0.5).
+
+**Versioning.** The LQL language version is independent of the LARQL product version. A product release can ship without changing it. It changes when the statement surface changes. A minor version adds statements, clauses or result fields. Every script valid under the previous minor version parses and means the same thing under the next. A change that refuses or reinterprets previously valid text needs a major version and a migration note. 0.5 adds the attention, residual, site and edge statements (§3.11), `--json` records, and the FACT-ID-1 fact addressing for DELETE/UPDATE. It shipped in larql v0.6.0. Scripts valid under 0.4 still parse. Behaviour corrections made since then, such as DELETE of a composed slot (#935), are listed in the larql release notes.  
 **Status:** Draft  
 **Implementation target:** `larql-lql` crate (Rust)  
 **Companion:** `larql-knowledge` spec (data pipeline)
