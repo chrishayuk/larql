@@ -259,9 +259,9 @@ read from the containers.
 
 1. **Read the inputs.** Both containers must be directories of regular files, read as
    [contract-protocol.md](contract-protocol.md#how-a-container-directory-is-read-pack-residency-and-ledger-contracts)
-   states (a symlink is followed only to a regular file inside the container or its Hugging Face snapshot's `blobs/`,
-   and refused otherwise), with the edited and re-derived segments passing the validating reader and every other
-   segment file hashing to its own index entry (v4 §7 step 4). The compiled `index.json` must name a ledger, and the
+   states (a symlink is refused, except a Hugging Face snapshot's link straight to a regular file in its repository's
+   `blobs/`, and every byte judged is read from the descriptor that was hashed), with the edited and re-derived
+   segments passing the validating reader and every other segment file hashing to its own index entry (v4 §7 step 4). The compiled `index.json` must name a ledger, and the
    base's must not: a container with a ledger is a compiled edit, the engine refuses to stage an edit on one, and so
    it is the base of no compile (not judged). The ledger is read as strict JSON (no duplicate keys, no non-finite
    constants).

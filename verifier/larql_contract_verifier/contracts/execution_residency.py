@@ -34,7 +34,7 @@ from refcheck import container as C
 
 from . import vlp_numerics as V
 from .weight_patches_v4 import (CONTAINER_FILES_READ, CannotEvaluate, Store, container_digest, file_digests,
-                               report_resolution, strict_json)
+                               report_resolution, settle, strict_json)
 
 CONTRACT = "EXECUTION_RESIDENCY_V1"
 STATEMENT = (
@@ -231,7 +231,7 @@ class Judge:
         operands = record["operands"]
         if not isinstance(operands, list) or not operands:
             return self.both_cannot("the record names no operand, so the contract would hold vacuously")
-        self.store = Store(self.root)
+        self.store = Store(self.root, self.files)
         seen: set[tuple[str, str]] = set()
         for i, o in enumerate(operands):
             self.judge_operand(i, o, seen)
@@ -370,6 +370,11 @@ def evaluate(out: dict, record: str, container: str) -> dict:
     except BAD_INPUT as e:
         judge.both_cannot(f"an input can't be read: {type(e).__name__}: {e}")
     files = getattr(judge, "files", None)
+    moved = settle(files)
+    if moved:  # nothing judged from bytes that changed under it stands
+        judge.D.offending.clear()
+        judge.S.offending.clear()
+        judge.both_cannot(moved)
     if files is not None:
         try:
             out["container"]["sha256"] = container_digest(files)

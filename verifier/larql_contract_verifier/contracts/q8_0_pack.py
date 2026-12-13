@@ -30,7 +30,7 @@ from refcheck import q8_0 as Q
 
 from . import vlp_numerics as V
 from .weight_patches_v4 import (CONTAINER_FILES_READ, CannotEvaluate, Store, container_digest, file_digests,
-                               report_resolution)
+                               report_resolution, settle)
 
 CONTRACT = "Q8_0_PACK_DERIVATION"
 STATEMENT = (
@@ -197,7 +197,7 @@ class Judge:
     def run(self) -> None:
         V.check_platform()
         self.files = file_digests(self.root)
-        store = Store(self.root)
+        store = Store(self.root, self.files)
         # Every representation that is a pack: one that says it was compiled from another, and one encoded as Q8_0
         # whether or not it says so. A Q8_0 representation that names no source is still what a Q8_0 execution
         # would read, so it is judged (and cannot be) and never passed over.
@@ -318,6 +318,10 @@ def evaluate(out: dict, container: str) -> dict:
     except BAD_INPUT as e:
         judge.cannot(f"an input can't be read: {type(e).__name__}: {e}")
     files = getattr(judge, "files", None)
+    moved = settle(files)
+    if moved:  # nothing judged from bytes that changed under it stands
+        judge.violations.clear()
+        judge.cannot(moved)
     if files is not None:
         try:
             out["container"]["sha256"] = container_digest(files)
