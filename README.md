@@ -317,7 +317,7 @@ INFER named PROBE (" Lily") WITH SITE ffn.write LAYER 0 ZERO;
 INFER named PROBE (" Lily") WITH SITE ffn.input LAYER 1 FROM attention.input LAYER 1;
 ```
 
-Every number quoted in this section was reproduced on the v0.6.0 release build by [`scripts/doc_examples.py`](scripts/doc_examples.py). The script runs each documented example in its own process, checks every statement's own record, and compares the results with values pinned in [`scripts/doc_examples.json`](scripts/doc_examples.json), together with the model revision and the backend.
+Every number quoted in this section was reproduced on the v0.6.0 release build by [`scripts/doc_examples.py`](scripts/doc_examples.py). The script runs each documented example in its own process, checks every statement's own record, and compares the results with values pinned in [`scripts/doc_examples.json`](scripts/doc_examples.json), together with the model revision and the backend. Every example checks its own model identity: a pinned revision, the digest of the encoded container, or the pinned snapshot path. A qualification run refuses a binary that does not declare its build commit (`--commit <sha>` pins it), and an empty selection of examples fails. Run it against your own build with `python3 scripts/doc_examples.py --larql target/release/larql --workdir <dir>`.
 
 `EXPORT CAPTURE` writes the same files that `larql vindex3 observe --intervene`
 reads, so a finding made in the REPL can be rerun from the CLI.

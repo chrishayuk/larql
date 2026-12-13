@@ -22,6 +22,7 @@ unit-tested in scripts/test_doc_examples.py.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -31,6 +32,17 @@ from pathlib import Path
 
 MANIFEST = Path(__file__).with_name("doc_examples.json")
 DEFAULT_TIMEOUT_S = 900
+ENCODED_CACHE_ENV = "LARQL_ENCODED_CACHE"  # where `larql` keeps encoded snapshots; default below
+DEFAULT_ENCODED_CACHE = Path.home() / ".cache" / "larql" / "encoded"
+UNDECLARED_COMMIT = "commit undeclared"
+
+
+def snapshot_dir(model: dict) -> Path:
+    """The encoded snapshot a pinned model resolves to: `models--<org>--<name>/snapshots/<revision>`.
+    An example that names it in its argv attests its model identity by what it ran, not by another example."""
+    org, name = model["hf_repo"].split("/", 1)
+    root = Path(os.environ.get(ENCODED_CACHE_ENV, DEFAULT_ENCODED_CACHE))
+    return root / f"models--{org}--{name}" / "snapshots" / model["revision"]
 
 
 def json_path(value, path: str):
@@ -118,8 +130,23 @@ def evaluate(example: dict, returncode: int, stdout: str) -> dict:
             ok = rec.get("ok") is True
             checks.append((ok, f"statement {i} ok" if ok else f"statement {i} FAILED: {rec.get('error')}"))
     model = example.get("model") or {}
+    # Identity and configuration lines: a JSON run carries them inside its records' printed lines.
+    said = "\n".join(text_of(r) for r in records) if example.get("lql_json") else stdout
+    if model.get("pinned_path") is not None:
+        checks.append((model["pinned_path"], "model pinned by path to its revision's snapshot"
+                       if model["pinned_path"] else "pinned snapshot is not on this machine"))
+    if model.get("container_sha256") is not None:
+        got = model.get("container_actual")
+        checks.append((got == model["container_sha256"], f"{model['container']} index.json sha256 {got} vs pinned"))
+    if example.get("backend_regex"):
+        m = re.search(example["backend_regex"], said, re.M)
+        checks.append((m is not None, f"backend /{example['backend_regex']}/ {'reported' if m else 'NOT reported'}"))
+    else:
+        checks.append((False, "no backend check declared"))
+    if not model.get("identity_regex") and model.get("pinned_path") is None and model.get("container_sha256") is None:
+        checks.append((False, "no model identity check declared"))
     if model.get("identity_regex"):
-        m = re.search(model["identity_regex"], stdout)
+        m = re.search(model["identity_regex"], said)
         got = m.group(1) if m else None
         checks.append((got == model.get("revision"), f"model revision {got} vs pinned {model.get('revision')}"))
     for exp in example.get("expect", []):
@@ -129,7 +156,19 @@ def evaluate(example: dict, returncode: int, stdout: str) -> dict:
 
 
 def run_example(example: dict, larql: str, workdir: Path) -> dict:
-    argv = [larql if a == "{larql}" else a for a in example["argv"]]
+    example = dict(example, model=dict(example.get("model") or {}))
+    argv = []
+    for a in example["argv"]:
+        if a == "{larql}":
+            a = larql
+        elif a == "{model_path}":
+            snap = snapshot_dir(example["model"])
+            example["model"]["pinned_path"] = snap.is_dir()
+            a = str(snap)
+        argv.append(a)
+    if example["model"].get("container"):
+        idx = workdir / example["model"]["container"] / "index.json"
+        example["model"]["container_actual"] = hashlib.sha256(idx.read_bytes()).hexdigest() if idx.is_file() else None
     env = dict(os.environ, **example.get("env", {}))
     try:
         p = subprocess.run(argv, cwd=workdir, env=env, capture_output=True, text=True,
@@ -149,6 +188,17 @@ def run_example(example: dict, larql: str, workdir: Path) -> dict:
     return result
 
 
+def binary_problem(version: str, commit: str | None, allow_undeclared: bool) -> str | None:
+    """Why this binary cannot be qualified, or None. Its version line must declare the commit it was built from."""
+    if UNDECLARED_COMMIT in version and not allow_undeclared:
+        return "the binary does not declare its build commit (build with LARQL_BUILD_COMMIT set)"
+    if commit and f"commit {commit}" not in version:
+        m = re.search(r"commit ([0-9a-f]+)", version)
+        if not (m and m.group(1).startswith(commit) or (m and commit.startswith(m.group(1)))):
+            return f"the binary declares a different commit than {commit}"
+    return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--larql", required=True)
@@ -156,12 +206,22 @@ def main(argv=None) -> int:
     ap.add_argument("--manifest", type=Path, default=MANIFEST)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--report", type=Path)
+    ap.add_argument("--commit", help="the build commit the binary must declare (full or prefix)")
+    ap.add_argument("--allow-undeclared-commit", action="store_true",
+                    help="development only: accept a binary that does not declare its commit")
     a = ap.parse_args(argv)
-    a.workdir.mkdir(parents=True, exist_ok=True)
     examples = json.loads(a.manifest.read_text())["examples"]
     if a.only:
         examples = [e for e in examples if e["id"] in a.only]
+    if not examples:
+        print("no examples selected: a qualification run must check at least one")
+        return 1
+    a.workdir.mkdir(parents=True, exist_ok=True)
     version = subprocess.run([a.larql, "--version"], capture_output=True, text=True).stdout.strip()
+    problem = binary_problem(version, a.commit, a.allow_undeclared_commit)
+    if problem:
+        print(f"{version}: {problem}")
+        return 1
     results = []
     for ex in examples:
         r = run_example(ex, a.larql, a.workdir)

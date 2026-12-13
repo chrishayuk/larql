@@ -7,7 +7,9 @@
    "model": {
     "ref": "hf://openai-community/gpt2",
     "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
-    "identity_regex": "pinned at commit ([0-9a-f]{40})"
+    "identity_regex": "pinned at commit ([0-9a-f]{40})",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "encode (no execution)",
    "argv": [
@@ -24,14 +26,17 @@
      "contains": "encoded 4 representation(s)"
     }
    ],
-   "note": "must run first: later gpt2 examples read gpt2.vindex3 from the workdir"
+   "note": "must run first: later gpt2 examples read gpt2.vindex3 from the workdir; two independent encodes of the pinned revision produced this index digest",
+   "backend_regex": "the checkpoint was never on this disk"
   },
   {
    "id": "gpt2-verify",
    "doc": "README.md",
    "model": {
     "ref": "hf://openai-community/gpt2",
-    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "verify (no execution)",
    "argv": [
@@ -46,14 +51,17 @@
     {
      "contains": "All checks passed."
     }
-   ]
+   ],
+   "backend_regex": "payloads re-hashed"
   },
   {
    "id": "gpt2-induction-attention",
    "doc": "README.md (induction heads)",
    "model": {
     "ref": "hf://openai-community/gpt2",
-    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "production CPU (larql default), representation source stored",
    "argv": [
@@ -68,14 +76,17 @@
      "tol": 0.0005
     }
    ],
-   "note": "ATTENTION has no --json form, so it runs alone in text mode"
+   "note": "ATTENTION has no --json form, so it runs alone in text mode",
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "gpt2-induction-transplant",
    "doc": "README.md (induction heads)",
    "model": {
     "ref": "hf://openai-community/gpt2",
-    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "production CPU (larql default), representation source stored",
    "lql_json": true,
@@ -129,14 +140,17 @@
      "path": "runs.0.interventions.cache_rows.fired",
      "value": 5
     }
-   ]
+   ],
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "gpt2-lily",
    "doc": "README.md (previous-token head)",
    "model": {
     "ref": "hf://openai-community/gpt2",
-    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "production CPU (larql default), representation source stored",
    "lql_json": true,
@@ -182,14 +196,17 @@
      "value": 0.64,
      "tol": 0.0005
     }
-   ]
+   ],
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "gpt2-score-edge",
    "doc": "README.md (graph edge)",
    "model": {
     "ref": "hf://openai-community/gpt2",
-    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "production CPU (larql default), representation source stored",
    "lql_json": true,
@@ -217,14 +234,17 @@
      "statement": 3,
      "contains": "skipped 1024 query rows, 1024 key rows"
     }
-   ]
+   ],
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "gpt2-sites",
    "doc": "README.md (site interventions)",
    "model": {
     "ref": "hf://openai-community/gpt2",
-    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "container": "gpt2.vindex3",
+    "container_sha256": "7c8f9c65491b05dc98cdb2262e72926871606a47365aec6146925764121216f2"
    },
    "backend": "production CPU (larql default), representation source stored",
    "lql_json": true,
@@ -248,7 +268,8 @@
      "value": 0.624,
      "tol": 0.0005
     }
-   ]
+   ],
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "qwen-infer",
@@ -280,7 +301,8 @@
      "tol": 0.0001,
      "doc_value": "65.71%"
     }
-   ]
+   ],
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "qwen-lens",
@@ -310,7 +332,8 @@
      "regex": "L21 .*rank (\\d+)$",
      "value": 9
     }
-   ]
+   ],
+   "backend_regex": "^Execution: representation source stored"
   },
   {
    "id": "qwen-observe",
@@ -318,14 +341,14 @@
    "model": {
     "ref": "Qwen3-0.6B (registry; resolves to hf://Qwen/Qwen3-0.6B)",
     "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
-    "identity_checked_by": "qwen-infer (same registry resolution; this command does not print the snapshot)"
+    "hf_repo": "Qwen/Qwen3-0.6B"
    },
    "backend": "production CPU (larql default), representation source stored",
    "argv": [
     "{larql}",
     "vindex3",
     "observe",
-    "Qwen3-0.6B",
+    "{model_path}",
     "--prompt",
     "The capital of France is",
     "--lens-tokens",
@@ -342,7 +365,9 @@
     {
      "contains": "complete true"
     }
-   ]
+   ],
+   "backend_regex": "backend Production$",
+   "doc_form": "the documentation names the model `Qwen3-0.6B`; the harness passes the pinned snapshot path so this run attests its own model identity"
   },
   {
    "id": "qwen-run",
@@ -350,20 +375,23 @@
    "model": {
     "ref": "Qwen3-0.6B (registry; resolves to hf://Qwen/Qwen3-0.6B)",
     "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
-    "identity_checked_by": "qwen-infer (same registry resolution; this command does not print the snapshot)"
+    "hf_repo": "Qwen/Qwen3-0.6B"
    },
    "backend": "production CPU (larql default), representation source stored",
    "argv": [
     "{larql}",
     "run",
-    "hf://Qwen/Qwen3-0.6B",
+    "-v",
+    "{model_path}",
     "What is the capital of France?"
    ],
    "expect": [
     {
      "contains": "Paris"
     }
-   ]
+   ],
+   "backend_regex": "^\\[vindex3-production-",
+   "doc_form": "the documentation names the model `Qwen3-0.6B`; the harness passes the pinned snapshot path so this run attests its own model identity"
   }
  ]
 }
