@@ -304,3 +304,33 @@ fn verify_passes_on_the_intact_artifact_and_fails_on_a_flipped_byte() {
     );
     assert_eq!(v["failures"], 1, "{v}");
 }
+
+/// Segments alone are not the model: the graph says what is computed.
+#[test]
+fn verify_refuses_a_graph_the_index_does_not_describe() {
+    let dir = container();
+    let path = dir.path().join("system_graph.json");
+    let graph = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, format!("{graph}\n")).unwrap();
+    let why = verify_facts(dir.path()).unwrap_err();
+    assert!(why.contains("system_graph.json"), "{why}");
+}
+
+#[test]
+fn verify_says_when_an_older_container_does_not_cover_its_graph() {
+    let dir = container();
+    assert_eq!(
+        verify_facts(dir.path()).unwrap()["not_covered"],
+        serde_json::json!([])
+    );
+
+    let path = dir.path().join("index.json");
+    let mut index: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    index.as_object_mut().unwrap().remove("system_graph_sha256");
+    std::fs::write(&path, index.to_string()).unwrap();
+    let facts = verify_facts(dir.path()).unwrap();
+    assert_eq!(facts["verified"], true, "{facts}");
+    let gap = facts["not_covered"][0].as_str().unwrap();
+    assert!(gap.contains("system_graph.json"), "{gap}");
+}

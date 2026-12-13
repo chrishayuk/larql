@@ -494,7 +494,7 @@ fn mutate_graph(container: &Path, mutate: impl FnOnce(&mut serde_json::Value)) {
     let mut graph: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     mutate(&mut graph);
-    std::fs::write(&path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&path, graph.to_string());
 }
 
 #[test]

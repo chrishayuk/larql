@@ -386,7 +386,6 @@ mod tests {
             bitnet_model: std::sync::OnceLock::new(),
             bitnet_init: std::sync::Mutex::new(()),
             probe_labels: std::collections::HashMap::new(),
-            ffn_l2_cache: crate::ffn_l2_cache::FfnL2Cache::new(1),
             layer_latency_tracker: Arc::new(crate::metrics::LayerLatencyTracker::new()),
             requests_in_flight: Arc::new(std::sync::atomic::AtomicU32::new(0)),
             requests_total: Arc::new(std::sync::atomic::AtomicU64::new(0)),

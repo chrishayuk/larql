@@ -118,7 +118,15 @@ fn verify_graph(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>
     );
     if inspection.is_coherent() {
         println!("  structure .......... OK (coherent, payloads match)");
-        println!("\nAll checks passed.");
+        let uncovered = inspection.index.uncovered();
+        for gap in &uncovered {
+            println!("  not covered ........ {gap}");
+        }
+        if uncovered.is_empty() {
+            println!("\nAll checks passed.");
+        } else {
+            println!("\nEvery check passed, but not everything is covered.");
+        }
         return Ok(());
     }
     println!(

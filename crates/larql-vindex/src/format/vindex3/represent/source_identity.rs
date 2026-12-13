@@ -66,6 +66,9 @@
 //! system_graph         a FILENAME. The graph is sealed by CONTENT, as
 //!                      graph_hash, so two containers naming different
 //!                      files with identical contents are one model.
+//! system_graph_sha256  the same content, already sealed as graph_hash. A
+//!                      container written before the field existed is
+//!                      the same model as one that carries it.
 //! derived_from_model   an operator's hint for finding the authority a
 //!                      deployment image was cut from. A locator.
 //! encoder              the encode RECIPE, not the decode contract. The
@@ -101,6 +104,7 @@ use super::nvfp4_pack::CodecIdentity;
 use super::state::surface::{FIELD, RECORD, SECTION};
 use crate::error::VindexError;
 use crate::format::filenames::INDEX_JSON;
+use crate::format::vindex3::graph_seal::read_graph;
 use crate::format::vindex3::index::{RepresentationEntry, Vindex3Index};
 
 /// The canonical-form version the semantic identity is computed under.
@@ -125,6 +129,7 @@ const REFUSED: &str = "source identity refused";
 /// quietly return the excluded fact to the seal.
 const INDEX_REPRESENTATIONS: &str = "representations";
 const INDEX_SYSTEM_GRAPH: &str = "system_graph";
+const INDEX_SYSTEM_GRAPH_SHA256: &str = "system_graph_sha256";
 const INDEX_DERIVED_FROM_MODEL: &str = "derived_from_model";
 
 /// Fields of a serialised [`RepresentationEntry`] the per-entry
@@ -413,7 +418,7 @@ pub fn read_source_identity(container: &Path) -> Result<SourceIdentity, VindexEr
              graph is one of the three things a source identity seals"
         ))
     })?;
-    let graph_bytes = std::fs::read(container.join(graph_name))?;
+    let graph = read_graph(container, graph_name, index.system_graph_sha256.as_deref())?;
 
     if index.representations.is_empty() {
         return Err(VindexError::Parse(format!(
@@ -459,7 +464,7 @@ pub fn read_source_identity(container: &Path) -> Result<SourceIdentity, VindexEr
     Ok(SourceIdentity {
         artifact: ContainerArtifactDigest::new(hash_bytes(index_text.as_bytes())),
         semantic: SourceSemanticIdentity {
-            graph_hash: hash_bytes(&graph_bytes),
+            graph_hash: hash_bytes(graph.as_bytes()),
             representations,
             catalogue_hash: catalogue_hash(&index)?,
         },
@@ -482,6 +487,7 @@ fn catalogue_hash(index: &Vindex3Index) -> Result<String, VindexError> {
     for field in [
         INDEX_REPRESENTATIONS,
         INDEX_SYSTEM_GRAPH,
+        INDEX_SYSTEM_GRAPH_SHA256,
         INDEX_DERIVED_FROM_MODEL,
     ] {
         object.remove(field);
@@ -540,9 +546,10 @@ fn write_canonical_json(value: &serde_json::Value, out: &mut String) {
 /// keyed on a stale name is a silent no-op, and the fact it was meant
 /// to drop returns to the seal without anything failing.
 #[cfg(any(test, feature = "test-utils"))]
-pub const CATALOGUE_REMOVALS: [&str; 3] = [
+pub const CATALOGUE_REMOVALS: [&str; 4] = [
     INDEX_REPRESENTATIONS,
     INDEX_SYSTEM_GRAPH,
+    INDEX_SYSTEM_GRAPH_SHA256,
     INDEX_DERIVED_FROM_MODEL,
 ];
 
