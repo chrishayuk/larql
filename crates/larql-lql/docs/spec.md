@@ -545,6 +545,14 @@ INSERT INTO EDGES
 --   layer under template-shared prompts — run REBALANCE after a batch
 --   install to fixed-point the down magnitudes. Validated 10/10
 --   retrieval, 0/4 regression bleed on Gemma 3 4B (exp 14).
+--   Refused, before anything is captured or staged, on a layer whose
+--   dense FFN declares an up or down bias (GPT-2, GPT-Neo) or has no
+--   gate: a slot edit rewrites the gate/up rows and the down column but
+--   not the bias, so the feature would fire with the replaced slot's
+--   bias, and on an ungated FFN the gate and up rows land on one matrix.
+--   The refusal leaves the session unchanged and opens no recording.
+--   APPLY PATCH refuses a patch whose INSERT/UPDATE ops carry vectors
+--   for such a layer, whole (#907). MODE KNN is unaffected.
 --
 -- AT LAYER N: pins the install to a single layer. Default:
 --   `knowledge.hi − 1` (L26 on Gemma 4B). Single-layer only —
