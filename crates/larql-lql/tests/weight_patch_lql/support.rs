@@ -5,7 +5,9 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use larql_lql::{parse, Session};
-use larql_vindex::format::vindex3::fixtures::bf16_container_with_q8_pack;
+use larql_vindex::format::vindex3::fixtures::{
+    bf16_container_with_q8_pack, bf16_container_with_q8_pack_without_graph_digest,
+};
 
 /// Layer 1's down projection, `[64, 256]`.
 pub const TENSOR: &str = "1.mlp.down_proj.weight";
@@ -24,6 +26,13 @@ impl Fixture {
     pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let container = bf16_container_with_q8_pack(dir.path());
+        Self { dir, container }
+    }
+
+    /// A container written before `index.json` recorded a graph digest.
+    pub fn without_graph_digest() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let container = bf16_container_with_q8_pack_without_graph_digest(dir.path());
         Self { dir, container }
     }
 

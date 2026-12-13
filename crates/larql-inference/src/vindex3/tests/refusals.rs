@@ -45,7 +45,7 @@ fn an_unclosed_component_refuses_to_open_naming_its_defects() {
     for component in graph["components"].as_array_mut().unwrap() {
         component.as_object_mut().unwrap().remove("execution");
     }
-    std::fs::write(&graph_path, graph.to_string()).unwrap();
+    larql_vindex::format::vindex3::fixtures::replace_graph(&graph_path, graph.to_string());
 
     let err = match Vindex3Runtime::open(container.path(), COMPONENT, ReferenceBackend::new()) {
         Ok(_) => panic!("an unclosed component must refuse to open"),

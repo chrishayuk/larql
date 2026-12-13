@@ -24,6 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prec_diag import evidence as ev  # noqa: E402
 from prec_diag import experiment as ex  # noqa: E402
+from prec_diag import op_audit as oa  # noqa: E402
 from prec_diag import freeze as fz  # noqa: E402
 from prec_diag import hf_oracle as ho  # noqa: E402
 import test_prec_diag_hf_oracle as hft  # noqa: E402
@@ -34,7 +35,9 @@ FAKE = SCRIPTS / "prec_diag" / "fake_larql.py"
 OWN_SCRIPTS = {"script.hf_oracle": "prec_diag/hf_oracle.py", "script.v0": "prec_diag/v0.py",
                "script.analysis": "prec_diag/analysis.py", "script.evidence": "prec_diag/evidence.py",
                "script.freeze": "prec_diag/freeze.py", "script.experiment": "prec_diag/experiment.py",
-               "script.oracle_loading": "oracle_loading.py", "script.equivalence_metrics": "equivalence_metrics.py"}
+               "script.oracle_loading": "oracle_loading.py", "script.equivalence_metrics": "equivalence_metrics.py",
+               "script.families": "prec_diag/families.py", "script.op_audit": "prec_diag/op_audit.py",
+               "script.op_probes": "prec_diag/op_probes.py"}
 GEOMETRY = {"vocab": hft.VOCAB, "hidden": hft.HIDDEN, "q_heads": hft.HEADS, "kv_heads": hft.KV,
             "head_dim": hft.HEAD_DIM, "layers": hft.LAYERS}
 POSITIONS = sorted(set([0, 1, 20, 255, 510, 511, 512, 513, 514, 767, 1022, 1023, 1024, 1025, 1026, 1039]
@@ -43,9 +46,11 @@ POSITIONS = sorted(set([0, 1, 20, 255, 510, 511, 512, 513, 514, 767, 1022, 1023,
 
 
 class World:
-    """One freeze over synthetic artifacts, under `root`."""
+    """One freeze over synthetic artifacts, under `root`. It requires A64's
+    operation-level audit, as every new freeze must decide; pass
+    `extra_values={"a64_op_audit": None}` for a freeze from before it existed."""
 
-    def __init__(self, root: Path, doc_text="plan rev 3\n", fake_behaviour=None):
+    def __init__(self, root: Path, doc_text="plan rev 3\n", fake_behaviour=None, extra_files=None, extra_values=None):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.ckpt = hft.make_checkpoint(root / "ckpt", max_position_embeddings=2 * N)
@@ -93,9 +98,12 @@ class World:
         values = {"larql_commit": "5c375d43", "checkpoint_revision": "synthetic", "packages": ho.packages(),
                   "threads": dict(ex.HF_THREADS), "python": sys.executable,
                   "capture_positions": {"I_rep": POSITIONS, "I_nr1": POSITIONS},
-                  "resource_limits": {"wall_s_per_run": 300, "wall_s_total": {"E1": 7200, "E2": 7200, "E3": 7200}, "rss_bytes": 16 * 10**9,
+                  "resource_limits": {"wall_s_per_run": 300, "wall_s_total": {"E1": 7200, "E2": 7200, "E3": 7200, "N1": 7200}, "rss_bytes": 16 * 10**9,
                                       "capture_bytes_per_run": 2 << 30, "min_free_bytes": 1},
-                  "larql_environment": {"HOME": str(root), "PATH": "/usr/bin:/bin", "RAYON_NUM_THREADS": "16"}}
+                  "larql_environment": {"HOME": str(root), "PATH": "/usr/bin:/bin", "RAYON_NUM_THREADS": "16"},
+                  ex.OP_AUDIT_VALUE: oa.SCHEMA,
+                  **(extra_values or {})}
+        files.update({label: str(path) for label, path in (extra_files or {}).items()})
         spec = {"files": files, "container": str(self.container),
                 "checkpoint": {"directory": str(self.ckpt), "revision": "synthetic"}, "values": values}
         self.freeze = root / "FREEZE.json"
@@ -105,6 +113,73 @@ class World:
 
     def run(self, experiment):
         return {r["run_id"]: r for r in ex.run_experiment(self.freeze, self.sha, self.runs, experiment)}
+
+
+class Control(unittest.TestCase):
+    def test_n1_is_a_control_plan_never_read_by_admission(self):
+        runs = ex.plan("N1")
+        self.assertEqual([r["run_id"] for r in runs], [f"N1.Dauto.{i}" for i in ex.INPUTS])
+        self.assertEqual(ex.LARQL_ARMS["Dauto"], ["--backend", "production", "--representation-source", "auto"])
+        self.assertEqual(ex.LARQL_ARMS["D"][-1], "stored")
+        with tempfile.TemporaryDirectory() as d:
+            w = World(Path(d) / "w")
+            keys, _ = ex.runs_and_identities(w.manifest, w.sha, w.runs)
+            self.assertFalse(any(a == "Dauto" for a, _ in keys))
+            cruns, cexp = ex.control_runs(w.manifest, w.sha, w.runs, "N1")
+            self.assertEqual(set(cruns), {("Dauto", i) for i in ex.INPUTS})
+            self.assertEqual(cexp[("Dauto", "I_rep")]["arm"], "Dauto")
+            with self.assertRaises(ValueError):
+                ex.control_runs(w.manifest, w.sha, w.runs, "E2")
+
+
+
+class RunDiscovery(unittest.TestCase):
+    """`runs_and_identities` reads the experiments it is asked for (a report's
+    scope), and refuses, never guesses, a capture run the freeze cannot identify."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.w = World(Path(cls._tmp.name) / "w")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_the_default_still_reads_e1_e2_and_e3(self):
+        self.assertEqual(ex.READING_EXPERIMENTS, ("E1", "E2", "E3"))
+        runs, expected = ex.runs_and_identities(self.w.manifest, self.w.sha, self.w.runs)
+        want = {(r["arm"], r["input"]) for e in ("E1", "E2", "E3") for r in ex.plan(e) if r["arm"] != "A32-rep2"}
+        self.assertEqual(set(runs), want)
+        self.assertEqual(set(expected), want)
+        self.assertEqual(expected[("C-capture", "I_rep")]["capture"], True)
+
+    def test_a_scoped_read_gives_the_same_identities_for_the_runs_it_reads(self):
+        full = ex.runs_and_identities(self.w.manifest, self.w.sha, self.w.runs)
+        runs, expected = ex.runs_and_identities(self.w.manifest, self.w.sha, self.w.runs, ("E1", "E2"))
+        self.assertEqual(set(runs), {(r["arm"], r["input"]) for e in ("E1", "E2") for r in ex.plan(e)
+                                     if r["arm"] != "A32-rep2"})
+        self.assertFalse(any(a.endswith("-capture") for a, _ in runs))
+        for k in runs:
+            self.assertEqual((runs[k], expected[k]), (full[0][k], full[1][k]))
+
+    def test_an_unknown_or_empty_scope_is_refused(self):
+        for scope in ((), ("E4",), ("N1",)):
+            with self.assertRaises(ValueError):
+                ex.runs_and_identities(self.w.manifest, self.w.sha, self.w.runs, scope)
+
+    def test_e3_with_no_capture_positions_is_refused_explicitly(self):
+        m = json.loads(json.dumps(self.w.manifest))
+        m["values"]["capture_positions"] = {}
+        with self.assertRaisesRegex(ev.EvidenceError, "capture_positions names no positions for I_rep"):
+            ex.runs_and_identities(m, self.w.sha, self.w.runs)
+        with self.assertRaisesRegex(ev.EvidenceError, "capture_positions"):
+            ex.runs_and_identities(m, self.w.sha, self.w.runs, ("E3",))
+        runs, _ = ex.runs_and_identities(m, self.w.sha, self.w.runs, ("E1", "E2"))
+        self.assertEqual(len(runs), 3 * 4 + 3 * 6)
+        capture = next(r for r in ex.plan("E3") if r["kind"] == "larql")
+        with self.assertRaisesRegex(ev.EvidenceError, "capture_positions"):
+            ex.larql_argv(m, capture, self.w.runs, [1, 2, 3])
 
 
 class Tmp(unittest.TestCase):
@@ -314,6 +389,120 @@ class HfRuns(Tmp):
         self.assertEqual(on_disk["status"], ev.RESOURCE_LIMIT)
 
 
+class OpAuditPolicy(Tmp):
+    """A64's operation-level audit (#897) is mandatory for every new freeze
+    that runs A64: the exact bound schema and both files, or the experiment
+    refuses at preflight. There is no waiver."""
+
+    def world(self, name="w", **values):
+        return World(self.tmp / name, extra_values=values)
+
+    def policy(self, w, experiment="E1"):
+        return ex.op_audit_policy(json.loads(w.freeze.read_text()), experiment)
+
+    def rewrite(self, w, edit):
+        m = json.loads(w.freeze.read_text())
+        edit(m)
+        other = self.tmp / f"other-{len(list(self.tmp.glob('other-*')))}.json"
+        return other, fz.write(other, m)
+
+    def test_a_freeze_that_requires_it_binds_it_into_every_a64_identity(self):
+        w = World(self.tmp / "w")
+        self.assertEqual(self.policy(w), [])
+        for run in ex.plan("E1") + ex.plan("E3"):
+            if run["kind"] != "hf":
+                continue
+            e = ex.expected_identity(w.manifest, w.sha, run, run["run_id"].split(".")[0])
+            if run["base"] == "A64":
+                self.assertEqual(e["op_audit"], oa.SCHEMA)
+                self.assertEqual(e["scripts"]["op_audit.py"], ev.sha256_file(SCRIPTS / "prec_diag" / "op_audit.py"))
+            else:
+                self.assertNotIn("op_audit", e)
+
+    def test_the_schema_is_read_from_the_bound_file(self):
+        w = World(self.tmp / "w")
+        self.assertEqual(ex.bound_op_audit_schema(w.manifest), oa.SCHEMA)
+
+    def test_a_freeze_from_before_the_audit_keeps_its_identities(self):
+        w = self.world(a64_op_audit=None)
+        run = next(r for r in ex.plan("E1") if r["base"] == "A64")
+        e = ex.expected_identity(w.manifest, w.sha, run, "E1")
+        self.assertNotIn("op_audit", e)
+        self.assertEqual(set(e["scripts"]), {"hf_oracle.py", "evidence.py", "families.py", "oracle_loading.py"})
+
+    def test_a_freeze_that_names_no_schema_refuses_experiments_with_a64_only(self):
+        w = self.world(a64_op_audit=None)
+        for experiment in ("E1", "E3"):
+            problems = ex.preflight(w.freeze, w.sha, w.runs, experiment)
+            self.assertTrue(any("sets no values.a64_op_audit" in p for p in problems), problems)
+        for experiment in ("E2", "N1"):
+            self.assertEqual(self.policy(w, experiment), [])
+            self.assertFalse(any("a64_op_audit" in p for p in ex.preflight(w.freeze, w.sha, w.runs, experiment)))
+        records = ex.run_experiment(w.freeze, w.sha, w.runs, "E1")
+        self.assertEqual(records[0]["status"], ev.ABORTED_PREFLIGHT)
+        self.assertFalse((w.runs / "E1").exists())
+
+    def test_there_is_no_waiver(self):
+        w = self.world(a64_op_audit="waived", a64_op_audit_waiver="replicating a sealed run")
+        problems = self.policy(w)
+        self.assertTrue(any("is not the schema" in p for p in problems), problems)
+
+    def test_a_schema_typo_refuses_at_preflight_before_any_run(self):
+        w = self.world(a64_op_audit=oa.SCHEMA + "-typo")  # a schema no op_audit.py implements
+        records = ex.run_experiment(w.freeze, w.sha, w.runs, "E1")
+        self.assertEqual(records[0]["status"], ev.ABORTED_PREFLIGHT)
+        self.assertTrue(any("is not the schema the bound op_audit.py implements" in p
+                            for p in records[0]["detail"]), records[0]["detail"])
+        self.assertFalse((w.runs / "E1").exists())
+
+    def test_a_non_string_value_is_refused(self):
+        problems = self.policy(self.world(a64_op_audit=True))
+        self.assertTrue(any("is not the schema" in p for p in problems), problems)
+
+    def test_a_freeze_that_runs_a64_must_bind_both_files(self):
+        w = World(self.tmp / "w")
+        other, sha = self.rewrite(w, lambda m: m["files"].pop("script.op_probes"))
+        with self.assertRaisesRegex(ev.EvidenceError, "script.op_probes"):
+            ex.load_freeze(other, sha)
+        problems = ex.op_audit_policy(json.loads(other.read_text()), "E1")
+        self.assertTrue(any("binds no ['script.op_probes']" in p for p in problems), problems)
+
+    def test_an_unimplemented_schema_is_also_refused_by_the_oracle(self):
+        # Defence in depth: a run launched past preflight still cannot use another schema.
+        w = self.world(a64_op_audit="larql.prec-diag-1.a64-op-audit/999")
+        run = next(r for r in ex.plan("E1") if r["base"] == "A64")
+        rec = ex.run_hf(w.manifest, w.sha, run, w.runs / "E1" / run["run_id"], "E1")
+        # The oracle refuses and exits non-zero; the launcher records that as a fault
+        # and keeps the oracle's own record beside the run.
+        self.assertEqual(rec["status"], ev.FAULT, rec)
+        self.assertEqual(rec["detail"]["oracle_record_status"], ev.REFUSED)
+        kept = json.loads((w.runs / "E1" / rec["detail"]["oracle_record_kept_at"] / ev.RESULT_FILE).read_text())
+        self.assertIn("this oracle implements", kept["detail"])
+
+    def test_a_run_made_without_the_audit_is_not_admitted_where_it_is_required(self):
+        w = self.world(a64_op_audit=None)
+        run = next(r for r in ex.plan("E1") if r["base"] == "A64")
+        rec = ex.run_hf(w.manifest, w.sha, run, w.runs / "E1" / run["run_id"], "E1")
+        self.assertEqual(rec["status"], ev.COMPLETE, rec.get("detail"))
+        run_dir = w.runs / "E1" / run["run_id"]
+        self.assertTrue(ev.admit(run_dir, ex.expected_identity(w.manifest, w.sha, run, "E1")).admitted)
+        required = json.loads(json.dumps(w.manifest))
+        required["values"][ex.OP_AUDIT_VALUE] = oa.SCHEMA
+        adm = ev.admit(run_dir, ex.expected_identity(required, w.sha, run, "E1"))
+        self.assertFalse(adm.admitted)
+        self.assertTrue(any("op_audit" in r for r in adm.reasons), adm.reasons)
+
+    def test_the_runner_passes_the_audit_to_a64(self):
+        w = World(self.tmp / "w")
+        run = next(r for r in ex.plan("E1") if r["base"] == "A64")
+        rec = ex.run_hf(w.manifest, w.sha, run, w.runs / "E1" / run["run_id"], "E1")
+        self.assertEqual(rec["status"], ev.COMPLETE, rec.get("detail"))
+        audit = json.loads((w.runs / "E1" / run["run_id"] / "audit.json").read_text())
+        self.assertTrue(audit["operations"]["pass"], audit["operations"]["problems"])
+        self.assertTrue(ev.admit(w.runs / "E1" / run["run_id"],
+                                 ex.expected_identity(w.manifest, w.sha, run, "E1")).admitted)
+
+
 class TotalLimit(Tmp):
     """C11: each experiment has its own wall-clock total."""
 
@@ -399,6 +588,27 @@ class EndToEnd(unittest.TestCase):
     def test_readings_are_recorded_once(self):
         with self.assertRaisesRegex(ev.EvidenceError, "recorded once"):
             ex.readings(self.w.freeze, self.w.sha, self.w.runs)
+
+
+class ConfigLayerTypes(unittest.TestCase):
+    """`layer_types` from a config that lists them, or from the older
+    `sliding_window_pattern` form (Gemma 3 1B)."""
+
+    def test_an_explicit_list_is_used_as_it_is(self):
+        types = ["sliding_attention", "full_attention"]
+        self.assertEqual(ex.config_layer_types({"layer_types": types, "sliding_window_pattern": 6}), types)
+
+    def test_the_pattern_form_matches_transformers_expansion(self):
+        types = ex.config_layer_types({"sliding_window_pattern": 6, "num_hidden_layers": 26})
+        self.assertEqual(len(types), 26)
+        self.assertEqual([i for i, t in enumerate(types) if t == "full_attention"], [5, 11, 17, 23])
+
+    def test_the_private_pattern_key_is_read_too(self):
+        types = ex.config_layer_types({"_sliding_window_pattern": 2, "num_hidden_layers": 4})
+        self.assertEqual(types, ["sliding_attention", "full_attention"] * 2)
+
+    def test_no_types_and_no_pattern_names_none(self):
+        self.assertEqual(ex.config_layer_types({"num_hidden_layers": 4}), [])
 
 
 if __name__ == "__main__":

@@ -420,7 +420,7 @@ fn mutate_graph(root: &Path, mutate: impl FnOnce(&mut serde_json::Value)) {
         .find(|c| c["id"] == "target")
         .unwrap();
     mutate(target);
-    std::fs::write(&path, graph.to_string()).unwrap();
+    crate::format::vindex3::fixtures::replace_graph(&path, graph.to_string());
 }
 
 /// A component with no execution surface has none of the facts the

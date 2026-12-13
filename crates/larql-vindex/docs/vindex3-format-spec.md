@@ -295,6 +295,7 @@ second root would create competing authorities. Its schema (the struct
 | `model`, `family` | string | identity |
 | `hidden_size`, `num_layers` | u32 | headline geometry of the primary component |
 | `system_graph` | string? | relative path of the SystemGraph (`system_graph.json`) — present on graph containers |
+| `system_graph_sha256` | string? | SHA-256 of the graph file's bytes as written, lowercase hex. Integrity metadata: it changes nothing a model computes, so it needs no new `version`. A writer that writes an index for a graph container MUST record it, with two exceptions that carry what their source says: `compact`, which copies the index byte for byte, and a weight edit, whose index may differ from its base only in the edited weights' digests and the ledger pointer. A reader that knows the field MUST refuse a graph that hashes to anything else, and MUST report a graph without a digest as not covered. Releases up to 0.5.0 ignore the field, so a container they accept has not been checked this way. Their `represent` rewrites the graph and keeps the old digest, so a reader that checks it refuses the result: repeat the step with a current release |
 | `moe_manifest` | string? | relative path of the MoE programme manifest — present on bank containers |
 | `representations` | map | representation id → entry (encoding, fidelity, segment refs, hashes) |
 | `segments` | map | segment file → declared schema/version |
@@ -419,6 +420,22 @@ preserved — decided by these rules:
 | unknown files in the container directory | MUST ignore for interpretation; maintenance operations (COMPACT, §20) MAY discard files nothing references — but only as named entries in their report, never silently. Registered capability files and every index-referenced segment are always carried |
 | a required operand absent for a requested operation | MUST refuse naming the operand, object, layer and segment — never best-effort execute (§11, §17) |
 | a cross-generation container (V2 directory to a V3 verb or vice versa) | MUST refuse naming both generations (§12.1) — no cross-loading, no silent conversion |
+
+**The graph digest, by operation.** Writing a new computational artifact records
+`system_graph_sha256`. A constrained change to an existing one carries what its source
+says, because a verifier compares the two.
+
+| Operation | `system_graph_sha256` |
+|---|---|
+| encode a model; compile a representation | MUST be recorded |
+| weight edit of a container that has it | MUST be checked and kept |
+| weight edit of a container that lacks it | MUST stay absent, and the graph is reported as not covered |
+| compaction | the index is copied byte for byte, so whatever it says is kept |
+| an executable program container (index version 5) | MUST be present |
+| any digest that does not match the graph | MUST be refused, and never repaired or replaced |
+
+Adding a digest to an older container is not part of any of these. If it is ever offered, it
+is its own explicit operation.
 
 ---
 
@@ -1208,6 +1225,38 @@ product-scale witness. Kimi-Linear remains the three-state hybrid
 witness for the ContinuationState half.
 
 ---
+
+### 17.5 Additive within schema 6 — the GPT-2 lineage (2026-11)
+
+`GPT2LMHeadModel`'s and `GPTNeoForCausalLM`'s semantics land as
+**additive fields within the v6 span**, under §12's numbering rule — new
+information, no existing byte or field reinterpreted, so `GRAPH_SCHEMA`
+stays 6 and every container written before reads back unchanged:
+
+```text
+ExecutionSurface.head.input_position   learned absolute table, per position
+ExecutionSurface.norm.bias             LayerNorm bias at every norm site
+ExecutionSurface.ffn.bias              dense-FFN up/down biases
+ExecutionSurface.attention.output_bias the output projection alone biased
+                                       (GPT-Neo); contradicts attention_bias
+                                       and qkv_bias, refused by closure
+ObjectKind::PositionEmbedding          the table's own object (`wpe`)
+OperandRole::{Pre,Post}{Attention,Ffn}NormBias, FfnUpBias, FfnDownBias
+op plan: EmbeddingOp.position, NormOp.bias, FfnOp.{up,down}_bias
+```
+
+Each optional field is absent from the serialised form when it is not
+declared. Two facts move outside the graph: the inventory schema goes to
+6 (storage-layout derivations — a transposed tensor keeps its stored
+name at a new shape, so a reader ignoring the derivation would misread
+bytes), and the planner semantics version goes to 24 (GPT-2 verdicts
+flip) and then 25 (GPT-Neo's). GPT-Neo reuses every GPT-2 primitive
+unchanged and adds no executor path: its `global`/`local` interleave is
+the existing full/sliding span (`attention_types` expanded into the
+`layer_types` vocabulary at the parse boundary), its unscaled scores are
+`score_scale = 1`, and its `nn.Linear` storage derives nothing. The per-layer position policy gains no variant: a learned
+absolute table is an input fact, and GPT-2's layers are
+`PositionPolicy::None`.
 
 ## 18. Operations, observation, and the independent reader
 

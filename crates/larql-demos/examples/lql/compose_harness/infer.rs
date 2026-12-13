@@ -1,6 +1,6 @@
 //! Forward passes through the public session API, scored on token ids.
 
-use larql_lql::ast::Statement;
+use larql_lql::ast::{InferAnalysis, Prompt, Statement};
 use larql_lql::Session;
 
 use crate::consts::TOP_K;
@@ -19,11 +19,12 @@ pub struct Pred {
 /// prompt never meet the lexer.
 pub fn predict(session: &mut Session, prompt: &str) -> Result<Vec<Pred>, String> {
     let statement = Statement::Infer {
-        prompt: prompt.to_string(),
+        prompt: Prompt::from(prompt),
         top: Some(TOP_K),
         compare: false,
         route: None,
         generate: None,
+        analysis: InferAnalysis::default(),
     };
     let lines = session
         .execute(&statement)

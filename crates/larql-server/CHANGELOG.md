@@ -6,6 +6,19 @@ The format follows the conventions of [Keep a Changelog](https://keepachangelog.
 with dated entries (`YYYY-MM-DD`) instead of semantic versions during the
 pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 
+## [2026-12-12] — saved K/V resumes only on the weights that produced it
+
+A saved V3 K/V state is now refused when the model has since been replaced, reloaded,
+or loaded from other weights under the same id. The refusal is `model_changed`.
+Before this, the state was accepted if its shape fitted, and generation continued from
+another model's K/V. A state that doesn't record its source is refused too.
+
+## [2026-12-12] — FFN output cache removed
+
+The process-wide cache behind `POST /v1/walk-ffn` keyed an output on which features fired, not on how strongly, so
+two different inputs could share an entry. It required gate vectors on the heap, which no loaded vindex has, so it
+never held anything and no response changes. `FfnL2Cache` and `LoadedModel::ffn_l2_cache` are gone.
+
 ## [2026-11-07] — `utoipa` 6 and `utoipa-swagger-ui` 10
 
 Issue #662. `utoipa-swagger-ui` 10.0.2 builds Swagger UI with `zip` 9, which removes

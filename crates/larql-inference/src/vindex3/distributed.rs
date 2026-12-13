@@ -258,15 +258,16 @@ impl<'a, B: PlanBackend, T: ShardTransport> DistributedSession<'a, B, T> {
         })
     }
     pub fn extend_inputs(&mut self, inputs: &[InputPosition]) -> Result<Vec<f32>, InferenceError> {
-        validate_inputs(self.plan, self.ops, self.backend, inputs)?;
+        validate_inputs(self.plan, self.ops, self.backend, self.inputs.len(), inputs)?;
         let mut rows = self
             .inputs
             .iter()
             .chain(inputs)
-            .map(|i| match i {
+            .enumerate()
+            .map(|(position, i)| match i {
                 InputPosition::Token(id) => self
                     .ops
-                    .embed_token(self.plan, self.backend, *id)
+                    .embed_token(self.plan, self.backend, *id, position)
                     .map_err(InferenceError::from),
                 InputPosition::Embedding(row) => Ok(row.clone()),
             })

@@ -176,6 +176,7 @@ use larql_inference::ndarray::Array2;
 mod moe_fixtures;
 mod vindex_fixtures;
 use moe_fixtures::*;
+use single_token_fixtures::*;
 use vindex_fixtures::*;
 
 /// A fresh COMPILE destination *beside* the test vindex at `source`.
@@ -472,12 +473,14 @@ fn make_rich_test_vindex_dir(tag: &str) -> std::path::PathBuf {
 }
 
 mod architecture_b_knn_store_tests_unified_i;
+mod binding_reset;
 mod compact_major_persistence_backend_vindex;
 mod compile_into_model;
 mod compile_into_vindex_integration_tests;
 mod describe_on_moe_router_fixture_try_moe_d;
 mod describe_rich_fixture;
 mod diff_into_patch;
+mod fact_internals;
 mod full_fixture_real_modelweights_safetenso;
 mod full_fixture_tests_real_modelweights_on;
 mod infer_trace_explain_infer_mode_variants;
@@ -485,7 +488,9 @@ mod inferenceweights_format_dispatch;
 mod memit_fact_collection;
 mod mutation_recording;
 mod pipe;
+mod remove_refusal_text;
 mod session_patched_overlay_mut_accessor;
 mod session_state_no_backend;
 mod show_stats_verbs;
+mod single_token_fixtures;
 mod weight_backend_tests;

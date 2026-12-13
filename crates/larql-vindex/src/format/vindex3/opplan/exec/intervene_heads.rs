@@ -23,7 +23,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use sha2::{Digest, Sha256};
 
 use super::super::ComponentOpPlan;
+use super::fixed_edge::{FixedEdge, FixedEdgePlan};
 use super::intervene::{vector_sha256, VectorProvenance};
+use super::intervene_rows::{CacheRowIntervention, CacheRowPlan};
 use super::prepared::PreparedOperands;
 use crate::error::VindexError;
 
@@ -247,20 +249,58 @@ pub struct HeadUnreached {
 /// Every head intervention a run declares. Empty is what production
 /// threads — the existing `attention_step`/`attention_step_observed`
 /// path runs unchanged, so declaring nothing costs nothing (J4/JF1).
+///
+/// V3-INTERVENE-3's value-row interventions travel here too, as a
+/// second family: they act in the session between the step and the
+/// cache append, never inside the kernel, so they do not route the
+/// step through the intervened form ([`Self::needs_kernel`]).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct HeadInterventionPlan {
     interventions: Vec<HeadIntervention>,
+    values: CacheRowPlan,
+    /// GRAPH-EDGE-1: heads executed as fixed positional edges.
+    edges: FixedEdgePlan,
 }
 
 impl HeadInterventionPlan {
     pub const fn none() -> Self {
         Self {
             interventions: Vec::new(),
+            values: CacheRowPlan::none(),
+            edges: FixedEdgePlan::none(),
         }
     }
 
     pub fn is_none(&self) -> bool {
-        self.interventions.is_empty()
+        self.interventions.is_empty() && self.values.is_none() && self.edges.is_none()
+    }
+
+    /// Declare one more head executed as a fixed edge (GRAPH-EDGE-1).
+    pub fn with_edge(mut self, edge: FixedEdge) -> Result<Self, VindexError> {
+        self.edges = self.edges.with(edge)?;
+        Ok(self)
+    }
+
+    /// The fixed-edge family (GRAPH-EDGE-1).
+    pub fn edges(&self) -> &FixedEdgePlan {
+        &self.edges
+    }
+
+    /// Whether any `ctx_h` intervention is declared — the only family
+    /// that needs a backend serving the in-kernel intervention.
+    pub fn needs_kernel(&self) -> bool {
+        !self.interventions.is_empty()
+    }
+
+    /// Declare one more value-row intervention (V3-INTERVENE-3).
+    pub fn with_cache_row(mut self, row: CacheRowIntervention) -> Result<Self, VindexError> {
+        self.values = self.values.with(row)?;
+        Ok(self)
+    }
+
+    /// The value-row family (V3-INTERVENE-3).
+    pub fn cache_rows(&self) -> &CacheRowPlan {
+        &self.values
     }
 
     /// Declare one more. Two interventions sharing a position on one head
@@ -361,7 +401,8 @@ impl HeadInterventionPlan {
                 }
             }
         }
-        Ok(())
+        self.edges.admit(plan, ops)?;
+        self.values.admit(plan, ops)
     }
 
     /// The intervention that fires on this head's write, if any.
@@ -390,6 +431,10 @@ impl HeadInterventionPlan {
         for i in &self.interventions {
             i.hash_into(&mut hasher);
         }
+        // Adds nothing when no value row is declared, so a `ctx_h`-only
+        // plan hashes exactly as it did before V3-INTERVENE-3 (V7).
+        self.values.hash_into(&mut hasher);
+        self.edges.hash_into(&mut hasher);
         let bytes: [u8; 32] = hasher.finalize().into();
         Some(bytes.iter().fold(String::with_capacity(64), |mut s, b| {
             use std::fmt::Write as _;

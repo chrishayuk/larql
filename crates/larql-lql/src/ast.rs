@@ -2,8 +2,17 @@
 ///
 /// Every LQL statement parses into one `Statement` variant.
 /// The executor dispatches each variant to the appropriate backend.
+mod attention;
 mod capture;
+mod residual;
+mod site;
+pub use attention::{
+    EdgeEdit, EdgeRuleRef, EdgeSourceRef, EdgeThen, Edit, HeadRef, InferAnalysis, OutputEdit,
+    Prompt, PromptSource, ResidualEdit, RowEdit, RowKind, Score, Watch, ZeroEdit,
+};
 pub use capture::{CaptureContinuation, CaptureLayers, CapturePositions, CaptureSite};
+pub use residual::{CarrierSite, LayerSelection, ResidualSite};
+pub use site::{SiteEdit, SiteExpr, SitePoint, SiteRef, SiteValue, SublayerName};
 
 #[derive(Debug, Clone)]
 pub enum Statement {
@@ -55,7 +64,7 @@ pub enum Statement {
     },
     /// Full inference with attention — requires model weights.
     Infer {
-        prompt: String,
+        prompt: Prompt,
         top: Option<u32>,
         compare: bool,
         /// FR1/FR2 KnnStore router selection (`ROUTE VERIFY [FALLBACK] [TOPK n]`).
@@ -65,6 +74,9 @@ pub enum Statement {
         /// bound runtime (VINDEX3 backends; LQL-1). `None` = classic
         /// single-step top-k prediction.
         generate: Option<u32>,
+        /// `PROBE`, `WATCH` and `WITH` (VINDEX3): step the prompt through the decode session and report what
+        /// they ask for. Empty = the classic statement.
+        analysis: InferAnalysis,
     },
     Select {
         source: SelectSource,
@@ -325,6 +337,103 @@ pub enum Statement {
         save: Option<String>,
     },
 
+    // ── Attention ──
+    /// `LET <name> = "<text>" | TOKENS (<id>, …) | TOKENS FROM "<file>"`: name a prompt for later statements.
+    Let {
+        name: String,
+        source: PromptSource,
+    },
+    /// `SHOW PROMPTS`: the prompts `LET` named.
+    ShowPrompts,
+    /// `SHOW CAPTURES`: the cache-row captures the session holds.
+    ShowCaptures,
+    /// `ATTENTION <prompt> {HEAD <h> | HEADS (…)} [AT POSITION <n>] [TOP <n>] [WITH <edit>, …]`: where each
+    /// head looks from one position.
+    Attention {
+        prompt: Prompt,
+        heads: Vec<HeadRef>,
+        position: Option<usize>,
+        top: Option<u32>,
+        edits: Vec<Edit>,
+    },
+    /// `INDUCTION <prompt> [TOP <n>]`: next-token probability on each pass of a repeated block, and every
+    /// head's induction score.
+    Induction {
+        prompt: Prompt,
+        top: Option<u32>,
+    },
+    /// `CAPTURE {VALUES | KEYS} FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep cached rows by name.
+    CaptureRows {
+        kind: RowKind,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `CAPTURE HEAD OUTPUT FROM <prompt> AT … {HEAD … | HEADS (…)} AS <name>`: keep query heads' mixed values
+    /// (`ctx_h`) by name.
+    CaptureHeadOutput {
+        prompt: Prompt,
+        positions: Vec<usize>,
+        heads: Vec<HeadRef>,
+        name: String,
+    },
+    /// `CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT POSITION <n> {LAYER <n> | LAYERS (…)} AS <name>`:
+    /// keep the residual stream at a position as it leaves a site of each layer, by name.
+    CaptureResidual {
+        site: CarrierSite,
+        prompt: Prompt,
+        positions: Vec<usize>,
+        layers: Vec<usize>,
+        name: String,
+    },
+    /// `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>`: the point's mean over
+    /// each prompt's positions, then over the prompts.
+    CaptureSite {
+        target: SiteRef,
+        prompts: Vec<Prompt>,
+        name: String,
+    },
+    /// `PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <n>]`: every head's previous-token score.
+    PreviousToken {
+        prompt: Prompt,
+        position: Option<usize>,
+        top: Option<u32>,
+    },
+    /// `COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)] [LAYERS …] [SITES (…)]`: one
+    /// position's residual stream in two runs, site by site and layer by layer.
+    CompareResidual {
+        a: Prompt,
+        b: Prompt,
+        /// `(p, q)`: the position in `a` and in `b`; each prompt's last position when `None`.
+        positions: Option<(usize, usize)>,
+        layers: LayerSelection,
+        /// `ResidualSite::DEFAULT` when empty.
+        sites: Vec<ResidualSite>,
+        /// The heads `attention.head_write` reads; every query head when empty.
+        heads: Vec<HeadRef>,
+    },
+    /// `LENS <prompt> [AT POSITION <n>] [LAYERS …] [PROBE (…)] [TOP <k>]`: the logit lens after every layer
+    /// at one position, through the model's own final norm and output head.
+    Lens {
+        prompt: Prompt,
+        /// The prompt's last position when `None`.
+        position: Option<usize>,
+        layers: LayerSelection,
+        probes: Vec<String>,
+        top: Option<u32>,
+    },
+    /// `EXPORT CAPTURE <name> TO "<file>.json"`: the CLI's capture file of the capture's kind.
+    ExportCapture {
+        name: String,
+        output: String,
+    },
+    /// `IMPORT CAPTURE <name> FROM "<file>.json"`.
+    ImportCapture {
+        name: String,
+        input: String,
+    },
+
     // ── Help ──
     /// `HELP;` prints every statement's syntax; `HELP <topic>;` prints one page of the help catalogue
     /// (`crate::help`). `topic` is the words after `HELP`, as written. Read-only, and it needs no backend.
@@ -389,6 +498,27 @@ impl Statement {
             Statement::ShowPatches => "SHOW PATCHES",
             Statement::RemovePatch { .. } => "REMOVE PATCH",
             Statement::Trace { .. } => "TRACE",
+            Statement::Let { .. } => "LET",
+            Statement::ShowPrompts => "SHOW PROMPTS",
+            Statement::ShowCaptures => "SHOW CAPTURES",
+            Statement::Attention { .. } => "ATTENTION",
+            Statement::Induction { .. } => "INDUCTION",
+            Statement::CaptureRows {
+                kind: RowKind::Values,
+                ..
+            } => "CAPTURE VALUES",
+            Statement::CaptureRows {
+                kind: RowKind::Keys,
+                ..
+            } => "CAPTURE KEYS",
+            Statement::CaptureHeadOutput { .. } => "CAPTURE HEAD OUTPUT",
+            Statement::CaptureResidual { .. } => "CAPTURE RESIDUAL",
+            Statement::CaptureSite { .. } => "CAPTURE SITE",
+            Statement::PreviousToken { .. } => "PREVIOUS TOKEN",
+            Statement::CompareResidual { .. } => "COMPARE RESIDUAL",
+            Statement::Lens { .. } => "LENS",
+            Statement::ExportCapture { .. } => "EXPORT CAPTURE",
+            Statement::ImportCapture { .. } => "IMPORT CAPTURE",
             Statement::Help { .. } => "HELP",
             Statement::Pipe { .. } => "|> (pipe)",
         }

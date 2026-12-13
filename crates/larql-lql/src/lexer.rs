@@ -12,6 +12,7 @@ pub enum Token {
 
     // Punctuation
     Star,      // *
+    Plus,      // +  (site value expressions)
     Comma,     // ,
     Semicolon, // ;
     LParen,    // (
@@ -436,6 +437,10 @@ impl<'a> Lexer<'a> {
             '*' => {
                 self.pos += 1;
                 Ok(Token::Star)
+            }
+            '+' => {
+                self.pos += 1;
+                Ok(Token::Plus)
             }
             ',' => {
                 self.pos += 1;

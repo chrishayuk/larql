@@ -789,6 +789,11 @@ Three further contracts:
   and does **not** consume the entry: a KV state under other weights
   would be garbage even when a shared tokenizer makes the id prefix
   coincide, and the rightful chain must still be able to claim it.
+- **Bound to one load of the model.** An id can name different weights
+  after an unload and a load, so the retained state also records the
+  prepared model that wrote it. Under any other, including a second load
+  of the same container, it is refused as `model_changed` and recovered
+  as below.
 - **Session-owned when the client asks.** A request carrying
   `X-Session-Id` binds a session that owns the retained state, so
   `DELETE /v1/sessions/{id}` frees it (§4.5).
@@ -1478,7 +1483,12 @@ Cache-Control: public, max-age=86400
 ETag: "a1b2c3d4"
 ```
 
-Clients can send `If-None-Match` to receive `304 Not Modified` when the response hasn't changed. Combined with `--cache-ttl` for server-side caching.
+An answer read from a patched session's own overlay is sent `Cache-Control: private, no-store` instead, and
+every answer carries `Vary: x-session-id`, so a shared cache never serves one client's session to another.
+
+Clients can send `If-None-Match` to receive `304 Not Modified` when the response hasn't changed. Combined with `--cache-ttl` for server-side caching: the server's own cache drops every answer when a shared
+patch is applied or removed, an edge is inserted, or a model is unloaded. A CDN is not told, and may serve an answer
+from before the edit until its `max-age` runs out.
 
 ### 12.4 Decoupled Inference Protocol (implemented)
 

@@ -40,6 +40,7 @@ const NO_POSITION_DIVISOR: f64 = 1.0;
 use crate::error::VindexError;
 use rayon::prelude::*;
 
+mod edged;
 mod helpers;
 mod plan_backend;
 mod select;
@@ -505,8 +506,10 @@ pub(super) fn add_projection_biases(
     v: &mut [f32],
 ) {
     if let Some(bias) = &call.bias {
-        add_bias_in_place(q, bias.q);
-        add_bias_in_place(k, bias.k);
-        add_bias_in_place(v, bias.v);
+        for (x, b) in [(q, bias.q), (k, bias.k), (v, bias.v)] {
+            if let Some(b) = b {
+                add_bias_in_place(x, b);
+            }
+        }
     }
 }

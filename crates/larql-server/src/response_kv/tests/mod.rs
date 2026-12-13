@@ -27,6 +27,7 @@ fn handoff(ids: &[u32]) -> V3KvHandoff {
         .begin();
     V3KvHandoff {
         continuation,
+        source: None,
         absorbed_ids: ids.to_vec(),
     }
 }

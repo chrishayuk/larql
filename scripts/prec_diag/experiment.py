@@ -11,23 +11,49 @@ Nothing is caller-supplied. Every run's identity carries the sha256 of the
 therefore never admitted, even when its bytes are valid and self-consistent.
 
   E1  transformers family: A32, A32 again (A32-rep2), A32s, A32r, A64, on
-      each input; logits only
+      each input; logits only. A32r takes a RoPE table only for the layer
+      types that apply rotary (`rope_layer_types`; Qwen3.5: full attention).
+      The oracle's diagnostic arm A32rec is never planned here.
   E2  LARQL family: C, D, C32a, D32a cached; C, D batched prefill
       (all positions); on each input
   E3  captures at the frozen positions: C and D (LARQL); A32 and A64
+  N1  control (hf-f64-accuracy/2): Dauto = production CPU from the `auto`
+      representation source, cached, on every input; read only by
+      `control_runs`
       (transformers); on I_rep and I_nr1
 
 Usage:
-  experiment.py run E1|E2|E3 --freeze FREEZE.json --freeze-sha256 HEX --root DIR
+  experiment.py run E1|E2|E3|N1 --freeze FREEZE.json --freeze-sha256 HEX --root DIR
   experiment.py readings --freeze FREEZE.json --freeze-sha256 HEX --root DIR
 
 `readings` runs `analysis.analyse` over every run in the three experiments.
 The V0 bridge is separate (`v0.py`).
+
+The operation-level dtype audit (A64 audit part 5, `op_audit.py`, #897) is
+mandatory for every new f64 oracle qualification. An experiment with A64
+runs (E1, E3) refuses at preflight (`op_audit_policy`) unless the freeze:
+- sets `values.a64_op_audit` to exactly the `SCHEMA` written in the
+  `op_audit.py` it binds (read with `ast`, never imported), and
+- binds `script.op_audit` and `script.op_probes`.
+Every A64 run is then made with `--op-audit SCHEMA` and carries the schema in
+its identity, so a run made without the audit is never admitted. There is no
+waiver.
+
+Freezes made before the audit existed are unaffected. They set no value, so:
+- their expected identities are unchanged (`expected_identity`);
+- `load_freeze`, `runs_and_identities` and the reports read them as before;
+- only `preflight`, which `run_experiment` alone calls, enforces the rule,
+  and it does so only for experiments with A64 runs, never for E2 or N1.
+
+This module names no schema itself and imports nothing new: the reports
+(`f64_accuracy_v2.py`) import it, and a reporting repair binds exactly the
+modules they import.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import shutil
@@ -40,17 +66,34 @@ if __package__ in (None, ""):
 
 from prec_diag import analysis  # noqa: E402
 from prec_diag import evidence as ev  # noqa: E402
+from prec_diag import families as fam  # noqa: E402
 from prec_diag import freeze as fz  # noqa: E402
 from prec_diag import v0  # noqa: E402
 
 INPUTS = ("I_rep", "I_nr1", "I_nr2")
 CAPTURE_INPUTS = ("I_rep", "I_nr1")
 LARQL_ARMS = {"C": ["--backend", "reference"],
-              "D": ["--backend", "production", "--representation-source", "stored"]}
+              "D": ["--backend", "production", "--representation-source", "stored"],
+              # N1 control only: production CPU from the `auto` source, which may
+              # build a lossy (Q8) residency at load. Never an admission path.
+              "Dauto": ["--backend", "production", "--representation-source", "auto"]}
+#: Control experiments: run on demand, read only by `control_runs`, never by
+#: `runs_and_identities` (so PREC-DIAG readings and v1/v2 admission never see them).
+CONTROL_EXPERIMENTS = ("N1",)
+#: The experiments `runs_and_identities` reads unless told otherwise.
+READING_EXPERIMENTS = ("E1", "E2", "E3")
 #: The modeling file A64 patches, and the thread settings, are the oracle's own constants.
-HF_MODELING_SHA256 = "221f147ccc0b16d7fa0aa007231ee0a6bd40fb37feb79eb9e537290498468aef"
 HF_THREADS = {"torch_num_threads": 8, "torch_num_interop_threads": 1, "OMP_NUM_THREADS": "8"}
 HF_ENVIRONMENT = {"OMP_NUM_THREADS": "8"}
+#: The freeze value naming A64's operation-level audit schema, and the files a
+#: freeze that runs A64 must bind.
+OP_AUDIT_VALUE = "a64_op_audit"
+OP_AUDIT_FILES = {"script.op_audit": "op_audit.py", "script.op_probes": "op_probes.py"}
+#: Each family's own oracle module, by freeze label (`families.oracle_module_label`).
+FAMILY_MODULES = {fam.oracle_module_label(f): fam.FAMILIES[f]["oracle_module"]
+                  for f in fam.FAMILIES if fam.FAMILIES[f].get("oracle_module")}
+#: The name of the schema constant in op_audit.py.
+OP_AUDIT_SCHEMA_NAME = "SCHEMA"
 #: FREEZE.json values this runner needs beyond freeze.REQUIRED_*.
 REQUIRED_VALUES = ("larql_environment", "python", "capture_positions", "resource_limits", "packages", "threads")
 
@@ -73,6 +116,10 @@ def plan(experiment: str) -> list[dict]:
                              "input": i, "mode": "cached", "rope_angles": "hf-f32", "capture": False})
                 runs.append({"run_id": f"E2.{b}-batched.{i}", "kind": "larql", "arm": f"{b}-batched", "base": b,
                              "input": i, "mode": "batched", "rope_angles": "larql", "capture": False})
+    elif experiment == "N1":
+        for i in INPUTS:
+            runs.append({"run_id": f"N1.Dauto.{i}", "kind": "larql", "arm": "Dauto", "base": "Dauto", "input": i,
+                         "mode": "cached", "rope_angles": "larql", "capture": False})
     elif experiment == "E3":
         for i in CAPTURE_INPUTS:
             for b in ("C", "D"):
@@ -99,18 +146,92 @@ def load_freeze(path: Path, expected_sha256: str) -> dict:
         raise ev.EvidenceError(f"not a freeze manifest: {manifest.get('schema')!r}")
     missing = [k for k in REQUIRED_VALUES if k not in manifest["values"]]
     missing += [lt for lt in rope_table_labels(manifest) if lt not in manifest["files"]]
+    missing += [label for label in ("script.families",) if label not in manifest["files"]]
+    if op_audit_required(manifest):
+        missing += [label for label in OP_AUDIT_FILES if label not in manifest["files"]]
     if missing:
         raise ev.EvidenceError(f"FREEZE.json lacks what the runner needs: {missing}")
     return manifest
 
 
+def op_audit_schema(manifest: dict) -> str | None:
+    """The schema of A64's operation-level audit (part 5) the freeze names, if any."""
+    value = manifest["values"].get(OP_AUDIT_VALUE)
+    return value if isinstance(value, str) and value else None
+
+
+def op_audit_required(manifest: dict) -> bool:
+    return op_audit_schema(manifest) is not None
+
+
+def runs_a64(experiment: str) -> bool:
+    return any(r["kind"] == "hf" and r["base"] == "A64" for r in plan(experiment))
+
+
+def bound_op_audit_schema(manifest: dict) -> str | None:
+    """`SCHEMA` as written in the op_audit.py the freeze binds, parsed, not imported."""
+    tree = ast.parse(Path(manifest["files"]["script.op_audit"]["path"]).read_text())
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+                and any(isinstance(t, ast.Name) and t.id == OP_AUDIT_SCHEMA_NAME for t in node.targets)):
+            return node.value.value
+    return None
+
+
+def op_audit_policy(manifest: dict, experiment: str) -> list[str]:
+    """Why an experiment about to run may not, under the rule that every A64
+    run carries the operation-level audit. Empty for an experiment without
+    A64 runs. Readings and reports never call this."""
+    if not runs_a64(experiment):
+        return []
+    value = manifest["values"].get(OP_AUDIT_VALUE)
+    missing = [label for label in OP_AUDIT_FILES if label not in manifest["files"]]
+    problems = [f"{experiment} runs A64, and the freeze binds no {missing}"] if missing else []
+    if value is None:
+        return problems + [f"FREEZE.json sets no values.{OP_AUDIT_VALUE}: {experiment} runs A64, and every A64 "
+                           "run requires the operation-level dtype audit (op_audit.SCHEMA)"]
+    if missing:
+        return problems
+    try:
+        bound = bound_op_audit_schema(manifest)
+    except (OSError, SyntaxError, UnicodeDecodeError) as e:
+        return [f"the bound op_audit.py cannot be read: {type(e).__name__}: {e}"]
+    if value != bound:
+        problems.append(f"values.{OP_AUDIT_VALUE} = {value!r} is not the schema the bound op_audit.py "
+                        f"implements ({bound!r})")
+    return problems
+
+
+def checkpoint_config(manifest: dict) -> dict:
+    return json.loads((Path(manifest["checkpoint"]["directory"]) / "config.json").read_text())
+
+
 def layer_types(manifest: dict) -> list[str]:
-    config = json.loads((Path(manifest["checkpoint"]["directory"]) / "config.json").read_text())
-    return sorted(set(config.get("layer_types") or []))
+    return sorted(set(config_layer_types(checkpoint_config(manifest))))
+
+
+config_layer_types = fam.config_layer_types
+
+
+def modeling_identity(manifest: dict) -> dict:
+    """The transformers modeling file the oracle must find for this checkpoint's family."""
+    family = fam.family_of(checkpoint_config(manifest))
+    return {"family": family, "sha256": fam.FAMILIES[family]["modeling_sha256"]}
+
+
+def rope_layer_types(manifest: dict) -> list[str]:
+    """The layer types A32r takes a RoPE table for: those that apply rotary
+    (Qwen3.5: full attention only; its DeltaNet layers take no positions)."""
+    return fam.rope_layer_types(checkpoint_config(manifest))
 
 
 def rope_table_labels(manifest: dict) -> list[str]:
-    return [f"rope_table.{lt}.{t}" for lt in layer_types(manifest) for t in ("cos", "sin")]
+    return [f"rope_table.{lt}.{t}" for lt in rope_layer_types(manifest) for t in ("cos", "sin")]
+
+
+def family_module_label(manifest: dict) -> str | None:
+    """The freeze label of the checkpoint family's own oracle module, if any."""
+    return fam.oracle_module_label(fam.family_of(checkpoint_config(manifest)))
 
 
 def ids_of(manifest: dict, input_name: str) -> list[int]:
@@ -132,6 +253,16 @@ def file_sha(manifest: dict, label: str) -> str:
     return manifest["files"][label]["sha256"]
 
 
+def capture_positions_of(manifest: dict, run: dict) -> list[int]:
+    """The frozen capture positions of a capture run, refused (never guessed)
+    when the freeze names none for its input."""
+    positions = manifest["values"]["capture_positions"].get(run["input"])
+    if positions is None:
+        raise ev.EvidenceError(f"{run['run_id']}: FREEZE.json values.capture_positions names no positions for "
+                               f"{run['input']}, so this capture run has no identity")
+    return positions
+
+
 def expected_identity(manifest: dict, freeze_sha256: str, run: dict, experiment: str) -> dict:
     """Every identity field a run must carry, derived from the freeze alone."""
     ids = ids_of(manifest, run["input"])
@@ -143,17 +274,25 @@ def expected_identity(manifest: dict, freeze_sha256: str, run: dict, experiment:
                 "input_ids_json_sha256": v0.ids_json_sha256(ids),
                 "environment": manifest["values"]["larql_environment"], "rope_angles": run["rope_angles"],
                 "mode": run["mode"], "capture": run["capture"]}
-    positions = manifest["values"]["capture_positions"][run["input"]] if run["capture"] else None
-    return {"tool": "hf_oracle", "arm": run["base"], "bind": bind,
-            "scripts": {"hf_oracle.py": file_sha(manifest, "script.hf_oracle"),
-                        "evidence.py": file_sha(manifest, "script.evidence"),
-                        "oracle_loading.py": file_sha(manifest, "script.oracle_loading")},
-            "checkpoint": {"config_sha256": manifest["checkpoint"]["config_json_sha256"],
-                           "safetensors": manifest["checkpoint"]["safetensors"]},
-            "input": {"ids_json_sha256": v0.ids_json_sha256(ids), "length": len(ids)},
-            "positions": positions, "modeling_gemma3_sha256": HF_MODELING_SHA256,
-            "threads": manifest["values"]["threads"], "environment": HF_ENVIRONMENT,
-            "packages": manifest["values"]["packages"]}
+    positions = capture_positions_of(manifest, run) if run["capture"] else None
+    identity = {"tool": "hf_oracle", "arm": run["base"], "bind": bind,
+             "scripts": {"hf_oracle.py": file_sha(manifest, "script.hf_oracle"),
+                         "evidence.py": file_sha(manifest, "script.evidence"),
+                         "families.py": file_sha(manifest, "script.families"),
+                         "oracle_loading.py": file_sha(manifest, "script.oracle_loading")},
+             "checkpoint": {"config_sha256": manifest["checkpoint"]["config_json_sha256"],
+                            "safetensors": manifest["checkpoint"]["safetensors"]},
+             "input": {"ids_json_sha256": v0.ids_json_sha256(ids), "length": len(ids)},
+             "positions": positions, "modeling": modeling_identity(manifest),
+             "threads": manifest["values"]["threads"], "environment": HF_ENVIRONMENT,
+             "packages": manifest["values"]["packages"]}
+    if run["base"] == "A64" and op_audit_required(manifest):
+        identity["op_audit"] = op_audit_schema(manifest)
+        identity["scripts"].update({name: file_sha(manifest, label) for label, name in OP_AUDIT_FILES.items()})
+    module = family_module_label(manifest)
+    if module is not None:  # a family with its own oracle module (Qwen3.5); older families unchanged
+        identity["scripts"][module.removeprefix("script.") + ".py"] = file_sha(manifest, module)
+    return identity
 
 
 # -------------------------------------------------------------- preflight
@@ -169,7 +308,10 @@ def frozen_world_problems(manifest_path: Path, freeze_sha256: str) -> list[str]:
     own = {"script.experiment": here / "experiment.py", "script.v0": here / "v0.py",
            "script.evidence": here / "evidence.py", "script.analysis": here / "analysis.py",
            "script.freeze": here / "freeze.py", "script.hf_oracle": here / "hf_oracle.py",
+           "script.families": here / "families.py",
            "script.oracle_loading": here.parent / "oracle_loading.py",
+           **{label: here / name for label, name in OP_AUDIT_FILES.items()},
+           **{label: here / FAMILY_MODULES[label] for label in FAMILY_MODULES},
            "script.equivalence_metrics": here.parent / "equivalence_metrics.py"}
     for label, path in own.items():
         if label in manifest["files"] and ev.sha256_file(path) != manifest["files"][label]["sha256"]:
@@ -202,6 +344,14 @@ def preflight(manifest_path: Path, freeze_sha256: str, root: Path, experiment: s
     """Before an experiment: the frozen world, plus run-once and disk."""
     problems = frozen_world_problems(manifest_path, freeze_sha256)
     manifest = json.loads(Path(manifest_path).read_bytes())
+    problems += op_audit_policy(manifest, experiment)
+    module = family_module_label(manifest)
+    if module is not None and module not in manifest["files"]:
+        problems.append(f"the checkpoint's family runs {module.removeprefix('script.')}.py, and the freeze does not "
+                        f"bind {module}")
+    family = fam.family_of(checkpoint_config(manifest))
+    if any(r["capture"] for r in plan(experiment)) and not fam.FAMILIES[family]["captures"]:
+        problems.append(f"{experiment} captures sites, and the oracle maps no sites for {family}")
     if (root / experiment).exists():
         problems.append(f"{root / experiment} exists: an experiment's runs are made once")
     limits = manifest["values"].get("resource_limits", {})
@@ -229,7 +379,7 @@ def larql_argv(manifest: dict, run: dict, run_dir: Path, ids: list[int]) -> list
     else:
         argv += ["--logit-dump", str(run_dir / v0.LOGITS)]
     if run["capture"]:
-        positions = manifest["values"]["capture_positions"][run["input"]]
+        positions = capture_positions_of(manifest, run)
         argv += ["--capture-sites", str(run_dir / v0.SITES_DIR), "--capture-positions",
                  ",".join(map(str, positions)),
                  "--capture-budget-bytes", str(manifest["values"]["resource_limits"]["capture_bytes_per_run"])]
@@ -305,8 +455,10 @@ def run_hf(manifest: dict, freeze_sha256: str, run: dict, run_dir: Path, experim
             "--out", str(run_dir), "--bind-json", str(launcher / "bind.json")]
     if run["capture"]:
         argv += ["--positions", ",".join(map(str, expected["positions"]))]
+    if run["base"] == "A64" and op_audit_required(manifest):
+        argv += ["--op-audit", op_audit_schema(manifest)]
     if run["base"] == "A32r":
-        for lt in layer_types(manifest):
+        for lt in rope_layer_types(manifest):
             argv += ["--tables", f"{lt}={Path(manifest['files'][f'rope_table.{lt}.cos']['path']).parent}"]
     env = {"HOME": os.environ.get("HOME", "/"), "PATH": "/usr/bin:/bin", **HF_ENVIRONMENT, "HF_HUB_OFFLINE": "1"}
     done = v0.spawn(argv, env, launcher, manifest["values"]["resource_limits"]["wall_s_per_run"])
@@ -360,17 +512,38 @@ def run_experiment(manifest_path: Path, freeze_sha256: str, root: Path, experime
 
 # --------------------------------------------------------------- readings
 
-def runs_and_identities(manifest: dict, freeze_sha256: str, root: Path) -> tuple[dict, dict]:
+def runs_and_identities(manifest: dict, freeze_sha256: str, root: Path,
+                        experiments: tuple[str, ...] = READING_EXPERIMENTS) -> tuple[dict, dict]:
     """Analysis's two inputs, keyed `(arm, input)`: the run directories
-    where each run should be, and the identity each must carry."""
+    where each run should be, and the identity each must carry.
+
+    `experiments` names which experiments to read. PREC-DIAG readings read all
+    three (the default). A report whose test reads only some of them names
+    those, so an experiment outside its scope (E3 for `hf-f64-accuracy`) is
+    never looked at. A named experiment that cannot be identified is refused."""
+    unknown = [e for e in experiments if e not in READING_EXPERIMENTS]
+    if unknown or not experiments:
+        raise ValueError(f"experiments must be a non-empty subset of {READING_EXPERIMENTS}: {experiments!r}")
     runs, expected = {}, {}
-    for experiment in ("E1", "E2", "E3"):
+    for experiment in experiments:
         for run in plan(experiment):
             if run["arm"] == "A32-rep2":
                 continue  # consumed by the repeatability reading, not by analysis
             key = (run["arm"], run["input"])
             runs[key] = root / experiment / run["run_id"]
             expected[key] = expected_identity(manifest, freeze_sha256, run, experiment)
+    return runs, expected
+
+
+def control_runs(manifest: dict, freeze_sha256: str, root: Path, experiment: str) -> tuple[dict, dict]:
+    """A control experiment's runs and identities, keyed `(arm, input)`."""
+    if experiment not in CONTROL_EXPERIMENTS:
+        raise ValueError(f"not a control experiment: {experiment!r}")
+    runs, expected = {}, {}
+    for run in plan(experiment):
+        key = (run["arm"], run["input"])
+        runs[key] = root / experiment / run["run_id"]
+        expected[key] = expected_identity(manifest, freeze_sha256, run, experiment)
     return runs, expected
 
 
@@ -418,7 +591,7 @@ def main(argv=None) -> int:
     for name in ("run", "readings"):
         p = sub.add_parser(name)
         if name == "run":
-            p.add_argument("experiment", choices=("E1", "E2", "E3"))
+            p.add_argument("experiment", choices=("E1", "E2", "E3", *CONTROL_EXPERIMENTS))
         p.add_argument("--freeze", required=True, type=Path)
         p.add_argument("--freeze-sha256", required=True)
         p.add_argument("--root", required=True, type=Path)

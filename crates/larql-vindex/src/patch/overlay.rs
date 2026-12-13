@@ -16,7 +16,7 @@ use ndarray::Array1;
 use crate::index::storage::vindex_storage::VindexStorage;
 use crate::index::{FeatureMeta, VectorIndex, WalkHit, WalkTrace};
 
-use super::format::VindexPatch;
+use super::format::{PatchOp, VindexPatch};
 use super::gate_overlay::GateOverlay;
 
 /// Oversampling factor for the base KNN query when the overlay has
@@ -109,19 +109,64 @@ pub struct PatchedVindex {
     pub(crate) deleted: std::collections::HashSet<(usize, usize)>,
     /// Architecture B: per-layer retrieval-override KNN store.
     pub knn_store: super::knn_store::KnnStore,
+    /// The KNN entries the bound vindex itself carries (`knn_store.bin`), as
+    /// bound. `remove_patch` rebuilds `knn_store` from these, and the
+    /// FACT-ID-1 catalogue folds from them (Gate B, B2).
+    pub(crate) base_knn: super::knn_store::KnnStore,
+    /// The base's own up and down vector overrides when the overlay was built.
+    /// Patches write their up/down vectors onto the base (see the layering doc
+    /// above), so `remove_patch` restores these before it replays the stack;
+    /// otherwise a removed patch's vectors stay live (Gate B, B2, EDIT-9).
+    pub(crate) base_up_overrides: HashMap<(usize, usize), Vec<f32>>,
+    pub(crate) base_down_overrides: HashMap<(usize, usize), Vec<f32>>,
+    /// The session journal (FACT-ID-1): every knowledge op the session applied
+    /// to this overlay directly, outside `try_apply_patch`, in order. Cleared
+    /// by `remove_patch` with the rest of the session state.
+    pub(crate) session_ops: Vec<(usize, PatchOp)>,
 }
 
 impl PatchedVindex {
     /// Create a patched vindex from a base index.
     pub fn new(base: VectorIndex) -> Self {
+        let base_up_overrides = base.metadata.up_overrides.clone();
+        let base_down_overrides = base.metadata.down_overrides.clone();
         Self {
             base,
+            base_up_overrides,
+            base_down_overrides,
             patches: Vec::new(),
             overrides_meta: HashMap::new(),
             overrides_gate: GateOverlay::default(),
             deleted: std::collections::HashSet::new(),
             knn_store: super::knn_store::KnnStore::default(),
+            base_knn: super::knn_store::KnnStore::default(),
+            session_ops: Vec::new(),
         }
+    }
+
+    /// Bind the KNN entries the vindex carries: the store in effect, and the
+    /// baseline the FACT-ID-1 catalogue folds from.
+    pub fn bind_base_knn(&mut self, store: super::knn_store::KnnStore) {
+        self.base_knn = store.clone();
+        self.knn_store = store;
+    }
+
+    /// The KNN entries the bound vindex itself carries.
+    pub fn base_knn(&self) -> &super::knn_store::KnnStore {
+        &self.base_knn
+    }
+
+    /// Record a knowledge op the session has just applied to this overlay
+    /// directly (FACT-ID-1 session journal). The caller applies it.
+    pub fn record_session_op(&mut self, op: PatchOp) {
+        self.session_ops.push((self.patches.len(), op));
+    }
+
+    /// The knowledge ops applied directly in this session, in order, since the
+    /// overlay last reset its session state, each with how many patches were
+    /// applied when it ran.
+    pub fn session_ops(&self) -> &[(usize, PatchOp)] {
+        &self.session_ops
     }
 
     /// Insert a feature directly into the overlay (auto-patch mode).

@@ -224,6 +224,12 @@ pub fn apply_declared_patches(
     )?;
     let mut final_index = read_index(&assembled)?;
     final_index.weight_patches = Some(WEIGHT_PATCHES_JSON.to_string());
+    // Re-deriving seals the graph. An edit may change nothing in the index but
+    // the weights' digests and the ledger pointer, so a source that never
+    // recorded a graph digest gets none here.
+    if index.system_graph_sha256.is_none() {
+        final_index.system_graph_sha256 = None;
+    }
     write_index(&assembled, &final_index)?;
 
     let inspected = inspect_container(&assembled, false)?;
