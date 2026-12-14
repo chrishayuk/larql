@@ -267,6 +267,13 @@ jobs:
           python3 -m unittest discover -s scripts -p test_workspace_facts.py
           python3 scripts/workspace_facts.py --check
 
+      - name: Documented-example harness (checking logic; the examples themselves need models)
+        run: python3 -m unittest discover -s scripts -p test_doc_examples.py
+
+      # The pre-publish check in release.yml: what `larql --version` line it accepts and refuses (#950).
+      - name: Release smoke version-line rules
+        run: python3 -I -m unittest discover -s scripts -p test_release_smoke.py
+
       # A local `make larql-<crate>-ci` that skips a step CI runs reports a pass
       # CI will contradict. Three targets skipped the coverage floor until
       # 2026-12-12, and #926 was pushed on the strength of one of them.

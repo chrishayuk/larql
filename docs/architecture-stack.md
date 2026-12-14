@@ -9,6 +9,48 @@ VINDEX3 is implemented primarily inside `larql-vindex`; there is no standalone
 numerical execution, artifact semantics, runtime state and user-facing adapters.
 The dependency graph is not a single linear chain.
 
+## Crate dependency layers
+
+Normal `larql-*` dependencies as declared in each `Cargo.toml` (transcribed
+from the [generated facts](generated/workspace-facts.md) for the root
+workspace on 2026-12-13; regenerate those, not this picture, when a manifest
+changes). An arrow means "depends on". Parenthesised edges are optional
+(`gpu` feature); dev-dependencies are omitted.
+
+```text
+Contract and utility leaves (no normal larql-* dependencies)
+  larql-vindex-spec   larql-execution   larql-core   larql-boundary
+  larql-router-protocol   model-compute
+
+larql-models           -> vindex-spec
+larql-compute          -> models, execution
+larql-compute-metal    -> compute, models                        (macOS only)
+larql-vindex           -> compute, (compute-metal), core, execution, models, vindex-spec
+larql-inference        -> compute, (compute-metal), core, execution, models,
+                          router-protocol, vindex
+larql-kv               -> boundary, compute, (compute-metal), execution, inference, vindex
+larql-lql              -> compute, (compute-metal), core, inference, kv, models, vindex
+larql-server           -> compute, inference, kv, lql, models, router-protocol, vindex,
+                          (compute-metal, macOS target only)
+larql-router           -> router-protocol
+larql-factory          -> models, vindex-spec
+
+Front ends and tooling
+larql-cli              -> compute, (compute-metal), core, factory, inference, kv, lql,
+                          models, router, vindex, vindex-spec
+                          (`larql serve` execs the larql-server binary; no crate edge)
+vindex-cli             -> models, vindex
+larql-python           -> core, inference, kv, lql, models, vindex
+larql-demos            -> boundary, compute, core, inference, kv, lql, models,
+                          router-protocol, server, vindex
+larql-continuation-fixture -> vindex   (test-only cdylib loaded by a larql-cli
+                                        plugin gate; nothing links it)
+
+Separate nested workspace (crates/larql-experts/Cargo.toml)
+  expert-interface <- larql-expert-* (wasm32-wasip1 guests; not built,
+                                      tested or linted by root workspace sweeps)
+```
+
 ## Responsibility map
 
 | Layer | Crates and boundaries |
@@ -20,7 +62,7 @@ The dependency graph is not a single linear chain.
 | Runtime and state | [inference](../crates/larql-inference/README.md) composes sessions/generation/records; [kv](../crates/larql-kv/README.md) provides engine/state implementations |
 | Language and tools | [lql](../crates/larql-lql/README.md), [larql CLI](../crates/larql-cli/README.md), [vindex CLI](../crates/vindex-cli/README.md) and [Python](../crates/larql-python/README.md) expose different subsets of the system |
 | Services | [server](../crates/larql-server/README.md) binds artifacts and serves requests; [router](../crates/larql-router/README.md) coordinates distributed nodes and capability-based proxying |
-| Build and examples | [Factory](../crates/larql-factory/README.md) orchestrates recipe builds; [demos](../crates/larql-demos/README.md) declares runnable examples |
+| Build, examples and fixtures | [Factory](../crates/larql-factory/README.md) orchestrates recipe builds; [demos](../crates/larql-demos/README.md) declares runnable examples; [continuation-fixture](../crates/larql-continuation-fixture/README.md) is a test-only plugin cdylib, not a shipped provider |
 | Explicit compute tools | [model-compute](../crates/model-compute/README.md) provides native/solver calls; the separate [experts workspace](../crates/larql-experts/README.md) builds JSON-ABI WASM guests |
 
 ## Boundaries that matter

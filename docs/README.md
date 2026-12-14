@@ -11,6 +11,7 @@
 | [Glossary](glossary.md) | What VINDEX3, carrier, representation, lens and the other terms mean |
 | [What is VINDEX3?](vindex3/what-is-vindex3.md) | The idea behind the format, in one page |
 | [Status](vindex3/status.md) | What works today and what is still research |
+| [Production, experimental, research](../README.md#what-is-production-experimental-and-research) | Which capabilities this release supports, which are experimental, and which are research only |
 
 ## Using LARQL
 
@@ -20,6 +21,7 @@
 | [Runtime and serving](vindex3-runtime.md) | The runtime stack and the OpenAI-compatible HTTP API |
 | [Representation](vindex3/representation.md) | Compile smaller representations (`represent`) and measure their cost (`token-bank`, `measure`) |
 | [Observation and intervention](vindex3/observation-and-intervention.md) | Run records, lenses, and what they can and can't establish |
+| [Mechanistic interpretability](mech-interp.md) | LQL attention, lens, residual and intervention statements on VINDEX3; the Rust/Python hook API on the dense forward pass |
 | [Plugins](vindex3/plugins.md) | Codecs, encoders and backends loaded from shared libraries (`--plugin`) |
 | [CLI guide](cli.md) | The broader `larql` command reference |
 | [Python](../crates/larql-python/README.md) | Python bindings |
@@ -101,6 +103,10 @@ distributed).
 |---|---|
 | [cli.md](cli.md) | Broader `larql` CLI guide; VINDEX3 command inventory is in generated facts |
 | [lql-guide.md](lql-guide.md) | LQL quick-start guide |
+| [LQL attention statements](../crates/larql-lql/docs/attention-statements.md) | `ATTENTION`, `INDUCTION`, cached K/V captures and `WITH VALUES / KEYS` |
+| [LQL residual statements](../crates/larql-lql/docs/residual-statements.md) | `COMPARE RESIDUAL`, `PREVIOUS TOKEN`, `LENS`, head and residual capture and patching, `--json` |
+| [LQL site interventions](../crates/larql-lql/docs/site-interventions.md) | `WITH SITE` value expressions (`FFN`, `FFN SHARED`, `PROJECT … ONTO`, vector captures) |
+| [LQL design inconsistencies](../crates/larql-lql/docs/design-inconsistencies.md) | Known inconsistencies in the LQL surface, for review |
 | [lql-session-service.md](lql-session-service.md) | `larql serve-session` and `larql.connect`: the restricted, out-of-process session service, its policy, protocol and limits |
 | [Python crate](../crates/larql-python/README.md) | Current bindings/build guide; [earlier API draft](larql-python.md) retained as archive |
 
@@ -115,7 +121,10 @@ distributed).
 | [kv-residency-contract.md](kv-residency-contract.md) | The KV residency contract — window vs storage vs residency, disentangled |
 | [kv-attention-scaling.md](kv-attention-scaling.md) | KV attention scaling — measurement schema + run hygiene rules |
 | [metal-kernel-capabilities.md](metal-kernel-capabilities.md) | Dated Phase B audit; current Metal ownership and controls are in the [crate README](../crates/larql-compute-metal/README.md) |
-| [mech-interp.md](mech-interp.md) | Mechanistic-interp surface — hooks, lens, ablation, steering, patching |
+| [mech-interp.md](mech-interp.md) | Mechanistic-interp surface — VINDEX3 LQL statements and observe; legacy hook API (capture, ablation, steering, patching) |
+| [engine-hardening-inventory.md](engine-hardening-inventory.md) | ENGINE-HARDEN-001 (2026-12-12): what the engine guarantees, the defects fixed, and the review decisions |
+| [delete-semantics.md](delete-semantics.md) | Approved proposal: `DELETE` on VINDEX3 removes what the slot computes (today it only hides it) |
+| [vindex2-retirement.md](vindex2-retirement.md) | What still depends on VINDEX2, and the staged plan to consolidate on VINDEX3 |
 | [residual-trace.md](residual-trace.md) | Residual stream trace — decomposition, storage, tiered context |
 | [multi-modal.md](multi-modal.md) | Multi-modal support — Phase 0–2 shipped, phases 3–6 design-only |
 | [virtual-experts-dispatch.md](virtual-experts-dispatch.md) | Virtual experts — bounded routing into typed, sandboxed WASM compute units |
@@ -155,6 +164,6 @@ distributed).
 
 | Doc | One line |
 |---|---|
-| [positioning.md](positioning.md) | Historical positioning/aim-validation record; current framing is in the stack architecture |
+| [positioning.md](positioning.md) | Historical positioning/aim-validation record (2026-05-09), superseded; the current framing is in the [root README](../README.md) |
 
 - [`v3-observatory-head-capture.md`](v3-observatory-head-capture.md) — opt-in CPU softmax head tap, real Granite recording, raw direction analysis, and parity/reconstruction gates.

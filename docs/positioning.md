@@ -2,6 +2,16 @@
 
 **Class: RECORD.** This dated positioning and aim-validation record keeps its original claims and results. Start with [current architecture](architecture-stack.md) and [VINDEX3 status](vindex3/status.md) for the present system.
 
+> **Successor (2026-12-13).** This record is superseded as the project's
+> positioning. LARQL now describes itself as *a computational database and
+> execution engine for mechanistic interpretability and model engineering*. The
+> [root README](../README.md) states the current framing, and it separates
+> production, experimental and research capabilities. Serving speed on consumer
+> hardware is no longer the lead aim. Performance work continues, and each claim
+> is scoped to its own measurement. The comparisons, projections and
+> feature matrix below are dated 2026-05-09. They are kept unedited as the
+> record of that framing and are not claims about the current build.
+
 **Date**: 2026-05-09
 **Audience**: anyone framing what LARQL *is* and *is not* relative to the dominant inference engines.
 **Companion docs**:

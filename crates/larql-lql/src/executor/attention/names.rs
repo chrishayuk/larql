@@ -159,7 +159,9 @@ impl Session {
     pub(crate) fn exec_show_captures(&self) -> Result<Vec<String>, LqlError> {
         if self.captures.is_empty() {
             return Ok(vec![
-                "No captures. Take one with CAPTURE {VALUES | KEYS | HEAD OUTPUT} FROM <prompt> AT POSITION <n> HEAD <h> AS <name>;"
+                "No captures. Take one with CAPTURE {VALUES | KEYS | HEAD OUTPUT} FROM <prompt> AT POSITION <n> HEAD <h> AS <name>;, \
+                 CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT POSITION <n> LAYER <n> AS <name>; or \
+                 CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, ...) MEAN AS <name>;, or read one with IMPORT CAPTURE."
                     .into(),
             ]);
         }

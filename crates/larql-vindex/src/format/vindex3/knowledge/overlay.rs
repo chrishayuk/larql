@@ -36,7 +36,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::error::VindexError;
 use crate::format::vindex3::opplan::exec::operands::{OperandEdit, OperandOverrides};
-use crate::format::vindex3::opplan::{ComponentOpPlan, LayerFfn};
+use crate::format::vindex3::opplan::ComponentOpPlan;
 use crate::index::types::{FeatureMeta, DEFAULT_C_SCORE};
 use crate::patch::format::{decode_gate_vector, PatchOp, VindexPatch};
 use crate::patch::knn_store::KnnStore;
@@ -252,7 +252,9 @@ impl KnowledgeOverlay {
     /// Derive the executor-facing operand edits from the compose state:
     /// gate/up rows and down columns mapped onto the plan's own FFN
     /// operand identities. Fails closed on a layer whose FFN the
-    /// overlay cannot yet address (routed/MoE — a later role rung).
+    /// overlay cannot yet address: routed/MoE (a later role rung), or a
+    /// dense FFN with biases or without a gate (#907, see
+    /// [`super::compose_target`]).
     pub fn operand_overrides(
         &self,
         plan: &ComponentOpPlan,
@@ -274,18 +276,12 @@ impl KnowledgeOverlay {
                 self.overrides_up.get(&key),
                 self.overrides_down.get(&key),
             );
-            let layer_plan = plan.layers.get(layer).ok_or_else(|| {
-                VindexError::Parse(format!("overlay addresses layer {layer} beyond the plan"))
-            })?;
-            let Some(LayerFfn::Dense(ffn)) = &layer_plan.ffn else {
-                return Err(VindexError::Parse(format!(
-                    "layer {layer} is routed — compose installs on MoE layers are a later                      role rung"
-                )));
-            };
+            // Refuses a layout a slot edit cannot change exactly (#907):
+            // routed, biased, or ungated.
+            let ffn = super::compose_target::compose_ffn(plan, layer)?;
             if let Some(gate) = gate {
-                let target = ffn.gate.as_ref().unwrap_or(&ffn.up);
                 overrides.push(
-                    target,
+                    ffn.gate,
                     OperandEdit::Row {
                         index: feature,
                         values: gate.clone(),
@@ -294,7 +290,7 @@ impl KnowledgeOverlay {
             }
             if let Some(up) = up {
                 overrides.push(
-                    &ffn.up,
+                    ffn.up,
                     OperandEdit::Row {
                         index: feature,
                         values: up.clone(),
@@ -303,7 +299,7 @@ impl KnowledgeOverlay {
             }
             if let Some(down) = down {
                 overrides.push(
-                    &ffn.down,
+                    ffn.down,
                     OperandEdit::Column {
                         index: feature,
                         values: down.clone(),

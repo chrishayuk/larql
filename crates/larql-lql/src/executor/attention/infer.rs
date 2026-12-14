@@ -74,7 +74,8 @@ impl Session {
         generate: Option<u32>,
         analysis: &InferAnalysis,
     ) -> Result<InferRun, LqlError> {
-        let bound: Bound<'_> = self.v3_bound("INFER with PROBE, WATCH, WITH or a token prompt")?;
+        let bound: Bound<'_> =
+            self.v3_bound("INFER with PROBE, WATCH, SCORE, WITH or a token prompt")?;
         let ids = self.prompt_ids(&bound, prompt)?;
         let last = ids.len() - 1;
         let mut probes = analysis

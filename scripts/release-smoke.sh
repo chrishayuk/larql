@@ -144,13 +144,38 @@ extracted_bin_dir() {
   echo "$dir"
 }
 
+# Whether `$2` is executable `$1`'s version line for version `$3`. Two shapes are accepted:
+#   `<name> <version>`                                 (larql-server; larql before v0.6.0)
+#   `<name> <version> (commit <sha|undeclared>, <target>)`  (larql since v0.6.0, crates/larql-cli/build.rs)
+# In the second shape the target must be this host's. When LARQL_SMOKE_EXPECT_COMMIT is set, larql must use the
+# second shape with that commit, so a release binary that declares no commit, or the wrong one, fails here.
+version_line_ok() {
+  local name="$1" got="$2" want="$3" rest commit target
+  # larql-server prints no commit; larql must name one whenever a commit is expected.
+  if [ "$got" = "$name $want" ]; then
+    [ "$name" != larql ] || [ -z "${LARQL_SMOKE_EXPECT_COMMIT:-}" ]
+    return
+  fi
+  rest="${got#"$name $want (commit "}"
+  [ "$rest" != "$got" ] && [[ "$rest" == *")" ]] || return 1
+  rest="${rest%)}"
+  commit="${rest%%, *}"
+  target="${rest#*, }"
+  [ "$target" = "$(host_target)" ] || return 1
+  if [ -n "${LARQL_SMOKE_EXPECT_COMMIT:-}" ]; then
+    [ "$commit" = "$LARQL_SMOKE_EXPECT_COMMIT" ] || return 1
+  fi
+  return 0
+}
+
 # Assert both executables are present and report version `$2`.
 check_binaries() {
   local bin="$1" want="$2" got name
   for name in larql larql-server; do
     [ -x "$bin/$(exe "$name")" ] || die "$(exe "$name") missing from the archive"
     got="$("$bin/$(exe "$name")" --version | tr -d '\r')"
-    [ "$got" = "$name $want" ] || die "$name --version printed '$got', want '$name $want'"
+    version_line_ok "$name" "$got" "$want" ||
+      die "$name --version printed '$got', want '$name $want' or '$name $want (commit ${LARQL_SMOKE_EXPECT_COMMIT:-<sha>}, $(host_target))'"
     log "$got"
   done
   "$bin/$(exe larql-server)" --help >/dev/null || die "larql-server --help failed"
@@ -215,7 +240,7 @@ cmd_latest() {
   got="$("$bin/$(exe larql)" --version | tr -d '\r')"
   # The redirect and the asset download are two requests; if latest moved
   # between them the version names the culprit.
-  [ "$got" = "larql $want" ] || die "/releases/latest/download/ served '$got', but /releases/latest is $latest"
+  version_line_ok larql "$got" "$want" || die "/releases/latest/download/ served '$got', but /releases/latest is $latest"
   check_binaries "$bin" "$want"
 }
 

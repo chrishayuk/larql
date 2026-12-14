@@ -1,7 +1,10 @@
 # LQL — Lazarus Query Language Specification
 
-**Version:** 0.4  
+**Version:** 0.5  
 **Date:** 2026-08-30 (0.4 first published 2026-04-11; §4's VINDEX3 backend content tracks the 3.0 Candidate spec)  
+**Revised:** 2026-12-13 (language 0.5).
+
+**Versioning.** The LQL language version is independent of the LARQL product version. A product release can ship without changing it. It changes when the statement surface changes. A minor version adds statements, clauses or result fields. Every script valid under the previous minor version parses and means the same thing under the next. An intentional change that refuses or reinterprets previously valid text needs a major version and a migration note. Correctness and security fixes are different. When a script used to produce a wrong result or an unsafe effect, a fix may refuse it, or make it produce the correct result, under any version. An example is a silently incorrect edit, which #907 now refuses. Such a fix is not a language change. Each one is listed in the release notes and named in the refusal message. 0.5 adds the attention, residual, site and edge statements (§3.11), `--json` records, and the FACT-ID-1 fact addressing for DELETE/UPDATE. It shipped in larql v0.6.0. Scripts valid under 0.4 still parse. Correctness fixes made since then are listed in the larql release notes, for example DELETE of a composed slot (#935) and the INSERT refusal for FFNs with biases (#907).  
 **Status:** Draft  
 **Implementation target:** `larql-lql` crate (Rust)  
 **Companion:** `larql-knowledge` spec (data pipeline)
@@ -114,7 +117,12 @@ LQL is a query language for neural network weights treated as a graph database. 
 
 ### 2.8.1 Attention heads and cached-row interventions (VINDEX3)
 
-Design and semantics: [attention-statements.md](attention-statements.md). A `<prompt>` is `"<text>"` (encoded as
+Design and semantics: [attention-statements.md](attention-statements.md),
+[residual-statements.md](residual-statements.md) and [site-interventions.md](site-interventions.md); the grammar is §3.11.
+The statements that run the model need a bound VINDEX3 container and are refused on a VINDEX2 vindex and on a
+`USE REMOTE` session. `LET`, `SHOW PROMPTS`, `SHOW CAPTURES` and `EXPORT` / `IMPORT CAPTURE` need no model; on a
+remote session `LET` and `SHOW PROMPTS` run locally and a named text prompt is sent as its text. `PUBLIC_EXPLORER`
+refuses every statement in this table (§4.5). A `<prompt>` is `"<text>"` (encoded as
 INFER encodes it), `TOKENS (<id>, ...)`, or a name bound with `LET`. A head is `L<layer>H<head>`: a query head for
 `ATTENTION`, `INDUCTION` and `WATCH`, a KV head for `VALUES` and `KEYS`.
 
@@ -132,7 +140,7 @@ INFER encodes it), `TOKENS (<id>, ...)`, or a name bound with `LET`. A head is `
 | `CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, …) MEAN AS <name>` | Run each prompt and hold the mean of a sublayer's `input` or `write` (each prompt's positions averaged, then the prompts), with its SHA-256, for `WITH SITE … USING` ([site-interventions.md](site-interventions.md)) |
 | `LENS <prompt> [AT POSITION <n>] [LAYERS ALL \| LAYERS (…)] [PROBE (…)] [TOP <k>]` | The logit lens at one position after each layer, through the model's own final norm and output head: top tokens, and each probe's probability and rank ([residual-statements.md](residual-statements.md)) |
 | `EXPORT CAPTURE <name> TO "<file>.json"` / `IMPORT CAPTURE <name> FROM "<file>.json"` | Write or read the capture file `larql vindex3 observe` writes for the capture's kind (`--capture-values-out`, `--capture-keys-out`, `--capture-heads-out`, `--capture-out`) and `--intervene` reads; import checks every vector's hash; export never overwrites |
-| `INFER <prompt> [TOP <k>] [PROBE ("<token>", ...)] [WATCH <head> [TOP <k>]] [GENERATE <n>] [WITH <edit>, ...]` | INFER stepped token by token through the program, as `vindex3 observe` steps it: the predictions, the probability of each probed token, where a head looks from the last position, the greedy continuation; `WITH VALUES \| KEYS <capture> [HEAD … \| HEADS (…)] [AT POSITION … \| AT POSITIONS (…)]` replaces cached rows with captured ones (a value may move to other positions, a key only back where it was captured) and reports how many fired; `WITH OUTPUT <capture> [HEAD …] [AT …]` replaces heads' `ctx_h` with captured ones and `WITH ZERO HEAD … [AT …]` zeroes it (every stepped position without `AT`); `WITH RESIDUAL <capture> [LAYER … \| LAYERS (…)] [AT …]` replaces the residual stream at one position as it leaves one layer, recomputing every later layer and position — a capture of several layers runs once per layer; `WITH SITE <site>.{input \| write} LAYER <n> [AT …] {ZERO \| FROM {EMBEDDING \| <site>.<point> LAYER <m>} \| USING <mean>}` changes only what a sublayer reads or only what it adds, at every stepped position without `AT`; `PROBE TOKENS (<id>, …)` probes by id; `SCORE [TARGETS (<id>, …)]` keeps log p of each position's next token (or of `TARGETS`) and their mean in bits ([site-interventions.md](site-interventions.md)) |
+| `INFER <prompt> [TOP <k>] [GENERATE <n>] [PROBE ("<token>", ...) \| PROBE TOKENS (<id>, ...)] [WATCH <head> \| WATCH (<head>, ...) [TOP <k>] [SOURCE <n>]] [SCORE [TARGETS (<id>, ...)]] [WITH <edit>, ...]` | INFER stepped token by token through the program, as `vindex3 observe` steps it: the predictions, each probe's probability, where each watched head looks from the last position (or, with `SOURCE <n>`, each head's weight on position n), the greedy continuation, and with `SCORE` the mean log p in bits of each position's next token (or of `TARGETS`). The edits are `VALUES` / `KEYS` (cached rows), `OUTPUT` / `ZERO` / `EDGE` (one head's `ctx_h`), `RESIDUAL` (the stream leaving a layer) and `SITE` (a sublayer's input or write); full grammar and semantics in §3.11 |
 
 ### 2.9 Help
 
@@ -493,6 +501,10 @@ INFER "The capital of Atlantis is" ROUTE VERIFY EXIT TOP 3;
 INFER "The capital of France is" GENERATE 16;
 ```
 
+On a VINDEX3 container `<prompt>` may also be `TOKENS (<id>, ...)` or a name bound with `LET`, and INFER takes
+the analysis clauses `PROBE`, `WATCH`, `SCORE` and `WITH <edit>, ...` (§3.11). With any of them, or a token or
+named prompt, INFER steps the prompt through the decode session instead of the plain forward pass.
+
 ```
 EXPLAIN INFER <prompt>
     [LAYERS <range>]
@@ -545,6 +557,14 @@ INSERT INTO EDGES
 --   layer under template-shared prompts — run REBALANCE after a batch
 --   install to fixed-point the down magnitudes. Validated 10/10
 --   retrieval, 0/4 regression bleed on Gemma 3 4B (exp 14).
+--   Refused, before anything is captured or staged, on a layer whose
+--   dense FFN declares an up or down bias (GPT-2, GPT-Neo) or has no
+--   gate: a slot edit rewrites the gate/up rows and the down column but
+--   not the bias, so the feature would fire with the replaced slot's
+--   bias, and on an ungated FFN the gate and up rows land on one matrix.
+--   The refusal leaves the session unchanged and opens no recording.
+--   APPLY PATCH refuses a patch whose INSERT/UPDATE ops carry vectors
+--   for such a layer, whole (#907). MODE KNN is unaffected.
 --
 -- AT LAYER N: pins the install to a single layer. Default:
 --   `knowledge.hi − 1` (L26 on Gemma 4B). Single-layer only —
@@ -603,9 +623,29 @@ DELETE FROM EDGES
     WHERE layer = 26 AND feature = 8821;
 ```
 
-A mutation does not combine `entity` and `relation`: SELECT resolves that
-pair by a ranked gate walk (see "Operators"), which is too broad to delete
-or update by. `relation` predicates require relation labels in the active
+`entity = "<e>" AND relation = "<r>"`, with no other condition,
+addresses an **asserted fact** — one an `INSERT` in this session or an
+applied patch created — by its key (FACT-ID-1, `docs/fact-id-1.md`), and
+never a discovered row: a key with no live asserted fact is refused, not
+widened. Any other combination of `entity` and `relation` is refused by
+DELETE and UPDATE: SELECT resolves it by a ranked gate walk (see
+"Operators"), which is too broad to delete or update by. A compose-mode
+fact is listed but read-only by identity; `REMOVE PATCH` of the patch
+that installed it is its rollback.
+
+What `DELETE` of a feature slot does depends on the binding
+([delete-semantics.md](../../../docs/delete-semantics.md) §1):
+
+| | VINDEX2 | VINDEX3 |
+|---|---|---|
+| `SELECT`, `WALK`, `DESCRIBE` | slot hidden | slot hidden |
+| `INFER`, a slot a compose `INSERT` added | removed | removed: its gate, up and down vectors all go (`tests/vindex3_mutation.rs::deleting_a_composed_slot_stops_all_of_it_executing`) |
+| `INFER`, a slot stored in the container | removed: the walk gives it zero activation | **still computed**: only the overlay hides it |
+| `COMPILE INTO VINDEX` | gate row and down column written as zeros | refused: a tombstone has no clean-container form. A label-only `UPDATE` (a meta-only relabel) is refused the same way (`bake_blockers`) |
+
+The VINDEX3 rows are the behaviour of this release. An approved proposal
+(`docs/delete-semantics.md`) changes them with a new patch operation; until
+it lands, `DELETE` on VINDEX3 is a browse edit for stored slots. `relation` predicates require relation labels in the active
 vindex (`relation_clusters.json` / probe labels). On unlabeled vindexes,
 target by `layer` + `feature` or omit the relation predicate.
 
@@ -1425,10 +1465,13 @@ serves all three, with these rules:
 
 Four deliberate differences, each making the mutation the narrower one:
 
-- `entity` together with `relation` is **refused** by DELETE / UPDATE.
-  The gate walk SELECT runs for that pair returns the strongest hits per
-  layer whose label matches — a ranking to read, not a set to destroy.
-  List with SELECT, then address each edge by `layer` and `feature`.
+- `entity` together with `relation` is **refused** by DELETE / UPDATE,
+  except as the exact pair `entity = … AND relation = …`, which
+  addresses an asserted fact by its key (§3.5) and never a discovered
+  row. The gate walk SELECT runs for that pair returns the strongest hits
+  per layer whose label matches — a ranking to read, not a set to
+  destroy. List with SELECT, then address each edge by `layer` and
+  `feature`.
 - A `layer` + `feature` pair naming a slot that does not exist is refused
   (SELECT lists nothing).
 - A `relation` condition without relation labels loaded is refused
@@ -1442,7 +1485,8 @@ match than it shows; a mutation is never paged.
 Incompatible changes from earlier releases: `c_score` is no longer a
 WHERE field (write `score` or `confidence`); DELETE / UPDATE by `entity`
 no longer match a slot's non-top tokens or the base vindex's pre-overlay
-annotations; DELETE / UPDATE with both `entity` and `relation` is refused;
+annotations; DELETE / UPDATE with both `entity` and `relation` is refused unless they
+are the whole clause and name an asserted fact;
 `SHOW FEATURES … WHERE relation = …` is refused (it filtered on the top
 token; write `token = …`); and conditions that used to be ignored are
 refused.
@@ -1459,14 +1503,14 @@ HELP BATCH;                -- the process model
 HELP "exit codes";         -- a topic may be quoted
 ```
 
-`HELP;` prints every statement's syntax skeleton, one line each, under ten groups in the order an editing
-loop uses them: bind, inspect, run, edit weights, patches, compile, verify, abandon, knowledge edits, process
-model. `HELP <topic>;` prints one page.
+`HELP;` prints every statement's syntax skeleton, one line each, under eleven groups in the order an editing
+loop uses them: bind, inspect, run, attention heads and interventions, edit weights, patches, compile, verify,
+abandon, knowledge edits, process model. `HELP <topic>;` prints one page.
 
 - **A statement page** gives the exact syntax of every form, what the statement does, examples, what it
   requires (a bound VINDEX3 container, a tokenizer, an external verifier), when its effect becomes visible,
   the format of any file it reads, and the refusals a caller is likely to hit.
-- **A group page** (`BIND`, `INSPECT`, `RUN`, `WEIGHTS`, `PATCHES`, `COMPILING`, `VERIFY`, `ABANDON`,
+- **A group page** (`BIND`, `INSPECT`, `RUN`, `HEADS`, `WEIGHTS`, `PATCHES`, `COMPILING`, `VERIFY`, `ABANDON`,
   `KNOWLEDGE`, `PROCESS`) gives what the group's statements have in common and lists them.
 - **A process page** (`BATCH`, `EXIT CODES`, `VERIFIER`) describes how `larql lql` runs statements, its
   exit status and how a verifier is found.
@@ -1504,6 +1548,123 @@ larql> REMOVE DIRECTON "u.json" FROM "t";
 Error: Parse error: after REMOVE expected DIRECTION or PATCH, got DIRECTON. Did you mean REMOVE DIRECTION?
 Run HELP REMOVE DIRECTION; for the syntax.
 ```
+
+### 3.11 Attention, residual and site statements (VINDEX3)
+
+These statements run the session's program through the decode steps `larql vindex3 observe` uses, and compute
+with pending stored-weight ops (or are refused) exactly as `INFER` does. The design notes are
+[attention-statements.md](attention-statements.md) (prompts, heads, cached rows),
+[residual-statements.md](residual-statements.md) (the residual stream, head outputs, the logit lens, fixed edges,
+`--json`) and [site-interventions.md](site-interventions.md) (sublayer points, value expressions, `SCORE`).
+`HELP HEADS;` lists them; each has a page.
+
+```
+<prompt>  := "<text>" | TOKENS (<id>, ...) | <name>       -- text is encoded as INFER encodes it, no chat template
+<head>    := L<layer>H<head>                               -- one word, e.g. L5H5
+<heads>   := HEAD <head> | HEADS (<head>, ...)
+<at>      := AT POSITION <n> | AT POSITIONS (<n>, ...)     -- positions count from 0 over the encoded prompt
+<layers>  := LAYER <n> | LAYERS (<n>, ...)
+
+-- Session names
+LET <name> = "<text>" | TOKENS (<id>, ...) | TOKENS FROM "<file>";
+SHOW PROMPTS;
+SHOW CAPTURES;
+
+-- Reading heads and the stream
+ATTENTION <prompt> <heads> [AT POSITION <n>] [TOP <k>] [WITH <edit>, ...];
+INDUCTION <prompt> [TOP <k>];
+PREVIOUS TOKEN <prompt> [AT POSITION <n>] [TOP <k>];
+COMPARE RESIDUAL <prompt>, <prompt> [AT POSITION <n> | AT POSITIONS (<p>, <q>)]
+                 [LAYERS ALL | LAYERS (<n>, ...)] [SITES (<site>, ...)] [<heads>];
+LENS <prompt> [AT POSITION <n>] [LAYERS ALL | LAYERS (<n>, ...)] [PROBE ("<token>", ...)] [TOP <k>];
+
+-- Named captures
+CAPTURE {VALUES | KEYS} FROM <prompt> <at> <heads> AS <name>;
+CAPTURE HEAD OUTPUT FROM <prompt> <at> <heads> AS <name>;
+CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> <at> <layers> AS <name>;
+CAPTURE SITE <site>.<point> LAYER <n> FROM (<prompt>, ...) MEAN AS <name>;
+EXPORT CAPTURE <name> TO "<file>.json";
+IMPORT CAPTURE <name> FROM "<file>.json";
+
+-- INFER's analysis clauses (§3.4), in any order
+INFER <prompt> [TOP <k>] [GENERATE <n>]
+      [PROBE ("<token>", ...) | PROBE TOKENS (<id>, ...)]
+      [WATCH {<head> | (<head>, ...)} [TOP <k>] [SOURCE <n>]]
+      [SCORE [TARGETS (<id>, ...)]]
+      [WITH <edit>, ...];
+
+<edit> := VALUES <capture> [<heads>] [<at>]           -- replace cached value rows (a value may move)
+        | KEYS <capture> [<heads>] [<at>]             -- replace cached key rows (only where captured)
+        | OUTPUT <capture> [<heads>] [<at>]           -- replace query heads' ctx_h
+        | ZERO <heads> [<at>]                         -- zero query heads' ctx_h
+        | EDGE <heads> <sources> [WHEN TOKEN AT OFFSET <k> IN (<id>, ...) THEN {DENSE | <sources>}]...
+        | RESIDUAL <capture> [<layers>] [<at>]        -- replace the stream leaving a layer
+        | SITE <site>.<point> LAYER <n> [<at>] {ZERO | FROM <value> | USING <mean>}
+<sources> := OFFSET <k> | POSITION <n> | SOURCES ({OFFSET <k> | POSITION <n>} <weight>, ...)
+<site>.<point> := {attention | ffn}.{input | write}
+<value>   := <term> {+ <term> | - <term>}
+<term>    := [<number> *] <atom>
+<atom>    := ZERO | EMBEDDING | <site>.<point> LAYER <m> | (<value>)
+           | FFN (<value>) | FFN SHARED (<value>) | PROJECT(<value> ONTO <basis>) | <vectors>
+```
+
+A name is a prompt or a capture, never both. Prompts survive `USE`; captures belong to the model they came from,
+and `USE` drops them. `HEAD`, `HEADS`, `TOKENS`, `AS`, `PROBE`, `WATCH`, `KEYS`, `ZERO` and `SITES` cannot be names.
+In `ATTENTION`, `INDUCTION`, `PREVIOUS TOKEN`, `WATCH`, `OUTPUT`, `ZERO`, `EDGE` and `CAPTURE HEAD OUTPUT` a head is a
+query head; in `VALUES`, `KEYS` and `CAPTURE VALUES / KEYS` it is the KV head whose cached row is read or replaced.
+
+**Defaults.** `ATTENTION` reads from the prompt's last position and lists 5 sources; `INDUCTION` and `PREVIOUS
+TOKEN` list 10 heads; `LENS` lists 5 tokens at the last position over every layer; `COMPARE RESIDUAL` compares each
+prompt's last position at every layer at the sites `embedding`, `post_attention` and `residual`; `WATCH` lists 4
+sources; an edit without `AT` applies where its capture was taken (`VALUES`, `KEYS`, `OUTPUT`, `RESIDUAL`) or at
+every position the run steps, `GENERATE`'s included (`ZERO`, `EDGE`, `SITE`).
+
+**`COMPARE RESIDUAL` sites** are `embedding`, `post_attention`, `residual`, `attention.write`, `ffn.write` and
+`attention.head_write` (one row per query head, or per `HEADS` head). `HEAD` or `HEADS` is a parse error unless
+`SITES` includes `attention.head_write`. When the two positions differ a warning says so.
+
+**`WITH EDGE`** (GRAPH-EDGE-1) executes each named query head as a fixed positional edge at every position the run
+steps: its `ctx_h` is the weighted sum of its own value rows at the declared sources (`OFFSET k` reads `p − k`,
+`POSITION n` reads `n`; the single-source forms have weight one). Its query rows and attention scores are not
+computed, nor its key rows when every head of its KV group is edged. A source outside the visible span is dropped
+and the rest renormalised; with none left the head reads its own position. `WHEN` rules are tried in order at each
+position: a rule matches when the token that entered position `p − k` is one of the ids, and the head then reads the
+rule's sources there, or runs dense (`DENSE`). An edge with a `DENSE` rule keeps computing its key rows. INFER
+reports the edges declared and how many head-positions ran as edges, dense fallbacks counted apart. **An edge is a
+different computation, declared as one:** it equals `WITH OUTPUT` of the same value rows bit for bit
+(`tests/attention/edges.rs::an_edge_is_the_head_output_replaced_by_its_own_value_rows_at_full_precision`), and it
+reproduces the dense head only as well as the head's own attention matched the edge. A `DENSE` rule matching every
+position is the plain run bit for bit (`a_dense_rule_on_every_token_is_the_plain_run_and_is_counted`). Refused before
+the first token: a head the layer lacks, a layer without softmax heads, two edges on one head, weights that are
+empty, non-positive or do not sum to one, attention sinks, a gate fused into the query projection, values derived
+from keys, `WATCH` at an edged layer, and a backend that does not serve edges. In this release only the production CPU
+backend serves edges; the reference backend, Metal and the other device backends refuse them (PR #924). A `WHEN`
+rule is also refused at a position that was entered without a token, such as an external embedding row, because
+"no token" is not "a token outside the list" (`edge_rule.rs`).
+
+**Counting.** INFER prints, and `--json` carries, the declared and fired counts of each kind of intervention:
+cache-row, head, residual (which includes `SITE`; design-inconsistencies D4) and edge. A run whose fired count is
+below its declared count is reported, not refused.
+
+**Refusals common to the family:** a layer, head or position the program or prompt does not have; a prompt name
+`LET` never bound; a capture of the wrong kind for the edit; two edits on one head, or one site point, at one
+position; a `PROBE` text that is not exactly one token; a carrier that is not a single residual stream (for
+`COMPARE RESIDUAL`, `LENS`, `RESIDUAL` and `SITE`). Each statement's page (`HELP <statement>;`) lists the rest.
+
+#### `larql lql --json`
+
+`larql lql --json '<statements>'` prints one JSON line per statement:
+
+```
+{"statement": "<text>", "ok": true,  "kind": "<kind>", "data": {...} | null, "lines": ["..."]}
+{"statement": "<text>", "ok": false, "error": "<message>"}
+```
+
+`INFER` (`infer`), `COMPARE RESIDUAL` (`compare_residual`), `PREVIOUS TOKEN` (`previous_token`) and `LENS` (`lens`)
+carry `data`. `USE`, `LET`, the `CAPTURE … AS` forms, `EXPORT` / `IMPORT CAPTURE` and `SHOW PROMPTS` / `SHOW
+CAPTURES` carry `data: null` and their text. Every other statement, `HELP` included, is refused with "has no JSON form", and a
+measuring statement that produced no record is a failed line, never an empty success (`src/json_batch.rs`). A
+batch writes nothing after a failure, as without `--json`.
 
 ---
 
@@ -1566,7 +1727,7 @@ family metadata.
 | SHOW AUTHORITY | ❌ V3 concept | ❌ V3 concept | ✅ the index's declaration |
 | INSERT (MODE KNN, default) | ✅ | ❌ Error: "requires vindex" | ✅ key from plan taps (§4.4) |
 | INSERT MODE COMPOSE | ✅ | ❌ Error: "requires vindex" | ✅ via the operand-source seam¹ |
-| DELETE | ✅ | ❌ Error: "requires vindex" | ✅ overlay tombstones |
+| DELETE | ✅ | ❌ Error: "requires vindex" | ✅ overlay tombstones (a stored slot is hidden but still computed, §3.5) |
 | UPDATE | ✅ | ❌ Error: "requires vindex" | ✅ overlay meta overrides |
 | BEGIN/SAVE/APPLY/REMOVE PATCH | ✅ | ❌ Error: "requires vindex" | ✅ vector-free patches (all-or-nothing) |
 | SHOW PATCHES | ✅ | ❌ | ✅ overlay's applied list |
@@ -1579,6 +1740,9 @@ family metadata.
 | UPDATE WEIGHTS / REMOVE DIRECTION / ADD LOW RANK | ❌ Error: bound to a VINDEX2 vindex | ❌ | ✅ staged, written by COMPILE (§3.5.1–3.5.3) |
 | DISCARD WEIGHT EDITS | ❌ Error: bound to a VINDEX2 vindex | ❌ | ✅ (§3.5.4) |
 | VERIFY … | ✅ takes paths; needs no binding | ✅ | ✅ (§3.9) |
+| SHOW TENSORS, EXPORT WEIGHT, CAPTURE `<site>` … TO | ❌ V3 statements | ❌ | ✅ (§2.8) |
+| ATTENTION, INDUCTION, PREVIOUS TOKEN, COMPARE RESIDUAL, LENS, CAPTURE … AS, INFER … PROBE / WATCH / SCORE / WITH | ❌ | ❌ | ✅ through the decode session (§3.11) |
+| LET, SHOW PROMPTS, SHOW CAPTURES, EXPORT / IMPORT CAPTURE | ✅ need no model | ✅ | ✅ (§3.11) |
 | HELP | ✅ needs no binding | ✅ | ✅ (§3.10) |
 
 A VINDEX3 refusal is a *capability* statement, not a format apology:
@@ -1746,11 +1910,13 @@ Two profiles exist:
 
   | Permitted | Refused |
   |---|---|
-  | `SHOW COMPONENTS / REPRESENTATIONS / PROVENANCE / AUTHORITY` | `INSERT / DELETE / UPDATE / MERGE / REBALANCE` |
+  | `SHOW COMPONENTS / REPRESENTATIONS / TENSORS / PROVENANCE / AUTHORITY` | `INSERT / DELETE / UPDATE / MERGE / REBALANCE` |
   | `SHOW RELATIONS / LAYERS / FEATURES / ENTITIES / MODELS` | `USE / EXTRACT / COMPILE / DIFF` (filesystem paths) |
   | `DESCRIBE / WALK / SELECT / EXPLAIN / STATS` | `BEGIN / SAVE / APPLY / REMOVE PATCH`, `SHOW PATCHES` |
   | `INFER "<text>" [TOP n]`, `INFER GENERATE ≤ 32` | `COMPACT` family, `SHOW COMPACT STATUS`, `TRACE` |
   | | `INFER` with `PROBE`, `WATCH`, `SCORE`, `WITH`, `COMPARE`, `ROUTE VERIFY`, or a `TOKENS (…)` / named prompt |
+  | | `EXPORT WEIGHT`, `CAPTURE <site> … TO` (write files) |
+  | | every §3.11 statement: `LET`, `SHOW PROMPTS / CAPTURES`, `ATTENTION`, `INDUCTION`, `PREVIOUS TOKEN`, `COMPARE RESIDUAL`, `LENS`, the `CAPTURE … AS` forms, `EXPORT / IMPORT CAPTURE` |
   | `HELP`, `HELP <topic>` (documentation: reads no session state) | `UPDATE WEIGHTS`, `REMOVE DIRECTION`, `ADD LOW RANK`, `DISCARD WEIGHT EDITS`, `VERIFY …` |
 
   The binding sequence is the embedding surface's: bind the published
@@ -2066,9 +2232,15 @@ src/
     trace.rs                TRACE
     introspection.rs        SHOW + STATS (includes COMPACT STATUS, ENTITIES)
     help.rs                 HELP [<topic>]
+    attention.rs            LET, ATTENTION, INDUCTION, CAPTURE VALUES/KEYS/HEAD OUTPUT, EXPORT/IMPORT CAPTURE;
+                            the prompt, head, PROBE, WATCH, SCORE and WITH <edit> forms INFER shares (incl. EDGE … WHEN)
+    residual.rs             PREVIOUS TOKEN, COMPARE RESIDUAL, LENS, CAPTURE RESIDUAL/POST_ATTENTION
+    site.rs                 CAPTURE SITE … MEAN, the SITE edit and its value expressions
+    capture.rs              CAPTURE: dispatches the named forms, parses CAPTURE <site> … TO "<file>.npy"
+    export.rs               EXPORT: EXPORT WEIGHT, or EXPORT CAPTURE
     expected.rs             Parse errors that name what was expected (from the help catalogue)
     helpers.rs              Token utilities, value/field/condition parsers
-    tests.rs                Parser tests (146)
+    tests/                  Parser tests
   executor/
     mod.rs                  Session + execute() dispatch + patch session helpers
     backend.rs              Backend enum (Vindex/Weight/Remote) + require_* accessors
@@ -2109,8 +2281,22 @@ src/
         capture.rs          Phase 1b — canonical + decoy residual capture
         compose.rs          Phase 2 — install_slots + cliff-breaker refine + tests
         balance.rs          Phase 3 — balance + cross-fact regression check
-    tests.rs                Executor tests (93 integration + 17 in-module unit)
+    attention/              The §3.11 statements: names.rs (LET, SHOW PROMPTS/CAPTURES), inspect.rs (ATTENTION),
+                            induction.rs, previous.rs, compare.rs, lens.rs, capture.rs (CAPTURE VALUES/KEYS,
+                            EXPORT/IMPORT CAPTURE), heads.rs (CAPTURE HEAD OUTPUT, OUTPUT/ZERO/EDGE),
+                            carriers.rs (CAPTURE RESIDUAL), sites.rs (CAPTURE SITE, WITH SITE), infer.rs
+                            (INFER's stepped path), runner.rs (the shared decode runner)
+    vindex3/                VINDEX3-only statements: weights.rs (UPDATE WEIGHTS, REMOVE DIRECTION,
+                            DISCARD WEIGHT EDITS), low_rank.rs (ADD LOW RANK), tensors.rs (SHOW TENSORS),
+                            export_weight.rs, capture/ (CAPTURE <site> … TO), generate.rs (INFER … GENERATE)
+    facts/                  Asserted-fact identity (FACT-ID-1): UPDATE/DELETE by entity + relation
+    verify.rs               VERIFY REPRESENTATION/OPERATOR/PATCH/LEDGER
+    patch_statements.rs     BEGIN/SAVE/APPLY/REMOVE PATCH, SHOW PATCHES
+    tests/                  Executor tests
+json_batch.rs               larql lql --json (§3.11)
 ```
+
+The tree above is a guide; the source directory wins where they differ.
 
 ### 8.2 AST
 
@@ -2230,7 +2416,17 @@ pub enum ExtractLevel {
 > `UseTarget::Remote` were added after the first-cut AST; `InsertMode`,
 > `alpha` on `Insert`, `on_conflict` on `Compile`, `into_patch` on
 > `Diff`, and `SelectSource` on `Select` are likewise additions. Any
-> earlier external doc that lists a smaller enum is stale.
+> earlier external doc that lists a smaller enum is stale. Since then the
+> VINDEX3 statements (`UpdateWeights`, `RemoveDirection`, `AddLowRank`,
+> `DiscardWeightEdits`, `ShowComponents`, `ShowRepresentations`,
+> `ShowTensors`, `ShowProvenance`, `ShowAuthority`, `ExportWeight`,
+> `Capture`, `CompactInto`, the four `Verify*`) and the §3.11 family
+> (`Let`, `ShowPrompts`, `ShowCaptures`, `Attention`, `Induction`,
+> `CaptureRows`, `CaptureHeadOutput`, `CaptureResidual`, `CaptureSite`,
+> `PreviousToken`, `CompareResidual`, `Lens`, `ExportCapture`,
+> `ImportCapture`) and `Help` were added, and `Infer`'s prompt became a
+> `Prompt` with an `InferAnalysis`; the enum shown above is abridged.
+> `Statement::verb` in `ast.rs` lists every variant.
 
 ### 8.3 Crate Mapping
 
@@ -2291,6 +2487,11 @@ pub enum ExtractLevel {
 | MXFP4 browse quality | 🟡 Known limitation — gate KNN noisy for 4-bit quantized MoE; INFER works correctly |
 | Gated KNN for MoE | 🔴 Planned — use SiLU(gate)×up instead of raw gate dot product for MXFP4 models |
 | Residual-based DESCRIBE | 🔴 Planned — capture actual residuals for accurate MoE knowledge browse |
+| Stored-weight edits (UPDATE WEIGHTS, REMOVE DIRECTION, ADD LOW RANK, DISCARD WEIGHT EDITS) | ✅ Done — VINDEX3 (§3.5.1–3.5.4) |
+| VERIFY REPRESENTATION / OPERATOR / PATCH / LEDGER | ✅ Done — external verifier (§3.9) |
+| Attention, residual and site statements | ✅ Done — VINDEX3 (§3.11); `WITH EDGE` is a declared approximation of the dense head |
+| `larql lql --json` | ✅ Done — JSON lines for the measuring statements (§3.11) |
+| DELETE removes a stored slot's computation on VINDEX3 | 🔴 Approved, not implemented (`docs/delete-semantics.md`) |
 
 ### 8.5 INSERT Semantics — How Edge Becomes Vector
 
@@ -2364,6 +2565,10 @@ larql> COMPILE CURRENT INTO MODEL "edited/" FORMAT safetensors;
 Compiling 348,161 features across 34 layers...
 Written: edited/model.safetensors (8.1 GB)
 ```
+
+The session above is illustrative and predates the current refusals: today `COMPILE CURRENT INTO MODEL` refuses a
+session holding a KNN-mode `INSERT` (the default), and the export does not currently complete
+([the LQL guide](../../../docs/lql-guide.md), "Recompile"). The banner's version is not the language version.
 
 `help` (no semicolon) prints the statement overview `HELP;` prints, followed by the REPL's own commands
 (`clear`, `exit`). `HELP <topic>;` is an ordinary statement and works at the prompt (§3.10). The REPL keeps

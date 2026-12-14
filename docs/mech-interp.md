@@ -1,20 +1,67 @@
 # Mechanistic interpretability surface
 
-LARQL exposes a programmatic forward-hook system plus the standard
-mech-interp primitives — capture, ablation, steering, activation
-patching, full logit lens, embedding-neighbor lookups, raw DLA, and
-KV-cache surgery. All of it works on real models and on synthetic
-weights, with **zero overhead when no hook is registered**.
+**Class: CURRENT.** LARQL has two mech-interp surfaces. They run on different
+forward passes, so check which one your model and question need.
 
-This is the surface lazarus-style MCP servers (e.g. `chuk-mcp-lazarus`)
-build on top of.
+| Surface | Runs on | Use it for |
+|---|---|---|
+| [LQL statements and `vindex3 observe`](#vindex3-lql-and-observe) | VINDEX3 containers, through the same executor that `run` and `serve` use | Attention per head, logit lens, residual comparison, captures, causal interventions, prediction cost in bits, fixed graph edges, weight patches |
+| [Hook API (Rust and Python)](#the-hook-trait) | The dense forward pass over Hugging Face checkpoints and VINDEX2 `.vindex` files | Programmatic capture, ablation, steering, activation patching and KV-cache surgery from Rust or Python |
+
+New work should start with the VINDEX3 surface. The hook API remains
+supported for the formats it reads; [VINDEX2 consolidation](vindex2-retirement.md)
+lists what still depends on VINDEX2.
+
+---
+
+## VINDEX3: LQL and observe
+
+Every statement below runs on a VINDEX3 container in a local session
+(`larql lql`, `larql repl`). `larql lql 'HELP <statement>;'` prints the exact
+syntax. Heads are written `L<layer>H<head>`. Interventions are `WITH` clauses
+on `INFER` (and `ATTENTION`), and each reports how many changes it declared and
+how many fired.
+
+| Statement | What it gives you |
+|---|---|
+| `ATTENTION <prompt> HEAD L5H5 [TOP n]` | The source positions a query head weights most |
+| `INDUCTION <prompt> [TOP n]` | Induction score of a repeated block, and the heads that copy most |
+| `PREVIOUS TOKEN <prompt> [AT POSITION n]` | Previous-token score per head |
+| `LENS <prompt> [AT POSITION n] [LAYERS (…)] [PROBE (…)]` | The logit lens through the model's own final norm and head; the last layer's row is the run's own prediction |
+| `COMPARE RESIDUAL a, b [AT POSITION n] [LAYERS (…)] [SITES (…)]` | Cosine, norms and difference of two runs' residual streams per layer and site, including each head's share of the attention write (`attention.head_write`) |
+| `CAPTURE VALUES / KEYS / HEAD OUTPUT / RESIDUAL … AS name` | Keep a cached K/V row, a head's output or the residual from one run, by name |
+| `INFER … WITH VALUES / KEYS / OUTPUT / RESIDUAL name` | Put a capture into another run |
+| `INFER … WITH ZERO HEAD L4H11 [AT POSITION n]` | Zero a head's output |
+| `INFER … WITH SITE ffn.write LAYER n {ZERO \| FROM <value> \| USING <mean>}` | Change only what a sublayer reads or writes; values are sums of points, `FFN (…)`, `FFN SHARED (…)`, `PROJECT(… ONTO basis)` and imported vectors |
+| `INFER … SCORE [TARGETS (…)]` | log p of each position's next token, with the mean in bits |
+| `INFER … WITH EDGE HEAD L4H11 OFFSET 1` | Execute a head as a fixed positional edge (experimental, approximate; production backend only) |
+| `EXPORT CAPTURE` / `IMPORT CAPTURE` | The capture files `vindex3 observe --intervene` reads, hash-checked |
+| `larql lql --json` | One JSON record per statement, numbers at full precision |
+
+A worked GPT-2 investigation is in the [README](../README.md#an-investigation-in-lql-gpt-2-small).
+Its numbers are pinned against `larql vindex3 observe` by the ignored tests in
+[`crates/larql-lql/tests/attention/gpt2.rs`](../crates/larql-lql/tests/attention/gpt2.rs).
+The statement designs, with their refusals, are
+[attention statements](../crates/larql-lql/docs/attention-statements.md),
+[residual statements](../crates/larql-lql/docs/residual-statements.md) and
+[site interventions](../crates/larql-lql/docs/site-interventions.md).
+`larql vindex3 observe` records the same quantities as a run record with
+provenance. [Observation and intervention](vindex3/observation-and-intervention.md)
+says what a record can and can't establish.
+
+Limits: these statements are refused on remote sessions (`USE REMOTE`) and by
+the public explorer profile. Models whose carrier is not a single residual
+stream (hyper-connections, attention residuals) refuse the residual and site
+forms.
 
 ---
 
 ## The hook trait
 
-Five callbacks fire inside `forward::trace_forward_full_hooked` and
-`forward::generate_cached_hooked`. Two of them take `&mut Array2<f32>` so
+The hook API predates VINDEX3. It runs the dense forward pass over
+`ModelWeights` loaded from a Hugging Face checkpoint or a VINDEX2 `.vindex`.
+Five callbacks fire inside `larql_inference::forward::trace_forward_full_hooked`
+and `larql_kv::generation::generate_cached_hooked`. Two of them take `&mut Array2<f32>` so
 the hook can mutate the residual in place:
 
 ```text
@@ -56,13 +103,14 @@ those points.
 ```rust
 use larql_inference::forward::{
     RecordHook, SteerHook, ZeroAblateHook,
-    trace_forward_full_hooked, generate_cached_hooked,
+    trace_forward_full_hooked,
     capture_donor_state, patch_and_trace,
     logit_lens_topk, track_token, track_race,
     embedding_neighbors, project_through_unembed,
     embedding_row, embedding_row_scaled, unembedding_row,
 };
 use larql_inference::ffn::WeightFfn;
+use larql_kv::generation::generate_cached_hooked;
 
 let ffn = WeightFfn { weights: &weights };
 
@@ -106,7 +154,7 @@ let ids = generate_cached_hooked(
 KV-cache surgery (lazarus's `prefill_inject` / `kv_inject_test`):
 
 ```rust
-use larql_inference::attention::KvCache;
+use larql_kv::KvCache;
 
 let mut recipient_cache = KvCache::with_layers(num_layers);
 let donor_cache: KvCache = /* built elsewhere */;
@@ -144,7 +192,7 @@ prompt string (tokenized internally with the model's tokenizer):
 ```python
 import larql
 
-wm = larql.WalkModel("gemma3-4b.vindex")
+wm = larql.WalkModel("gemma3-4b.vindex")   # a VINDEX2 directory
 
 # Capture residuals at three layers, get numpy arrays back.
 residuals = wm.capture_residuals("The capital of France is", layers=[12, 18, 24])

@@ -80,7 +80,7 @@ let
         "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
       ];
       Labels = {
-        "org.opencontainers.image.source" = "https://github.com/chrishayuk/chuk-larql-rs";
+        "org.opencontainers.image.source" = "https://github.com/chrishayuk/larql";
         "org.opencontainers.image.description" = "LARQL server — query engine for transformer model weights";
         "org.opencontainers.image.licenses" = "Apache-2.0";
       };
@@ -118,7 +118,7 @@ let
         "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
       ];
       Labels = {
-        "org.opencontainers.image.source" = "https://github.com/chrishayuk/chuk-larql-rs";
+        "org.opencontainers.image.source" = "https://github.com/chrishayuk/larql";
         "org.opencontainers.image.description" = "LARQL CLI — query engine for transformer model weights";
         "org.opencontainers.image.licenses" = "Apache-2.0";
       };

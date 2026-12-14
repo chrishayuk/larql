@@ -36,7 +36,12 @@ Query `/v1/capabilities` to discover the mounted server profile. The route
 assembly and capability code are authoritative; a reserved path or protocol
 message is not proof of an exposed operation. V3 defaults to production CPU execution. The macOS `vindex3-metal` feature adds
 explicit Metal selection at startup (`--v3-backend`) and dynamic load (`backend`).
-The selected backend is reported in `/v1/runtime`. `metal-experts` alone still
+The selected backend is reported in `/v1/runtime`. The tagged release archives
+build `larql-server` without `vindex3-metal` (`.github/workflows/release.yml`
+enables only `larql-cli/gpu` on macOS), so a release server executes V3 on CPU;
+Metal V3 serving needs a source build with that feature. A V3 model's prepared
+image is shared by every request; saved continuation state resumes only on the
+load that wrote it (`model_changed` otherwise, PR #945). `metal-experts` alone still
 serves the separate V2 expert path. CPU V3 `--layers` prepares a stateless
 layer-prefix worker; the `larql run --v3-shards` coordinator validates complete
 coverage and loads only the stack endpoints. Workers refuse whole-model
