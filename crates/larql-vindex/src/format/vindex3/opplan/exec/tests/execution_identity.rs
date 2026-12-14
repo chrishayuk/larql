@@ -152,6 +152,11 @@ fn every_recorded_process_setting_moves_the_digest() {
             p.cpu_workers += 1;
             p
         }),
+        ("host", {
+            let mut p = base.clone();
+            p.host.push('!');
+            p
+        }),
     ];
     for (name, variant) in variants {
         assert_ne!(digest(variant), reference, "{name} did not move the digest");
@@ -168,6 +173,8 @@ fn an_unanchored_identity_is_refused_by_name() {
     let no_model = ExecutionIdentity::of(&ops, None).unwrap();
     assert!(!no_model.is_anchored());
     let err = no_model.ensure_anchored().unwrap_err().to_string();
+    assert!(err.contains("no model authority"), "{err}");
+    let err = no_model.ensure_reusable(&backend).unwrap_err().to_string();
     assert!(err.contains("no model authority"), "{err}");
 
     // A real edit: an EMPTY overlay collapses to the bare store
@@ -196,7 +203,8 @@ fn an_unanchored_identity_is_refused_by_name() {
     )
     .unwrap();
     let with_overlay = ExecutionIdentity::of(&overlaid, authority(MODEL_A)).unwrap();
-    assert!(with_overlay.overlaid);
+    assert_eq!(with_overlay.edits, Some(overrides.identity()));
+    with_overlay.ensure_reusable(&backend).unwrap();
     let err = with_overlay.ensure_anchored().unwrap_err().to_string();
     assert!(err.contains("overlaid"), "{err}");
 }

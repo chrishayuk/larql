@@ -192,6 +192,10 @@ impl<T: PlanBackend + Send + ?Sized> PlanBackend for std::sync::Arc<T> {
         (**self).identity()
     }
 
+    fn identity_covers_settings(&self) -> bool {
+        (**self).identity_covers_settings()
+    }
+
     fn dispatch_stats(&self) -> Option<DispatchStats> {
         (**self).dispatch_stats()
     }

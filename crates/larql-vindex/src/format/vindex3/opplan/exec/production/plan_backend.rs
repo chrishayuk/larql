@@ -65,6 +65,10 @@ impl PlanBackend for ProductionBackend {
         }
     }
 
+    fn identity_covers_settings(&self) -> bool {
+        true
+    }
+
     fn embed(&self, table: &[f32], hidden: usize, token: u32, scale: Option<f32>) -> Vec<f32> {
         let _t = timed(OpClass::Embed);
         let row = &table[token as usize * hidden..(token as usize + 1) * hidden];

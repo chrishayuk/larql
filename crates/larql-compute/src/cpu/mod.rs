@@ -18,6 +18,7 @@
 //! - `ops/vector`:     `dot`, `norm`, `cosine` over slices/views
 //! - `ops/linalg`:     Cholesky factor/solve, `ridge_decomposition_solve`
 
+pub mod host;
 pub mod ops;
 pub mod spin_pool;
 

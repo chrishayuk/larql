@@ -15,7 +15,7 @@ use larql_vindex::format::vindex3::{
             backend::PlanBackend,
             identity::{ExecutionIdentity, ModelAuthority, ProcessArithmetic},
             lowering::LoweringIdentity,
-            operands::OperandSource,
+            operands::{EditIdentity, OperandSource},
             portability::{carrier_form_of, ensure_portable},
             prepared::{select_realizations, ExecutionSlice, PreparedOperands},
             realization::RealizationRecord,
@@ -83,13 +83,13 @@ pub fn identity_digest(
     artifact: &str,
     records: &[RealizationRecord],
     slice: &ExecutionSlice,
-    overlaid: bool,
+    edits: Option<EditIdentity>,
 ) -> Result<String, InferenceError> {
     let identity = ExecutionIdentity::from_records(
         records,
         slice,
         Some(ModelAuthority::new(artifact)?),
-        overlaid,
+        edits,
         ProcessArithmetic::current()?,
     );
     identity.ensure_anchored()?;
@@ -114,7 +114,7 @@ pub fn binding(
             &artifact,
             ops.realizations(),
             ops.slice(),
-            ops.source_stamp().is_overlaid(),
+            ops.edits().cloned(),
         )?,
         artifact,
         backend: "cpu".into(),
@@ -234,7 +234,7 @@ impl<'a, B: PlanBackend, T: ShardTransport> DistributedSession<'a, B, T> {
                 end: b.end,
             };
             let pins = select_realizations(plan, source, backend, &slice)?;
-            let expected = identity_digest(artifact, &pins, &slice, source.stamp().is_overlaid())?;
+            let expected = identity_digest(artifact, &pins, &slice, source.edits())?;
             if b.execution_identity != expected {
                 return Err(InferenceError::Parse(format!(
                     "shard {}..{} presents execution identity {}, and this process expects {} \

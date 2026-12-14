@@ -11,7 +11,7 @@
 //! image, the running process, and the model authority established by
 //! whoever opened the container, and it binds the effective MODEL: the
 //! same executable realization over different weights is not the same
-//! identity. An identity with no model authority, or over an overlaid
+//! identity. An identity with no model authority, or over an edited
 //! operand source, is recorded but UNANCHORED, and nothing that needs an
 //! exact claim may use it.
 //!
@@ -22,10 +22,12 @@
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use super::backend::PlanBackend;
 use super::cpu::integer::{
     activation_block, activation_code, activation_scaling, bit_identical_only, weight_index_enabled,
 };
 use super::cpu::physical::{arithmetic_arm, kquant_execution, ArithmeticArm, KQuantExecution};
+use super::operands::EditIdentity;
 use super::prepared::{ExecutionSlice, PreparedOperands};
 use super::realization::RealizationRecord;
 use crate::error::VindexError;
@@ -33,7 +35,12 @@ use crate::error::VindexError;
 /// Version of the canonical serialisation the digest is taken over. A
 /// change to what the identity holds is a new schema, never a silent
 /// change of meaning under the old one.
-pub const IDENTITY_SCHEMA: u32 = 1;
+///
+/// 2: `overlaid` became `edits`, which names them by content and in order. `process`
+/// gained `host`.
+pub const IDENTITY_SCHEMA: u32 = 2;
+
+const NO_MODEL: &str = "no model authority was established for the container it executes";
 
 /// Length of a SHA-256 digest written as lowercase hex.
 const DIGEST_HEX_LEN: usize = 64;
@@ -88,6 +95,10 @@ pub struct ProcessArithmetic {
     /// are independent of it, so it is part of the identity until one
     /// does (I2: included unless proven value-preserving).
     pub cpu_workers: usize,
+    /// Platform, BLAS and CPU features. Products go through a BLAS that
+    /// rounds differently per platform, so two hosts that differ here are
+    /// different computations even with every setting equal.
+    pub host: String,
 }
 
 impl ProcessArithmetic {
@@ -102,6 +113,7 @@ impl ProcessArithmetic {
             weight_index: weight_index_enabled(),
             kquant_execution: kquant_execution(),
             cpu_workers: super::cpu::shared()?.workers(),
+            host: larql_compute::cpu::host::host_arithmetic(),
         })
     }
 }
@@ -128,10 +140,8 @@ pub struct ExecutionIdentity {
     pub schema: u32,
     /// `None` when no container authority was established.
     pub model: Option<ModelAuthority>,
-    /// Whether the image was prepared over an overlaid operand source.
-    /// An overlay has only a process-unique stamp, so it cannot be named
-    /// across a process (D8).
-    pub overlaid: bool,
+    /// The edits the image was prepared with, or `None` for the base model.
+    pub edits: Option<EditIdentity>,
     /// The slice, as scope inside the identity.
     pub slice: String,
     /// Distinct lowering providers, sorted.
@@ -161,7 +171,7 @@ impl ExecutionIdentity {
             ops.realizations(),
             ops.slice(),
             model,
-            ops.source_stamp().is_overlaid(),
+            ops.edits().cloned(),
             process,
         )
     }
@@ -175,7 +185,7 @@ impl ExecutionIdentity {
         records: &[RealizationRecord],
         slice: &ExecutionSlice,
         model: Option<ModelAuthority>,
-        overlaid: bool,
+        edits: Option<EditIdentity>,
         process: ProcessArithmetic,
     ) -> Self {
         let operands: Vec<PinnedOperand> = records
@@ -198,7 +208,7 @@ impl ExecutionIdentity {
         Self {
             schema: IDENTITY_SCHEMA,
             model,
-            overlaid,
+            edits,
             slice: format!("{slice:?}"),
             lowering,
             operands,
@@ -207,19 +217,42 @@ impl ExecutionIdentity {
     }
 
     /// Whether an exact claim or an exact route may use this identity.
+    ///
+    /// Edits are named here by content, but no exact route has been qualified
+    /// over an edited model, so one stays unanchored (D8). Reuse inside this
+    /// process asks [`Self::ensure_reusable`] instead.
     pub fn is_anchored(&self) -> bool {
-        self.model.is_some() && !self.overlaid
+        self.model.is_some() && self.edits.is_none()
+    }
+
+    /// Refuse to reuse, within this process, what `backend` prepared or
+    /// computed under this identity: it must name its model, and nothing may
+    /// change the backend's values without changing it.
+    pub fn ensure_reusable<B: PlanBackend + ?Sized>(&self, backend: &B) -> Result<(), VindexError> {
+        let lowering = backend.identity().to_string();
+        let why = if self.model.is_none() {
+            NO_MODEL.to_string()
+        } else if !matches!(self.lowering.as_slice(), [only] if *only == lowering) {
+            format!("`{lowering}` did not prepare it; {:?} did", self.lowering)
+        } else if !backend.identity_covers_settings() {
+            format!("`{lowering}` has settings that change values and does not state them")
+        } else {
+            return Ok(());
+        };
+        Err(VindexError::Parse(format!(
+            "this execution identity cannot be reused: {why}"
+        )))
     }
 
     /// Refuse an unanchored identity, naming why.
     pub fn ensure_anchored(&self) -> Result<(), VindexError> {
-        let why = match (&self.model, self.overlaid) {
-            (_, true) => {
-                "its operand source is overlaid, and an overlay has no identity outside \
-                          the process that made it"
+        let why = match (&self.model, &self.edits) {
+            (_, Some(_)) => {
+                "its operand source is overlaid, and no exact route is qualified over an \
+                 edited model"
             }
-            (None, false) => "no model authority was established for the container it executes",
-            (Some(_), false) => return Ok(()),
+            (None, None) => NO_MODEL,
+            (Some(_), None) => return Ok(()),
         };
         Err(VindexError::Parse(format!(
             "this execution identity is unanchored and cannot support an exact claim: {why}"

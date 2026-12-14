@@ -14,7 +14,7 @@ use larql_vindex::{
             backend::PlanBackend,
             dense_ffn::DenseFfnProvider,
             lowering::LoweringIdentity,
-            operands::OperandSource,
+            operands::{EditIdentity, OperandSource},
             prepared::{select_realizations, ExecutionSlice, PreparedOperands},
             realization::RealizationRecord,
         },
@@ -53,14 +53,14 @@ fn make_binding(
     end: usize,
     hidden: usize,
     records: &[RealizationRecord],
-    overlaid: bool,
+    edits: Option<EditIdentity>,
 ) -> Result<Binding, InferenceError> {
     let slice = ExecutionSlice::DenseFfns { start, end };
     Ok(Binding {
         program: vindex3::Binding {
             schema: vindex3::SCHEMA,
             execution_identity: super::distributed::identity_digest(
-                &artifact, records, &slice, overlaid,
+                &artifact, records, &slice, edits,
             )?,
             artifact,
             backend: "cpu".into(),
@@ -98,7 +98,7 @@ pub fn binding(
         *end,
         ops.hidden(),
         ops.realizations(),
-        ops.source_stamp().is_overlaid(),
+        ops.edits().cloned(),
     )
 }
 pub fn forward<B: PlanBackend + ?Sized>(
@@ -290,7 +290,7 @@ pub fn prepare_coordinator<B: PlanBackend + ?Sized, T: FfnTransport + 'static>(
             b.end,
             hidden,
             &pins,
-            source.stamp().is_overlaid(),
+            source.edits(),
         )?;
         if expected.program.execution_identity != b.execution_identity {
             return Err(InferenceError::Parse(format!(

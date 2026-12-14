@@ -6,7 +6,7 @@ use super::super::accounting::{
 };
 use super::super::backend::{MatrixClass, PlanBackend, WeightFormat, WeightSlice};
 use super::super::lowering::{LoweringIdentity, LoweringRegistry};
-use super::super::operands::{OperandSource, SourceStamp};
+use super::super::operands::{EditIdentity, OperandSource, SourceStamp};
 use super::super::realization::{lowerings_stand_in, PinnedAuthorities, RealizationRecord};
 use super::super::weights::LoadedWeight;
 use crate::error::VindexError;
@@ -514,6 +514,11 @@ impl PreparedOperands {
     /// The effective source this image was compiled from.
     pub fn source_stamp(&self) -> SourceStamp {
         self.stamp
+    }
+
+    /// The edits this image was compiled with, or `None` for the base model.
+    pub fn edits(&self) -> Option<&EditIdentity> {
+        self.edits.as_ref()
     }
 
     /// Whether this image still describes `source`.
