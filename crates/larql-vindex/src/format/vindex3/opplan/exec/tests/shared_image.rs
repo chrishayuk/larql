@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use crate::format::vindex3::opplan::exec::decode::DecodeSession;
+use crate::format::vindex3::opplan::exec::kv::RowKvState;
 use crate::format::vindex3::opplan::exec::operands::{
     OperandEdit, OperandOverrides, OperandSource,
 };
 use crate::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
-use crate::format::vindex3::opplan::exec::kv::RowKvState;
 use crate::format::vindex3::opplan::{ComponentOpPlan, LayerFfn, OperandRef};
 
 use super::draft_slice::hybrid;
