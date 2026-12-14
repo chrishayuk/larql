@@ -1,6 +1,8 @@
 """Checks for scripts/doc_examples.py: the judging logic, without a model."""
+import hashlib
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -87,6 +89,36 @@ class ProvenanceTests(unittest.TestCase):
         ex = {"id": "x", "lql_json": True, "backend_regex": "^Execution: y",
               "model": {"revision": "abc", "identity_regex": r"snapshots/([a-z]+)"}}
         self.assertTrue(de.evaluate(ex, 0, out)["passed"])
+
+
+class ContainerDigestTests(unittest.TestCase):
+    """The pinned container digest must describe what the example produced, not what was there before it ran."""
+
+    def _example(self, tmp, script):
+        larql = Path(tmp) / "fake-larql"
+        larql.write_text("#!/bin/sh\n" + script + "\necho backend-ok rev abc\n"); larql.chmod(0o755)
+        digest = hashlib.sha256(b'{"x": 1}').hexdigest()
+        ex = {"id": "enc", "argv": ["{larql}", "encode", "--output", "c.v3"], "backend_regex": "backend-ok",
+              "model": {"revision": "abc", "identity_regex": r"rev ([a-z]+)", "container": "c.v3", "container_sha256": digest}}
+        return ex, str(larql)
+
+    def test_a_container_written_by_the_run_is_hashed_after_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ex, larql = self._example(tmp, "mkdir -p c.v3 && printf '{\"x\": 1}' > c.v3/index.json")
+            r = de.run_example(ex, larql, Path(tmp))
+            self.assertTrue(r["passed"], r["checks"])
+
+    def test_a_container_that_existed_before_the_writer_ran_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "c.v3").mkdir(); (Path(tmp) / "c.v3" / "index.json").write_bytes(b'{"x": 1}')
+            ex, larql = self._example(tmp, "true")              # writes nothing; the stale container matches the pin
+            r = de.run_example(ex, larql, Path(tmp))
+            self.assertFalse(r["passed"])
+            self.assertTrue(any("existed before" in c["what"] for c in r["checks"]))
+
+    def test_a_reader_may_use_an_existing_container(self):
+        self.assertFalse(de.writes_container(["{larql}", "verify", "c.v3"], "c.v3"))
+        self.assertTrue(de.writes_container(["{larql}", "encode", "x", "--output", "c.v3"], "c.v3"))
 
 
 class ManifestTests(unittest.TestCase):

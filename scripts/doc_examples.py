@@ -135,6 +135,9 @@ def evaluate(example: dict, returncode: int, stdout: str) -> dict:
     if model.get("pinned_path") is not None:
         checks.append((model["pinned_path"], "model pinned by path to its revision's snapshot"
                        if model["pinned_path"] else "pinned snapshot is not on this machine"))
+    if model.get("container_preexisted"):
+        checks.append((False, f"{model['container']} existed before this example wrote it: its digest would not be "
+                              f"this run's output (use a fresh --workdir)"))
     if model.get("container_sha256") is not None:
         got = model.get("container_actual")
         checks.append((got == model["container_sha256"], f"{model['container']} index.json sha256 {got} vs pinned"))
@@ -155,6 +158,16 @@ def evaluate(example: dict, returncode: int, stdout: str) -> dict:
             "checks": [{"ok": ok, "what": what} for ok, what in checks]}
 
 
+def writes_container(argv: list, container: str) -> bool:
+    """True when the example's command writes the container (it is the value of --output)."""
+    return any(a == "--output" and i + 1 < len(argv) and argv[i + 1] == container for i, a in enumerate(argv))
+
+
+def container_digest(path: Path):
+    idx = path / "index.json"
+    return hashlib.sha256(idx.read_bytes()).hexdigest() if idx.is_file() else None
+
+
 def run_example(example: dict, larql: str, workdir: Path) -> dict:
     example = dict(example, model=dict(example.get("model") or {}))
     argv = []
@@ -166,9 +179,9 @@ def run_example(example: dict, larql: str, workdir: Path) -> dict:
             example["model"]["pinned_path"] = snap.is_dir()
             a = str(snap)
         argv.append(a)
-    if example["model"].get("container"):
-        idx = workdir / example["model"]["container"] / "index.json"
-        example["model"]["container_actual"] = hashlib.sha256(idx.read_bytes()).hexdigest() if idx.is_file() else None
+    container = example["model"].get("container")
+    if container and writes_container(example["argv"], container):
+        example["model"]["container_preexisted"] = (workdir / container).exists()
     env = dict(os.environ, **example.get("env", {}))
     try:
         p = subprocess.run(argv, cwd=workdir, env=env, capture_output=True, text=True,
@@ -176,6 +189,8 @@ def run_example(example: dict, larql: str, workdir: Path) -> dict:
         rc, out, err = p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
         rc, out, err = -1, e.stdout or "", f"timed out after {e.timeout}s"
+    if container:  # digest what the run produced or read, so it is hashed after the command, never before
+        example["model"]["container_actual"] = container_digest(workdir / container)
     (workdir / "logs").mkdir(exist_ok=True)
     (workdir / "logs" / f"{example['id']}.out").write_text(out)
     (workdir / "logs" / f"{example['id']}.err").write_text(err if isinstance(err, str) else err.decode())
