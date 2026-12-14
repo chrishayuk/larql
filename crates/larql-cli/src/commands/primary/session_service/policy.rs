@@ -67,6 +67,10 @@ pub struct Policy {
     /// `stored` (the default), `auto` or `transient`, as `larql lql --representation-source` spells it.
     #[serde(default)]
     pub representation_source: Option<String>,
+    /// Keep the container's prepared weights between requests, in at most this many bytes. Absent: each
+    /// execution prepares its own. Results do not change.
+    #[serde(default)]
+    pub resident_memory_bytes: Option<u64>,
     /// Where the service keeps its private copies of patch files: a fresh directory (mode 0700) is created
     /// inside it. Required, and must be outside the workdir and the container; it should be a directory the
     /// client cannot write.

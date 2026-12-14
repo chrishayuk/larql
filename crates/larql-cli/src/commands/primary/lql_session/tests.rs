@@ -24,7 +24,7 @@ fn an_uncached_name_is_refused_with_the_fetch_guidance() {
 
 #[test]
 fn the_session_reports_the_guidance_from_use() {
-    let mut session = session_with(None).unwrap();
+    let mut session = session_with(None, None).unwrap();
     let stmt = larql_lql::parse("USE \"larql-test-no-such-model\";").unwrap();
     let err = session.execute(&stmt).unwrap_err().to_string();
     assert!(err.contains("never downloads"), "{err}");
@@ -32,7 +32,7 @@ fn the_session_reports_the_guidance_from_use() {
 
 #[test]
 fn a_session_binds_under_stored_unless_told_otherwise() {
-    // Not `session_with(None)`: that reads the environment, which a test must not depend on.
+    // Not `session_with(None, None)`: that reads the environment, which a test must not depend on.
     assert_eq!(
         larql_lql::Session::new().representation_source(),
         RepresentationSource::Stored
@@ -43,7 +43,9 @@ fn a_session_binds_under_stored_unless_told_otherwise() {
         ("transient", RepresentationSource::Transient),
     ] {
         assert_eq!(
-            session_with(Some(word)).unwrap().representation_source(),
+            session_with(Some(word), None)
+                .unwrap()
+                .representation_source(),
             source,
             "{word}"
         );
@@ -54,7 +56,17 @@ fn a_session_binds_under_stored_unless_told_otherwise() {
 #[test]
 fn an_unknown_source_is_an_error_and_never_a_default() {
     for word in ["", "Stored", "exact", "q8"] {
-        let err = session_with(Some(word)).err().expect(word);
+        let err = session_with(Some(word), None).err().expect(word);
         assert!(err.contains("expected stored, auto or transient"), "{err}");
+    }
+}
+
+#[test]
+fn resident_memory_is_a_positive_number_of_bytes_or_an_error() {
+    assert_eq!(parse_resident_memory(" 4096 ").unwrap(), 4096);
+    assert!(session_with(None, Some("4096")).is_ok());
+    for word in ["", "0", "-1", "4GB", "all"] {
+        let err = session_with(None, Some(word)).err().expect(word);
+        assert!(err.contains("not a number of bytes above zero"), "{err}");
     }
 }

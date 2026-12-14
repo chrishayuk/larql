@@ -215,6 +215,7 @@ mod latent_moe_execution;
 mod latent_moe_parity;
 mod one_shot_continuation;
 mod prefetch;
+mod shared_image;
 mod sigmoid_router;
 mod stages_and_routing;
 mod step_many;

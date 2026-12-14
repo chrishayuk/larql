@@ -63,6 +63,9 @@ enum OperandsSlot<'a> {
     /// arm is a one-shot session that can afford the indirection.
     Owned(Box<PreparedOperands>),
     Borrowed(&'a PreparedOperands),
+    /// An image a runtime keeps between sessions and may replace while this
+    /// one runs: the session holds it alive until it ends.
+    Shared(std::sync::Arc<PreparedOperands>),
 }
 
 impl OperandsSlot<'_> {
@@ -70,6 +73,7 @@ impl OperandsSlot<'_> {
         match self {
             OperandsSlot::Owned(ops) => ops,
             OperandsSlot::Borrowed(ops) => ops,
+            OperandsSlot::Shared(ops) => ops,
         }
     }
 }

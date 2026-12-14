@@ -8,7 +8,7 @@ use super::{
 use crate::error::InferenceError;
 use larql_router_protocol::vindex3::{Binding, Response, SCHEMA};
 use larql_vindex::format::vindex3::{
-    inspect::inspect_container,
+    inspect::{inspect_container, SystemInspection},
     opplan::{
         exec::{
             self,
@@ -30,8 +30,17 @@ use std::path::Path;
 /// Identity includes declared payload hashes, graph and exact operation plan.
 /// It names declared bytes; ordinary container verification checks those bytes.
 pub fn artifact_identity(path: &Path, plan: &ComponentOpPlan) -> Result<String, InferenceError> {
-    let inspection = inspect_container(path, false)?;
-    let bytes = serde_json::to_vec(&(inspection.index, inspection.graph, plan))
+    artifact_identity_of(&inspect_container(path, false)?, plan)
+}
+
+/// [`artifact_identity`] of an inspection already made: the one a runtime
+/// was opened from, so the identity names what it binds and not what a path
+/// holds when asked again.
+pub fn artifact_identity_of(
+    inspection: &SystemInspection,
+    plan: &ComponentOpPlan,
+) -> Result<String, InferenceError> {
+    let bytes = serde_json::to_vec(&(&inspection.index, &inspection.graph, plan))
         .map_err(|e| InferenceError::Parse(e.to_string()))?;
     Ok(format!("{:x}", Sha256::digest(bytes)))
 }

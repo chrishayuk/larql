@@ -12,7 +12,7 @@ use larql_lql::Session;
 
 use super::audit::{AuditLog, EVENT_ADMITTED, EVENT_REQUEST, EVENT_START, EVENT_STOP};
 use super::paths::Workdir;
-use super::policy::{CheckedPolicy, Limits};
+use super::policy::{CheckedPolicy, Limits, Policy};
 use super::protocol::{
     budget_value, parse_request, response, ErrorKind, Failure, Meta, Op, BUDGET, HELLO, PROTOCOL,
 };
@@ -205,7 +205,7 @@ impl Service {
         })?;
         let container_index_sha256 = format!("{:x}", Sha256::digest(&index));
 
-        let session = bind(&container, policy.representation_source.as_deref())?;
+        let session = bind(&container, &policy)?;
         let (audit, resumed) = AuditLog::open(&log_path, policy.resume, &container_index_sha256)?;
 
         let mut service = Self {
@@ -690,11 +690,12 @@ fn outcome_label(admitted: bool, ok: bool) -> &'static str {
 }
 
 /// Bind `container` in a fresh session, refusing anything but VINDEX3.
-fn bind(container: &Path, representation_source: Option<&str>) -> Result<Session, String> {
+fn bind(container: &Path, policy: &Policy) -> Result<Session, String> {
     let mut session = Session::new();
-    if let Some(spec) = representation_source {
+    if let Some(spec) = policy.representation_source.as_deref() {
         session.set_representation_source(parse_representation_source(spec)?);
     }
+    session.set_resident_memory(policy.resident_memory_bytes);
     let stmt = larql_lql::Statement::Use {
         target: larql_lql::ast::UseTarget::Vindex(container.display().to_string()),
     };

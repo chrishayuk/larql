@@ -78,6 +78,7 @@ fn the_reset_keeps_the_sessions_own_configuration() {
     session.set_verifier("verifier-path");
     session.contract_violations = 4;
     session.set_representation_source(RepresentationSource::Auto);
+    session.set_resident_memory(Some(1));
     session.reset_binding_state();
     assert_eq!(
         session.verifier.as_deref(),
@@ -85,4 +86,5 @@ fn the_reset_keeps_the_sessions_own_configuration() {
     );
     assert_eq!(session.contract_violations, 4);
     assert_eq!(session.representation_source(), RepresentationSource::Auto);
+    assert_eq!(session.resident_memory, Some(1));
 }

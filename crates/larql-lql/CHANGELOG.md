@@ -6,6 +6,14 @@ The format follows the conventions of [Keep a Changelog](https://keepachangelog.
 with dated entries (`YYYY-MM-DD`) instead of semantic versions during the
 pre-1.0 phase. Forward-looking work lives in [`ROADMAP.md`](ROADMAP.md).
 
+## [2026-12-13] — weights can stay in memory between statements
+
+Off by default. `larql lql --resident-memory <BYTES>`, `LARQL_LQL_RESIDENT_MEMORY` or
+`Session::set_resident_memory` lets a VINDEX3 container bound by a later `USE` keep its prepared weights, in at
+most that many bytes. Results do not change: kept weights are used only while the model, the edits in effect and
+their order, the representations and the arithmetic settings are what they were prepared under. A model that does
+not fit is refused. `Session::residency` reports what was prepared and reused. Spec, section 3.2.
+
 ## [2026-11-07] — a script writes nothing after a failure
 
 **Behaviour change.** In `larql lql` / `run_batch_outcome`, once a statement has failed, every later

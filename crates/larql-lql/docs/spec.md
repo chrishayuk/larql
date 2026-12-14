@@ -294,6 +294,22 @@ tensors a binding has quantised at load: the effective representation, as distin
 from what the same session printed before. Neither output is claimed to match the other. `auto` remains
 available as an explicit choice.
 
+**Keeping weights between statements.** By default every execution on a VINDEX3 container prepares the model's
+weights and drops them afterwards. `larql lql --resident-memory <BYTES>`, `LARQL_LQL_RESIDENT_MEMORY` (for the
+REPL too), or `Session::set_resident_memory` lets a container bound by a later `USE` keep one prepared image, in
+at most that many bytes.
+
+- Results are the same either way. Before each execution the session works out what preparing now would give:
+  the model, the edits in effect and their order, the representation chosen for each tensor, and the arithmetic
+  settings. It uses the kept image only if that is what the image holds. No statement has to clear it.
+- A model that does not fit the memory allowed is refused when first executed. It is never run in a cheaper
+  representation to make it fit.
+- One image is kept. Changing the edits in effect drops it and prepares another, so alternating between two sets
+  of edits gains nothing. Undoing an edit prepares again too.
+- The limit covers prepared images, including one an unfinished execution still holds. It does not cover the
+  memory an execution uses itself, such as its K/V rows.
+- The container must not be modified on disk while a session has it bound. This holds without residency too.
+
 ### 3.3 Knowledge Browser Statements
 
 ```

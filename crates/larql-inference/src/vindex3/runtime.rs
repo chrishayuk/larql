@@ -20,6 +20,7 @@ use larql_vindex::format::vindex3::opplan::exec::continuation_identity::Continua
 use larql_vindex::format::vindex3::opplan::exec::continuation_registry::{
     ContinuationRegistry, SelectedContinuation,
 };
+use larql_vindex::format::vindex3::opplan::exec::identity::ModelAuthority;
 use larql_vindex::format::vindex3::opplan::exec::kv::KvState;
 use larql_vindex::format::vindex3::opplan::exec::lowering::{
     LoweringIdentity, LoweringRegistry, SharedProvider,
@@ -29,7 +30,7 @@ use larql_vindex::format::vindex3::opplan::exec::operands::{
 };
 use larql_vindex::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 use larql_vindex::format::vindex3::opplan::exec::{
-    execute_plan_streaming, execute_plan_streaming_in, prefill_plan, prefill_prepared,
+    execute_prepared_streaming, execute_prepared_streaming_in, prefill_prepared,
     requires_continuation, FinalOutput, PlaneEvent,
 };
 use larql_vindex::format::vindex3::opplan::{plan_component_ops, ClosureDefect, ComponentOpPlan};
@@ -37,7 +38,9 @@ use larql_vindex::format::vindex3::represent::codec::CodecRegistry;
 
 use crate::error::InferenceError;
 
-use super::session::Vindex3Session;
+use super::distributed::artifact_identity_of;
+use super::resident::{source_of, ResidencyReport, Resident};
+use super::session::{refuse_headless, Vindex3Session};
 
 /// How a component's operands are bound when it is opened.
 ///
@@ -174,9 +177,73 @@ pub struct Vindex3Runtime<B: PlanBackend> {
     lowerings: Option<Arc<LoweringRegistry>>,
     model_name: String,
     family: String,
+    /// [`artifact_identity`] of the inspection this runtime was opened
+    /// from: the model a resident image is bound to.
+    artifact: String,
+    /// Keeps the last prepared image, when asked to.
+    resident: Option<Resident>,
 }
 
 impl<B: PlanBackend> Vindex3Runtime<B> {
+    /// Keep the last prepared image between calls, in at most
+    /// `physical_bytes` of host memory. Without this, every call prepares
+    /// its own. The image is bound to the artifact identity of the
+    /// inspection this runtime was opened from, never to a path given
+    /// later.
+    ///
+    /// Results do not change: an image is used again only when preparing now
+    /// would give the same one (see [`super::resident`]). Refused on a
+    /// backend that has settings it does not state.
+    pub fn stay_resident(&mut self, physical_bytes: u64) -> Result<(), InferenceError> {
+        if !self.backend.identity_covers_settings() {
+            return Err(InferenceError::Parse(format!(
+                "`{}` cannot stay resident: it has settings that change values and does not \
+                 state them",
+                self.backend.identity()
+            )));
+        }
+        let model = ModelAuthority::new(self.artifact.clone())?;
+        self.resident = Some(Resident::new(model, physical_bytes));
+        Ok(())
+    }
+
+    /// What staying resident has done so far, or `None` when not asked to.
+    pub fn residency(&self) -> Option<ResidencyReport> {
+        self.resident.as_ref().map(Resident::report)
+    }
+
+    /// The operands every execution here runs on.
+    fn image(
+        &self,
+        overrides: Option<&OperandOverrides>,
+    ) -> Result<Arc<PreparedOperands>, InferenceError> {
+        let Self {
+            plan,
+            store,
+            backend,
+            ..
+        } = self;
+        match &self.resident {
+            Some(resident) => resident.image(plan, store, overrides, backend),
+            None => Ok(Arc::new(PreparedOperands::load(
+                plan,
+                source_of(store, overrides),
+                backend,
+                ExecutionSlice::Full,
+            )?)),
+        }
+    }
+
+    fn open_session(
+        &self,
+        overrides: Option<&OperandOverrides>,
+        continuation: &SelectedContinuation,
+    ) -> Result<Vindex3Session<'_, B>, InferenceError> {
+        refuse_headless(&self.plan)?;
+        let ops = self.image(overrides)?;
+        Vindex3Session::over_shared(&self.plan, ops, &self.backend, continuation.build())
+    }
+
     /// Open `component` from the container as its canonical program —
     /// [`open_with`](Self::open_with) under the default [`OpenPolicy`].
     pub fn open(container: &Path, component: &str, backend: B) -> Result<Self, InferenceError> {
@@ -198,8 +265,9 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
             model_name,
             family,
             want: _,
-            inspection: _,
+            inspection,
         } = open_component(container, component, policy)?;
+        let artifact = artifact_identity_of(&inspection, &plan)?;
         Ok(Self {
             plan,
             store,
@@ -207,6 +275,8 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
             lowerings: None,
             model_name,
             family,
+            artifact,
+            resident: None,
         })
     }
 
@@ -263,7 +333,7 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         &self,
         continuation: &SelectedContinuation,
     ) -> Result<Vindex3Session<'_, B>, InferenceError> {
-        Vindex3Session::new(&self.plan, &self.store, &self.backend, continuation.build())
+        self.open_session(None, continuation)
     }
 
     /// [`session`](Self::session) with a mutation overlay's operand
@@ -274,12 +344,7 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         overrides: &OperandOverrides,
         continuation: &SelectedContinuation,
     ) -> Result<Vindex3Session<'_, B>, InferenceError> {
-        Vindex3Session::new(
-            &self.plan,
-            OperandSource::overlaid(&self.store, overrides),
-            &self.backend,
-            continuation.build(),
-        )
+        self.open_session(Some(overrides), continuation)
     }
 
     /// Open a session whose continuation state lives in — and outlives
@@ -291,7 +356,9 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         &'a self,
         kv: &'a mut dyn KvState,
     ) -> Result<Vindex3Session<'a, B>, InferenceError> {
-        Vindex3Session::with_kv_state(&self.plan, &self.store, &self.backend, kv)
+        refuse_headless(&self.plan)?;
+        let ops = self.image(None)?;
+        Vindex3Session::over_shared_with_kv(&self.plan, ops, &self.backend, kv)
     }
 
     /// Batch-prefill `tokens` into the caller's provider (VI3-INF-3)
@@ -305,7 +372,8 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         tokens: &[u32],
         kv: &mut dyn KvState,
     ) -> Result<Vec<f32>, InferenceError> {
-        let out = prefill_plan(&self.plan, &self.store, tokens, &self.backend, kv)?;
+        let ops = self.image(None)?;
+        let out = prefill_prepared(&self.plan, &ops, tokens, &self.backend, kv)?;
         out.logits.ok_or_else(headless_prefill_error)
     }
 
@@ -327,14 +395,8 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         continuation: &SelectedContinuation,
         sink: &mut dyn FnMut(PlaneEvent) -> Result<(), larql_vindex::VindexError>,
     ) -> Result<FinalOutput, InferenceError> {
-        stream_over(
-            &self.plan,
-            OperandSource::from(&self.store),
-            tokens,
-            &self.backend,
-            continuation,
-            sink,
-        )
+        let ops = self.image(None)?;
+        stream_over(&self.plan, &ops, tokens, &self.backend, continuation, sink)
     }
 
     /// The runtime's operand resolver (base representation, no
@@ -357,14 +419,8 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         continuation: &SelectedContinuation,
         sink: &mut dyn FnMut(PlaneEvent) -> Result<(), larql_vindex::VindexError>,
     ) -> Result<FinalOutput, InferenceError> {
-        stream_over(
-            &self.plan,
-            OperandSource::overlaid(&self.store, overrides),
-            tokens,
-            &self.backend,
-            continuation,
-            sink,
-        )
+        let ops = self.image(Some(overrides))?;
+        stream_over(&self.plan, &ops, tokens, &self.backend, continuation, sink)
     }
 
     /// [`prefill_into`](Self::prefill_into) with a mutation overlay's
@@ -375,13 +431,8 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         overrides: &OperandOverrides,
         kv: &mut dyn KvState,
     ) -> Result<Vec<f32>, InferenceError> {
-        let out = prefill_plan(
-            &self.plan,
-            OperandSource::overlaid(&self.store, overrides),
-            tokens,
-            &self.backend,
-            kv,
-        )?;
+        let ops = self.image(Some(overrides))?;
+        let out = prefill_prepared(&self.plan, &ops, tokens, &self.backend, kv)?;
         out.logits.ok_or_else(headless_prefill_error)
     }
 
@@ -394,12 +445,9 @@ impl<B: PlanBackend> Vindex3Runtime<B> {
         kv: &'a mut dyn KvState,
         overrides: &OperandOverrides,
     ) -> Result<Vindex3Session<'a, B>, InferenceError> {
-        Vindex3Session::with_kv_state(
-            &self.plan,
-            OperandSource::overlaid(&self.store, overrides),
-            &self.backend,
-            kv,
-        )
+        refuse_headless(&self.plan)?;
+        let ops = self.image(Some(overrides))?;
+        Vindex3Session::over_shared_with_kv(&self.plan, ops, &self.backend, kv)
     }
 
     /// The operand store this runtime loads through: where it may source representations from, and which
@@ -667,20 +715,20 @@ fn select_for_plan(
 /// the plan keeps state beyond softmax attention, stateless otherwise.
 fn stream_over<B: PlanBackend>(
     plan: &ComponentOpPlan,
-    source: OperandSource<'_>,
+    ops: &PreparedOperands,
     tokens: &[u32],
     backend: &B,
     continuation: &SelectedContinuation,
     sink: &mut dyn FnMut(PlaneEvent) -> Result<(), larql_vindex::VindexError>,
 ) -> Result<FinalOutput, InferenceError> {
     if !requires_continuation(plan) {
-        return Ok(execute_plan_streaming(
-            plan, source, tokens, backend, None, sink,
+        return Ok(execute_prepared_streaming(
+            plan, ops, tokens, backend, None, sink,
         )?);
     }
-    Ok(execute_plan_streaming_in(
+    Ok(execute_prepared_streaming_in(
         plan,
-        source,
+        ops,
         tokens,
         backend,
         None,

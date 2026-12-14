@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use super::super::super::OperandRef;
+use super::super::prepared::PreparedOperands;
 use super::edit_identity::{EditHasher, EditIdentity};
 use super::{next_identity, OperandStore, RawOperand, DTYPE_BF16};
 use crate::error::VindexError;
@@ -301,6 +302,24 @@ impl OperandOverrides {
             "patched weights were not executed: {} loaded from the container, not from the patched bytes",
             names.join(", ")
         )))
+    }
+
+    /// Count `prepared`'s reads as this set's: an execution over an image
+    /// prepared earlier reads no operand again. Refused unless the image was
+    /// compiled with exactly these edits.
+    pub fn credit_reads_of(&self, prepared: &PreparedOperands) -> Result<(), VindexError> {
+        let edits = (!self.is_empty()).then(|| self.identity());
+        if prepared.edits() != edits.as_ref() {
+            return Err(VindexError::Parse(
+                "this image was not prepared with these edits, so it cannot answer for them".into(),
+            ));
+        }
+        for replacement in self.replacements.values() {
+            if let Replacement::Bf16(patched) = replacement {
+                patched.read.store(true, Ordering::Relaxed);
+            }
+        }
+        Ok(())
     }
 
     /// The replacement standing on `operand`, checked against the shape execution asks for.

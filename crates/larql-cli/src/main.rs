@@ -384,6 +384,12 @@ struct LqlArgs {
     #[arg(long)]
     representation_source: Option<String>,
 
+    /// Keep a VINDEX3 container's prepared weights in memory between statements, in at most this many
+    /// bytes. Results do not change; a model that does not fit is refused. Off unless given here or in
+    /// `LARQL_LQL_RESIDENT_MEMORY`.
+    #[arg(long, value_name = "BYTES")]
+    resident_memory: Option<String>,
+
     /// Print one JSON object per statement (JSON lines) instead of text: `INFER`, `COMPARE RESIDUAL`,
     /// `PREVIOUS TOKEN` and `LENS` carry their numbers at full precision; statements that only change the
     /// session carry their text; any other statement is refused.
@@ -491,7 +497,7 @@ fn real_main() -> i32 {
         Commands::Filter(args) => filter_cmd::run(args),
 
         // ── LQL ──
-        Commands::Repl => match lql_session::session_with(None) {
+        Commands::Repl => match lql_session::session_with(None, None) {
             Ok(session) => {
                 larql_lql::run_repl_in(session);
                 Ok(())
@@ -499,8 +505,10 @@ fn real_main() -> i32 {
             Err(e) => Err(e.into()),
         },
         Commands::Lql(args) => {
-            let mut session = match lql_session::session_with(args.representation_source.as_deref())
-            {
+            let mut session = match lql_session::session_with(
+                args.representation_source.as_deref(),
+                args.resident_memory.as_deref(),
+            ) {
                 Ok(session) => session,
                 Err(e) => {
                     // A usage error in the command itself: the same status as a statement that failed.
