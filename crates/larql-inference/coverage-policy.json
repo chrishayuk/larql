@@ -1,5 +1,5 @@
 {
-  "policy_note": "Per-file LINE-coverage gates for the dispatch trait families (cargo-llvm-cov: `Lines Cover` column, not the `Regions` column). Established 2026-05-16 alongside the AsyncComputeBackend + KvDispatch directory reorganization. Every file in scope clears the 90% default. Scope is narrow — the trait families only — because larql-inference's overall baseline (~70%) reflects an older surface that's tracked separately. `included_total_line_min_percent` checks the sum across this scope. Trait files (mod.rs) cover the `unimplemented!()` defaults via a stub-backend test pattern that satisfies the supertraits with minimal surface (one panicking `MatMul` impl + everything else's defaults). 2026-11-12: this policy was never applied in CI until the coverage job began calling the make target. Its first run on Linux, where the Metal backend does not build, measured `kv_dispatch/helpers.rs` at 82.69% lines; every other file in scope cleared 90%. The 82.0 floor on that one file records that measurement so the rest of the policy is enforced now. It is a debt, not a target: which lines are uncovered, and whether the Metal-backed tests on macOS reach them, has not been established, and CPU-backend tests for those helpers are owed. Raise the floor to 90 when they exist.",
+  "policy_note": "Per-file LINE-coverage gates for the dispatch trait families (cargo-llvm-cov: `Lines Cover` column, not the `Regions` column). Established 2026-05-16 alongside the AsyncComputeBackend + KvDispatch directory reorganization. Every file in scope clears the 90% default. Scope is narrow — the trait families only — because larql-inference's overall baseline (~70%) reflects an older surface that's tracked separately. `included_total_line_min_percent` checks the sum across this scope. Trait files (mod.rs) cover the `unimplemented!()` defaults via a stub-backend test pattern that satisfies the supertraits with minimal surface (one panicking `MatMul` impl + everything else's defaults). 2026-11-12: this policy was never applied in CI until the coverage job began calling the make target. Its first run on Linux, where the Metal backend does not build, measured `kv_dispatch/helpers.rs` at 82.69% lines; every other file in scope cleared 90%. The 82.0 floor on that one file records that measurement so the rest of the policy is enforced now. It is a debt, not a target: which lines are uncovered, and whether the Metal-backed tests on macOS reach them, has not been established, and CPU-backend tests for those helpers are owed. Raise the floor to 90 when they exist. 2026-12-13 (speak-serve, PR #257): the resident speech model (`speech/resident/`) and the token-row format (`speech/token_rows.rs`) are brought under the gate at the 90% default, driven on the synthetic speech model. `resident/load_dir.rs` is excluded: past its refusals (unit-tested) it reads a real MOSS-TTS-Realtime checkpoint, which CI does not have; the model-backed parity test covers it.",
   "include_globs": [
     "crates/larql-inference/src/async_compute_backend/mod.rs",
     "crates/larql-inference/src/async_compute_backend/cpu.rs",
@@ -9,9 +9,13 @@
     "crates/larql-inference/src/kv_dispatch/metal.rs",
     "crates/larql-inference/src/kv_dispatch/helpers.rs",
     "crates/larql-inference/src/ffn/moe_backend.rs",
-    "crates/larql-inference/src/ffn/moe_bound.rs"
+    "crates/larql-inference/src/ffn/moe_bound.rs",
+    "crates/larql-inference/src/speech/token_rows.rs",
+    "crates/larql-inference/src/speech/resident/*.rs"
   ],
-  "exclude_globs": [],
+  "exclude_globs": [
+    "crates/larql-inference/src/speech/resident/load_dir.rs"
+  ],
   "default_line_min_percent": 90.0,
   "total_line_min_percent": 0.0,
   "included_total_line_min_percent": 90.0,

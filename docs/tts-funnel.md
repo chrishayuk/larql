@@ -743,6 +743,58 @@ decoded PCM (ms); steady-state buffer growth (ms/s); p99 frame compute
 realtime open speculative synthesis (likely acknowledgements prepared
 before they are needed) — predictive execution, speech-flavoured.
 
+### 5.1 Keeping the speech machine hot: `larql speak-serve`
+
+The first, process-level step toward "keep the speech machine hot"
+(contributed by Sam Sheppard, PR #257). `run --speak` pays the whole load
+bill — safetensors load, Q4_K quantisation, tokenizer — for one
+utterance: a 3.92 s utterance measured 33.3 s wall for ~5 s of work.
+`larql speak-serve <checkpoint>` pays it once and serves utterance after
+utterance against the hot model: steady state 33.3 s → 5.3 s, and with
+the per-frame `stream:` path first sound lands at 2.0–2.1 s on a 7.76 s
+utterance with zero underruns (contributor's measurements, M-series
+32 GB). Same text, seed and voice through the resident path produce
+bit-identical tokens to `run --speak`. It is not the runtime above: no
+PCM ring buffer, no audio callback, codec still external (§6).
+
+The design is the contributor's: **resident model state** is separate
+from **per-utterance computation**. In the code that split is a library
+boundary:
+
+- `larql_inference::speech::resident` — `ResidentSpeech` owns everything
+  loaded once (weights, audio tables, depth transformer, tokenizer,
+  backend, optional Q4_K packing) and is only borrowed while serving.
+  `UtteranceRequest::resolve` applies server defaults and validates
+  (text present, `max-frames` within `MAX_FRAMES_PER_REQUEST` = 7500
+  frames / 10 minutes, request-named voice a regular file under
+  `MAX_VOICE_REFERENCE_BYTES`); `prepare` builds the prompt and
+  `generate` runs one utterance with a per-frame callback. `run --speak`
+  is the one-utterance case of the same loader and generator.
+  `speech::token_rows` is the token-file format both use.
+- `larql-cli` `speak_serve/` is transport only: arguments, the
+  `key: value` block protocol, the listen/reply/stream FIFOs, reporting.
+
+Every reply carries `first_frame=Nms`, a TTFA measurement surface for the
+post-step-5 gate; stderr carries the prefill/steady split so steady-state
+rate is never confused with the end-to-end rate a short utterance
+amortises badly.
+
+Threat model: a **local, same-user tool**. Anyone who can write a request
+can already run `larql` as this user, so request-named paths are not
+sandboxed. What is guarded is the cross-user and accident cases a shared
+directory invites: the listen FIFO is created `0600`, and an existing one
+must be owned by this uid with no group/other write (re-checked on every
+open); `reply:` and `stream:` must be a FIFO or regular file, are opened
+non-blocking and waited for only to a 10 s deadline (a dead client costs
+one dropped reply, never a wedged server), and regular files are appended
+to, never overwritten; `tokens:` must be a regular file or not exist;
+request lines are bounded (64 KiB). Concurrent writers on the listen FIFO
+can interleave beyond `PIPE_BUF`; clients should send a block in one
+write or serialise, and a block with a repeated key — the shape of two
+interleaved blocks — is refused. A client that keeps a stream FIFO open
+but stops reading still stalls the server: that is a slow client, not a
+dead one, and is out of scope for this step.
+
 ## 6. Codec-in-LARQL (explicitly deferred)
 
 MOSS-Audio-Tokenizer is a fully causal transformer codec (no conv stacks
