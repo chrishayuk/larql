@@ -12,6 +12,8 @@ larql repl
 larql lql 'USE "model.vindex"; DESCRIBE "France";'
 larql lql 'HELP;'                      # every statement's syntax
 larql lql 'HELP REMOVE DIRECTION;'     # one statement, a group (HELP WEIGHTS;) or the process model (HELP BATCH;)
+larql lql --json 'USE "model.vindex3"; INFER "The capital of France is" TOP 3;'
+                                       # one JSON line per statement (measuring statements only)
 ```
 
 `larql lql` runs its `;`-separated statements in one process and one session;
@@ -33,15 +35,24 @@ loaded artifact. V2 patch operations preserve immutable base files.
 | [capability.rs](src/capability.rs) | Capability checks for the selected session/artifact |
 | [help](src/help/) | `HELP`: the catalogue (one page per statement, checked against the parser), lookup and rendering; also the source of the `USE` banner and of parse-error hints |
 | [executor](src/executor/) | Lifecycle, query, mutation, introspection, tracing and VINDEX3 dispatch |
+| [executor/attention](src/executor/attention/) | Session names, attention heads, residual stream, captures and interventions (spec §3.11) |
+| [json_batch.rs](src/json_batch.rs) | `larql lql --json`: one JSON record per statement |
 | [repl](src/repl.rs) | Interactive, batch and one-shot entry points |
 | [executor/remote](src/executor/remote/) | `USE REMOTE` client operations |
 
-The [language specification](docs/spec.md) is versioned; the
+The [language specification](docs/spec.md) is the reference for every
+statement; the design notes for the attention family are
+[attention-statements.md](docs/attention-statements.md),
+[residual-statements.md](docs/residual-statements.md) and
+[site-interventions.md](docs/site-interventions.md), and open language
+questions are logged in [design-inconsistencies.md](docs/design-inconsistencies.md). The
 [VINDEX3 generation policy](../../docs/vindex-generation-policy.md) describes
 coexistence. Use [the LQL guide](../../docs/lql-guide.md) for examples and
 [the interface map](../../docs/runtime-surfaces.md) for boundaries between LQL,
-format CLI, executor recording and HTTP. `observe --heads` and `--intervene`
-are CLI interfaces; do not invent LQL statements from the conceptual verbs.
+format CLI, executor recording and HTTP. `larql vindex3 observe --heads`,
+`--capture-*` and `--intervene` are CLI interfaces; the LQL statements that run
+the same engine are `ATTENTION`, `CAPTURE … AS` and `INFER … WITH` (spec
+§3.11). Do not invent LQL statements from other conceptual verbs.
 
 ```bash
 cargo test -p larql-lql

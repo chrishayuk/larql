@@ -10,8 +10,7 @@ pub(super) static COMPARE_RESIDUAL: StatementHelp = StatementHelp {
     aliases: &["RESIDUAL", "COMPARE"],
     group: HelpGroup::Attention,
     syntax: &[
-        "COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)]",
-        "        [LAYERS ALL | LAYERS (<n>, ...)] [SITES (<site>, ...)] [HEAD <h> | HEADS (<h>, ...)];",
+        "COMPARE RESIDUAL <a>, <b> [AT POSITION <n> | AT POSITIONS (<p>, <q>)] [LAYERS ALL | LAYERS (<n>, ...)] [SITES (<site>, ...)] [HEAD <h> | HEADS (<h>, ...)];",
     ],
     does: &[
         "Runs both prompts and compares one position's residual stream in the two runs: position p of",
@@ -36,12 +35,15 @@ pub(super) static COMPARE_RESIDUAL: StatementHelp = StatementHelp {
         "COMPARE RESIDUAL named, called AT POSITION 4;",
         "COMPARE RESIDUAL named, called AT POSITION 4 SITES (attention.write, ffn.write);",
         "COMPARE RESIDUAL \"the girl named lily\", \"the girl called lily\" LAYERS (0, 1, 2, 3, 4);",
+        "COMPARE RESIDUAL named, called AT POSITION 4 LAYERS (4) SITES (attention.head_write) HEADS (L4H11, L4H3);",
     ],
     needs: RUN_NEEDS,
     effect: &["Read-only."],
     operands: &[],
     refusals: &[
         "A position outside either prompt; a layer the program does not have; an unknown site.",
+        "HEAD or HEADS without attention.head_write in SITES: a parse error (\"HEADS chooses the heads",
+        "attention.head_write reads; add it to SITES\").",
         "A program whose carrier is not a single stream (hyper-connections, attention residuals).",
     ],
     related: &["PREVIOUS TOKEN", "CAPTURE", "ATTENTION"],
@@ -135,8 +137,9 @@ pub(super) static CAPTURE_HEAD_OUTPUT: StatementHelp = StatementHelp {
         "matches when the token that entered position p - k is one of the ids, and then reads other",
         "sources or runs the head dense there. An edge with a DENSE rule keeps computing its key rows,",
         "since a dense position reads the whole key history; INFER counts its dense positions apart.",
-        "It is a different computation, declared as one, and refuses WATCH at the",
-        "edged layer, attention sinks, a query-fused gate and a backend that cannot skip the rows.",
+        "It is a different computation, declared as one, and refuses WATCH at the edged layer,",
+        "attention sinks, a query-fused gate, values derived from keys and a backend that does not",
+        "serve edges (HELP INFER; lists the edge refusals and has examples).",
         "This is not the cache-row replacement of WITH VALUES / WITH KEYS (HELP CAPTURE VALUES;):",
         "that changes what a source position offers every head that reads it; this changes one",
         "head's result at one query position.",
@@ -174,8 +177,7 @@ pub(super) static CAPTURE_RESIDUAL: StatementHelp = StatementHelp {
     aliases: &["WITH RESIDUAL", "RESIDUAL PATCH", "ACTIVATION PATCH", "CAPTURE POST_ATTENTION"],
     group: HelpGroup::Attention,
     syntax: &[
-        "CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT {POSITION <n> | POSITIONS (<n>, ...)}",
-        "        {LAYER <n> | LAYERS (<n>, ...)} AS <name>;",
+        "CAPTURE {RESIDUAL | POST_ATTENTION} FROM <prompt> AT {POSITION <n> | POSITIONS (<n>, ...)} {LAYER <n> | LAYERS (<n>, ...)} AS <name>;",
         "... WITH RESIDUAL <name> [LAYER <n> | LAYERS (<n>, ...)] [AT POSITION <n> | AT POSITIONS (...)]",
     ],
     does: &[

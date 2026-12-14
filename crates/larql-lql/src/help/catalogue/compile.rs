@@ -63,6 +63,8 @@ pub(super) static COMPILE: StatementHelp = StatementHelp {
         "Stored-weight ops on a container that already carries a weight-patch ledger: a compiled",
         "  weight edit cannot be edited again. Stage every op on the unedited base and compile once.",
         "Stored-weight ops and knowledge edits (INSERT, UPDATE EDGES, DELETE) pending together.",
+        "On a VINDEX3 container, a slot DELETE tombstoned or UPDATE EDGES relabelled without compose",
+        "  vectors: a container derives its labels from its weights, so neither has a compiled form.",
         "More than 262144 listed elements across the compile. Elements changed by UPDATE WEIGHTS and by",
         "  REMOVE DIRECTION count. A tensor any ADD LOW RANK edits is recorded by its ops, not its",
         "  elements, and is bounded by rank, operand size, tensor size and total work instead.",

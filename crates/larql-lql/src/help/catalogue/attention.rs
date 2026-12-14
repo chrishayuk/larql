@@ -39,7 +39,9 @@ pub(super) static LET: StatementHelp = StatementHelp {
         "LET <name> = TOKENS FROM \"<file>\";",
     ],
     does: &[
-        "Names a prompt for the statements that take one (INFER, ATTENTION, INDUCTION, CAPTURE VALUES).",
+        "Names a prompt for the statements that take one: INFER, ATTENTION, INDUCTION, PREVIOUS TOKEN,",
+        "COMPARE RESIDUAL, LENS, and the CAPTURE ... AS forms (VALUES, KEYS, HEAD OUTPUT, RESIDUAL,",
+        "POST_ATTENTION, SITE ... MEAN). CAPTURE <site> ... TO \"<file>.npy\" takes text only.",
         "Text is encoded when it runs, as INFER encodes it, with no chat template. TOKENS FROM reads",
         "token ids separated by commas or whitespace from a file, once, now. LET again replaces the prompt.",
     ],
@@ -56,7 +58,7 @@ pub(super) static LET: StatementHelp = StatementHelp {
     refusals: &[
         "A name a capture already holds; a file that cannot be read, holds no ids, or holds a word that is not an id.",
     ],
-    related: &["SHOW PROMPTS", "INFER", "ATTENTION", "INDUCTION"],
+    related: &["SHOW PROMPTS", "INFER", "ATTENTION", "INDUCTION", "COMPARE RESIDUAL", "LENS"],
 };
 
 pub(super) static SHOW_PROMPTS: StatementHelp = StatementHelp {
@@ -163,15 +165,25 @@ pub(super) static SHOW_CAPTURES: StatementHelp = StatementHelp {
     group: HelpGroup::Attention,
     syntax: &["SHOW CAPTURES;"],
     does: &[
-        "Lists the captures the session holds, cached rows and head outputs: name, kind, heads,",
-        "positions and the run.",
+        "Lists the captures the session holds, one line each: its name, what it holds and where it came",
+        "from. A capture is cached key or value rows (by layer, KV head and position), head outputs (by",
+        "layer, query head and position), residuals (residual or post_attention, by layer and position),",
+        "a site mean (CAPTURE SITE ... MEAN: point, layer and how many prompts), an imported basis (how",
+        "wide) or imported vectors by position (how wide, at which positions).",
     ],
     examples: &["SHOW CAPTURES;"],
     needs: &[Need::Nothing],
     effect: &["Read-only."],
     operands: &[],
     refusals: &[],
-    related: &["CAPTURE VALUES", "SHOW PROMPTS"],
+    related: &[
+        "CAPTURE VALUES",
+        "CAPTURE HEAD OUTPUT",
+        "CAPTURE RESIDUAL",
+        "CAPTURE SITE",
+        "IMPORT CAPTURE",
+        "SHOW PROMPTS",
+    ],
 };
 
 pub(super) static EXPORT_CAPTURE: StatementHelp = StatementHelp {
@@ -180,10 +192,13 @@ pub(super) static EXPORT_CAPTURE: StatementHelp = StatementHelp {
     group: HelpGroup::Attention,
     syntax: &["EXPORT CAPTURE <name> TO \"<file>.json\";"],
     does: &[
-        "Writes a capture to the file `larql vindex3 observe` writes for its kind, so a declaration for",
-        "`--intervene` can reference it: cached rows as --capture-values-out / --capture-keys-out write",
-        "them (by file, layer, kv_head and position), head outputs as --capture-heads-out writes them",
-        "(by file, layer, head and position).",
+        "Writes a capture to a JSON file, every vector with its SHA-256. Cached rows, head outputs and",
+        "residuals are written as `larql vindex3 observe` writes them, so a declaration for `--intervene`",
+        "can reference them: cached rows as --capture-values-out / --capture-keys-out write them (by",
+        "file, layer, kv_head and position), head outputs as --capture-heads-out writes them (by file,",
+        "layer, head and position), residuals as --capture-out writes them (by file, layer, site and",
+        "position; site \"ffn\" is RESIDUAL, \"attention\" is POST_ATTENTION). A site mean, a basis",
+        "and imported vectors are written in the forms IMPORT CAPTURE reads back, below.",
     ],
     examples: &["EXPORT CAPTURE red_values TO \"red.json\";"],
     needs: &[Need::Nothing],
@@ -191,6 +206,10 @@ pub(super) static EXPORT_CAPTURE: StatementHelp = StatementHelp {
     operands: &[
         "{\"run_id\": \"...\", \"captures\": [{\"row\": \"value\"|\"key\", \"layer\": n, \"kv_head\": n, \"position\": n, \"sha256\": \"...\", \"values\": [...]}]}",
         "{\"run_id\": \"...\", \"captures\": [{\"layer\": n, \"head\": n, \"position\": n, \"sha256\": \"...\", \"values\": [...]}]} (head outputs)",
+        "{\"run_id\": \"...\", \"captures\": [{\"layer\": n, \"site\": \"ffn\"|\"attention\", \"position\": n, \"sha256\": \"...\", \"values\": [...]}]} (residuals)",
+        "{\"captures\": [{\"point\": \"<site>.<point>\", \"layer\": n, \"prompts\": n, \"positions\": n, \"values\": [...], \"sha256\": \"...\"}]} (a site mean)",
+        "{\"captures\": [{\"direction\": i, \"values\": [...], \"sha256\": \"...\"}, ...]} (a basis: directions 0, 1, ... in order)",
+        "{\"captures\": [{\"position\": n, \"values\": [...], \"sha256\": \"...\"}, ...]} (vectors by position)",
     ],
     refusals: &[
         "No capture by that name; an output that does not end in .json, or already exists: nothing is overwritten.",
@@ -206,8 +225,12 @@ pub(super) static IMPORT_CAPTURE: StatementHelp = StatementHelp {
     syntax: &["IMPORT CAPTURE <name> FROM \"<file>.json\";"],
     does: &[
         "Reads a capture file (EXPORT CAPTURE's, or `vindex3 observe`'s --capture-values-out,",
-        "--capture-keys-out or --capture-heads-out) into a named capture; entries that name kv_head are",
-        "cached rows, entries that name head are head outputs. Every vector's hash is checked.",
+        "--capture-keys-out, --capture-heads-out or --capture-out) into a named capture. The first",
+        "entry's keys say what the file holds: kv_head, cached rows; head, head outputs; site,",
+        "residuals; point, a site mean; direction, a basis for PROJECT; only position (with values and",
+        "sha256), vectors by position for a FROM value (HELP CAPTURE SITE;). LQL computes no basis or",
+        "vectors itself: they are data from another analysis. Every vector's hash is checked; a basis",
+        "must be orthonormal; vectors must be one width, with no position repeated.",
     ],
     examples: &["IMPORT CAPTURE red_values FROM \"red.json\";"],
     needs: &[Need::Nothing],
@@ -215,6 +238,9 @@ pub(super) static IMPORT_CAPTURE: StatementHelp = StatementHelp {
     operands: &["The format EXPORT CAPTURE writes (HELP EXPORT CAPTURE;)."],
     refusals: &[
         "A file that cannot be read or parsed, holds no rows, or a row whose values do not hash to its sha256.",
+        "Entries that name none of kv_head, head, site, point or direction and are not position-only; an",
+        "unknown site or point; a basis out of order or not orthonormal; vectors of different widths, a",
+        "non-finite value or a repeated position.",
         "A name a prompt already holds.",
     ],
     related: &["EXPORT CAPTURE", "CAPTURE VALUES"],

@@ -165,7 +165,9 @@ impl Session {
                 format!("`{name}` is a prompt, not a capture")
             } else {
                 format!(
-                    "no capture named `{name}`: take one with CAPTURE {{VALUES | KEYS | HEAD OUTPUT}} ... AS {name};"
+                    "no capture named `{name}`: take one with CAPTURE {{VALUES | KEYS | HEAD OUTPUT | RESIDUAL | \
+                     POST_ATTENTION}} ... AS {name}; or CAPTURE SITE ... MEAN AS {name};, or read one with \
+                     IMPORT CAPTURE {name} FROM \"<file>.json\";"
                 )
             };
             LqlError::Execution(hint)

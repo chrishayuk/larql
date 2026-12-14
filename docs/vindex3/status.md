@@ -20,7 +20,68 @@ owns the versioned format contract; its byte-level ABI remains candidate.
 | Heads / attribution | `observe --heads`, per-head coverage and reconstruction, measured evidence and descriptive-support contracts; softmax capture has narrower support than Standard observation |
 | Intervene | `observe --intervene` supports declared carrier changes and in-kernel CPU softmax head counterfactuals; backend/operator scope is explicit |
 | Graph walks | Active transition-support research; its prediction, attribution and executability claims have separate gates |
-| V2 / LQL | Existing extraction, query, patch and compilation surfaces remain supported; generation selection is deliberate |
+| Integrity | New containers record `system_graph_sha256` in `index.json` (encode, `represent`, `COMPILE`); inspection, verification and execution refuse a mismatched or malformed digest and never repair it. Containers without the field stay readable and are reported as *not covered*. The independent verifier accepts weight-edited containers with and without the digest and refuses one whose digest was dropped, changed or added (PR #944) |
+| Continuation identity | Saved server K/V state resumes only on the prepared load that wrote it; otherwise refused as `model_changed` with a fresh prefill. Per load and per process; `ExecutionIdentity` does not yet cover ordered edits, CPU features or settings read outside the executor (PR #945; [runtime §4.1](../vindex3-runtime.md#41-three-identities-and-what-each-one-settles)) |
+| V2 / LQL | Existing extraction, query, patch and compilation surfaces remain supported; generation selection is deliberate. A staged retirement of VINDEX2 is proposed, not scheduled ([VINDEX2 retirement](../vindex2-retirement.md), PR #941) |
+
+## Changes since v0.5.0
+
+All merged to `main` before v0.6.0; the [release notes](../releases/v0.6.0.md)
+carry the full list with limitations.
+
+| Change | What it means for users | PR |
+|---|---|---|
+| Graph digest | See *Integrity* above. v0.5.0 ignores the digest; a v0.5.0 `represent` run on a digested container produces one this release refuses — repeat the step with this release | #944 |
+| Continuation model binding | See *Continuation identity* above | #945 |
+| FFN output cache removed | The server's FFN output cache (keyed on fired features only, ignoring activation strength and `DELETE`-only layers) is gone; the server always computes the output. `FfnL1Cache` in `larql-inference` (opt-in, demos/benchmarks) is unaffected | #943 |
+| Engine hardening | Failed steps and prefills settle like failed blocks (#929); Metal steps past K/V capacity or vocabulary are refused (#934); session edits stay with their bound model (#931); cached `DESCRIBE` answers only its own request (#932); WebSocket `INFER` off the async thread (#930); `DELETE` of a composed VINDEX3 edge removes all of it (#935); `auto-rep` reference reads stored weights (#936); random edit/failure sequence tests (#928, #933); local CI parity (#938). Open items: [hardening inventory](../engine-hardening-inventory.md) (#937) | #928–#938 |
+| Metal prompt head once | Lowered Metal prompts run final norm, vocabulary projection and argmax only for the last prompt token; outputs bit-identical on five real models (60/60 runs); `larql bench` lowered-arm prefill figures are not comparable with older runs | #927 |
+| Prefill last row | Batched CPU prefill skips the final layer's unread rows (bit-identical; observed/streaming/capture paths still compute every row) | #925 |
+| `sysctl` memoisation | Each `sysctl` value is read once per process. No measured latency claim | #946 |
+| VINDEX2 retirement plan | Documentation only; nothing removed | #941 |
+
+## Supported architectures and backends
+
+Recognition, admission, encoding and execution are separate gates. A family
+in this table is **recognised**: `larql-models` has a row for it in
+[`detect/registry/table.rs`](../../crates/larql-models/src/detect/registry/table.rs)
+(`larql capabilities` prints the same list). Admission is per checkpoint and
+decided by `larql vindex3 plan`; the verdicts cited come from the
+[conformance sweep](../arch-conformance/README.md), which judged config and
+tensor headers only and carried only Qwen3-0.6B through encode and verify.
+A backend is marked only where a cited test, PR or document runs that family on
+it. "Not established" means no such evidence was found — not that it fails.
+
+| Family (`model_type`) | Example checkpoints | Admission evidence | CPU (`reference`/`production`) | Metal | Sources |
+|---|---|---|---|---|---|
+| `qwen` (Qwen3 dense) | Qwen3-0.6B | Admitted; full plan → encode → verify chain; in the production registry | Runs; registry model | Lowered: bit-identical to head-every-token control, 60/60 runs | conformance README; `registry/models/qwen3-0.6b.json`; [getting started](../getting-started.md); PR #927 |
+| `gemma3` | gemma-3-270m-it, 1b-it, 4b-it, 12b-it | 4b/27b GREEN in sweep; 270m, 1b, 4b, 12b in the registry | Runs (registry models); real 4B production-CPU test | Lowered: 270m, 1b, 4b measured (PR #927) | registry; `opplan/exec/tests/i5_real.rs`; PR #927 |
+| `gemma4` | gemma-4-12b-it, gemma-4-26B-A4B | 12b in registry; 26B-A4B GREEN in sweep | Miniature on every CPU backend; registry 12b runs via `larql pull` | Not established on a real model (lowering covers its semantics in code) | `opplan/exec/tests/gemma4.rs`; getting started |
+| `granite` | granite-4.1-3b | In the registry | Runs via `larql pull` | Interpreter `metal` and `metal-lowered-f16` agree token-for-token | registry; getting started; PR #524 |
+| `llama` | Llama-3.2-1B | GREEN after wave 4 | Dense fixture only; real-model CPU run not established | Lowered: llama-3.2-1b measured | `fixtures.rs`; PR #927 |
+| `gpt2`, `gpt_neo` | gpt2, TinyStories-1M | Admitted, encoded | `reference`/`production` match HF (≤3.4e-4 GPT-2, ≤1.1e-4 GPT-Neo) | **Refused** by lowered arms (learned position table, norm/FFN biases) and the interpreter device backend (FFN biases) | PR #905; `metal_lowered/construct.rs` `refuse_unlowered_glue`; PR #927 |
+| `gpt_oss` | gpt-oss-20b | GREEN in sweep | Routed-MoE miniature on every backend | Lowered `metal-lowered`/`metal-lowered-f16` measured on gpt-oss-20b | `opplan/exec/tests/routed.rs`; [head-fid-2](../head-fid-2.md) |
+| `kimi_linear` | Kimi-Linear-48B-A3B | GREEN in sweep | Real-weight stack, logits and greedy tokens (ignored tests, fixture env vars) | Interpreter: KDA and MoE on device with MLA on CPU; lowered: **refused** (non-softmax layers) | `opplan/exec/tests/{stack_real,generate_real,generate_metal}.rs`; `construct.rs` |
+| `qwen` (Qwen3.8 hybrid, Gated DeltaNet) | Qwen3.8-27B | GREEN in sweep | Gated DeltaNet executes; HF parity test on real weights (fixture env var) | **Refused**: no DeltaNet Metal kernel; fused query/gate projection refused by the interpreter device path | `opplan/exec/tests/gated_delta_parity.rs`; `vindex3_cmd/args.rs` (`ProductionNvfp4` doc); `construct.rs`; `device_refusal.rs` |
+| `mamba2` | (miniature) | Miniature admits | Miniature on `reference` and `production` | Lowered: **refused** (non-softmax) | `opplan/tests/mamba2.rs`; `construct.rs` |
+| `qwen` (Qwen2 / Qwen2-MoE) | Qwen2.5, Qwen1.5-MoE | Cleared in sweep waves 6 / 10 | Miniature; real-model run not established | Not established | `opplan/exec/tests/qwen2_moe.rs`; conformance README |
+| `kimi_k3` | Kimi-K3 | RED in sweep | Operator closure tests only | MLA q-LoRA, MLA output gate and full-rank KDA gate refused on device | `opplan/tests/k3_*`; `device_refusal.rs` |
+| `deepseek_v4` | V4-Flash | AMBER | Hyper-connection miniature only | Not established | `fixtures_hyper_connection.rs` |
+| `gemma2`, `mistral`, `mixtral`, `olmo2`, `olmoe`, `exaone4`, `starcoder2`, `glm_moe_dsa`, `glm5_next` | various | Sweep verdicts vary by checkpoint (see conformance README) | Not established | Not established | conformance README |
+| `gemma`, `lfm2`, `deepseek`, `bitnet`, `muse_glimmer`, `tinymodel`, `moss_tts_realtime` | — | RED, miniature-only or not swept | Not established on a real model | Not established | `table.rs`; conformance README |
+
+Release binaries: Metal backends exist only in the macOS archive's `larql`
+(built with `larql-cli/gpu`). Linux and Windows archives are CPU-only, and the
+release `larql-server` is built without `vindex3-metal`, so it serves VINDEX3 on
+CPU (`.github/workflows/release.yml`).
+
+## In-progress research (not capabilities)
+
+These are not merged and are not part of the current surface: **resident LQL
+execution** (each LQL statement still loads the model afresh, PR #926 aside),
+**REUSE-002** incremental execution, a **batched Shannon scorer**, and **QLM
+interoperability**. The resident-execution design and its prerequisites are in
+the [hardening inventory](../engine-hardening-inventory.md) §5.1.
 
 ## Planned capabilities
 

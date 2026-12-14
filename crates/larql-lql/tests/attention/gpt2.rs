@@ -369,3 +369,24 @@ fn gpt2_lily_lens_and_head_writes_match_observe() {
     let law = heads["head_sum_residual"][0]["a"].as_f64().unwrap();
     assert_eq!(law.to_bits(), OBSERVE_L4_HEAD_SUM_RESIDUAL.to_bits());
 }
+
+/// #907 on the real model: a compose INSERT on GPT-2's biased FFN is refused
+/// before anything changes. The synthetic gate in `insert_ffn_bias_refusal.rs`
+/// runs in CI; this one confirms the shipped container takes the same path.
+#[test]
+#[ignore = "needs the larql/gpt2 container in LARQL_GPT2_CONTAINER"]
+fn gpt2_compose_insert_is_refused_for_its_ffn_biases() {
+    let mut s = session();
+    let before = s.state_fingerprint();
+    let err = try_run(
+        &mut s,
+        r#"INSERT INTO EDGES (entity, relation, target) VALUES ("France", "capital", "Paris") MODE COMPOSE;"#,
+    )
+    .expect_err("an FFN with biases is refused");
+    assert!(
+        err.contains("INSERT cannot yet edit an FFN with biases") && err.contains("#907"),
+        "{err}"
+    );
+    let changed = s.state_fingerprint().changed_since(&before);
+    assert!(changed.is_empty(), "the refusal changed {changed:?}");
+}

@@ -95,6 +95,7 @@ pub(super) static APPLY_PATCH: StatementHelp = StatementHelp {
         "The patch applied twice, or two patches that edit one element or share a structured column.",
         "A patch whose base_model is not the bound model's name.",
         "A patch with stored-weight ops on a VINDEX2 vindex.",
+        "On VINDEX3, an INSERT or UPDATE carrying vectors for a layer whose FFN has biases or no gate (#907).",
     ],
     related: &["REMOVE PATCH", "SHOW PATCHES", "COMPILE", "PATCHES"],
 };
