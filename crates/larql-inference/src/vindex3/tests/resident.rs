@@ -154,6 +154,11 @@ fn every_change_of_edits_prepares_again_and_undoing_one_restores_the_model() {
 /// The model a kept image is bound to is the one the runtime opened. Asking
 /// to stay resident reads nothing from the container's path, so the path
 /// cannot name another model by then.
+///
+/// Unix only: the test moves the container away while it is open, and Windows
+/// refuses to rename a directory whose files are mapped ("Access is denied"),
+/// so the property cannot be exercised there by a rename.
+#[cfg(unix)]
 #[test]
 fn residency_is_bound_to_the_opened_model_and_not_to_a_path() {
     let container = container_with(miniature_glimmer);
