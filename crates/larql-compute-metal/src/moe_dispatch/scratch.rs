@@ -98,6 +98,13 @@ impl MoeScratch {
         format: larql_compute::QuantFormat,
         weight_cols: usize,
     ) -> Self {
+        // Admission, before any buffer or encoder exists: every Metal MoE
+        // path (staged, zero-copy, inline, GPU-route) runs against a
+        // scratch, so this is the one place an unserved expert format can
+        // be refused before a kernel reads its bytes at a foreign stride.
+        if let Err(refusal) = crate::kernels::quant::admit_expert_format(format) {
+            panic!("MoeScratch: {refusal}");
+        }
         let (block, bytes_per_block) = format
             .packed_block_layout()
             .expect("MoE expert scratch requires a block format (Q4_K/Q6_K)");
