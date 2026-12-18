@@ -100,6 +100,24 @@ impl MetalBackend {
             return self.dispatch_experts_zero_copy(&expert_input, moe, eps, scratch, &resolved);
         }
 
+        // The staged path's kernels, named before anything is staged or
+        // encoded. `MoeScratch` admission already refused formats with no
+        // expert kernel at all; MXFP4 has one, but only through the
+        // zero-copy route (a split-scale bank has no staging buffer for its
+        // second stream). Refusing it here, rather than at the down-kernel
+        // binding assert, keeps the refusal ahead of the live encoder.
+        assert!(
+            matches!(
+                scratch.format,
+                larql_compute::QuantFormat::Q4_K
+                    | larql_compute::QuantFormat::Q4_KF
+                    | larql_compute::QuantFormat::Q6_K
+            ),
+            "moe_dispatch: the staged expert path serves Q4_K, Q4_KF and Q6_K; \
+             {:?} experts must resolve through the zero-copy route",
+            scratch.format,
+        );
+
         let gate_ptr = scratch.gate_buf.contents() as *mut u8;
         let up_ptr = scratch.up_buf.contents() as *mut u8;
 
@@ -224,7 +242,7 @@ impl MetalBackend {
                     );
                 }
             }
-            _ => {
+            larql_compute::QuantFormat::Q4_K | larql_compute::QuantFormat::Q4_KF => {
                 // Q4_K: the fused gate+up kernel. Geometry travels with the
                 // `KernelHandle`; no shader-module ROWS_PER_TG re-imports.
                 let gate_up_kh = &self.ffn.q4k_ffn_gate_up_pipeline;
@@ -242,6 +260,10 @@ impl MetalBackend {
                     MTLSize::new(gate_up_kh.threads_per_tg, 1, 1),
                 );
             }
+            // Refused before staging by the assert above; this arm can only
+            // be reached by a change that widens that assert without adding
+            // a kernel here.
+            other => unreachable!("moe_dispatch: staged admission refuses {other:?}"),
         }
 
         // ── 5. Gate-rule activation per expert (strided to inter_padded) ──

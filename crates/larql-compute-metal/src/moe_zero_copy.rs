@@ -302,7 +302,9 @@ impl MetalBackend {
                     }
                 }
             }
-            _ if single_base(|r| &r.gate_up) => {
+            larql_compute::QuantFormat::Q4_K | larql_compute::QuantFormat::Q4_KF
+                if single_base(|r| &r.gate_up) =>
+            {
                 // Q4_K grouped sibling: same offset-table interface, gate
                 // rows for every selected expert in one 2-D dispatch, then
                 // up. Reduction body is byte-identical to `q4k_matvec`.
@@ -339,7 +341,7 @@ impl MetalBackend {
                     );
                 }
             }
-            _ => {
+            larql_compute::QuantFormat::Q4_K | larql_compute::QuantFormat::Q4_KF => {
                 // Q4_K family: fused gate+up kernel, gate at the expert
                 // offset, up one gate-half further into the same buffer.
                 let kh = &self.ffn.q4k_ffn_gate_up_pipeline;
@@ -360,6 +362,11 @@ impl MetalBackend {
                     );
                 }
             }
+            // `MoeScratch` admission (`kernels::quant::admit_expert_format`)
+            // refuses every other format before a scratch, and therefore
+            // this encoder, can exist. This used to be `_ =>` into the Q4_K
+            // kernel, which read a Q5_K bank at the wrong block stride.
+            other => unreachable!("moe_zero_copy: MoeScratch admission refuses {other:?}"),
         }
 
         // ── Typed gate-rule activation per expert (strided to
