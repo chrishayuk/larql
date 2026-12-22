@@ -6,6 +6,6 @@
 # not just the tooling — pin it, and let `verify_sources.sh` fail loudly
 # if the pinned version's source no longer hashes to what was judged.
 torch==2.14.0
-transformers==5.16.1
+transformers==5.25.0
 numpy==2.5.2
 safetensors==0.8.0
