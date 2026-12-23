@@ -42,39 +42,20 @@ fn merge_graphs_with_options(
     let mut count = 0;
 
     for edge in other.edges() {
-        if !target.exists(&edge.subject, &edge.relation, &edge.object) {
-            // New edge — always add
-            target.add_edge(edge.clone());
-            count += 1;
-        } else {
-            // Duplicate triple — apply strategy
-            match strategy {
-                MergeStrategy::Union => {
-                    // Keep existing, skip duplicate
-                }
-                MergeStrategy::MaxConfidence => {
-                    // Replace if new has higher confidence
-                    let existing = target.select(&edge.subject, Some(&edge.relation));
-                    if let Some(old) = existing.iter().find(|e| e.object == edge.object) {
-                        if edge.confidence > old.confidence {
-                            target.remove_edge(&edge.subject, &edge.relation, &edge.object);
-                            target.add_edge(edge.clone());
-                            count += 1;
-                        }
-                    }
-                }
+        let replaces = match target.get_edge(&edge.subject, &edge.relation, &edge.object) {
+            None => true,
+            Some(old) => match strategy {
+                MergeStrategy::Union => false,
+                MergeStrategy::MaxConfidence => edge.confidence > old.confidence,
                 MergeStrategy::SourcePriority => {
-                    // Replace if new source has higher priority
-                    let existing = target.select(&edge.subject, Some(&edge.relation));
-                    if let Some(old) = existing.iter().find(|e| e.object == edge.object) {
-                        if source_priority(&edge.source) > source_priority(&old.source) {
-                            target.remove_edge(&edge.subject, &edge.relation, &edge.object);
-                            target.add_edge(edge.clone());
-                            count += 1;
-                        }
-                    }
+                    source_priority(&edge.source) > source_priority(&old.source)
                 }
-            }
+            },
+        };
+        if replaces {
+            // In place: removing and re-adding rebuilt every index per edge.
+            target.insert_edge(edge.clone());
+            count += 1;
         }
     }
 

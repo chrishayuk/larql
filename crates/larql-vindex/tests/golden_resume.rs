@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use larql_vindex::extract::ExtractOptions;
 use larql_vindex::{
     build_vindex_streaming, ExtractLevel, KquantWriteOptions, QuantFormat, SilentBuildCallbacks,
     StorageDtype, WriteWeightsOptions,
@@ -143,6 +144,62 @@ fn run_extract(model_dir: &Path, output_dir: &Path) {
     .unwrap();
 }
 
+/// The options [`run_extract`] runs with, as a checkpoint records them.
+fn options() -> ExtractOptions {
+    ExtractOptions::new(
+        ExtractLevel::Browse,
+        StorageDtype::F32,
+        QuantFormat::None,
+        5,
+        0,
+        false,
+        &WriteWeightsOptions::default(),
+        &KquantWriteOptions::default(),
+    )
+}
+
+/// Plant a marked gate file as the finished gate phase of a run with `options`.
+fn plant_finished_gate(dir: &Path, model: &Path, reference: &Path, options: &ExtractOptions) {
+    let index: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(reference.join("index.json")).unwrap()).unwrap();
+    let mut gate = std::fs::read(reference.join("gate_vectors.bin")).unwrap();
+    // Distinguishes a reused file from one written again.
+    gate[0] ^= 1;
+    std::fs::write(dir.join("gate_vectors.bin"), gate).unwrap();
+    let checkpoint = serde_json::json!({
+        "version": 1,
+        "model_dir": model.display().to_string(),
+        "model_name": "test/resume",
+        "num_layers": 2,
+        "options": options,
+        "completed": ["gate"],
+        "gate_layer_infos": index["layers"],
+    });
+    std::fs::write(dir.join(".extract_checkpoint.json"), checkpoint.to_string()).unwrap();
+}
+
+#[test]
+fn a_finished_phase_is_reused_only_by_a_run_with_the_same_options() {
+    let model = TempDir::new("model_opts");
+    write_synth_model(&model.0);
+    let reference = TempDir::new("ref_opts");
+    run_extract(&model.0, &reference.0);
+    let fresh_gate = sha_file(&reference.0.join("gate_vectors.bin"));
+
+    let mut other = options();
+    other.dtype = StorageDtype::F16;
+    for (recorded, reused) in [(options(), true), (other, false)] {
+        let out = TempDir::new("opts");
+        plant_finished_gate(&out.0, &model.0, &reference.0, &recorded);
+        run_extract(&model.0, &out.0);
+        assert_eq!(
+            sha_file(&out.0.join("gate_vectors.bin")) != fresh_gate,
+            reused,
+            "gate phase of a run with {recorded:?}"
+        );
+    }
+}
+
 fn sha_file(path: &Path) -> String {
     let bytes = std::fs::read(path).unwrap();
     let mut h = Sha256::new();
@@ -221,6 +278,7 @@ fn resume_after_gate_complete_matches_full_run() {
         "model_dir": model.0.display().to_string(),
         "model_name": "test/resume",
         "num_layers": 2,
+        "options": options(),
         "completed": ["gate"],
         "last_update": "2026-04-25T00:00:00Z",
         "gate_layer_infos": layers,

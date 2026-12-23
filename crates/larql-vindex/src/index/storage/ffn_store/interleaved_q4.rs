@@ -6,10 +6,15 @@
 
 use std::sync::Arc;
 
+use larql_models::quant::ggml::{Q4_0_BLOCK_BYTES, Q4_0_BLOCK_ELEMS};
+
 use crate::error::VindexError;
 use crate::format::filenames::INTERLEAVED_Q4_BIN;
 use crate::index::core::VectorIndex;
 use crate::mmap_util::mmap_demand_paged;
+
+/// Each layer stores `[gate | up | down]`.
+const MATRICES_PER_LAYER: usize = 3;
 
 impl VectorIndex {
     /// Load Q4_0 interleaved FFN data.
@@ -28,6 +33,19 @@ impl VectorIndex {
         self.storage.has_interleaved_q4()
     }
 
+    /// Q4_0 bytes of one of `layer`'s three matrices.
+    fn q4_matrix_bytes(&self, layer: usize) -> usize {
+        self.num_features(layer) * self.hidden_size / Q4_0_BLOCK_ELEMS * Q4_0_BLOCK_BYTES
+    }
+
+    /// Where `layer` starts: after every earlier layer's own width. Layers
+    /// need not share one.
+    fn q4_layer_offset(&self, layer: usize) -> usize {
+        (0..layer)
+            .map(|l| self.q4_matrix_bytes(l) * MATRICES_PER_LAYER)
+            .sum()
+    }
+
     /// Dequantize one matrix from Q4 interleaved file → f32 Array2.
     /// component: 0=gate, 1=up, 2=down
     fn dequant_q4_matrix(&self, layer: usize, component: usize) -> Option<ndarray::Array2<f32>> {
@@ -39,12 +57,9 @@ impl VectorIndex {
         }
 
         let floats_per_matrix = intermediate * self.hidden_size;
-        let q4_bytes_per_matrix = floats_per_matrix / larql_models::quant::ggml::Q4_0_BLOCK_ELEMS
-            * larql_models::quant::ggml::Q4_0_BLOCK_BYTES;
-        let q4_bytes_per_layer = q4_bytes_per_matrix * 3;
-
-        let start = layer * q4_bytes_per_layer + component * q4_bytes_per_matrix;
-        let end = start + q4_bytes_per_matrix;
+        let matrix_bytes = self.q4_matrix_bytes(layer);
+        let start = self.q4_layer_offset(layer) + component * matrix_bytes;
+        let end = start + matrix_bytes;
         if end > mmap.len() {
             return None;
         }
@@ -80,12 +95,8 @@ impl VectorIndex {
             if intermediate == 0 {
                 return;
             }
-            let q4_bytes_per_matrix = intermediate * self.hidden_size
-                / larql_models::quant::ggml::Q4_0_BLOCK_ELEMS
-                * larql_models::quant::ggml::Q4_0_BLOCK_BYTES;
-            let q4_bytes_per_layer = q4_bytes_per_matrix * 3;
-            let start = layer * q4_bytes_per_layer;
-            let end = (start + q4_bytes_per_layer).min(mmap.len());
+            let start = self.q4_layer_offset(layer);
+            let end = (start + self.q4_matrix_bytes(layer) * MATRICES_PER_LAYER).min(mmap.len());
             if start >= mmap.len() {
                 return;
             }
@@ -103,8 +114,6 @@ mod tests {
     use ndarray::Array2;
 
     use super::*;
-
-    const Q4_0_BLOCK_ELEMS: usize = larql_models::quant::ggml::Q4_0_BLOCK_ELEMS;
 
     fn vindex_with_layer_features(
         num_layers: usize,
@@ -214,6 +223,40 @@ mod tests {
         v.load_interleaved_q4(tmp.path()).unwrap();
         let m = v.interleaved_q4_down(0).expect("down dequant");
         assert!(m[[0, 10]].abs() > 0.05);
+    }
+
+    /// Layer 1 starts after layer 0's own width, not after its own times one.
+    #[test]
+    fn interleaved_q4_addresses_layers_of_different_widths() {
+        let hidden = Q4_0_BLOCK_ELEMS;
+        let widths = [3usize, 1];
+        let constant = |value: f32, rows: usize| vec![value; rows * hidden];
+        let tmp = tempfile::tempdir().unwrap();
+        write_q4_interleaved(
+            tmp.path(),
+            &[
+                (constant(0.1, 3), constant(0.2, 3), constant(0.3, 3)),
+                (constant(1.0, 1), constant(2.0, 1), constant(3.0, 1)),
+            ],
+        );
+        let mut v = VectorIndex::empty(widths.len(), hidden);
+        for (layer, rows) in widths.into_iter().enumerate() {
+            v.gate.gate_vectors[layer] = Some(Array2::<f32>::zeros((rows, hidden)));
+        }
+        v.load_interleaved_q4(tmp.path()).unwrap();
+        for (matrix, want) in [
+            (v.interleaved_q4_gate(1), 1.0f32),
+            (v.interleaved_q4_up(1), 2.0),
+            (v.interleaved_q4_down(1), 3.0),
+        ] {
+            let matrix = matrix.expect("layer 1 is in the file");
+            assert_eq!(matrix.shape(), &[1, hidden]);
+            assert!(
+                matrix.iter().all(|x| (x - want).abs() < 0.3),
+                "{want}: {matrix}"
+            );
+        }
+        v.prefetch_interleaved_q4_layer(1);
     }
 
     #[test]

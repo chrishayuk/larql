@@ -272,3 +272,51 @@ fn vindex_to_fp4_no_sidecar_skips_emission() {
     // Main manifest still there.
     assert!(dst.join("index.json").exists());
 }
+
+fn forced() -> Fp4ConvertConfig {
+    Fp4ConvertConfig {
+        policy: Policy::B,
+        force: true,
+        ..Default::default()
+    }
+}
+
+/// `force` used to delete the output before reading the source, so naming
+/// one directory for both destroyed it.
+#[test]
+fn vindex_to_fp4_force_never_deletes_its_source() {
+    let tmp = TempDir::new("source_is_output");
+    let src = tmp.0.join("src.vindex");
+    std::fs::create_dir_all(&src).unwrap();
+    build_minimal_f32_vindex(&src);
+    let gate = std::fs::read(src.join(GATE_VECTORS_BIN)).unwrap();
+
+    for dst in [src.clone(), src.join("inner"), tmp.0.clone()] {
+        assert!(
+            vindex_to_fp4(&src, &dst, &forced()).is_err(),
+            "{}",
+            dst.display()
+        );
+        assert_eq!(std::fs::read(src.join(GATE_VECTORS_BIN)).unwrap(), gate);
+        larql_vindex::load_vindex_config(&src).unwrap();
+    }
+}
+
+#[test]
+fn a_failed_fp4_conversion_keeps_the_previous_output() {
+    let tmp = TempDir::new("failed_keeps_output");
+    let src = tmp.0.join("src.vindex");
+    std::fs::create_dir_all(&src).unwrap();
+    build_minimal_f32_vindex(&src);
+    let dst = tmp.0.join("dst.vindex");
+    vindex_to_fp4(&src, &dst, &forced()).unwrap();
+    let previous = std::fs::read(dst.join(UP_FEATURES_FP4_BIN)).unwrap();
+
+    std::fs::write(src.join(DOWN_FEATURES_BIN), b"cut short").unwrap();
+    assert!(vindex_to_fp4(&src, &dst, &forced()).is_err());
+    assert_eq!(
+        std::fs::read(dst.join(UP_FEATURES_FP4_BIN)).unwrap(),
+        previous
+    );
+    assert!(!tmp.0.join("dst.vindex.tmp").exists());
+}

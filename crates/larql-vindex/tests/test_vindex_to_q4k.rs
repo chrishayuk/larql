@@ -632,3 +632,102 @@ fn legacy_q4k_filenames_load_via_dual_read() {
     assert!(index.has_interleaved_kquant());
     assert!(index.has_lm_head_kquant());
 }
+
+/// `force` used to delete the output before reading the source, so naming
+/// one directory for both destroyed it.
+#[test]
+fn q4k_force_never_deletes_its_source() {
+    let tmp = TempDir::new("source_is_output");
+    let src = tmp.0.join("src.vindex");
+    write_stub_index(&src, true, "none");
+    let index = std::fs::read(src.join("index.json")).unwrap();
+    let config = Q4kConvertConfig {
+        force: true,
+        ..Default::default()
+    };
+    for dst in [src.clone(), src.join("inner"), tmp.0.clone()] {
+        let err = vindex_to_q4k(&src, &dst, &config).unwrap_err().to_string();
+        assert!(err.contains("source"), "{}: {err}", dst.display());
+        assert_eq!(std::fs::read(src.join("index.json")).unwrap(), index);
+    }
+}
+
+/// Adding the feature-major file to a converted vindex writes both sidecars
+/// as new files, so a vindex that shares the old ones by hard link keeps
+/// them, and refuses a source whose manifest does not describe its bytes.
+#[test]
+fn feature_major_down_is_added_once_and_without_writing_through_links() {
+    use larql_vindex::quant::add_feature_major_down;
+    const MANIFEST: &str = "interleaved_kquant_manifest.json";
+    const OTHERS: &[u8] = b"another vindex's bytes";
+
+    let tmp = TempDir::new("add_fm_down");
+    let (model, src, dst) = (
+        tmp.0.join("model"),
+        tmp.0.join("src.vindex"),
+        tmp.0.join("dst.vindex"),
+    );
+    let tokenizer = write_synthetic_llama_model(&model, 8, 4, 2, 16);
+    larql_vindex::build_vindex_streaming(
+        &model,
+        &tokenizer,
+        "test/add-fm-down",
+        &src,
+        4,
+        0,
+        larql_vindex::ExtractLevel::Inference,
+        larql_vindex::StorageDtype::F32,
+        larql_vindex::QuantFormat::None,
+        larql_vindex::WriteWeightsOptions::default(),
+        larql_vindex::KquantWriteOptions::default(),
+        false,
+        larql_vindex::ExtractionRequest::Legacy,
+        None,
+        &mut larql_vindex::SilentBuildCallbacks,
+    )
+    .unwrap();
+    let err = add_feature_major_down(&src).unwrap_err().to_string();
+    assert!(err.contains("--quant q4k"), "{err}");
+    vindex_to_q4k(&src, &dst, &Q4kConvertConfig::default()).unwrap();
+
+    // Manifests that do not describe the file beside them.
+    let manifest = std::fs::read_to_string(dst.join(MANIFEST)).unwrap();
+    let entries: Vec<serde_json::Value> = serde_json::from_str(&manifest).unwrap();
+    let refuse = |change: &dyn Fn(&mut Vec<serde_json::Value>), why: &str| {
+        let mut damaged = entries.clone();
+        change(&mut damaged);
+        std::fs::write(dst.join(MANIFEST), serde_json::to_string(&damaged).unwrap()).unwrap();
+        let err = add_feature_major_down(&dst).unwrap_err().to_string();
+        assert!(err.contains(why), "{why}: {err}");
+    };
+    const DOWN: usize = 2;
+    refuse(&|e| e.truncate(DOWN), "entries, expected");
+    refuse(&|e| e[DOWN]["offset"] = u64::MAX.into(), "outside");
+    refuse(&|e| e[DOWN]["length"] = (1u64 << 40).into(), "outside");
+    refuse(
+        &|e| e[DOWN]["shape"] = serde_json::json!([]),
+        "missing rows",
+    );
+    refuse(
+        &|e| e[DOWN]["shape"] = serde_json::json!([8]),
+        "missing cols",
+    );
+    std::fs::write(dst.join(MANIFEST), &manifest).unwrap();
+
+    let elsewhere = tmp.0.join("elsewhere.bin");
+    std::fs::write(&elsewhere, OTHERS).unwrap();
+    let _ = std::fs::remove_file(dst.join(DOWN_FEATURES_KQUANT_BIN));
+    let _ = std::fs::remove_file(dst.join(DOWN_FEATURES_KQUANT_MANIFEST_JSON));
+    std::fs::hard_link(&elsewhere, dst.join(DOWN_FEATURES_KQUANT_BIN)).unwrap();
+
+    let added = add_feature_major_down(&dst).unwrap();
+    assert!(!added.skipped && added.bytes_written > 0);
+    assert_eq!(added.num_layers, 2);
+    assert_eq!(std::fs::read(&elsewhere).unwrap(), OTHERS);
+    let index =
+        larql_vindex::VectorIndex::load_vindex(&dst, &mut larql_vindex::SilentLoadCallbacks)
+            .unwrap();
+    assert!(index.has_down_features_kquant());
+
+    assert!(add_feature_major_down(&dst).unwrap().skipped);
+}

@@ -7,8 +7,10 @@ use std::path::Path;
 
 use crate::error::VindexError;
 use crate::format::filenames::*;
+use crate::ndjson_record::{check_width, f32_vector, index_field, zeroed, MAX_LAYERS, MAX_SLOTS};
 
 use super::build::IndexBuildCallbacks;
+use crate::config::dtype::{write_floats, StorageDtype};
 use crate::config::{
     DownMetaRecord, DownMetaTopK, LayerBands, VindexConfig, VindexLayerInfo, VindexModelConfig,
 };
@@ -21,25 +23,6 @@ const HEADER_FAMILY: &str = "family";
 const HEADER_EMBED_SCALE: &str = "embed_scale";
 const HEADER_NUM_LAYERS: &str = "num_hidden_layers";
 const HEADER_HIDDEN_SIZE: &str = "hidden_size";
-
-fn parse_u64_field(obj: &serde_json::Value, field: &str) -> Result<u64, VindexError> {
-    obj.get(field)
-        .and_then(|v| v.as_u64())
-        .ok_or_else(|| VindexError::Parse(format!("missing or non-integer '{field}' field")))
-}
-
-fn parse_f32_vector(obj: &serde_json::Value, field: &str) -> Result<Vec<f32>, VindexError> {
-    obj.get(field)
-        .and_then(|v| v.as_array())
-        .ok_or_else(|| VindexError::Parse(format!("missing or non-array '{field}' field")))?
-        .iter()
-        .map(|v| {
-            v.as_f64()
-                .map(|f| f as f32)
-                .ok_or_else(|| VindexError::Parse(format!("non-float element in '{field}' array")))
-        })
-        .collect()
-}
 
 struct VectorArchitecture {
     family: String,
@@ -116,9 +99,11 @@ pub fn build_vindex_from_vectors(
             continue;
         }
 
-        let layer = parse_u64_field(&obj, "layer")? as usize;
-        let feature = parse_u64_field(&obj, "feature")? as usize;
-        let vector = parse_f32_vector(&obj, "vector")?;
+        let layer = index_field(&obj, "layer", MAX_LAYERS)?;
+        let feature = index_field(&obj, "feature", MAX_SLOTS)?;
+        let vector = f32_vector(&obj, "vector")?;
+
+        check_width("gate feature", feature, &vector, hidden_size)?;
 
         if layer > max_layer {
             max_layer = layer;
@@ -147,7 +132,7 @@ pub fn build_vindex_from_vectors(
 
     // Write binary
     let bin_path = output_dir.join(GATE_VECTORS_BIN);
-    let mut bin_file = BufWriter::new(std::fs::File::create(&bin_path)?);
+    let mut bin_file = BufWriter::new(crate::fresh_file::create(&bin_path)?);
     let mut layer_infos: Vec<VindexLayerInfo> = Vec::new();
     let mut offset: u64 = 0;
 
@@ -157,7 +142,7 @@ pub fn build_vindex_from_vectors(
     for &layer in &sorted_layers {
         let num_features = layer_feature_counts[&layer];
         // Write zeros for all features, then overwrite with actual data
-        let mut layer_data = vec![0.0f32; num_features * hidden_size];
+        let mut layer_data = zeroed(num_features, hidden_size)?;
 
         for &(l, feat, ref vec) in &gate_records {
             if l == layer {
@@ -166,12 +151,7 @@ pub fn build_vindex_from_vectors(
             }
         }
 
-        let bytes: &[u8] = unsafe {
-            std::slice::from_raw_parts(layer_data.as_ptr() as *const u8, layer_data.len() * 4)
-        };
-        bin_file.write_all(bytes)?;
-
-        let length = bytes.len() as u64;
+        let length = write_floats(&mut bin_file, &layer_data, StorageDtype::F32)?;
         layer_infos.push(VindexLayerInfo {
             layer,
             num_features,
@@ -191,7 +171,7 @@ pub fn build_vindex_from_vectors(
     let start = std::time::Instant::now();
 
     let embed_bin_path = output_dir.join(EMBEDDINGS_BIN);
-    let mut embed_out = BufWriter::new(std::fs::File::create(&embed_bin_path)?);
+    let mut embed_out = BufWriter::new(crate::fresh_file::create(&embed_bin_path)?);
 
     let embed_file = std::fs::File::open(&embed_path)?;
     let reader = BufReader::with_capacity(1 << 20, embed_file);
@@ -215,8 +195,10 @@ pub fn build_vindex_from_vectors(
             continue;
         }
 
-        let feature = parse_u64_field(&obj, "feature")? as usize;
-        let vector = parse_f32_vector(&obj, "vector")?;
+        let feature = index_field(&obj, "feature", MAX_SLOTS)?;
+        let vector = f32_vector(&obj, "vector")?;
+
+        check_width("embedding", feature, &vector, hidden_size)?;
 
         if feature + 1 > vocab_size {
             vocab_size = feature + 1;
@@ -231,16 +213,13 @@ pub fn build_vindex_from_vectors(
 
     // Sort by feature ID and write contiguously
     embed_records.sort_unstable_by_key(|r| r.0);
-    let mut embed_data = vec![0.0f32; vocab_size * hidden_size];
+    let mut embed_data = zeroed(vocab_size, hidden_size)?;
     for (feat, vec) in &embed_records {
         let dst = feat * hidden_size;
         embed_data[dst..dst + hidden_size].copy_from_slice(vec);
     }
 
-    let embed_bytes: &[u8] = unsafe {
-        std::slice::from_raw_parts(embed_data.as_ptr() as *const u8, embed_data.len() * 4)
-    };
-    embed_out.write_all(embed_bytes)?;
+    write_floats(&mut embed_out, &embed_data, StorageDtype::F32)?;
     embed_out.flush()?;
 
     callbacks.on_stage_done(STAGE_EMBEDDINGS, start.elapsed().as_secs_f64() * 1000.0);
@@ -250,7 +229,7 @@ pub fn build_vindex_from_vectors(
     let start = std::time::Instant::now();
 
     let down_meta_path = output_dir.join(DOWN_META_JSONL);
-    let mut down_out = BufWriter::new(std::fs::File::create(&down_meta_path)?);
+    let mut down_out = BufWriter::new(crate::fresh_file::create(&down_meta_path)?);
 
     let down_file = std::fs::File::open(&down_path)?;
     let reader = BufReader::with_capacity(1 << 20, down_file);
@@ -270,8 +249,8 @@ pub fn build_vindex_from_vectors(
             continue;
         }
 
-        let layer = parse_u64_field(&obj, "layer")? as usize;
-        let feature = parse_u64_field(&obj, "feature")? as usize;
+        let layer = index_field(&obj, "layer", MAX_LAYERS)?;
+        let feature = index_field(&obj, "feature", MAX_SLOTS)?;
         let top_token = obj["top_token"].as_str().unwrap_or("").to_string();
         let top_token_id = obj["top_token_id"].as_u64().unwrap_or(0) as u32;
         let c_score = obj["c_score"].as_f64().unwrap_or(0.0) as f32;
@@ -321,7 +300,7 @@ pub fn build_vindex_from_vectors(
     let tokenizer_src = find_tokenizer(vectors_dir);
     if let Some(ref src) = tokenizer_src {
         callbacks.on_stage(STAGE_TOKENIZER);
-        std::fs::copy(src, output_dir.join(TOKENIZER_JSON))?;
+        crate::fresh_file::copy(src, &output_dir.join(TOKENIZER_JSON))?;
         callbacks.on_stage_done(STAGE_TOKENIZER, 0.0);
     }
 
@@ -356,7 +335,7 @@ pub fn build_vindex_from_vectors(
 
     let config_json =
         serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-    std::fs::write(output_dir.join(INDEX_JSON), config_json)?;
+    crate::fresh_file::write(&output_dir.join(INDEX_JSON), config_json)?;
 
     Ok(())
 }

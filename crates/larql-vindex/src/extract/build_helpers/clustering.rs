@@ -108,10 +108,10 @@ pub(crate) fn run_clustering_pipeline(
 
     let clusters_json = serde_json::to_string_pretty(&cluster_result)
         .map_err(|e| VindexError::Parse(e.to_string()))?;
-    std::fs::write(output_dir.join(RELATION_CLUSTERS_JSON), clusters_json)?;
+    crate::fresh_file::write(&output_dir.join(RELATION_CLUSTERS_JSON), clusters_json)?;
 
     let assign_path = output_dir.join(FEATURE_CLUSTERS_JSONL);
-    let mut assign_file = BufWriter::new(std::fs::File::create(&assign_path)?);
+    let mut assign_file = BufWriter::new(crate::fresh_file::create(&assign_path)?);
     for (i, &(layer, feat)) in data.features.iter().enumerate() {
         let record = serde_json::json!({ "l": layer, "f": feat, "c": assignments[i] });
         serde_json::to_writer(&mut assign_file, &record)

@@ -109,6 +109,11 @@ pub fn build_vindex_streaming(
     // fail in seconds, not after a multi-minute extraction that quietly
     // produced a hollow vindex.
     ctx.audit_tensor_coverage()?;
+    ctx.require_ffn_tensors()?;
+    // From the first byte written until the run finishes, the directory
+    // carries a checkpoint: it is what tells a later run that these files are
+    // an unfinished extraction it may continue, not a vindex to protect.
+    ctx.checkpoint.save(output_dir)?;
 
     // Expert banks next: the orchestrator either declines (LegacyInline —
     // the k-quant writer will emit them later as always) or streams the

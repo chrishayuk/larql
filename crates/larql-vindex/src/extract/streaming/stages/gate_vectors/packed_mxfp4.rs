@@ -91,42 +91,19 @@ impl FusedGateLayout {
 impl StreamingContext<'_> {
     /// Write one layer's gate rows from fused, packed-MXFP4 experts.
     ///
-    /// Returns the byte count appended to `gate_file` (zero when the
-    /// layer is skipped). GGUF has no packed-MXFP4 equivalent, so a
-    /// non-safetensors source skips silently — the dispatcher does not
-    /// route GGUF here in practice.
+    /// Returns the byte count appended to `gate_file`. GGUF has no
+    /// packed-MXFP4 equivalent, so only a safetensors source resolves to
+    /// this layout.
     pub(super) fn gate_rows_packed_mxfp4(
         &mut self,
         layer: usize,
         gate_file: &mut GateSink,
         offset: u64,
+        blocks_key: &str,
+        scales_key: &str,
     ) -> Result<u64, VindexError> {
-        let Some((shard_mmaps, tensor_index)) = self.tensor_source.safetensors_view() else {
-            return Ok(0);
-        };
-
-        let blocks_key = self
-            .arch
-            .packed_gate_up_blocks_key(layer)
-            .unwrap_or_default();
-        let scales_key = self
-            .arch
-            .packed_gate_up_scales_key(layer)
-            .unwrap_or_default();
-
-        let (Some(blocks_info), Some(scales_info)) =
-            (tensor_index.get(&blocks_key), tensor_index.get(&scales_key))
-        else {
-            return Ok(0);
-        };
-
-        let parse_err = |e: safetensors::SafeTensorError| VindexError::Parse(e.to_string());
-        let blocks_st = safetensors::SafeTensors::deserialize(&shard_mmaps[blocks_info.0].mmap)
-            .map_err(parse_err)?;
-        let scales_st = safetensors::SafeTensors::deserialize(&shard_mmaps[scales_info.0].mmap)
-            .map_err(parse_err)?;
-        let blocks_view = blocks_st.tensor(&blocks_info.1).map_err(parse_err)?;
-        let scales_view = scales_st.tensor(&scales_info.1).map_err(parse_err)?;
+        let blocks_view = self.tensor_source.require_raw(blocks_key)?;
+        let scales_view = self.tensor_source.require_raw(scales_key)?;
 
         let layout = FusedGateLayout::from_blocks_shape(blocks_view.shape())?;
 
@@ -160,10 +137,6 @@ impl StreamingContext<'_> {
             layer_bytes += write_floats(gate_file, &data, self.dtype)?;
             features_per_expert = n_feat;
             total_features += n_feat;
-        }
-
-        if total_features == 0 {
-            return Ok(0);
         }
 
         self.layer_infos.push(VindexLayerInfo {

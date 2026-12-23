@@ -5,11 +5,15 @@
 use std::io::Write;
 use std::path::Path;
 
-use crate::core::edge::Edge;
+use crate::core::edge::{check_confidence, Edge};
 use crate::core::enums::SourceType;
 use crate::core::graph::{Graph, GraphError};
 
 const CSV_HEADER: [&str; 5] = ["subject", "relation", "object", "confidence", "source"];
+/// The leading [`CSV_HEADER`] columns every record must have.
+const REQUIRED_FIELDS: usize = 3;
+/// Confidence of a record that states none.
+const DEFAULT_CONFIDENCE: f64 = 1.0;
 
 /// Load a graph from CSV. Expected columns: subject,relation,object,confidence,source
 pub fn load_csv(path: impl AsRef<Path>) -> Result<Graph, GraphError> {
@@ -24,17 +28,27 @@ pub fn load_csv(path: impl AsRef<Path>) -> Result<Graph, GraphError> {
             continue;
         }
 
-        if fields.len() < 3 {
-            continue;
+        // Records are counted from 1, header and blank ones included.
+        let invalid = |why: String| GraphError::Deserialize(format!("CSV record {}: {why}", i + 1));
+        if fields.len() < REQUIRED_FIELDS {
+            return Err(invalid(format!(
+                "{} field(s), and an edge needs {}",
+                fields.len(),
+                CSV_HEADER[..REQUIRED_FIELDS].join(", ")
+            )));
         }
 
         let subject = fields[0].as_str();
         let relation = fields[1].as_str();
         let object = fields[2].as_str();
-        let confidence: f64 = fields
-            .get(3)
-            .and_then(|s| s.trim().parse().ok())
-            .unwrap_or(1.0);
+        let confidence = match fields.get(3).map(|s| s.trim()) {
+            None | Some("") => DEFAULT_CONFIDENCE,
+            Some(text) => text
+                .parse()
+                .map_err(|_| format!("confidence \"{text}\" is not a number"))
+                .and_then(check_confidence)
+                .map_err(invalid)?,
+        };
         let source = fields
             .get(4)
             .map(|s| parse_source(s.trim()))

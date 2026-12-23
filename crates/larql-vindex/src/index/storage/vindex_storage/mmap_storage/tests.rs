@@ -124,6 +124,33 @@ fn gate_layer_view_none_when_layer_unowned() {
     assert!(s.gate_layer_view(0).is_none());
 }
 
+/// Offsets come from `index.json`. One that wraps, or that points past the
+/// file, is an absent layer rather than a slice out of range.
+#[test]
+fn gate_layer_view_refuses_offsets_outside_the_file() {
+    let mut s = MmapStorage::empty(4);
+    s.gate_bytes = Some(Bytes::from(vec![0u8; 16]));
+    s.gate_dtype = StorageDtype::F32;
+    for (float_offset, num_features, readable) in [
+        (0, 1, true),
+        (1, 1, false),
+        (0, 2, false),
+        (usize::MAX, 1, false),
+        (0, usize::MAX, false),
+        (usize::MAX / 2, 1, false),
+    ] {
+        s.gate_slices = vec![GateLayerSlice {
+            float_offset,
+            num_features,
+        }];
+        assert_eq!(
+            s.gate_layer_view(0).is_some(),
+            readable,
+            "{num_features} rows at {float_offset}"
+        );
+    }
+}
+
 /// `MmapStorage` clones cheaply — every field is `Bytes` /
 /// `Vec<...>` / `Copy`, so clone is a refcount bump per
 /// whole-file `Bytes`.

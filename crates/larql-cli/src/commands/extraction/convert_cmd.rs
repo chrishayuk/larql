@@ -2,6 +2,7 @@ use larql_vindex::format::filenames::*;
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
+use larql_vindex::extract::check_extract_destination;
 
 mod gguf_tokenizer;
 #[cfg(test)]
@@ -502,6 +503,7 @@ fn run_gguf_to_vindex(
     keep_quant: bool,
     dense_only: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    check_extract_destination(input, output)?;
     eprintln!("Loading GGUF: {}", input.display());
 
     let gguf = larql_models::loading::gguf::GgufFile::open(input)?;
@@ -664,7 +666,7 @@ fn run_safetensors_to_vindex(
     level: &str,
     use_f16: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    // This is essentially extract-index
+    check_extract_destination(input, output)?;
     eprintln!("Loading safetensors: {}", input.display());
     let weights = larql_models::load_model_dir(input)?;
     let tokenizer = larql_vindex::load_vindex_tokenizer(input).or_else(|_| {

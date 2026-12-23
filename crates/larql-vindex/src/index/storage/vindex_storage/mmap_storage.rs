@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 
-use crate::config::dtype::StorageDtype;
+use crate::config::dtype::{bytes_per_float, StorageDtype};
 use crate::index::storage::attn::ATTN_TENSORS_PER_LAYER;
 use crate::index::storage::ffn_store::{DownFeaturesQ4kEntry, FFN_COMPONENTS_PER_LAYER};
 use crate::index::types::{GateLayerSlice, GateQ4Slice};
@@ -67,11 +67,8 @@ pub struct MmapStorage {
     pub(crate) gate_slices: Vec<GateLayerSlice>,
     pub(crate) gate_q4_bytes: Option<Bytes>,
     pub(crate) gate_q4_slices: Vec<GateQ4Slice>,
-    /// Hidden dim — gate `GateLayerView::slice.float_offset` is in
-    /// floats, but a Redis-backed impl will need `hidden_size` to
-    /// slice from a flat buffer. Carry it here so the trait surface
-    /// doesn't have to.
-    #[allow(dead_code)]
+    /// Row width of the gate matrix: bounds a layer's slice of the flat
+    /// buffer without the trait surface having to carry it.
     hidden_size: usize,
 
     /// Arc<Mmap> handles kept alongside the `Bytes` views for the
@@ -567,6 +564,17 @@ impl VindexStorage for MmapStorage {
         let bytes = self.gate_bytes.as_ref()?;
         let slice = *self.gate_slices.get(layer)?;
         if slice.num_features == 0 {
+            return None;
+        }
+        // Offsets come from `index.json`. Every consumer slices `bytes` by
+        // them, so one check here keeps a wrapped or out-of-range offset
+        // from reaching any of them.
+        let end = slice
+            .num_features
+            .checked_mul(self.hidden_size)
+            .and_then(|floats| floats.checked_add(slice.float_offset))
+            .and_then(|end| end.checked_mul(bytes_per_float(self.gate_dtype)))?;
+        if end > bytes.len() {
             return None;
         }
         Some(GateLayerView {

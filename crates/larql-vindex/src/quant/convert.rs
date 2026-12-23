@@ -14,9 +14,9 @@
 //!   projection gate. Only projections targeted for FP4 are
 //!   measured; FP8/F16 projections skip the check (the floor's
 //!   distributional assumption doesn't apply).
-//! - **Atomic output**: write into `DST.tmp/`, fsync, rename to
-//!   `DST/` on success. Removes the "partial output looks
-//!   complete" foot-gun.
+//! - **Atomic output**: write into `DST.tmp/`, check that it loads,
+//!   then rename to `DST/`. An existing `DST/` stays until then, and
+//!   an output that overlaps the source is refused.
 //! - **Auxiliary files hard-linked** (embeddings, attn, norms,
 //!   lm_head, tokenizer, etc.), f32/f16 gate hard-linked too. Only
 //!   the policy-quantised projections are written fresh. On
@@ -36,6 +36,7 @@ use crate::format::filenames::*;
 use crate::format::fp4_codec::{write_fp4_projection, write_fp8_projection};
 
 use super::scan::{scan_vindex, Dtype, ScanConfig, VindexComplianceReport};
+use super::staged_output::{link_or_copy, StagedOutput};
 
 /// Policy A / B / C from `fp4-precision-policy.md`. Gate stays at
 /// source dtype in every policy (see FP4 gate caveat in §2 of that
@@ -219,28 +220,8 @@ pub fn vindex_to_fp4(
 ) -> Result<(Fp4ConvertReport, VindexComplianceReport), VindexError> {
     let t_total = Instant::now();
 
-    if dst.exists() {
-        if !config.force {
-            return Err(VindexError::Parse(format!(
-                "output dir {} exists (use force=true to overwrite)",
-                dst.display()
-            )));
-        }
-        std::fs::remove_dir_all(dst)
-            .map_err(|e| VindexError::Parse(format!("remove existing dst: {e}")))?;
-    }
-
-    // Atomic-rename staging: write into DST.tmp/, rename at the end.
-    let dst_tmp = dst.with_file_name(format!(
-        "{}.tmp",
-        dst.file_name().and_then(|s| s.to_str()).unwrap_or("out")
-    ));
-    if dst_tmp.exists() {
-        std::fs::remove_dir_all(&dst_tmp)
-            .map_err(|e| VindexError::Parse(format!("clean staging dir: {e}")))?;
-    }
-    std::fs::create_dir_all(&dst_tmp)
-        .map_err(|e| VindexError::Parse(format!("create staging dir: {e}")))?;
+    let output = StagedOutput::begin(src, dst, config.force)?;
+    let dst_tmp = output.dir().to_path_buf();
 
     // The converter transcodes VINDEX2 tensors named by the V2 layout.
     // A V3 container's payload lives in framed segments, so parsing its
@@ -473,46 +454,12 @@ pub fn vindex_to_fp4(
     .copied()
     .collect();
 
-    let mut aux_linked = 0usize;
-    let mut aux_bytes = 0u64;
-    for entry in
-        std::fs::read_dir(src).map_err(|e| VindexError::Parse(format!("read src dir: {e}")))?
-    {
-        let entry = entry.map_err(|e| VindexError::Parse(format!("{e}")))?;
-        let fname = entry.file_name();
-        let fname_str = fname.to_string_lossy();
-        if handled.contains(fname_str.as_ref()) {
-            continue;
-        }
-        let meta = entry
-            .metadata()
-            .map_err(|e| VindexError::Parse(format!("{e}")))?;
-        if !meta.is_file() {
-            continue;
-        }
-        let dst_path = dst_tmp.join(&fname);
-        link_or_copy(&entry.path(), &dst_path)?;
-        aux_linked += 1;
-        aux_bytes += meta.len();
-    }
-
-    // Atomic promote: rename dst.tmp → dst.
-    std::fs::rename(&dst_tmp, dst).map_err(|e| {
-        VindexError::Parse(format!(
-            "atomic rename {} → {}: {e}",
-            dst_tmp.display(),
-            dst.display(),
-        ))
-    })?;
+    let (aux_linked, aux_bytes) = output.link_auxiliary(src, |name| handled.contains(name))?;
+    let walk_backend = output.promote()?;
 
     let src_ffn_bytes: u64 = src_config.layers.iter().map(|l| l.length * 3).sum();
     let dst_ffn_bytes: u64 = actions.iter().map(|a| a.output_size_bytes).sum();
     let compression = src_ffn_bytes as f64 / dst_ffn_bytes.max(1) as f64;
-
-    // Load the new vindex to produce the backend-describe line for the
-    // report. Cheap: just mmap metadata, no per-layer work.
-    let walk_backend =
-        describe_out_backend(dst).unwrap_or_else(|e| format!("<describe failed: {e:?}>"));
 
     // Patch up the actions' report now that we have the numbers.
     let n = num_layers;
@@ -533,13 +480,6 @@ pub fn vindex_to_fp4(
         walk_backend,
     };
     Ok((report, scan_report))
-}
-
-fn describe_out_backend(dst: &Path) -> Result<String, VindexError> {
-    use crate::{SilentLoadCallbacks, VectorIndex};
-    let mut cb = SilentLoadCallbacks;
-    let index = VectorIndex::load_vindex(dst, &mut cb)?;
-    Ok(index.describe_ffn_backend())
 }
 
 fn fs_prefix(name: &str) -> Result<&'static str, VindexError> {
@@ -585,26 +525,6 @@ fn read_source_projection(
         out.push(floats);
     }
     Ok(out)
-}
-
-fn link_or_copy(src: &Path, dst: &Path) -> Result<(), VindexError> {
-    if dst.exists() {
-        std::fs::remove_file(dst)
-            .map_err(|e| VindexError::Parse(format!("remove existing {}: {e}", dst.display())))?;
-    }
-    match std::fs::hard_link(src, dst) {
-        Ok(()) => Ok(()),
-        Err(_) => {
-            std::fs::copy(src, dst).map_err(|e| {
-                VindexError::Parse(format!(
-                    "copy fallback {} → {}: {e}",
-                    src.display(),
-                    dst.display()
-                ))
-            })?;
-            Ok(())
-        }
-    }
 }
 
 #[cfg(test)]

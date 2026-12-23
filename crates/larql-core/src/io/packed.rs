@@ -4,29 +4,85 @@
 //!
 //! Layout:
 //!   Header (32 bytes)
-//!   Edge records (28 bytes each, fixed-width)
-//!   Metadata section (variable-length JSON per edge)
+//!   Edge records (32 bytes each, fixed-width)
+//!   Metadata section (the graph's own schema and metadata as
+//!     length-prefixed JSON, then variable-length JSON per edge)
 //!   String table (length-prefixed UTF-8 strings)
+//!
+//! Version 1 stored confidences and injection scores as f32, in 28-byte
+//! records, and held no graph schema or metadata. It is still read.
 
 use std::collections::HashMap;
 use std::io::{self, Cursor, Read, Write};
 use std::path::Path;
 
-use crate::core::edge::Edge;
+use crate::core::edge::{check_confidence, Edge};
 use crate::core::enums::SourceType;
 use crate::core::graph::{Graph, GraphError};
+use crate::core::schema::Schema;
 
 const MAGIC: [u8; 4] = *b"LARQ";
-const FORMAT_VERSION: u16 = 1;
+const FORMAT_VERSION: u16 = 2;
+/// The version with f32 scores and no graph attributes.
+const FORMAT_VERSION_F32: u16 = 1;
 const HEADER_SIZE: usize = 32;
-const EDGE_RECORD_SIZE: usize = 28;
-const INJECTION_BLOB_SIZE: usize = 8;
+/// Bytes of an edge record's three string indices.
+const TRIPLE_SIZE: usize = 12;
+/// Bytes of an edge record after its confidence: source, flags, metadata range.
+const RECORD_TAIL_SIZE: usize = 12;
+/// Width of the length that precedes the graph attributes.
+const ATTRIBUTES_LEN_SIZE: usize = 4;
+const ATTRIBUTE_SCHEMA: &str = "schema";
+const ATTRIBUTE_METADATA: &str = "metadata";
 const SOURCE_UNKNOWN: u8 = 0;
 const SOURCE_PARAMETRIC: u8 = 1;
 const SOURCE_DOCUMENT: u8 = 2;
 const SOURCE_INSTALLED: u8 = 3;
 const SOURCE_WIKIDATA: u8 = 4;
 const SOURCE_MANUAL: u8 = 5;
+
+// ── Scores ──
+
+/// How a format version stores confidences and injection scores.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ScoreWidth {
+    F32,
+    F64,
+}
+
+impl ScoreWidth {
+    fn of_version(version: u16) -> Option<Self> {
+        match version {
+            FORMAT_VERSION_F32 => Some(Self::F32),
+            FORMAT_VERSION => Some(Self::F64),
+            _ => None,
+        }
+    }
+
+    fn bytes(self) -> usize {
+        match self {
+            Self::F32 => std::mem::size_of::<f32>(),
+            Self::F64 => std::mem::size_of::<f64>(),
+        }
+    }
+
+    fn record_size(self) -> usize {
+        TRIPLE_SIZE + self.bytes() + RECORD_TAIL_SIZE
+    }
+
+    /// A u32 layer, then the score.
+    fn injection_size(self) -> usize {
+        std::mem::size_of::<u32>() + self.bytes()
+    }
+
+    /// Read a score from `bytes`, which the caller sliced to [`Self::bytes`].
+    fn read(self, bytes: &[u8]) -> f64 {
+        match self {
+            Self::F32 => f32::from_le_bytes(bytes.try_into().expect("sliced to 4 bytes")) as f64,
+            Self::F64 => f64::from_le_bytes(bytes.try_into().expect("sliced to 8 bytes")),
+        }
+    }
+}
 
 // ── String table ──
 
@@ -137,11 +193,11 @@ fn u8_to_source(v: u8) -> Result<SourceType, GraphError> {
 
 // ── Edge record ──
 //
-// 28 bytes:
+// 32 bytes:
 //   subject_idx:  u32 (4)
 //   relation_idx: u32 (4)
 //   object_idx:   u32 (4)
-//   confidence:   f32 (4)
+//   confidence:   f64 (8) — f32 (4) in version 1
 //   source:       u8  (1)
 //   has_metadata:  u8  (1) — 1 if this edge has metadata in the metadata section
 //   has_injection: u8  (1) — 1 if this edge has injection data
@@ -153,7 +209,7 @@ struct PackedEdgeRecord {
     subj: u32,
     rel: u32,
     obj: u32,
-    conf: f32,
+    conf: f64,
     source: u8,
     has_meta: bool,
     has_inj: bool,
@@ -186,7 +242,7 @@ pub fn to_packed_bytes(graph: &Graph) -> Result<Vec<u8>, GraphError> {
         subj: u32,
         rel: u32,
         obj: u32,
-        conf: f32,
+        conf: f64,
         source: u8,
         meta_blob: Option<Vec<u8>>,
         inj_blob: Option<Vec<u8>>,
@@ -211,9 +267,9 @@ pub fn to_packed_bytes(graph: &Graph) -> Result<Vec<u8>, GraphError> {
                 let layer = u32::try_from(layer).map_err(|_| {
                     GraphError::Deserialize(format!("injection layer {layer} exceeds u32 range"))
                 })?;
-                let mut buf = Vec::with_capacity(INJECTION_BLOB_SIZE);
+                let mut buf = Vec::with_capacity(ScoreWidth::F64.injection_size());
                 buf.extend_from_slice(&layer.to_le_bytes());
-                buf.extend_from_slice(&(score as f32).to_le_bytes());
+                buf.extend_from_slice(&score.to_le_bytes());
                 Ok(buf)
             })
             .transpose()?;
@@ -222,7 +278,7 @@ pub fn to_packed_bytes(graph: &Graph) -> Result<Vec<u8>, GraphError> {
             subj,
             rel,
             obj,
-            conf: edge.confidence as f32,
+            conf: edge.confidence,
             source: source_to_u8(&edge.source),
             meta_blob,
             inj_blob,
@@ -230,7 +286,7 @@ pub fn to_packed_bytes(graph: &Graph) -> Result<Vec<u8>, GraphError> {
     }
 
     // Calculate metadata section
-    let mut meta_section = Vec::new();
+    let mut meta_section = graph_attributes(graph)?;
     let mut meta_offsets: Vec<(u32, u32)> = Vec::with_capacity(records.len());
     for rec in &records {
         // Combine metadata + injection into one blob per edge
@@ -249,17 +305,15 @@ pub fn to_packed_bytes(graph: &Graph) -> Result<Vec<u8>, GraphError> {
             let end = u32::try_from(meta_section.len()).map_err(|_| {
                 GraphError::Deserialize("metadata section length exceeds u32 range".into())
             })?;
-            let len = end.checked_sub(offset).ok_or_else(|| {
-                GraphError::Deserialize("metadata section length underflow".into())
-            })?;
-            meta_offsets.push((offset, len));
+            // The section only grew since `offset` was read.
+            meta_offsets.push((offset, end - offset));
         } else {
             meta_offsets.push((0, 0));
         }
     }
 
     // Calculate offsets
-    let edge_section_size = records.len() * EDGE_RECORD_SIZE;
+    let edge_section_size = records.len() * ScoreWidth::F64.record_size();
     let meta_section_offset = HEADER_SIZE + edge_section_size;
     let string_table_offset = meta_section_offset + meta_section.len();
 
@@ -311,11 +365,9 @@ pub fn from_packed_bytes(bytes: &[u8]) -> Result<Graph, GraphError> {
         return Err(GraphError::Deserialize("invalid magic bytes".into()));
     }
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-    if version != FORMAT_VERSION {
-        return Err(GraphError::Deserialize(format!(
-            "unsupported format version: {version}"
-        )));
-    }
+    let scores = ScoreWidth::of_version(version)
+        .ok_or_else(|| GraphError::Deserialize(format!("unsupported format version: {version}")))?;
+    let record_size = scores.record_size();
     let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
     if flags != 0 {
         return Err(GraphError::Deserialize(format!(
@@ -343,7 +395,7 @@ pub fn from_packed_bytes(bytes: &[u8]) -> Result<Graph, GraphError> {
     }
 
     let edge_section_size = num_edges
-        .checked_mul(EDGE_RECORD_SIZE)
+        .checked_mul(record_size)
         .ok_or_else(|| GraphError::Deserialize("edge section size overflow".to_string()))?;
     let edge_section_end = HEADER_SIZE
         .checked_add(edge_section_size)
@@ -363,23 +415,26 @@ pub fn from_packed_bytes(bytes: &[u8]) -> Result<Graph, GraphError> {
 
     // Read edge records
     let mut graph = Graph::new();
+    if scores == ScoreWidth::F64 {
+        read_graph_attributes(meta_section, &mut graph)?;
+    }
     for i in 0..num_edges {
-        let offset = HEADER_SIZE + i * EDGE_RECORD_SIZE;
-        let rec = bytes
-            .get(offset..offset + EDGE_RECORD_SIZE)
-            .ok_or_else(|| {
-                GraphError::Deserialize(format!("truncated edge record at index {i}"))
-            })?;
+        let offset = HEADER_SIZE + i * record_size;
+        let rec = bytes.get(offset..offset + record_size).ok_or_else(|| {
+            GraphError::Deserialize(format!("truncated edge record at index {i}"))
+        })?;
 
         let subj_idx = u32::from_le_bytes(rec[0..4].try_into().unwrap());
         let rel_idx = u32::from_le_bytes(rec[4..8].try_into().unwrap());
         let obj_idx = u32::from_le_bytes(rec[8..12].try_into().unwrap());
-        let conf = f32::from_le_bytes(rec[12..16].try_into().unwrap());
-        let source = u8_to_source(rec[16])?;
-        let has_meta = rec[17] != 0;
-        let has_inj = rec[18] != 0;
-        let meta_offset = u32::from_le_bytes(rec[20..24].try_into().unwrap()) as usize;
-        let meta_len = u32::from_le_bytes(rec[24..28].try_into().unwrap()) as usize;
+        let (conf, tail) = rec[TRIPLE_SIZE..].split_at(scores.bytes());
+        let conf = check_confidence(scores.read(conf))
+            .map_err(|e| GraphError::Deserialize(format!("edge {i}: {e}")))?;
+        let source = u8_to_source(tail[0])?;
+        let has_meta = tail[1] != 0;
+        let has_inj = tail[2] != 0;
+        let meta_offset = u32::from_le_bytes(tail[4..8].try_into().unwrap()) as usize;
+        let meta_len = u32::from_le_bytes(tail[8..12].try_into().unwrap()) as usize;
 
         let subject = strings
             .resolve(subj_idx)
@@ -401,7 +456,7 @@ pub fn from_packed_bytes(bytes: &[u8]) -> Result<Graph, GraphError> {
             .to_string();
 
         let mut edge = Edge::new(subject, relation, object)
-            .with_confidence(conf as f64)
+            .with_confidence(conf)
             .with_source(source);
 
         if !has_meta && !has_inj {
@@ -428,13 +483,13 @@ pub fn from_packed_bytes(bytes: &[u8]) -> Result<Graph, GraphError> {
             let blob = &meta_section[meta_offset..meta_offset + meta_len];
 
             let (metadata_blob, injection_blob) = if has_inj {
-                if blob.len() < INJECTION_BLOB_SIZE {
+                if blob.len() < scores.injection_size() {
                     return Err(GraphError::Deserialize(format!(
                         "injection payload is too short at edge index {i}: {} bytes",
                         blob.len()
                     )));
                 }
-                let metadata_end = blob.len() - INJECTION_BLOB_SIZE;
+                let metadata_end = blob.len() - scores.injection_size();
                 (&blob[..metadata_end], Some(&blob[metadata_end..]))
             } else {
                 (blob, None)
@@ -463,7 +518,7 @@ pub fn from_packed_bytes(bytes: &[u8]) -> Result<Graph, GraphError> {
             if let Some(injection_blob) = injection_blob {
                 let inj_layer =
                     u32::from_le_bytes(injection_blob[0..4].try_into().unwrap()) as usize;
-                let inj_score = f32::from_le_bytes(injection_blob[4..8].try_into().unwrap()) as f64;
+                let inj_score = scores.read(&injection_blob[4..]);
                 edge.injection = Some((inj_layer, inj_score));
             }
         }
@@ -487,270 +542,48 @@ pub fn load_packed(path: impl AsRef<Path>) -> Result<Graph, GraphError> {
     from_packed_bytes(&bytes)
 }
 
+/// The graph's own schema and metadata, as they open the metadata section.
+/// Zero length says the graph has neither.
+fn graph_attributes(graph: &Graph) -> Result<Vec<u8>, GraphError> {
+    let schema = &graph.schema;
+    if graph.metadata.is_empty() && schema.names().is_empty() && schema.type_rules().is_empty() {
+        return Ok(0u32.to_le_bytes().to_vec());
+    }
+    let json = serde_json::to_vec(&serde_json::json!({
+        ATTRIBUTE_SCHEMA: graph.schema.to_json_value(),
+        ATTRIBUTE_METADATA: graph.metadata,
+    }))
+    .map_err(|e| GraphError::Deserialize(format!("graph attributes: {e}")))?;
+    let len = u32::try_from(json.len())
+        .map_err(|_| GraphError::Deserialize("graph attributes exceed u32 length".into()))?;
+    let mut section = len.to_le_bytes().to_vec();
+    section.extend_from_slice(&json);
+    Ok(section)
+}
+
+fn read_graph_attributes(section: &[u8], graph: &mut Graph) -> Result<(), GraphError> {
+    let invalid = |why: String| GraphError::Deserialize(format!("graph attributes: {why}"));
+    let (len, rest) = section
+        .split_first_chunk::<ATTRIBUTES_LEN_SIZE>()
+        .ok_or_else(|| invalid("missing".into()))?;
+    let len = u32::from_le_bytes(*len) as usize;
+    let json = rest
+        .get(..len)
+        .ok_or_else(|| invalid(format!("{len} bytes declared, {} present", rest.len())))?;
+    if json.is_empty() {
+        return Ok(());
+    }
+    let value: serde_json::Value =
+        serde_json::from_slice(json).map_err(|e| invalid(e.to_string()))?;
+    graph.schema = Schema::from_json_value(&value[ATTRIBUTE_SCHEMA]);
+    graph.metadata = serde_json::from_value(value[ATTRIBUTE_METADATA].clone())
+        .map_err(|e| invalid(e.to_string()))?;
+    Ok(())
+}
+
 fn estimate_string_table_size(strings: &StringTable) -> usize {
     strings.strings.iter().map(|s| 4 + s.len()).sum::<usize>()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::enums::SourceType;
-
-    #[test]
-    fn test_roundtrip_basic() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("France", "capital-of", "Paris").with_confidence(0.9));
-        graph.add_edge(
-            Edge::new("Germany", "capital-of", "Berlin")
-                .with_confidence(0.85)
-                .with_source(SourceType::Parametric),
-        );
-        graph.add_edge(Edge::new("Japan", "capital-of", "Tokyo").with_confidence(0.95));
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-
-        assert_eq!(loaded.edge_count(), 3);
-        assert!(loaded.exists("France", "capital-of", "Paris"));
-        assert!(loaded.exists("Germany", "capital-of", "Berlin"));
-        assert!(loaded.exists("Japan", "capital-of", "Tokyo"));
-    }
-
-    #[test]
-    fn test_roundtrip_with_metadata() {
-        let mut graph = Graph::new();
-        graph.add_edge(
-            Edge::new("France", "capital-of", "Paris")
-                .with_confidence(0.9)
-                .with_metadata("layer", serde_json::json!(26))
-                .with_metadata("feature", serde_json::json!(9515)),
-        );
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-
-        assert_eq!(loaded.edge_count(), 1);
-        let edge = &loaded.edges()[0];
-        let meta = edge.metadata.as_ref().unwrap();
-        assert_eq!(meta.get("layer").unwrap(), &serde_json::json!(26));
-        assert_eq!(meta.get("feature").unwrap(), &serde_json::json!(9515));
-    }
-
-    #[test]
-    fn test_roundtrip_with_injection() {
-        let mut graph = Graph::new();
-        let mut edge = Edge::new("A", "rel", "B").with_confidence(0.5);
-        edge.injection = Some((10, 0.75));
-        graph.add_edge(edge);
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-
-        assert_eq!(loaded.edge_count(), 1);
-        let loaded_edge = &loaded.edges()[0];
-        let (layer, score) = loaded_edge.injection.unwrap();
-        assert_eq!(layer, 10);
-        assert!((score - 0.75).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_roundtrip_with_metadata_and_injection() {
-        let mut graph = Graph::new();
-        let mut edge = Edge::new("X", "rel", "Y")
-            .with_confidence(0.8)
-            .with_metadata("key", serde_json::json!("value"));
-        edge.injection = Some((5, 0.5));
-        graph.add_edge(edge);
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-
-        assert_eq!(loaded.edge_count(), 1);
-        let e = &loaded.edges()[0];
-        assert!(e.metadata.is_some());
-        assert_eq!(
-            e.metadata.as_ref().unwrap().get("key").unwrap(),
-            &serde_json::json!("value")
-        );
-        let (layer, score) = e.injection.unwrap();
-        assert_eq!(layer, 5);
-        assert!((score - 0.5).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_roundtrip_empty_graph() {
-        let graph = Graph::new();
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-        assert_eq!(loaded.edge_count(), 0);
-    }
-
-    #[test]
-    fn test_roundtrip_source_types() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "r", "B").with_source(SourceType::Parametric));
-        graph.add_edge(Edge::new("C", "r", "D").with_source(SourceType::Document));
-        graph.add_edge(Edge::new("E", "r", "F").with_source(SourceType::Wikidata));
-        graph.add_edge(Edge::new("G", "r", "H").with_source(SourceType::Manual));
-        graph.add_edge(Edge::new("I", "r", "J").with_source(SourceType::Installed));
-        graph.add_edge(Edge::new("K", "r", "L").with_source(SourceType::Unknown));
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-
-        assert_eq!(loaded.edge_count(), 6);
-        // Check that sources roundtrip
-        let sources: Vec<_> = loaded.edges().iter().map(|e| e.source.clone()).collect();
-        assert!(sources.contains(&SourceType::Parametric));
-        assert!(sources.contains(&SourceType::Document));
-        assert!(sources.contains(&SourceType::Wikidata));
-        assert!(sources.contains(&SourceType::Manual));
-        assert!(sources.contains(&SourceType::Installed));
-        assert!(sources.contains(&SourceType::Unknown));
-    }
-
-    #[test]
-    fn test_string_interning() {
-        let mut graph = Graph::new();
-        // "capital-of" appears 3 times but should be interned once
-        graph.add_edge(Edge::new("France", "capital-of", "Paris"));
-        graph.add_edge(Edge::new("Germany", "capital-of", "Berlin"));
-        graph.add_edge(Edge::new("Japan", "capital-of", "Tokyo"));
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        // Should be much smaller than JSON
-        let json_bytes = serde_json::to_vec(&graph.to_json_value()).unwrap();
-        assert!(bytes.len() < json_bytes.len());
-    }
-
-    #[test]
-    fn test_confidence_precision() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "rel", "B").with_confidence(0.123456789));
-
-        let bytes = to_packed_bytes(&graph).unwrap();
-        let loaded = from_packed_bytes(&bytes).unwrap();
-
-        // f32 precision means we lose some digits
-        let conf = loaded.edges()[0].confidence;
-        assert!((conf - 0.123456789).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_invalid_magic() {
-        let bytes = vec![0u8; 40];
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_invalid_string_table_offset_returns_error() {
-        let graph = Graph::new();
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        let bad_offset = (bytes.len() as u64 + 1).to_le_bytes();
-        bytes[24..32].copy_from_slice(&bad_offset);
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_truncated_edge_section_returns_error() {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&MAGIC);
-        bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
-        bytes.extend_from_slice(&[0u8; 2]);
-        bytes.extend_from_slice(&1u64.to_le_bytes());
-        bytes.extend_from_slice(&0u64.to_le_bytes());
-        bytes.extend_from_slice(&(HEADER_SIZE as u64).to_le_bytes());
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_out_of_range_string_index_returns_error() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "rel", "B"));
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        bytes[32..36].copy_from_slice(&99u32.to_le_bytes());
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_invalid_metadata_range_returns_error() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "rel", "B").with_metadata("key", serde_json::json!("v")));
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        let bad_len = u32::MAX.to_le_bytes();
-        bytes[56..60].copy_from_slice(&bad_len);
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_invalid_source_tag_returns_error() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "rel", "B"));
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        bytes[48] = u8::MAX;
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_invalid_metadata_json_returns_error() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "rel", "B").with_metadata("key", serde_json::json!("v")));
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        bytes[60] = b'!';
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_short_injection_payload_returns_error() {
-        let mut graph = Graph::new();
-        let mut edge = Edge::new("A", "rel", "B");
-        edge.injection = Some((1, 0.5));
-        graph.add_edge(edge);
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        bytes[56..60].copy_from_slice(&4u32.to_le_bytes());
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_unsupported_flags_return_error() {
-        let graph = Graph::new();
-        let mut bytes = to_packed_bytes(&graph).unwrap();
-        bytes[6..8].copy_from_slice(&1u16.to_le_bytes());
-
-        let result = from_packed_bytes(&bytes);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_file_roundtrip() {
-        let mut graph = Graph::new();
-        graph.add_edge(Edge::new("A", "rel", "B").with_confidence(0.9));
-
-        let dir = std::env::temp_dir().join("larql_packed_test");
-        let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join("test.larql.pak");
-
-        save_packed(&graph, &path).unwrap();
-        let loaded = load_packed(&path).unwrap();
-
-        assert_eq!(loaded.edge_count(), 1);
-        assert!(loaded.exists("A", "rel", "B"));
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;
