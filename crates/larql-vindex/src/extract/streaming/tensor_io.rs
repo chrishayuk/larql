@@ -7,8 +7,9 @@
 //!  - **safetensors**: HF-canonical layout, key already in HF form after
 //!    `normalize_key` strips the architecture-specific prefix.
 //!  - **GGUF**: llama.cpp blockwise quants (Q4_K, Q4_0, BF16, F32, …),
-//!    keyed by GGUF tensor name (`blk.L.attn_q.weight`) and mapped back
-//!    to HF form via [`larql_models::loading::gguf::normalize_gguf_key`].
+//!    keyed by GGUF tensor name (`blk.L.attn_q.weight`). Names, shapes and
+//!    the values llama.cpp's converter rewrote are put back to what the HF
+//!    checkpoint held, with the same rules as the in-memory loader.
 //!
 //! Types:
 //!  - [`MmapShard`] keeps a safetensors file handle + mmap alive.
@@ -19,7 +20,13 @@
 
 use std::collections::HashMap;
 use std::io::{BufWriter, Write};
+use std::path::Path;
 
+use larql_models::loading::gguf::{
+    normalize_gguf_key_for_arch, refuse_unloadable_tensors, restore_checkpoint_values, GgufFile,
+    GgufTensorInfo,
+};
+use larql_models::ModelArchitecture;
 use ndarray::Array2;
 
 use crate::error::VindexError;
@@ -34,8 +41,8 @@ pub(super) struct MmapShard {
 /// between mmap'd safetensors and mmap'd GGUF blockwise-quantised tensors.
 ///
 /// The MXFP4 raw-pair path (packed expert gate_up/down in DeepSeek-V4)
-/// is safetensors-only — GGUF stores the same expert tensors as standard
-/// blockwise quants (Q4_0/Q4_K/…) handled by `get_tensor_f32` directly.
+/// is safetensors-only — GGUF stacks a layer's experts into 3-D tensors,
+/// which opening the source refuses.
 pub(super) enum TensorSource {
     Safetensors {
         shards: Vec<MmapShard>,
@@ -49,24 +56,16 @@ pub(super) enum TensorSource {
 /// shard aware) plus one mmap per shard. Eager mmap is cheap (virtual
 /// address space, not RAM) so the OS only pages in tensors we touch.
 ///
-/// Holds the architecture config so `get_tensor_f32` can apply the same
-/// canonical orientation the in-memory loader runs via `orient_in_place`
-/// (GGUF stores ffn tensors in PyTorch shape which may be the transpose
-/// of the HF Linear convention — without correction, `tensor.shape()[0]`
-/// is `hidden_size` instead of `intermediate_size` and downstream
-/// matmul produces NaN).
+/// Holds the architecture, which says how each tensor was laid out and what
+/// the converter did to its values. No caller sees a GGUF tensor as stored:
+/// raw quantised bytes are never lent out, because a tensor whose rows or
+/// values were rewritten would carry the rewrite with it.
 pub(super) struct GgufTensorSource {
-    pub(super) gguf: larql_models::loading::gguf::GgufFile,
-    pub(super) shard_mmaps: Vec<memmap2::Mmap>,
-    /// hf_key (after `normalize_gguf_key`) → index into `gguf.tensor_infos`.
-    pub(super) index: HashMap<String, usize>,
-    /// Canonical hidden_size — used to orient ffn tensors to HF Linear shape.
-    hidden_size: usize,
-    /// Canonical intermediate_size (dense FFN). Some MoE architectures
-    /// have a separate `moe_intermediate_size` — that's handled at the
-    /// call site since the streaming pipeline matches the in-memory
-    /// loader's behavior of skipping 3D-packed expert tensors anyway.
-    intermediate_size: usize,
+    gguf: GgufFile,
+    shard_mmaps: Vec<memmap2::Mmap>,
+    /// Architecture key (prefix-stripped) → index into `gguf.tensor_infos`.
+    index: HashMap<String, usize>,
+    arch: Box<dyn ModelArchitecture>,
 }
 
 impl TensorSource {
@@ -113,7 +112,9 @@ impl TensorSource {
                 };
                 let info = &g.gguf.tensor_infos[i];
                 require_rank(key, info.dims(), VECTOR_RANK)?;
-                g.read_floats(info).map(Some)
+                let mut values = g.read_floats(info)?;
+                g.restore(key, &[values.len()], &mut values)?;
+                Ok(Some(values))
             }
         }
     }
@@ -154,25 +155,21 @@ impl TensorSource {
 }
 
 impl GgufTensorSource {
-    /// Build a `GgufTensorSource` from an already-opened `GgufFile`. The
-    /// caller is responsible for parsing the header (`GgufFile::open`);
-    /// this just mmaps each shard and builds the hf_key → tensor_info
-    /// index.
-    ///
-    /// `hidden_size` and `intermediate_size` come from the detected
-    /// architecture and drive the canonical FFN orientation applied
-    /// inside `get_tensor_f32` (mirrors `orient_in_place` in the
-    /// in-memory loader).
-    pub(super) fn from_gguf(
-        gguf: larql_models::loading::gguf::GgufFile,
-        hidden_size: usize,
-        intermediate_size: usize,
-    ) -> Result<Self, VindexError> {
+    /// Open the GGUF at `path` (and the rest of its split), refusing a file
+    /// that holds a tensor this build cannot place. Reads headers only.
+    pub(super) fn open(path: &Path) -> Result<Self, VindexError> {
+        let gguf = GgufFile::open(path)
+            .map_err(|e| VindexError::Parse(format!("open GGUF {}: {e}", path.display())))?;
+        let arch = architecture_of(&gguf)?;
+        refuse_unloadable_tensors(&gguf, &|_| false, &*arch)
+            .map_err(|e| VindexError::Parse(e.to_string()))?;
+
         let mut shard_mmaps: Vec<memmap2::Mmap> = Vec::with_capacity(gguf.shards.len());
         for shard in &gguf.shards {
             let file = std::fs::File::open(&shard.path)
                 .map_err(|e| VindexError::Parse(format!("open {}: {e}", shard.path.display())))?;
-            // SAFETY: shard files are owned, immutable input.
+            // SAFETY: the mapping is read-only and the shard is an input this
+            // process never writes.
             let mmap = unsafe { memmap2::Mmap::map(&file) }
                 .map_err(|e| VindexError::Parse(format!("mmap {}: {e}", shard.path.display())))?;
             shard_mmaps.push(mmap);
@@ -180,78 +177,74 @@ impl GgufTensorSource {
 
         let mut index: HashMap<String, usize> = HashMap::with_capacity(gguf.tensor_infos.len());
         for (i, info) in gguf.tensor_infos.iter().enumerate() {
-            let hf_key = larql_models::loading::gguf::normalize_gguf_key(info.name());
-            // First-write wins: if the same hf_key normalises twice (it
+            let key = normalize_gguf_key_for_arch(info.name(), gguf.architecture());
+            // First-write wins: if the same key normalises twice (it
             // shouldn't, but defensively), keep the earlier one rather
             // than silently flipping shard_idx on the caller.
-            index.entry(hf_key).or_insert(i);
+            index
+                .entry(normalize_key(&key, arch.key_prefixes_to_strip()))
+                .or_insert(i);
         }
 
         Ok(Self {
             gguf,
             shard_mmaps,
             index,
-            hidden_size,
-            intermediate_size,
+            arch,
         })
     }
 
-    /// Inspect a normalised HF key and return the canonical `(rows, cols)`
-    /// shape expected by downstream stages — or `None` for keys that are
-    /// already shape-correct as stored in GGUF (embed, lm_head, norms).
-    ///
-    /// The pattern matching mirrors `load_gguf`'s `orient_in_place` calls
-    /// for ffn_gate / ffn_up / ffn_down (+ MoE per-expert variants the
-    /// streaming path would reach if GGUF stored experts 2D — currently
-    /// they're 3D-packed and skipped here as in the in-memory loader).
-    fn expected_shape(&self, key: &str) -> Option<(usize, usize)> {
-        let h = self.hidden_size;
-        let m = self.intermediate_size;
-        if h == 0 || m == 0 {
-            return None;
-        }
-        // Order matters: check the more specific `down_proj` before
-        // generic `proj` to avoid the gate/up branches catching down.
-        if key.ends_with("down_proj.weight") || key.contains(".down_proj.") {
-            return Some((h, m));
-        }
-        if key.ends_with("gate_proj.weight")
-            || key.contains(".gate_proj.")
-            || key.ends_with("up_proj.weight")
-            || key.contains(".up_proj.")
-        {
-            return Some((m, h));
-        }
-        None
+    /// The architecture this file's metadata declares.
+    pub(super) fn detect_architecture(&self) -> Result<Box<dyn ModelArchitecture>, VindexError> {
+        architecture_of(&self.gguf)
     }
 
-    /// Transpose if the current shape is `(cols, rows)` instead of the
-    /// expected `(rows, cols)`. Mirror of `load_gguf::orient_in_place`.
-    fn orient(&self, arr: Array2<f32>, expected: (usize, usize)) -> Array2<f32> {
-        let (er, ec) = expected;
-        if er == ec {
-            return arr;
+    /// How many tensors the file holds, and across how many shards.
+    pub(super) fn counts(&self) -> (usize, usize) {
+        (self.gguf.tensor_infos.len(), self.gguf.shards.len())
+    }
+
+    /// Undo what the converter did to the values of `key`, which must be
+    /// dequantised and in the HF layout.
+    fn restore(&self, key: &str, shape: &[usize], values: &mut [f32]) -> Result<(), VindexError> {
+        restore_checkpoint_values(key, shape, values, self.gguf.architecture(), &*self.arch)
+            .map_err(|e| VindexError::Parse(e.to_string()))
+    }
+
+    /// The `(rows, columns)` the HF checkpoint stores `key` in, for the
+    /// tensors some converters write transposed. The same set, from the same
+    /// architecture facts, as the in-memory loader re-orients.
+    fn expected_shape(&self, key: &str) -> Option<(usize, usize)> {
+        let arch = &*self.arch;
+        let config = arch.config();
+        let hidden = config.hidden_size;
+        let is = |name: &str| normalize_key(name, arch.key_prefixes_to_strip()) == key;
+        if is(arch.embed_key()) {
+            return Some((config.vocab_size?, hidden));
         }
-        let s = arr.shape();
-        if s[0] == er && s[1] == ec {
-            return arr;
-        }
-        if s[0] == ec && s[1] == er {
-            let mut out = Array2::<f32>::zeros((er, ec));
-            out.assign(&arr.t());
-            return out;
-        }
-        // Shape doesn't match either orientation — return as-is and let
-        // the caller's shape check surface the mismatch.
-        arr
+        let layer = key.split('.').find_map(|part| part.parse::<usize>().ok())?;
+        let ffn = config.intermediate_size;
+        let head_dim = arch.head_dim_for_layer(layer);
+        let query = arch.num_q_heads_for_layer(layer) * head_dim;
+        let key_value = arch.num_kv_heads_for_layer(layer) * head_dim;
+        [
+            (arch.ffn_gate_key(layer), (ffn, hidden)),
+            (arch.ffn_up_key(layer), (ffn, hidden)),
+            (arch.ffn_down_key(layer), (hidden, ffn)),
+            (arch.attn_q_key(layer), (query, hidden)),
+            (arch.attn_k_key(layer), (key_value, hidden)),
+            (arch.attn_v_key(layer), (key_value, hidden)),
+            (arch.attn_o_key(layer), (hidden, query)),
+        ]
+        .into_iter()
+        .find_map(|(name, shape)| is(&name).then_some(shape))
     }
 
     fn get_tensor_f32(&self, key: &str) -> Result<Option<Array2<f32>>, VindexError> {
-        let info_idx = match self.index.get(key) {
-            Some(&i) => i,
-            None => return Ok(None),
+        let Some(&i) = self.index.get(key) else {
+            return Ok(None);
         };
-        let info = &self.gguf.tensor_infos[info_idx];
+        let info = &self.gguf.tensor_infos[i];
         require_rank(key, info.dims(), MATRIX_RANK)?;
         let floats = self.read_floats(info)?;
 
@@ -259,26 +252,28 @@ impl GgufTensorSource {
         // dims[1] = rows (outermost). Raw bytes are contiguous along
         // dims[0], so reshaping to (rows, cols) = (dims[1], dims[0])
         // gives ndarray's row-major layout matching the HF convention.
-        let dims = info.dims();
-        let ne0 = dims[0] as usize;
-        let ne1 = dims[1] as usize;
-        let arr = Array2::from_shape_vec((ne1, ne0), floats)
+        let (columns, rows) = (info.dims()[0] as usize, info.dims()[1] as usize);
+        let stored = Array2::from_shape_vec((rows, columns), floats)
             .map_err(|e| VindexError::Parse(format!("gguf tensor {}: {e}", info.name())))?;
 
-        // Apply canonical orientation when the key is a known FFN
-        // tensor — matches `orient_in_place` in the in-memory loader.
-        let arr = match self.expected_shape(key) {
-            Some(expected) => self.orient(arr, expected),
-            None => arr,
+        // Transposed only on an exact match; any other shape is the caller's
+        // to judge.
+        let mut tensor = match self.expected_shape(key) {
+            Some(expected) if expected != (rows, columns) && expected == (columns, rows) => {
+                stored.t().as_standard_layout().into_owned()
+            }
+            _ => stored,
         };
-        Ok(Some(arr))
+        let shape = [tensor.nrows(), tensor.ncols()];
+        let values = tensor
+            .as_slice_mut()
+            .expect("both arms above build a standard-layout array");
+        self.restore(key, &shape, values)?;
+        Ok(Some(tensor))
     }
 
     /// Dequantise one tensor's elements, in storage order.
-    fn read_floats(
-        &self,
-        info: &larql_models::loading::gguf::GgufTensorInfo,
-    ) -> Result<Vec<f32>, VindexError> {
+    fn read_floats(&self, info: &GgufTensorInfo) -> Result<Vec<f32>, VindexError> {
         let shard_idx = info.shard_idx();
         let mmap = &self.shard_mmaps[shard_idx];
         let data_offset = self.gguf.shards[shard_idx].data_offset;
@@ -290,18 +285,21 @@ impl GgufTensorSource {
             ))
         })?;
 
-        let dims = info.dims();
-        let n_elements: u64 = dims.iter().product();
-        let n_elements_usize = usize::try_from(n_elements).map_err(|_| {
-            VindexError::Parse(format!(
-                "gguf tensor {}: n_elements {n_elements} exceeds usize",
-                info.name(),
-            ))
-        })?;
+        let n_elements = info
+            .dims()
+            .iter()
+            .try_fold(1u64, |count, &dim| count.checked_mul(dim))
+            .and_then(|count| usize::try_from(count).ok())
+            .ok_or_else(|| {
+                VindexError::Parse(format!(
+                    "gguf tensor {}: element count of dims {:?} overflows",
+                    info.name(),
+                    info.dims(),
+                ))
+            })?;
 
-        let data_size =
-            larql_models::quant::ggml::tensor_data_size(info.tensor_type(), n_elements_usize)
-                .map_err(|e| VindexError::Parse(e.to_string()))?;
+        let data_size = larql_models::quant::ggml::tensor_data_size(info.tensor_type(), n_elements)
+            .map_err(|e| VindexError::Parse(e.to_string()))?;
         let abs_offset_usize = usize::try_from(abs_offset).map_err(|_| {
             VindexError::Parse(format!(
                 "gguf tensor {}: abs_offset {abs_offset} exceeds usize",
@@ -323,9 +321,17 @@ impl GgufTensorSource {
         }
 
         let raw = &mmap[abs_offset_usize..end];
-        larql_models::quant::ggml::dequantize(raw, info.tensor_type(), n_elements_usize)
+        larql_models::quant::ggml::dequantize(raw, info.tensor_type(), n_elements)
             .map_err(|e| VindexError::Parse(e.to_string()))
     }
+}
+
+/// The architecture a GGUF's metadata declares, refusing what the config
+/// cannot carry.
+fn architecture_of(gguf: &GgufFile) -> Result<Box<dyn ModelArchitecture>, VindexError> {
+    gguf.checked_config_json()
+        .and_then(|config| larql_models::detect_from_json_validated(&config))
+        .map_err(|e| VindexError::Parse(e.to_string()))
 }
 
 /// Sink for gate-vector bytes. With `--drop-gate-vectors` the writer

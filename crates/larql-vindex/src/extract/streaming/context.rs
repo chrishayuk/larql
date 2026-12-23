@@ -73,13 +73,14 @@ pub(super) struct StreamingContext<'a> {
 }
 
 impl<'a> StreamingContext<'a> {
-    /// Build the context: detect architecture, mmap the safetensors
-    /// shards, build the tensor index, and load any compatible
-    /// checkpoint. Caller must have already gated on
+    /// Build the context: mmap the safetensors shards and build the tensor
+    /// index (or take the GGUF the caller opened to detect `arch`), and
+    /// load any compatible checkpoint. Caller must have already gated on
     /// `ensure_extract_level_supported` and created `output_dir`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
         arch: Box<dyn larql_models::ModelArchitecture>,
+        gguf: Option<GgufTensorSource>,
         model_dir: &'a Path,
         tokenizer: &'a tokenizers::Tokenizer,
         model_name: &'a str,
@@ -107,31 +108,14 @@ impl<'a> StreamingContext<'a> {
             .map(|s| s.to_string())
             .collect();
 
-        // Build a tensor source — either a safetensors mmap set (HF
-        // canonical) or a GGUF mmap set. GGUF detection: either the
-        // caller pointed at a single `.gguf` file directly, or the
-        // directory contains at least one `.gguf` file (we take the
-        // first one matching `*-00001-of-*.gguf`, or the largest if no
-        // multi-shard naming is present, and let `GgufFile::open`
-        // discover the rest of the split via `split.count` metadata).
         callbacks.on_stage(STAGE_LOADING);
-        let tensor_source = if let Some(gguf_path) = detect_gguf_entry(model_dir)? {
+        let tensor_source = if let Some(gguf) = gguf {
+            let (tensors, shards) = gguf.counts();
             eprintln!(
-                "  Streaming mode: GGUF input at {} (shards discovered, mmap'd, not loaded)",
-                gguf_path.display(),
+                "  Streaming mode: GGUF input, {tensors} tensors across {shards} shard(s) \
+                 (mmap'd, not loaded)",
             );
-            let gguf = larql_models::loading::gguf::GgufFile::open(&gguf_path)
-                .map_err(|e| VindexError::Parse(format!("open GGUF: {e}")))?;
-            eprintln!(
-                "  GGUF: {} tensors across {} shard(s)",
-                gguf.tensor_infos.len(),
-                gguf.shards.len(),
-            );
-            TensorSource::Gguf(GgufTensorSource::from_gguf(
-                gguf,
-                hidden_size,
-                intermediate_size,
-            )?)
+            TensorSource::Gguf(gguf)
         } else {
             let st_files = discover_safetensors(model_dir)?;
             eprintln!(

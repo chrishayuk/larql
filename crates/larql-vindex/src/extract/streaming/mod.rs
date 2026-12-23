@@ -23,6 +23,9 @@ mod context;
 mod stages;
 mod tensor_io;
 
+#[cfg(test)]
+mod tests;
+
 use std::path::Path;
 
 use crate::config::dtype::StorageDtype;
@@ -72,15 +75,15 @@ pub fn build_vindex_streaming(
     // from `model_dir`; for GGUF input the architecture lives in the
     // file metadata, so we open the entry GGUF, build a config.json
     // equivalent, and detect from that.
-    let arch = if let Some(gguf_path) = context::detect_gguf_entry(model_dir)? {
-        let gguf = larql_models::loading::gguf::GgufFile::open(&gguf_path)
-            .map_err(|e| VindexError::Parse(format!("open GGUF for arch detection: {e}")))?;
-        let cfg_json = gguf.to_config_json();
-        larql_models::detect_from_json_validated(&cfg_json)
-            .map_err(|e| VindexError::Parse(e.to_string()))?
-    } else {
-        larql_models::detect_architecture_validated(model_dir)
-            .map_err(|e| VindexError::Parse(e.to_string()))?
+    // Opening it also refuses a file with a tensor nothing here can place,
+    // before any output directory is created.
+    let gguf = context::detect_gguf_entry(model_dir)?
+        .map(|path| tensor_io::GgufTensorSource::open(&path))
+        .transpose()?;
+    let arch = match &gguf {
+        Some(source) => source.detect_architecture()?,
+        None => larql_models::detect_architecture_validated(model_dir)
+            .map_err(|e| VindexError::Parse(e.to_string()))?,
     };
     // Reject unsupported attention layouts (e.g. MLA on standard Q/K/V/O
     // manifests) before any output directory or checkpoint is created.
@@ -90,6 +93,7 @@ pub fn build_vindex_streaming(
 
     let mut ctx = StreamingContext::new(
         arch,
+        gguf,
         model_dir,
         tokenizer,
         model_name,
