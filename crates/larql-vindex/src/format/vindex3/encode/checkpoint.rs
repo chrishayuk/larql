@@ -25,7 +25,7 @@ use std::path::Path;
 
 use larql_models::inventory::build_inventory;
 
-use super::{encode_system, EncodeOutcome};
+use super::{encode_system_finished, EncodeOutcome};
 use crate::error::VindexError;
 use crate::format::filenames::TOKENIZER_JSON;
 use crate::format::vindex3::plan::plan_system;
@@ -118,17 +118,9 @@ pub fn encode_checkpoint(checkpoint: &Path, out: &Path) -> Result<CheckpointEnco
         )));
     }
 
-    let outcome = encode_system(&named, out)?;
-    // Closure at encode (schema 6, drill F4): encoding is the proof
-    // boundary, so an encoder may not leave behind a container whose
-    // operands do not close. The written container is read back through
-    // the same closure the runtime uses — one authority, not a
-    // re-implementation — and a defect removes the output and refuses
-    // with every defect itemised. Before this gate, operand closure ran
-    // only at read time, so an architecture that slipped the census was
-    // written to disk before its operands were ever classified.
-    enforce_closure_at_encode(out)?;
-    let capabilities = snapshot_checkpoint_capabilities(checkpoint, out)?;
+    let (outcome, capabilities) = encode_system_finished(&named, None, out, None, |staging| {
+        snapshot_checkpoint_capabilities(checkpoint, staging)
+    })?;
     Ok(CheckpointEncode {
         outcome,
         artifact,
@@ -136,8 +128,15 @@ pub fn encode_checkpoint(checkpoint: &Path, out: &Path) -> Result<CheckpointEnco
     })
 }
 
-/// Run operand closure over every component of the just-written
-/// container; on any defect, remove the container and refuse.
+/// Run operand closure over every component of the just-written, not yet
+/// published container, and refuse with every defect itemised.
+///
+/// Closure at encode (schema 6, drill F4): encoding is the proof boundary,
+/// so an encoder may not leave behind a container whose operands do not
+/// close. The staged container is read back through the same closure the
+/// runtime uses — one authority, not a re-implementation. The caller owns
+/// the staging directory and removes it on a refusal; this function
+/// deletes nothing, because it cannot know who made the directory.
 ///
 /// `pub(crate)` because EVERY writer must pass through it: the gate
 /// lived only on the single-checkpoint path until the 2.7B hybrid
@@ -166,9 +165,6 @@ pub(crate) fn enforce_closure_at_encode(out: &Path) -> Result<(), VindexError> {
         let outcome = super::super::opplan::build::plan_component_ops(&inspection, out, &id)?;
         if !outcome.defects.is_empty() {
             let defects: Vec<String> = outcome.defects.iter().map(|d| format!("{d:?}")).collect();
-            // The output is this function's own product; a container
-            // closure refuses must not survive to be read later.
-            std::fs::remove_dir_all(out).map_err(VindexError::Io)?;
             return Err(VindexError::Parse(format!(
                 "refusing to keep an encode whose operands do not close \
                  (component `{id}`, {} defect(s)):\n  {}",

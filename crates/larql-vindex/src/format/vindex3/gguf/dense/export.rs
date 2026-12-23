@@ -27,7 +27,7 @@ use super::target::{supported_families, target_for_family};
 use super::tensors::{plan_tensors, ShapeFacts, SourceTensor};
 use super::tokenizer::{read_json, tokenizer_table};
 use crate::format::vindex3::encode::segment::read_segment_header;
-use crate::format::vindex3::gguf::emit::{emit_gguf, verify_emitted, VerifyReport, TYPE_BF16};
+use crate::format::vindex3::gguf::emit::{emit_verified, VerifyReport, TYPE_BF16};
 use crate::format::vindex3::graph::object::Fidelity;
 use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::plan_component_ops;
@@ -37,7 +37,6 @@ const GENERAL_ARCHITECTURE: &str = "general.architecture";
 const GENERAL_TYPE: &str = "general.type";
 const GENERAL_TYPE_MODEL: &str = "model";
 const GENERATION_CONFIG_JSON: &str = "generation_config.json";
-const PARTIAL_SUFFIX: &str = "partial";
 /// Canonical encodings the exporter writes without re-encoding.
 const EXPORTABLE_ENCODINGS: &[&str] = &["BF16", "F32"];
 
@@ -291,29 +290,7 @@ pub fn export_dense(
         Ok(Box::new(f.take(*len)))
     };
 
-    let partial = {
-        let mut name = out.as_os_str().to_owned();
-        name.push(".");
-        name.push(PARTIAL_SUFFIX);
-        PathBuf::from(name)
-    };
-    let written = emit_gguf(&metadata, &plans, &mut open, &partial).and_then(|_| {
-        verify_emitted(&partial, &metadata, &plans, &[]).map_err(|wrong| {
-            refuse(format!(
-                "the emitted file does not match its plan — {} mismatches, first: {}",
-                wrong.len(),
-                wrong.first().cloned().unwrap_or_default()
-            ))
-        })
-    });
-    let verify = match written {
-        Ok(v) => v,
-        Err(e) => {
-            let _ = std::fs::remove_file(&partial);
-            return Err(e);
-        }
-    };
-    std::fs::rename(&partial, out)?;
+    let (_, verify) = emit_verified(&metadata, &plans, &mut open, &[], out)?;
     Ok(DenseExport {
         out: out.to_path_buf(),
         bytes: std::fs::metadata(out)?.len(),

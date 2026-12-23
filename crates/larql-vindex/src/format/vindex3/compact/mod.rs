@@ -39,15 +39,9 @@ pub struct CompactReport {
     pub dropped: Vec<String>,
 }
 
-/// Capability files a container legitimately carries besides what the
-/// index names.
-const CAPABILITY_FILES: &[&str] = &[
-    INDEX_JSON,
-    SYSTEM_GRAPH_JSON,
-    "moe_manifest.json",
-    "tokenizer.json",
-    KNN_STORE_BIN,
-];
+/// Files a container carries besides its segments and what
+/// [`super::carry`] lists.
+const CAPABILITY_FILES: &[&str] = &[INDEX_JSON, SYSTEM_GRAPH_JSON, KNN_STORE_BIN];
 
 /// Reorganise the container at `src` into `out`, preserving semantics
 /// exactly.
@@ -93,11 +87,9 @@ fn compact_into(src: &Path, out: &Path) -> Result<CompactReport, VindexError> {
     for entry in index.representations.values() {
         referenced.insert(entry.segment.clone());
     }
-    // The weight-patch ledger is named by the index and describes the segments carried here: it is part of the
-    // container, and an index that names a ledger the output lacks is incoherent.
-    if let Some(ledger) = &index.weight_patches {
-        referenced.insert(ledger.clone());
-    }
+    // The index is carried unchanged, so every table it names must come too.
+    super::carry::check_named_sidecars(src, &index)?;
+    referenced.extend(super::carry::carried_sidecars(&index));
 
     let mut report = CompactReport {
         carried_segments: 0,
@@ -123,9 +115,7 @@ fn compact_into(src: &Path, out: &Path) -> Result<CompactReport, VindexError> {
                 .replace('\\', "/");
             if referenced.contains(&rel) {
                 let dst = super::container_path::prepare_write(out, &rel)?;
-                if std::fs::hard_link(&path, &dst).is_err() {
-                    std::fs::copy(&path, &dst)?;
-                }
+                crate::format::fresh_output::link_or_copy_new(&path, &dst)?;
                 if rel.starts_with(SEGMENTS_DIR) || rel.ends_with(".lyrw") {
                     report.carried_segments += 1;
                 }
@@ -147,13 +137,5 @@ fn compact_into(src: &Path, out: &Path) -> Result<CompactReport, VindexError> {
             )));
         }
     }
-    if let Some(ledger) = &index.weight_patches {
-        if !out.join(ledger).exists() {
-            return Err(VindexError::Parse(format!(
-                "the weight-patch ledger `{ledger}` the index names is missing from the source container"
-            )));
-        }
-    }
-
     Ok(report)
 }

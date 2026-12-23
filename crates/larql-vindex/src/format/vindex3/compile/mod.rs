@@ -56,8 +56,6 @@ pub struct BakeReport {
 /// Safetensors dtype label for the widened representation rewritten
 /// tensors are stored in.
 const DTYPE_F32: &str = "F32";
-const MOE_MANIFEST_JSON: &str = "moe_manifest.json";
-const TOKENIZER_JSON: &str = "tokenizer.json";
 
 /// The representations a weight-patched source's ledger describes: the edited canonical one and every
 /// representation re-derived from it. Empty for a source with no ledger. A ledger that is named but cannot be
@@ -176,9 +174,7 @@ fn bake_into(
         if overridden.is_empty() {
             // Untouched object: the segment file is the same bytes —
             // hard-link where the filesystem allows, copy otherwise.
-            if std::fs::hard_link(&src_segment, &out_segment).is_err() {
-                std::fs::copy(&src_segment, &out_segment)?;
-            }
+            crate::format::fresh_output::link_or_copy_new(&src_segment, &out_segment)?;
             report.linked_segments += 1;
             continue;
         }
@@ -264,19 +260,14 @@ fn bake_into(
         entry_mut.tensor_count = written.tensor_count;
     }
 
-    // The programme manifest and capability files travel with the
-    // container unchanged. So does a weight-patch ledger: every
-    // representation it describes was linked above, byte for byte, or
-    // the bake refused.
-    let aux_files = [SYSTEM_GRAPH_JSON, MOE_MANIFEST_JSON, TOKENIZER_JSON]
-        .into_iter()
-        .chain(index.weight_patches.as_deref());
-    for aux in aux_files {
-        let from = src.join(aux);
-        if from.exists() {
-            std::fs::copy(&from, super::container_path::prepare_write(out, aux)?)?;
-        }
-    }
+    // The graph, the capability files and every table the index names
+    // travel with the container unchanged. So does a weight-patch ledger:
+    // every representation it describes was linked above, byte for byte,
+    // or the bake refused. An attestation of a rewritten tensor travels
+    // too: it is bound to the old bytes' digest, so a reader calls it
+    // stale rather than believing it. The session's KNN store is not
+    // carried: the caller's `finish` writes the current one.
+    super::carry::copy_sidecars(src, out, &index, &[SYSTEM_GRAPH_JSON])?;
 
     index.seal_graph_in(out)?;
 

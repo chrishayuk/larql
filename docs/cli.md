@@ -2448,7 +2448,7 @@ rewrite — no re-extract.
 | `<SRC>` | Source vindex: directory, `hf://owner/name`, cache shorthand | — |
 | `-o, --output <DST>` | Destination directory. Must not exist unless `--force`. | — |
 | `--preset <NAME>` | `client`, `attn`, `embed`, `server`, `browse`, `router`, `expert-server`, `all` | — |
-| `--parts <list>` | Explicit parts (embed, norms, attn, gate, down_meta, ffn, expert_layers, lm_head, router, tokenizer, manifest, labels, readme). `index.json` is always copied. | — |
+| `--parts <list>` | Explicit parts (embed, norms, attn, gate, down_meta, ffn, expert_layers, lm_head, ple, router, tokenizer, manifest, labels, readme). `index.json` is always copied. `lm_head` and `ple` are added when the slice could not load without them; any other missing part is refused by name. | — |
 | `--force` | Overwrite `<DST>` if it exists | false |
 | `--dry-run` | Preview what would be copied | false |
 

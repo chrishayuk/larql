@@ -376,3 +376,36 @@ fn moe_writer_emits_expert_and_router_entries() {
     let layer1_router = weights.arch.moe_router_key(1).unwrap();
     assert!(entries.iter().all(|e| e.key != layer1_router));
 }
+
+/// A block that runs a dense FFN beside its experts has four more norms. A
+/// key the writer does not ask for is dropped without a word.
+#[test]
+fn the_norms_around_a_hybrid_expert_block_are_written() {
+    let mut json = qwen2_arch_json();
+    json["model_type"] = serde_json::json!("gemma4");
+    json["enable_moe_block"] = serde_json::json!(true);
+    let mut weights = dense_model_weights(&json);
+    assert!(weights.arch.is_hybrid_moe());
+    let keys: Vec<String> = (0..NUM_LAYERS)
+        .flat_map(|layer| {
+            [
+                weights.arch.moe_pre_experts_norm_key(layer),
+                weights.arch.moe_post_ffn1_norm_key(layer),
+                weights.arch.moe_post_experts_norm_key(layer),
+                weights.arch.moe_post_outer_norm_key(layer),
+            ]
+        })
+        .flatten()
+        .collect();
+    assert_eq!(keys.len(), 4 * NUM_LAYERS);
+    for key in &keys {
+        weights.vectors.insert(key.clone(), vec![1.5; HIDDEN]);
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    write_vindex_scaffolding(tmp.path(), &weights);
+    write_model_weights(&weights, tmp.path(), &mut SilentBuildCallbacks).unwrap();
+    let entries = manifest_entries(tmp.path());
+    for key in &keys {
+        assert_eq!(entries.iter().filter(|e| &e.key == key).count(), 1, "{key}");
+    }
+}

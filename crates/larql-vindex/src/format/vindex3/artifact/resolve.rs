@@ -17,6 +17,9 @@ use crate::format::vindex3::encode::source::{
 /// Extension distinguishing a saved inventory JSON from a checkpoint dir.
 pub const INVENTORY_EXT: &str = "json";
 
+/// Hex digits in a git commit id.
+const COMMIT_HEX_LEN: usize = 40;
+
 /// One artifact argument, resolved.
 pub struct ResolvedArtifact {
     /// Name recorded in the container.
@@ -44,7 +47,8 @@ struct RemoteOrigin {
     client: HfRangeClient,
     staged: StagedCheckpoint,
     /// Set when the hub named no commit, so the caller can say that
-    /// provenance records a revision NAME, which can move.
+    /// provenance records a revision NAME, which can move. A plan over it
+    /// may be shown; [`ResolvedArtifact::payloads`] refuses it.
     unpinned: Option<String>,
 }
 
@@ -119,14 +123,29 @@ impl ResolvedArtifact {
     }
 
     /// Open this artifact's payload source.
+    ///
+    /// Refuses a repo no commit was found for. Its headers were read at a
+    /// name that can move, and payload ranges read later, at whatever the
+    /// name means by then, would cut plausible bytes out of another
+    /// checkpoint at the first one's offsets.
     pub fn payloads(self) -> Result<ArtifactPayloads, VindexError> {
         match self.origin {
             Origin::Local => Ok(ArtifactPayloads::Local(ArtifactSource::open(Path::new(
                 &self.inventory.path,
             ))?)),
-            Origin::Remote(remote) => Ok(ArtifactPayloads::Remote(Box::new(
-                RemoteArtifactSource::open(remote.client, &remote.staged)?,
-            ))),
+            Origin::Remote(remote) => {
+                if let Some(revision) = &remote.unpinned {
+                    return Err(VindexError::Parse(format!(
+                        "the hub named no commit for hf://{repo}@{revision}, so its headers and \
+                         its payloads cannot be shown to come from one checkpoint; nothing was \
+                         encoded. Name the commit: hf://{repo}@<40-digit commit id>",
+                        repo = remote.client.repo()
+                    )));
+                }
+                Ok(ArtifactPayloads::Remote(Box::new(
+                    RemoteArtifactSource::open(remote.client, &remote.staged)?,
+                )))
+            }
         }
     }
 }
@@ -220,7 +239,10 @@ pub fn resolve_pinned_commits(specs: &[PathBuf]) -> Result<Vec<Option<String>>, 
 fn resolve_remote(spec: &str) -> Result<ResolvedArtifact, VindexError> {
     let parsed = parse_spec(spec)?;
     let named = HfRangeClient::new(&parsed.repo, &parsed.revision)?;
-    let commit = resolve_commit(&named)?;
+    // A revision that is itself a commit id cannot move, so it pins the
+    // read even where a mirror does not send the hub's header.
+    let commit = resolve_commit(&named)?
+        .or_else(|| is_full_commit(&parsed.revision).then(|| parsed.revision.clone()));
     let (client, pin, unpinned) = match &commit {
         Some(sha) => (HfRangeClient::new(&parsed.repo, sha)?, sha.clone(), None),
         None => (
@@ -231,7 +253,17 @@ fn resolve_remote(spec: &str) -> Result<ResolvedArtifact, VindexError> {
     };
 
     let dir = header_cache_dir(&parsed.repo, &pin)?;
-    let staged = stage_metadata_checkpoint(&client, &dir)?;
+    if unpinned.is_some() {
+        // Staging resumes from whatever the directory holds, which is sound
+        // only for a commit: under a moving name it could be last week's
+        // headers.
+        match std::fs::remove_dir_all(&dir) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+    }
+    let mut staged = stage_metadata_checkpoint(&client, &dir)?;
+    staged.commit = commit;
     let inventory = build_inventory(&staged.dir)?;
     Ok(ResolvedArtifact {
         name: remote_name(&parsed.repo),
@@ -242,6 +274,11 @@ fn resolve_remote(spec: &str) -> Result<ResolvedArtifact, VindexError> {
             unpinned,
         })),
     })
+}
+
+/// Whether `revision` is a full commit id rather than a branch or tag.
+fn is_full_commit(revision: &str) -> bool {
+    revision.len() == COMMIT_HEX_LEN && revision.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// A repo artifact's name: the repo's own name, without the owner.

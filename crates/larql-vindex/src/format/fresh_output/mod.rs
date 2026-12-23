@@ -57,8 +57,11 @@
 //!   closed is the common one: a destination that gains contents during
 //!   the work makes promotion fail instead of deleting them.
 
+mod link;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use link::link_or_copy_new;
 
 use std::ffi::OsString;
 use std::io::ErrorKind;
@@ -399,9 +402,38 @@ pub fn write_fresh_directory_validated<T, E>(
 where
     E: From<VindexError> + std::fmt::Display,
 {
+    check_fresh_destination(source, out)?;
+    publish(out, work, validate)
+}
+
+/// [`write_fresh_directory_validated`] for a result that links nothing
+/// out of its source, so the source needs no protection from it: a
+/// checkpoint encode, which only reads the checkpoint and may be asked to
+/// write inside its directory. `out` is judged by
+/// [`check_empty_destination`]; everything after that is the same.
+pub(crate) fn write_new_directory_validated<T, E>(
+    out: &Path,
+    work: impl FnOnce(&Path) -> Result<T, E>,
+    validate: impl FnOnce(&Path, &T) -> Result<(), E>,
+) -> Result<T, E>
+where
+    E: From<VindexError> + std::fmt::Display,
+{
+    check_empty_destination(out)?;
+    publish(out, work, validate)
+}
+
+/// The publication sequence itself, for an `out` already judged safe.
+fn publish<T, E>(
+    out: &Path,
+    work: impl FnOnce(&Path) -> Result<T, E>,
+    validate: impl FnOnce(&Path, &T) -> Result<(), E>,
+) -> Result<T, E>
+where
+    E: From<VindexError> + std::fmt::Display,
+{
     let out = without_trailing_separator(out);
     let out = out.as_path();
-    check_fresh_destination(source, out)?;
     let mut guard = create_staging(out)?;
 
     let staged = (|| {

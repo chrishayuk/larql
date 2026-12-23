@@ -110,6 +110,9 @@ pub struct SystemVerification {
     pub semantic: Vec<EquivalenceCheck>,
     /// Byte equivalence per representation.
     pub payloads: Vec<PayloadCheck>,
+    /// What the container holds that no check above compared with the
+    /// source, each with the reason. `verified` says nothing about these.
+    pub not_compared: Vec<String>,
     /// True iff the container is coherent and every check above passes.
     pub verified: bool,
 }
@@ -164,6 +167,40 @@ fn excluded_buffer_check(
     }))
 }
 
+/// Everything the container holds that the sweep did not hold against the
+/// source, and any of it whose bytes are not even the ones the container
+/// recorded.
+///
+/// A compiled pack has no counterpart in the checkpoint, so its own seal is
+/// the most that can be checked here. The tokenizer and the tables have no
+/// recorded hash at all.
+fn not_compared(
+    container: &Path,
+    index: &super::index::Vindex3Index,
+    payloads: &[PayloadCheck],
+) -> Result<(Vec<String>, Vec<String>), VindexError> {
+    let mut named = Vec::new();
+    let mut corrupt = Vec::new();
+    for (id, entry) in &index.representations {
+        if payloads.iter().any(|check| check.representation == *id) {
+            continue;
+        }
+        match super::inspect::segment_digest_mismatch(container, entry) {
+            Ok(None) => named.push(format!(
+                "`{id}`: not in the source; its bytes match the hash the container records"
+            )),
+            Ok(Some(mismatch)) => corrupt.push(mismatch),
+            Err(e) => corrupt.push(format!("`{id}`: {e}")),
+        }
+    }
+    for name in super::carry::carried_sidecars(index) {
+        if container.join(&name).exists() {
+            named.push(format!("`{name}`: carried without a recorded hash"));
+        }
+    }
+    Ok((named, corrupt))
+}
+
 /// Verify a container against its source artifacts: the G4 gate.
 ///
 /// `named` must be the same artifact set the container was encoded from
@@ -189,11 +226,13 @@ pub fn verify_system(
         checks.push(check);
     }
 
-    let container_defects: Vec<String> = inspection
+    let mut container_defects: Vec<String> = inspection
         .defects
         .iter()
         .map(|d| format!("{d:?}"))
         .collect();
+    let (not_compared, corrupt) = not_compared(container, &inspection.index, &payloads)?;
+    container_defects.extend(corrupt);
     let verified = container_defects.is_empty()
         && checks.iter().all(|c| c.pass)
         && payloads.iter().all(|p| p.pass);
@@ -203,6 +242,7 @@ pub fn verify_system(
         container_defects,
         semantic: checks,
         payloads,
+        not_compared,
         verified,
     })
 }

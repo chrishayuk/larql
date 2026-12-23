@@ -118,6 +118,30 @@ fn control_a_host_that_ignores_the_range_is_refused() {
     );
 }
 
+/// A hub that did not answer has not said the repo is unpinned.
+#[test]
+#[serial]
+fn a_commit_probe_the_hub_refuses_is_an_error() {
+    let dir = fixture_dir();
+    let _repo = MockRepo::serve(dir.path(), RangeBehaviour::Refuse);
+    let err = client().resolve_commit(FIXTURE_FILE).unwrap_err();
+    assert!(err.to_string().contains("no commit named"), "{err}");
+}
+
+/// The right number of bytes from the wrong place decodes as a tensor.
+#[test]
+#[serial]
+fn control_a_body_from_another_offset_is_refused() {
+    let dir = fixture_dir();
+    let _repo = MockRepo::serve(dir.path(), RangeBehaviour::Misplace);
+    let client = client().with_retry(impatient());
+    let err = client
+        .fetch_range(FIXTURE_FILE, 1000, 512)
+        .expect_err("bytes from another offset must be refused")
+        .to_string();
+    assert!(err.contains("bytes 0-0/"), "{err}");
+}
+
 #[test]
 #[serial]
 fn control_a_short_body_is_refused() {

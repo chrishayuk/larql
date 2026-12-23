@@ -16,7 +16,7 @@
 mod helpers;
 mod payloads;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::error::VindexError;
 use crate::format::filenames::*;
@@ -635,7 +635,7 @@ where
     }
 
     let mut snapshot_dir: Option<PathBuf> = None;
-    let mut fetch = |filename: &str| -> Option<PathBuf> {
+    let mut fetch = |filename: &str| -> Result<PathBuf, String> {
         if let Some((cached_path, size)) =
             cached_snapshot_file(RepoKind::Model, &repo_id, revision.as_deref(), filename)
         {
@@ -644,18 +644,30 @@ where
             p.init(size as usize, &tagged);
             p.update(size as usize);
             p.finish();
-            return Some(cached_path);
+            return Ok(cached_path);
         }
         repo.download_with_progress(filename, progress(filename))
-            .ok()
+            .map_err(|e| e.to_string())
     };
 
+    // Every wanted file, or an error naming each one that did not arrive. A
+    // checkpoint short of a shard is a directory that exists and does not
+    // load, and what did arrive is cached, so trying again costs only the rest.
+    let mut failed = Vec::new();
     for filename in &wanted {
-        if let Some(p) = fetch(filename) {
-            if snapshot_dir.is_none() {
-                snapshot_dir = p.parent().map(|d| d.to_path_buf());
-            }
+        match fetch(filename) {
+            Ok(path) => snapshot_dir = snapshot_dir.or_else(|| snapshot_root(&path, filename)),
+            Err(e) => failed.push(format!("{filename}: {e}")),
         }
+    }
+    if !failed.is_empty() {
+        return Err(VindexError::Parse(format!(
+            "{} of {} files from {hf_path} did not download: {}; run the pull again to fetch \
+             the rest",
+            failed.len(),
+            wanted.len(),
+            failed.join("; ")
+        )));
     }
 
     snapshot_dir.ok_or_else(|| {
@@ -665,10 +677,20 @@ where
     })
 }
 
+/// The snapshot directory that holds `path`, the local copy of the repo's
+/// `filename`. A nested file sits that many directories further down.
+fn snapshot_root(path: &Path, filename: &str) -> Option<PathBuf> {
+    path.ancestors()
+        .nth(filename.split('/').count())
+        .map(Path::to_path_buf)
+}
+
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_model;
 #[cfg(test)]
 mod tests_payloads;
 #[cfg(test)]

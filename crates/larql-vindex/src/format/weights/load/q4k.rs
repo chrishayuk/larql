@@ -7,17 +7,16 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use ndarray::Array2;
-
 use larql_models::ModelWeights;
 
 use crate::error::VindexError;
 use crate::format::filenames::*;
+use crate::format::kquant_rows::dequantize_matrix;
 use crate::format::load::load_vindex_config;
 use crate::index::core::IndexLoadCallbacks;
 
 use super::super::write_f32::{kind, WeightEntry};
-use super::expert_in_shard;
+use super::{entry, expert_in_shard, lm_head};
 
 /// Expert-shard variant of [`super::load_model_weights_kquant`].
 ///
@@ -76,14 +75,13 @@ pub fn load_model_weights_kquant_shard(
         usize,
         larql_models::weights::PerLayerFfnArrangement,
     > = HashMap::new();
-    let mut lm_head_loaded: Option<larql_models::WeightArray> = None;
 
     if manifest_path.exists() {
         let manifest_text = std::fs::read_to_string(&manifest_path)?;
         let entries: Vec<WeightEntry> =
             serde_json::from_str(&manifest_text).map_err(|e| VindexError::Parse(e.to_string()))?;
 
-        let mut mmap_cache: HashMap<String, memmap2::Mmap> = HashMap::new();
+        let mut files = entry::EntryFiles::new(dir, config.extract_level);
         for entry in &entries {
             if entry.file.is_empty() {
                 continue;
@@ -96,76 +94,39 @@ pub fn load_model_weights_kquant_shard(
                 continue;
             }
 
-            if !mmap_cache.contains_key(&entry.file) {
-                let fpath = dir.join(&entry.file);
-                if let Ok(f) = std::fs::File::open(&fpath) {
-                    if let Ok(m) = unsafe { memmap2::Mmap::map(&f) } {
-                        mmap_cache.insert(entry.file.clone(), m);
-                    }
-                }
-            }
-            let data = match mmap_cache.get(&entry.file) {
-                Some(m) => m.as_ref(),
-                None => continue,
-            };
-            let byte_offset = entry.offset as usize;
-            let byte_count = entry.length as usize;
-            if byte_offset + byte_count > data.len() {
+            let Some(raw_bytes) = files.bytes(entry, &entry.file)? else {
                 continue;
-            }
-            let raw_bytes = &data[byte_offset..byte_offset + byte_count];
+            };
 
             if entry.kind == kind::PACKED_BF16 {
                 // Record the byte range into the mmap — do NOT clone (could be 43 GB).
                 // The mmap stays alive in packed_mmaps; get_packed_bytes() returns the slice.
+                // `bytes` proved that both fields fit this host.
                 packed_byte_ranges.insert(
                     entry.key.clone(),
-                    (entry.file.clone(), byte_offset, byte_count),
+                    (entry.file.clone(), entry.offset as usize, raw_bytes.len()),
                 );
             } else if entry.kind == kind::VECTOR {
-                let expected_floats: usize = entry.shape.iter().product();
-                let actual_dtype = if byte_count == expected_floats * 4 {
-                    crate::config::dtype::StorageDtype::F32
-                } else if byte_count == expected_floats * 2 {
-                    crate::config::dtype::StorageDtype::F16
-                } else {
-                    config.dtype
-                };
-                let floats = crate::config::dtype::decode_floats(raw_bytes, actual_dtype);
-                vectors.insert(entry.key.clone(), floats);
+                vectors.insert(entry.key.clone(), entry::floats(entry, raw_bytes)?);
             } else {
                 // tensor_q4k / tensor_f16: 2D tensor (PLE weights for Gemma 4
                 // E2B). Decode to f32 and insert into weights.tensors so
                 // `ple.rs` can look it up like any other dense matrix.
-                if entry.shape.len() != 2 {
-                    continue;
-                }
-                let rows = entry.shape[0];
-                let cols = entry.shape[1];
-                let n = rows * cols;
-                let floats: Option<Vec<f32>> = if entry.kind == kind::TENSOR_Q4K {
-                    let padded = n.div_ceil(larql_models::quant::ggml::Q4_K_BLOCK_ELEMS)
-                        * larql_models::quant::ggml::Q4_K_BLOCK_ELEMS;
-                    larql_models::quant::ggml::dequantize_q4_k(raw_bytes, padded).ok()
+                let values = if entry.kind == kind::TENSOR_Q4K {
+                    let (rows, cols) = entry::matrix_shape(entry)?;
+                    let format = crate::quant::registry::lookup("Q4_K").ok_or_else(|| {
+                        VindexError::Parse("Q4_K is not a registered k-quant format".into())
+                    })?;
+                    dequantize_matrix(format, raw_bytes, rows, cols)
+                        .map_err(|e| VindexError::Parse(format!("`{}`: {e}", entry.key)))?
                 } else {
-                    // tensor_f16 — raw bytes are IEEE half-precision.
-                    Some(crate::config::dtype::decode_floats(
-                        raw_bytes,
-                        crate::config::dtype::StorageDtype::F16,
-                    ))
+                    entry::floats(entry, raw_bytes)?
                 };
-                if let Some(floats) = floats {
-                    if floats.len() >= n {
-                        if let Ok(arr) = Array2::from_shape_vec((rows, cols), floats[..n].to_vec())
-                        {
-                            tensors.insert(entry.key.clone(), arr.into_shared());
-                        }
-                    }
-                }
+                tensors.insert(entry.key.clone(), entry::matrix(entry, values)?);
             }
         }
         // Move packed file mmaps into the outer map so they outlive this block.
-        for (filename, mmap) in mmap_cache {
+        for (filename, mmap) in files.into_maps() {
             if packed_byte_ranges.values().any(|(f, _, _)| f == &filename) {
                 packed_mmaps.insert(filename, mmap);
             }
@@ -185,116 +146,71 @@ pub fn load_model_weights_kquant_shard(
             if !fpath.exists() {
                 continue;
             }
-            if let Ok(f) = std::fs::File::open(&fpath) {
-                if let Ok(mmap) = unsafe { memmap2::Mmap::map(&f) } {
-                    if let Some(header) = parse_layer_weights_header(&mmap) {
-                        // The header is the format authority for this store.
-                        // Recording it is what lets the MoE forward decode a
-                        // Q6_K (MXFP4-transcoded) store as Q6_K instead of
-                        // assuming Q4_K.
-                        per_layer_ffn_format.insert(l, header.format.registry_tag().to_string());
-                        // The arrangement facts travel with the format, for
-                        // the same reason: a reader that takes the format and
-                        // derives the rest is the reader that serves an
-                        // interleaved bank as contiguous halves.
-                        per_layer_ffn_arrangement.insert(
-                            l,
-                            larql_models::weights::PerLayerFfnArrangement {
-                                split_scales: header.scale_binding.is_split(),
-                                gate_up_layout: header.fused_row_layout,
-                            },
-                        );
-                        // Use the shared key builder from larql-models so the
-                        // loader and `ModelWeights::get_layer_entry_bytes` stay
-                        // in lockstep. Drift here causes silent None returns.
-                        for (e, entry) in header.entries.iter().enumerate() {
-                            if !expert_in_shard(e, expert_filter) {
-                                continue;
-                            }
-                            let mut record =
-                                |slot: &str, r: &super::super::write_layers::StoredRange| {
-                                    packed_byte_ranges.insert(
-                                        larql_models::weights::per_layer_ffn_key(l, e, slot),
-                                        (filename.clone(), r.offset, r.len),
-                                    );
-                                };
-                            record(larql_models::weights::PER_LAYER_FFN_GATE_UP, &entry.gate_up);
-                            record(larql_models::weights::PER_LAYER_FFN_DOWN, &entry.down);
-                            // Exponent streams, present exactly for a
-                            // split-scale store. Registering them under their
-                            // own slots keeps `payload_offset / 16` — a
-                            // physical-placement coincidence, not a format
-                            // property — out of every consumer.
-                            if let Some(r) = &entry.gate_up_scales {
-                                record(larql_models::weights::PER_LAYER_FFN_GATE_UP_SCALES, r);
-                            }
-                            if let Some(r) = &entry.down_scales {
-                                record(larql_models::weights::PER_LAYER_FFN_DOWN_SCALES, r);
-                            }
-                        }
-                        packed_mmaps.insert(filename, mmap);
-                    }
+            let unreadable = |why: String| VindexError::Parse(format!("{filename}: {why}"));
+            let store = std::fs::File::open(&fpath).map_err(|e| unreadable(e.to_string()))?;
+            // The file is there, so its layer is stored here. Skipping one that
+            // does not parse would run the layer without its experts.
+            let mmap = super::map_if_nonempty(&store)?
+                .ok_or_else(|| unreadable("the layer store is empty".into()))?;
+            let header = parse_layer_weights_header(&mmap).ok_or_else(|| {
+                unreadable("not a readable layer store; copy or extract the vindex again".into())
+            })?;
+            // The header is the format authority for this store.
+            // Recording it is what lets the MoE forward decode a
+            // Q6_K (MXFP4-transcoded) store as Q6_K instead of
+            // assuming Q4_K.
+            per_layer_ffn_format.insert(l, header.format.registry_tag().to_string());
+            // The arrangement facts travel with the format, for
+            // the same reason: a reader that takes the format and
+            // derives the rest is the reader that serves an
+            // interleaved bank as contiguous halves.
+            per_layer_ffn_arrangement.insert(
+                l,
+                larql_models::weights::PerLayerFfnArrangement {
+                    split_scales: header.scale_binding.is_split(),
+                    gate_up_layout: header.fused_row_layout,
+                },
+            );
+            // Use the shared key builder from larql-models so the
+            // loader and `ModelWeights::get_layer_entry_bytes` stay
+            // in lockstep. Drift here causes silent None returns.
+            for (e, entry) in header.entries.iter().enumerate() {
+                if !expert_in_shard(e, expert_filter) {
+                    continue;
+                }
+                let mut record = |slot: &str, r: &super::super::write_layers::StoredRange| {
+                    packed_byte_ranges.insert(
+                        larql_models::weights::per_layer_ffn_key(l, e, slot),
+                        (filename.clone(), r.offset, r.len),
+                    );
+                };
+                record(larql_models::weights::PER_LAYER_FFN_GATE_UP, &entry.gate_up);
+                record(larql_models::weights::PER_LAYER_FFN_DOWN, &entry.down);
+                // Exponent streams, present exactly for a
+                // split-scale store. Registering them under their
+                // own slots keeps `payload_offset / 16` — a
+                // physical-placement coincidence, not a format
+                // property — out of every consumer.
+                if let Some(r) = &entry.gate_up_scales {
+                    record(larql_models::weights::PER_LAYER_FFN_GATE_UP_SCALES, r);
+                }
+                if let Some(r) = &entry.down_scales {
+                    record(larql_models::weights::PER_LAYER_FFN_DOWN_SCALES, r);
                 }
             }
+            packed_mmaps.insert(filename, mmap);
         }
     }
 
     // k-quant LM head (Q4_K of the output projection) — dequant to f32.
     // Resolves the new `lm_head_kquant.bin` first; falls back to the
     // legacy `lm_head_q4.bin` for vindexes built before the rename. If
-    // absent (tied embeddings), fall back to embed.clone() below.
-    let lm_q4_path = crate::format::filenames::resolve_lm_head_kquant(dir).bin;
-    if lm_q4_path.exists() {
-        let bytes = std::fs::read(&lm_q4_path)?;
-        let vocab = config.vocab_size;
-        let hidden = config.hidden_size;
-        let num_floats = vocab * hidden;
-        // The writer pads every ROW to a super-block boundary
-        // (`pad_rows_to_block`) — hidden 2880 stores as 3072 columns — so
-        // the store must be dequantised at its own row width and the
-        // padding stripped per row. The old flat dequant at vocab×hidden
-        // read every row after the first at a skewed offset, which made
-        // this `weights.lm_head` — the REFERENCE side of lm-head parity —
-        // the garbled arm while the (fixed) matvec was right. For
-        // block-multiple hidden sizes the two schemes are byte-identical,
-        // which is why every previously-served model hid this.
-        let block = larql_models::quant::ggml::Q4_K_BLOCK_ELEMS;
-        let padded_cols = hidden.div_ceil(block) * block;
-        let per_row_total = vocab * padded_cols;
-        let per_row_bytes = per_row_total / block * larql_models::quant::ggml::Q4_K_BLOCK_BYTES;
-        if padded_cols != hidden && bytes.len() == per_row_bytes {
-            if let Ok(floats) = larql_models::quant::ggml::dequantize_q4_k(&bytes, per_row_total) {
-                if floats.len() >= per_row_total {
-                    let mut rows = Vec::with_capacity(num_floats);
-                    for r in 0..vocab {
-                        let start = r * padded_cols;
-                        rows.extend_from_slice(&floats[start..start + hidden]);
-                    }
-                    if let Ok(arr) = Array2::from_shape_vec((vocab, hidden), rows) {
-                        lm_head_loaded = Some(arr.into_shared());
-                    }
-                }
-            }
-        } else {
-            // Block-multiple hidden (row padding is a no-op) or a legacy
-            // flat-padded store: the original scheme.
-            let padded = num_floats.div_ceil(larql_models::quant::ggml::K_QUANT_BLOCK_ELEMS)
-                * larql_models::quant::ggml::K_QUANT_BLOCK_ELEMS;
-            if let Ok(floats) = larql_models::quant::ggml::dequantize_q4_k(&bytes, padded) {
-                if floats.len() >= num_floats {
-                    if let Ok(arr) =
-                        Array2::from_shape_vec((vocab, hidden), floats[..num_floats].to_vec())
-                    {
-                        lm_head_loaded = Some(arr.into_shared());
-                    }
-                }
-            }
-        }
-    }
+    // absent, `resolve` decides whether the embeddings may stand in.
+    let lm_head_loaded = lm_head::read_kquant(dir, &config)?;
 
     let cfg = arch.config();
     let embed = embed.into_shared();
-    let lm_head = lm_head_loaded.unwrap_or_else(|| embed.clone());
+    let lm_head = lm_head::resolve(lm_head_loaded, &embed, arch.as_ref(), config.extract_level)?;
 
     Ok(ModelWeights {
         tensors,

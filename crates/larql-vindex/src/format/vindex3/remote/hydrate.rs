@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use crate::error::VindexError;
+use crate::format::checksums::sha256_file;
 use crate::format::filenames::INDEX_JSON;
 use crate::format::huggingface::range::HfRangeClient;
 use crate::format::vindex3::encode::{SEGMENTS_DIR, SEGMENT_BIN_EXT, SYSTEM_GRAPH_JSON};
@@ -168,6 +169,15 @@ impl RemoteContainer {
                 Err(e) => return Err(e.into()),
             }
             std::fs::write(&staging, &body)?;
+            let actual = sha256_file(&staging)?;
+            if actual != segment.sha256 {
+                let _ = std::fs::remove_file(&staging);
+                return Err(VindexError::Parse(format!(
+                    "`{}` hashes {actual}, the remote index says {}; it changed on the hub or \
+                     was damaged in transfer",
+                    segment.path, segment.sha256
+                )));
+            }
             std::fs::rename(&staging, &dest)?;
         }
         Ok(HydrationReport {
@@ -283,6 +293,8 @@ struct SegmentRef {
     object: String,
     /// Container-relative path, e.g. `segments/target.embedding.bin`.
     path: String,
+    /// What the index says the whole file hashes to.
+    sha256: String,
 }
 
 /// Every distinct segment the index's representations point at.
@@ -300,10 +312,16 @@ fn segments_of(index: &serde_json::Value) -> Result<Vec<SegmentRef>, VindexError
         // The remote's index is untrusted: both the header staging and
         // the payload hydration write to a path composed from this name.
         check(path)?;
+        let sha256 = entry["segment_sha256"].as_str().ok_or_else(|| {
+            VindexError::Parse(format!(
+                "remote index.json records no segment_sha256 for `{path}`"
+            ))
+        })?;
         if seen.insert(path.to_string()) {
             out.push(SegmentRef {
                 object: object.to_string(),
                 path: path.to_string(),
+                sha256: sha256.to_string(),
             });
         }
     }

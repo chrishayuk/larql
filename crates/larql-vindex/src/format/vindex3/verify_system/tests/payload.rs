@@ -191,3 +191,41 @@ fn a_shape_relabel_over_identical_bytes_is_caught_by_the_table() {
     assert_eq!(failure.left, Authority::Declared);
     assert_eq!(failure.right, Authority::Encoded);
 }
+
+/// `verified` covers the source's tensors only; what else the container
+/// holds is listed, and a compiled pack is held to its own seal.
+#[test]
+fn what_the_source_cannot_vouch_for_is_listed_and_a_damaged_pack_fails() {
+    use crate::format::vindex3::represent::{compile_representation, RepresentSpec};
+
+    let system = encoded_glimmer_system();
+    let work = tempfile::tempdir().unwrap();
+    let packed = work.path().join("packed.vindex3");
+    compile_representation(system.container.path(), &packed, &RepresentSpec::nvfp4()).unwrap();
+    std::fs::write(packed.join("tokenizer.json"), "{}").unwrap();
+
+    let verification = verify_system(&system.named, &packed).unwrap();
+    assert!(
+        verification.container_coherent,
+        "{:?}",
+        verification.container_defects
+    );
+    let listed = verification.not_compared.join("\n");
+    assert!(listed.contains("tokenizer.json"), "{listed}");
+    assert!(listed.contains("@NVFP4"), "{listed}");
+
+    let index = crate::format::vindex3::inspect::inspect_container(&packed, false)
+        .unwrap()
+        .index;
+    let (_, pack) = index
+        .representations
+        .iter()
+        .find(|(id, _)| id.ends_with("@NVFP4"))
+        .unwrap();
+    let path = packed.join(&pack.segment);
+    let mut bytes = std::fs::read(&path).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    std::fs::write(&path, bytes).unwrap();
+    let damaged = verify_system(&system.named, &packed).unwrap();
+    assert!(!damaged.container_coherent && !damaged.verified);
+}

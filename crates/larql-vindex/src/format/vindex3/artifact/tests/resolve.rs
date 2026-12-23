@@ -235,3 +235,36 @@ fn a_malformed_reference_is_refused_before_any_network() {
         .to_string();
     assert!(err.contains("malformed"), "{err}");
 }
+
+/// Headers read at a name that can move, then payloads read at whatever the
+/// name means later, cut plausible bytes out of another checkpoint.
+#[test]
+#[serial]
+fn a_repo_with_no_commit_can_be_described_but_not_encoded() {
+    let served = tempfile::tempdir().unwrap();
+    miniature_glimmer(served.path());
+    let home = tempfile::tempdir().unwrap();
+    let prev = std::env::var("LARQL_HOME").ok();
+    std::env::set_var("LARQL_HOME", home.path());
+    let _repo = MockRepo::serve(served.path(), RangeBehaviour::Unpinned);
+    let resolved = resolve(Path::new(&format!("hf://{MOCK_REPO}")));
+    let pinned = resolve(Path::new(&format!("hf://{MOCK_REPO}@{MOCK_COMMIT}")));
+    match prev {
+        Some(prev) => std::env::set_var("LARQL_HOME", prev),
+        None => std::env::remove_var("LARQL_HOME"),
+    }
+    let resolved = resolved.unwrap();
+    assert!(resolved.commit().is_none());
+    assert_eq!(resolved.unpinned_revision(), Some("main"));
+    let err = resolved
+        .payloads()
+        .err()
+        .expect("no commit, no payloads")
+        .to_string();
+    assert!(err.contains("named no commit"), "{err}");
+
+    // A full commit id cannot move, whoever does or does not confirm it.
+    let pinned = pinned.unwrap();
+    assert_eq!(pinned.commit(), Some(MOCK_COMMIT));
+    pinned.payloads().unwrap();
+}

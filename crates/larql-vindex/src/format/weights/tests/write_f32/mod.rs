@@ -4,7 +4,7 @@
 //! loader (`load::f32`): write a small synthetic model's weights, load
 //! them back, and require numerical equality plus manifest and
 //! index.json correctness. Writer-only branches (MoE experts, MLA
-//! absorption, tier gating, error paths) are pinned against the files
+//! refusal, tier gating, error paths) are pinned against the files
 //! and manifest directly.
 
 use std::collections::HashMap;
@@ -215,6 +215,7 @@ fn manifest_entries(dir: &Path) -> Vec<WeightEntry> {
     serde_json::from_str(&text).unwrap()
 }
 
-mod mla_absorption;
+mod incomplete_store;
+mod mla_refusal;
 mod round_trip;
 mod streamingweights;
