@@ -837,7 +837,7 @@ Ordered actions:
    `load.rs:317` defaults missing manifest `offset`/`length` to 0,
    masking the real error. [larql-vindex]
 5. **Validate Q4K lm_head buffer size** (P1, from the diff review) —
-   `crates/larql-kv/src/generation.rs:657` + `larql-inference
+   `crates/larql-kv/src/generation.rs` + `larql-inference
    forward/predict/dense.rs:189` never check buffer len vs
    `vocab_size × bytes_per_row`; truncated weights panic mid-decode,
    padded ones decode garbage logits. One length check → clean f32
