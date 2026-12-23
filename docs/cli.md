@@ -44,7 +44,7 @@ query, research and diagnostics — under their own headings.
 |---|---|
 | `extract <model-id>` | Build a .vindex from a HuggingFace model (safetensors/GGUF/MLX → queryable). |
 | `extract-index` | Backwards-compat alias of `extract`. |
-| `build` | Build a custom vindex from a Vindexfile (FROM + PATCH + INSERT). |
+| `build` | Build a custom vindex from a Vindexfile (FROM + PATCH + INSERT + DELETE). |
 | `compile` | Compile vindex patches into model weights (AOT). |
 | `convert` | Convert between formats (GGUF ↔ vindex, safetensors → vindex; `quantize` for FP4/Q4_K_M). |
 | `hf` | HuggingFace Hub: `download` / `publish` a vindex, or flip a published repo's `visibility`. |
@@ -1673,7 +1673,9 @@ larql extract google/gemma-3-4b-it -o gemma3-4b.vindex --generation v2 --resume
 
 ### `larql build`
 
-Build a custom model from a Vindexfile (declarative: FROM + PATCH + INSERT).
+Build a custom vindex from a Vindexfile (declarative: FROM + PATCH + INSERT +
+DELETE). The base is opened read-only, the edits are applied in order, and
+base and edits are written together as one complete vindex.
 
 ```
 larql build [DIR] [OPTIONS]
@@ -1683,8 +1685,8 @@ larql build [DIR] [OPTIONS]
 |---|---|
 | `[DIR]` | Directory containing the Vindexfile [default: `.`] |
 | `--stage <NAME>` | Build stage (e.g. `dev`, `prod`, `edge`) |
-| `-o, --output <PATH>` | Output directory for the built vindex [default: `./build/vindex/`] |
-| `--compile <FORMAT>` | Compile output to a model format after building |
+| `-o, --output <PATH>` | Output directory for the built vindex [default: `build/vindex/` under `[DIR]`]. Must be absent or empty, and not the base or nested with it |
+| `--compile <FORMAT>` | Not supported: refused before anything is built |
 
 **Examples:**
 
@@ -1698,6 +1700,19 @@ larql build . --stage prod
 # Build to a custom output path
 larql build . --output custom.vindex
 ```
+
+- `INSERT` stores a retrieval (KNN) fact, as LQL `INSERT ... MODE KNN` does.
+  The base needs embeddings and a tokenizer, and the target must be a single
+  token.
+- `DELETE` removes a fact that an earlier `INSERT` or `PATCH` installed, or
+  that the base's retrieval store holds. A `DELETE` that matches nothing
+  fails the build.
+- `LABELS`, `EXPOSE`, a second `FROM`, `http(s)://` references and any edit
+  the output cannot store are refused by name, and no output is written.
+- `FROM hf://...` fetches only a VINDEX2 repo's metadata. Run `larql pull` on
+  the repo first so that its weights are in the cache.
+
+See the [Vindexfile spec](../crates/larql-vindex/docs/ecosystem-spec.md#6-vindexfile--declarative-model-builds).
 
 ### `larql convert`
 
