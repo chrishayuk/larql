@@ -4,6 +4,7 @@
 //! the canonical `ModelWeights` struct. All format-specific concerns
 //! (MXFP4 dequantization, HF cache resolution, GGUF parsing) live here.
 
+mod declared_norms;
 pub mod gguf;
 mod lm_head;
 pub mod safetensors;

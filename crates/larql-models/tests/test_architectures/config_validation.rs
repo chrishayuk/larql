@@ -209,3 +209,69 @@ fn all_architectures_have_attn_keys() {
         );
     }
 }
+
+fn llama_config_with(extra: serde_json::Value) -> serde_json::Value {
+    let mut config = serde_json::json!({
+        "model_type": "llama", "hidden_size": 64, "num_hidden_layers": 2,
+        "intermediate_size": 128, "num_attention_heads": 4, "num_key_value_heads": 2,
+    });
+    for (key, value) in extra.as_object().unwrap() {
+        config[key] = value.clone();
+    }
+    config
+}
+
+/// A scheme nothing implements ran as plain RoPE. `longrope` states factor
+/// tables and no `factor`, so the parser used to drop the whole block.
+#[test]
+fn validation_rejects_an_unimplemented_rope_scaling() {
+    for scaling in [
+        serde_json::json!({"type": "dynamic", "factor": 2.0}),
+        serde_json::json!({"rope_type": "longrope", "short_factor": [1.0], "long_factor": [2.0]}),
+    ] {
+        let arch = detect_from_json(&llama_config_with(
+            serde_json::json!({ "rope_scaling": scaling }),
+        ));
+        let errors = arch.validate().unwrap_err();
+        let error = errors
+            .iter()
+            .find(|e| e.field == FIELD_ROPE_SCALING_TYPE)
+            .expect("the scaling type is the reported field");
+        assert!(
+            error.message.contains("not implemented"),
+            "{}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn validation_accepts_the_implemented_rope_scalings() {
+    for scaling in [
+        serde_json::json!({"rope_type": "default"}),
+        serde_json::json!({"type": "mrope", "mrope_section": [2, 3, 3]}),
+        serde_json::json!({"rope_type": "linear", "factor": 2.0}),
+        serde_json::json!({"rope_type": "llama3", "factor": 8.0, "low_freq_factor": 1.0,
+            "high_freq_factor": 4.0, "original_max_position_embeddings": 8192}),
+        serde_json::json!({"rope_type": "yarn", "factor": 4.0,
+            "original_max_position_embeddings": 32768}),
+    ] {
+        let config = llama_config_with(serde_json::json!({ "rope_scaling": scaling }));
+        let fields = match detect_from_json(&config).validate() {
+            Ok(()) => continue,
+            Err(errors) => errors,
+        };
+        panic!("{scaling}: {fields:?}");
+    }
+}
+
+#[test]
+fn validation_rejects_an_absurd_layer_count() {
+    let arch = detect_from_json(&llama_config_with(
+        serde_json::json!({ "num_hidden_layers": 4097 }),
+    ));
+    let errors = arch.validate().unwrap_err();
+    // One error, not one per layer: the per-layer checks are skipped.
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].field, FIELD_NUM_LAYERS);
+}

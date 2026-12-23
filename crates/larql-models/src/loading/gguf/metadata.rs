@@ -9,7 +9,7 @@ use super::types::{GgufFile, GgufValue};
 
 impl GgufFile {
     /// The file's `general.architecture`, or `""` when it declares none.
-    pub(crate) fn architecture(&self) -> &str {
+    pub fn architecture(&self) -> &str {
         self.metadata
             .get(GGUF_GENERAL_ARCHITECTURE)
             .and_then(GgufValue::as_str)

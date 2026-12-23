@@ -124,7 +124,7 @@ fn keep_quant_captures_i2s_bytes_and_trailing_scale() {
     // The raw I2_S bytes survive into ModelWeights::raw_bytes under
     // the normalized tensor key, byte-for-byte.
     let key = crate::loading::safetensors::normalize_key(
-        &normalize_gguf_key("blk.0.bitlinear.weight"),
+        &normalize_gguf_key("blk.0.ffn_down.weight"),
         weights.arch.key_prefixes_to_strip(),
     );
     let raw = weights.raw_bytes.get(&key).unwrap_or_else(|| {
@@ -158,7 +158,7 @@ fn keep_quant_method_captures_scale_and_filters_by_type() {
 
     // Only the I2_S tensor (and its scale) are retained — the F32
     // embed/output/norm tensors are not in `keep_raw_for_types`.
-    let i2s_key = normalize_gguf_key("blk.0.bitlinear.weight");
+    let i2s_key = normalize_gguf_key("blk.0.ffn_down.weight");
     assert!(raw.contains_key(&i2s_key));
     assert!(raw.contains_key(&format!("{i2s_key}{}", crate::I2S_SCALE_SUFFIX)));
     assert!(
@@ -192,7 +192,7 @@ fn keep_quant_method_honours_skip_key() {
     let gguf = GgufFile::open(&path).unwrap();
     let (_t, _v, raw) = gguf
         .load_tensors_filtered_keep_quant(
-            &|k| k.contains("bitlinear"),
+            &|k| k.contains("down_proj"),
             &[crate::quant::ggml::TYPE_I2_S],
         )
         .unwrap();
@@ -212,7 +212,7 @@ fn keep_quant_scale_absent_when_no_trailing_room() {
     let (_t, _v, raw) = gguf
         .load_tensors_filtered_keep_quant(&|_| false, &[crate::quant::ggml::TYPE_I2_S])
         .unwrap();
-    let i2s_key = normalize_gguf_key("blk.0.bitlinear.weight");
+    let i2s_key = normalize_gguf_key("blk.0.ffn_down.weight");
     assert!(raw.contains_key(&i2s_key), "raw trits still captured");
     assert!(
         !raw.contains_key(&format!("{i2s_key}{}", crate::I2S_SCALE_SUFFIX)),

@@ -31,6 +31,26 @@ pub const ROPE_TYPE_LLAMA3: &str = "llama3";
 /// `cos`/`sin`. GPT-OSS and DeepSeek.
 pub const ROPE_TYPE_YARN: &str = "yarn";
 
+/// Qwen2-VL's spelling of an unscaled rotary whose axes are split by
+/// `mrope_section`.
+pub const ROPE_TYPE_MROPE: &str = "mrope";
+
+/// Whether a declared `rope_type` is one this build resolves to a position
+/// policy. Everything else (`dynamic`, `longrope`, `su`, …) would run as
+/// plain RoPE, so config validation refuses it by name.
+pub fn is_supported_rope_type(rope_type: &str) -> bool {
+    [
+        ROPE_TYPE_DEFAULT,
+        ROPE_TYPE_LINEAR,
+        ROPE_TYPE_LLAMA3,
+        ROPE_TYPE_YARN,
+        ROPE_TYPE_PROPORTIONAL,
+        ROPE_TYPE_MROPE,
+    ]
+    .iter()
+    .any(|supported| rope_type.eq_ignore_ascii_case(supported))
+}
+
 /// Partial rotary whose inverse frequencies are taken over the FULL head
 /// width (`base^(2i/head_dim)`, first `partial_rotary_factor · head_dim`
 /// dims rotated, the rest at zero frequency) — HF

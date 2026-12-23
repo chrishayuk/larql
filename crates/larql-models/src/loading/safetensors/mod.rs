@@ -3,7 +3,7 @@
 //! Handles dtype conversion (f16, bf16 → f32), HuggingFace cache resolution,
 //! and architecture detection.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use ndarray::Array2;
@@ -20,6 +20,7 @@ use crate::weights::{ModelWeights, PACKED_EXPERTS_DOWN_PROJ, PACKED_EXPERTS_GATE
 mod dtype;
 mod mxfp4;
 mod paths;
+mod shards;
 
 pub(crate) use dtype::tensor_to_f32;
 use mxfp4::{
@@ -27,6 +28,7 @@ use mxfp4::{
     MXFP4_SCALES_SUFFIX,
 };
 pub use paths::resolve_model_path;
+use shards::{discover_shards, open_shards, Shard, ShardViews};
 
 const SAFETENSORS_EXT: &str = "safetensors";
 const GGUF_EXT: &str = "gguf";
@@ -34,6 +36,10 @@ const CONFIG_JSON: &str = "config.json";
 const WEIGHTS_DIR: &str = "weights";
 const MODEL_PREFIX: &str = "models--";
 const SNAPSHOTS_DIR: &str = "snapshots";
+
+/// `ModelWeights` holds matrices and vectors; a tensor of higher rank is
+/// recorded in `skipped_tensors` unless the architecture keeps it packed.
+const MAX_LOADED_RANK: usize = 2;
 
 const MXFP4_ROUTER_WEIGHT: &str = "router.weight";
 
@@ -158,28 +164,7 @@ fn load_model_dir_filtered_with_validation(
     };
     let prefixes = arch.key_prefixes_to_strip();
 
-    let mut st_files: Vec<PathBuf> = std::fs::read_dir(path)?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|ext| ext == SAFETENSORS_EXT))
-        .collect();
-
-    // MLX models sometimes put weights in a weights/ subdirectory
-    if st_files.is_empty() {
-        let weights_dir = path.join(WEIGHTS_DIR);
-        if weights_dir.is_dir() {
-            st_files = std::fs::read_dir(&weights_dir)?
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|ext| ext == SAFETENSORS_EXT))
-                .collect();
-        }
-    }
-    st_files.sort();
-
-    if st_files.is_empty() {
-        return Err(ModelError::NoSafetensors(path.to_path_buf()));
-    }
+    let shards = open_shards(discover_shards(path)?)?;
 
     let mut tensors: HashMap<String, crate::WeightArray> = HashMap::new();
     let mut vectors: HashMap<String, Vec<f32>> = HashMap::new();
@@ -201,15 +186,15 @@ fn load_model_dir_filtered_with_validation(
     // calls them `experts.{gate_up,down}_proj` while GraniteMoE calls them
     // `block_sparse_moe.{input,output}_linear.weight`, so matching on Gemma's
     // spelling silently excluded Granite — and an excluded 3-D tensor is not
-    // an error, it falls through to the `_ => {}` arm below and is *dropped*,
-    // leaving a model that loads cleanly with no experts. Asking
+    // an error, it is recorded in `skipped_tensors` below and *dropped*,
+    // leaving a model that loads with no experts. Asking
     // `packed_experts_*_key` makes the arch the authority, the same way the
     // readers already resolve them.
     //
     // The substring test is retained as a union member, not a fallback: it can
     // only widen what is kept raw, and it keeps any packed family whose keys
     // are not yet arch-declared working exactly as before.
-    let packed_expert_keys: std::collections::HashSet<String> = if is_packed_bf16 {
+    let packed_expert_keys: HashSet<String> = if is_packed_bf16 {
         (0..arch.config().num_layers)
             .flat_map(|l| {
                 [
@@ -220,7 +205,7 @@ fn load_model_dir_filtered_with_validation(
             .flatten()
             .collect()
     } else {
-        std::collections::HashSet::new()
+        HashSet::new()
     };
     let should_keep_raw = |key: &str| -> bool {
         is_packed_bf16
@@ -229,132 +214,104 @@ fn load_model_dir_filtered_with_validation(
                 || key.contains(PACKED_EXPERTS_DOWN_PROJ))
     };
 
-    for st_path in &st_files {
-        let file = std::fs::File::open(st_path)?;
-        let mmap = unsafe { memmap2::Mmap::map(&file)? };
-        let (header_len, metadata) = safetensors::SafeTensors::read_metadata(&mmap)
+    let views = ShardViews::new(shards.iter().map(|shard| &shard.mmap[..]))?;
+
+    // Quantised experts first: each is assembled from several tensors, which
+    // may be spread over the shards, and the loop below skips what they used.
+    let consumed = if is_packed_mxfp4 {
+        // GPT-OSS: packed expert blocks+scales into per-expert tensors.
+        load_mxfp4_expert_tensors(&views, prefixes, &skip_key, &mut tensors)?;
+        views
+            .names()
+            .into_iter()
+            .filter(|n| n.ends_with(MXFP4_BLOCKS_SUFFIX) || n.ends_with(MXFP4_SCALES_SUFFIX))
+            .map(str::to_string)
+            .collect()
+    } else {
+        // DeepSeek-V4: a separate (.weight=I8, .scale=F8_E8M0) pair per expert
+        // projection. No-op for every other layout.
+        dequantize_per_expert_mxfp4(&views, prefixes, &skip_key, &mut tensors)?
+    };
+
+    let mut retained: HashSet<usize> = HashSet::new();
+    let mut unloaded_ranks: Vec<String> = Vec::new();
+    for (index, shard) in shards.iter().enumerate() {
+        let (header_len, metadata) = safetensors::SafeTensors::read_metadata(&shard.mmap)
             .map_err(|e| ModelError::Parse(e.to_string()))?;
         let data_base = header_len
             .checked_add(8)
             .ok_or_else(|| ModelError::Parse("safetensors data offset overflow".to_string()))?;
-        let file_key = st_path.to_string_lossy().into_owned();
-        let mut retain_mmap = false;
 
-        {
-            let st = safetensors::SafeTensors::deserialize(&mmap)
-                .map_err(|e| ModelError::Parse(e.to_string()))?;
+        for (name, view) in views.shard(index).tensors() {
+            let key = normalize_key(&name, prefixes);
+            if skip_key(&key) || consumed.contains(&name) {
+                continue;
+            }
 
-            // Check for MXFP4 packed expert tensors (GPT-OSS format)
-            let tensor_names: Vec<String> = st.names().iter().map(|n| n.to_string()).collect();
+            // PackedBF16 expert tensors: preserve mmap byte ranges,
+            // skip f32 conversion, and avoid cloning multi-GB tensors.
+            if should_keep_raw(&key) {
+                let info = metadata.info(&name).ok_or_else(|| {
+                    ModelError::Parse(format!("missing safetensors metadata for {name}"))
+                })?;
+                let offset = data_base.checked_add(info.data_offsets.0).ok_or_else(|| {
+                    ModelError::Parse(format!("tensor {name}: data offset overflow"))
+                })?;
+                let length = info
+                    .data_offsets
+                    .1
+                    .checked_sub(info.data_offsets.0)
+                    .ok_or_else(|| {
+                        ModelError::Parse(format!("tensor {name}: invalid data offsets"))
+                    })?;
+                packed_byte_ranges.insert(key, (shard_key(shard), offset, length));
+                retained.insert(index);
+                continue;
+            }
 
-            if is_packed_mxfp4 {
-                // MXFP4 path: dequantize packed expert blocks+scales into per-expert tensors
-                load_mxfp4_expert_tensors(&st, &tensor_names, prefixes, &skip_key, &mut tensors)?;
-                // Also load normal float tensors (router, norms, attn, embeddings)
-                for (name, view) in st.tensors() {
-                    let key = normalize_key(&name, prefixes);
-                    let shape = view.shape();
-                    if name.ends_with(MXFP4_BLOCKS_SUFFIX) || name.ends_with(MXFP4_SCALES_SUFFIX) {
-                        continue;
-                    }
-                    if skip_key(&key) {
-                        continue;
-                    }
-                    let data = match tensor_to_f32(&view) {
-                        Ok(d) => d,
-                        Err(ModelError::UnsupportedDtype(ref dtype)) => {
-                            skipped_tensors.push((key, dtype.clone()));
-                            continue;
-                        }
-                        Err(e) => return Err(e),
-                    };
-                    match shape.len() {
-                        2 => {
-                            let arr = Array2::from_shape_vec((shape[0], shape[1]), data)
-                                .map_err(|e| ModelError::Parse(e.to_string()))?;
-                            tensors.insert(key, arr.into_shared());
-                        }
-                        1 => {
-                            vectors.insert(key, data);
-                        }
-                        _ => {}
-                    }
+            let shape = view.shape();
+            if shape.len() > MAX_LOADED_RANK {
+                skipped_tensors.push((key, format!("{:?} rank {}", view.dtype(), shape.len())));
+                unloaded_ranks.push(name);
+                continue;
+            }
+            let data = match tensor_to_f32(&view) {
+                Ok(d) => d,
+                Err(ModelError::UnsupportedDtype(dtype)) => {
+                    skipped_tensors.push((key, dtype));
+                    continue;
                 }
+                Err(ModelError::Parse(reason)) => {
+                    return Err(ModelError::Parse(format!("tensor {name}: {reason}")))
+                }
+                Err(e) => return Err(e),
+            };
+            if let &[rows, columns] = shape {
+                let arr = Array2::from_shape_vec((rows, columns), data)
+                    .map_err(|e| ModelError::Parse(e.to_string()))?;
+                tensors.insert(key, arr.into_shared());
             } else {
-                // Per-expert MXFP4 detection (DeepSeek-V4 family): each expert's
-                // gate/up/down is stored as a separate (.weight=I8, .scale=F8_E8M0)
-                // pair, distinct from GPT-OSS's fused `gate_up_proj_blocks` +
-                // `scales` tensors handled by `load_mxfp4_expert_tensors` above.
-                // The detector returns the set of consumed tensor names so the
-                // main loop below skips them. No-op for non-V4 architectures.
-                let v4_dequantized_keys =
-                    dequantize_per_expert_mxfp4(&st, &tensor_names, prefixes, &mut tensors)?;
-
-                for (name, view) in st.tensors() {
-                    let key = normalize_key(&name, prefixes);
-                    let shape = view.shape();
-                    if skip_key(&key) {
-                        continue;
-                    }
-
-                    // Skip tensors consumed by the V4 dequantizer (both .weight
-                    // and the companion .scale).
-                    if v4_dequantized_keys.contains(&name) {
-                        continue;
-                    }
-
-                    // PackedBF16 expert tensors: preserve mmap byte ranges,
-                    // skip f32 conversion, and avoid cloning multi-GB tensors.
-                    if should_keep_raw(&key) {
-                        let info = metadata.info(&name).ok_or_else(|| {
-                            ModelError::Parse(format!("missing safetensors metadata for {name}"))
-                        })?;
-                        let offset =
-                            data_base.checked_add(info.data_offsets.0).ok_or_else(|| {
-                                ModelError::Parse(format!("tensor {name}: data offset overflow"))
-                            })?;
-                        let length = info
-                            .data_offsets
-                            .1
-                            .checked_sub(info.data_offsets.0)
-                            .ok_or_else(|| {
-                                ModelError::Parse(format!("tensor {name}: invalid data offsets"))
-                            })?;
-                        packed_byte_ranges.insert(key, (file_key.clone(), offset, length));
-                        retain_mmap = true;
-                        continue;
-                    }
-
-                    let data = match tensor_to_f32(&view) {
-                        Ok(d) => d,
-                        Err(ModelError::UnsupportedDtype(ref dtype)) => {
-                            skipped_tensors.push((key, dtype.clone()));
-                            continue;
-                        }
-                        Err(e) => return Err(e),
-                    };
-                    match shape.len() {
-                        2 => {
-                            let arr = Array2::from_shape_vec((shape[0], shape[1]), data)
-                                .map_err(|e| ModelError::Parse(e.to_string()))?;
-                            tensors.insert(key, arr.into_shared());
-                        }
-                        1 => {
-                            vectors.insert(key, data);
-                        }
-                        // 0D scalar tensors (e.g., layer_scalar) → store as 1-element vector
-                        0 => {
-                            vectors.insert(key, data);
-                        }
-                        _ => {}
-                    }
-                }
+                // 0D scalar tensors (e.g., layer_scalar) are 1-element vectors.
+                vectors.insert(key, data);
             }
         }
-
-        if retain_mmap {
-            packed_mmaps.insert(file_key, mmap);
-        }
+    }
+    drop(views);
+    packed_mmaps.extend(
+        shards
+            .into_iter()
+            .enumerate()
+            .filter(|(index, _)| retained.contains(index))
+            .map(|(_, shard)| (shard_key(&shard), shard.mmap)),
+    );
+    if let Some(first) = unloaded_ranks.first() {
+        // Vision towers and convolutions arrive here on every multimodal
+        // checkpoint, so this is a notice and not a refusal.
+        eprintln!(
+            "note: {} tensor(s) with more than {MAX_LOADED_RANK} dimensions were not loaded \
+             (first: {first})",
+            unloaded_ranks.len()
+        );
     }
 
     let embed_key = arch.embed_key();
@@ -371,7 +328,7 @@ fn load_model_dir_filtered_with_validation(
     let vocab_size = lm_head.shape()[0];
     let cfg = arch.config();
 
-    Ok(ModelWeights {
+    let weights = ModelWeights {
         tensors,
         vectors,
         raw_bytes,
@@ -392,7 +349,14 @@ fn load_model_dir_filtered_with_validation(
         num_kv_heads: cfg.num_kv_heads,
         rope_base: cfg.rope_base,
         arch,
-    })
+    };
+    weights.require_declared_norms(&skip_key)?;
+    Ok(weights)
+}
+
+/// How `packed_byte_ranges` names the shard a range lives in.
+fn shard_key(shard: &Shard) -> String {
+    shard.path.to_string_lossy().into_owned()
 }
 
 pub(crate) fn normalize_key(key: &str, prefixes: &[&str]) -> String {
