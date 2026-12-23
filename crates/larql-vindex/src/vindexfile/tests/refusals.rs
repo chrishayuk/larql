@@ -21,6 +21,17 @@ fn directives_the_output_cannot_hold_are_refused_by_name() {
     }
 }
 
+/// Refused before the base is resolved, so before anything is downloaded.
+#[test]
+fn a_patch_on_huggingface_is_refused_by_name() {
+    let dir = workspace();
+    let base = VindexfileDirective::From("absent.vindex".into());
+    let patch = VindexfileDirective::Patch("hf://owner/patches".into());
+    let err = plan(dir.path(), vec![base, patch]).unwrap_err();
+    assert!(err.contains("PATCH hf://owner/patches"), "{err}");
+    assert!(err.contains("local path"), "{err}");
+}
+
 #[test]
 fn a_build_needs_exactly_one_base() {
     let dir = workspace();

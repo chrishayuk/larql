@@ -12,6 +12,7 @@ use super::facts::{Fact, InstalledFacts};
 use super::{Vindexfile, VindexfileDirective};
 use crate::error::VindexError;
 use crate::format::filenames::KNN_STORE_BIN;
+use crate::format::huggingface::{is_hf_path, resolve_hf_vindex_complete};
 use crate::patch::core::{PatchOp, VindexPatch};
 use crate::patch::knn_store::KnnStore;
 
@@ -51,7 +52,7 @@ pub fn plan_vindexfile_build(
 ) -> Result<VindexfilePlan, VindexError> {
     let directives = selected_directives(vf, stage)?;
     refuse_uncarried(&directives)?;
-    let base = resolve_vindexfile_path(base_reference(&directives)?, working_dir)?;
+    let base = resolve_base(base_reference(&directives)?, working_dir)?;
 
     let mut installed = InstalledFacts::default();
     let store = base.join(KNN_STORE_BIN);
@@ -63,7 +64,7 @@ pub fn plan_vindexfile_build(
     for directive in directives {
         match directive {
             VindexfileDirective::Patch(reference) => {
-                let path = resolve_vindexfile_path(reference, working_dir)?;
+                let path = resolve_local_path(reference, working_dir)?;
                 let patch = VindexPatch::load(&path)?;
                 installed.record_patch(&patch.base_model, &patch.operations);
                 steps.push(VindexfileStep::ApplyPatch {
@@ -146,6 +147,12 @@ fn refuse_uncarried(directives: &[&VindexfileDirective]) -> Result<(), VindexErr
                  you want",
                 levels.join(" ")
             ),
+            // A repo resolves to a directory of vindex files, and nothing says
+            // which file of a patch repo is the patch.
+            VindexfileDirective::Patch(reference) if is_hf_path(reference) => format!(
+                "PATCH {reference}: a build does not fetch patches from HuggingFace. Download the \
+                 .vlp file and name its local path"
+            ),
             _ => continue,
         };
         return Err(VindexError::Parse(refusal));
@@ -198,15 +205,17 @@ fn plan_delete(
     Ok(steps)
 }
 
-/// Resolve a path a directive names: an `hf://` reference through the
-/// HuggingFace cache, anything else relative to the Vindexfile's directory.
-pub(super) fn resolve_vindexfile_path(
-    path: &str,
-    working_dir: &Path,
-) -> Result<PathBuf, VindexError> {
-    if crate::format::huggingface::is_hf_path(path) {
-        return crate::format::huggingface::resolve_hf_vindex(path);
+/// Resolve the `FROM` reference. An `hf://` base is fetched whole, weights
+/// included, into the HuggingFace cache: a build copies every file of it.
+pub(super) fn resolve_base(path: &str, working_dir: &Path) -> Result<PathBuf, VindexError> {
+    if is_hf_path(path) {
+        return resolve_hf_vindex_complete(path);
     }
+    resolve_local_path(path, working_dir)
+}
+
+/// Resolve a path relative to the Vindexfile's directory.
+pub(super) fn resolve_local_path(path: &str, working_dir: &Path) -> Result<PathBuf, VindexError> {
     if path.starts_with("https://") || path.starts_with("http://") {
         return Err(VindexError::Parse(format!(
             "remote URLs not yet implemented in Vindexfile: {path} \

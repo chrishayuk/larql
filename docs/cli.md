@@ -1707,10 +1707,14 @@ larql build . --output custom.vindex
 - `DELETE` removes a fact that an earlier `INSERT` or `PATCH` installed, or
   that the base's retrieval store holds. A `DELETE` that matches nothing
   fails the build.
-- `LABELS`, `EXPOSE`, a second `FROM`, `http(s)://` references and any edit
-  the output cannot store are refused by name, and no output is written.
-- `FROM hf://...` fetches only a VINDEX2 repo's metadata. Run `larql pull` on
-  the repo first so that its weights are in the cache.
+- `LABELS`, `EXPOSE`, a second `FROM`, `PATCH hf://...`, `http(s)://`
+  references and any edit the output cannot store are refused by name, and no
+  output is written.
+- `FROM hf://...` downloads the whole vindex, weights included, unless it is
+  already in the cache.
+- To export a build as model weights, use LQL `COMPILE CURRENT INTO MODEL` on
+  it. Nothing yet exports retrieval facts, so a build with an `INSERT` stays a
+  vindex.
 
 See the [Vindexfile spec](../crates/larql-vindex/docs/ecosystem-spec.md#6-vindexfile--declarative-model-builds).
 

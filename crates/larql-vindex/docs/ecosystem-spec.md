@@ -400,7 +400,7 @@ A `Vindexfile` is a declarative specification for building a custom vindex from 
 ```dockerfile
 # Vindexfile
 
-# Base vindex (run `larql pull` on it first, see below)
+# Base vindex
 FROM hf://chrishayuk/gemma-3-4b-it-vindex
 
 # Patches, as local .vlp files
@@ -422,7 +422,7 @@ DELETE entity = "Acme Corp" AND relation = "competitor" AND target = "WrongCo"
 | `LABELS`, `EXPOSE` | Parsed, then refused by name: the output has nowhere to keep a labels file, and it keeps its base's extract level. |
 | `STAGE` | Groups directives that apply only under `--stage` (Section 6.5). |
 
-Local paths are relative to the Vindexfile's directory. `http(s)://` references are refused. `FROM hf://` fetches only a VINDEX2 repo's metadata, so its weights must already be in the cache: run `larql pull` on it first. `PATCH hf://` does not work yet: download the `.vlp` and use its local path.
+Local paths are relative to the Vindexfile's directory. `http(s)://` references are refused. `FROM hf://` downloads the whole vindex, weights included, unless it is already in the HuggingFace cache; `larql pull` does the same with a progress bar. `PATCH hf://` is refused by name: download the `.vlp` and use its local path.
 
 ### 6.2 Build Commands
 
@@ -442,7 +442,7 @@ larql publish build/vindex/ --repo acme-corp/acme-medical-model
 
 The output directory must be absent or empty, and it cannot be the base or be nested with it. A build never writes over a vindex, so remove an earlier output before building to the same path again.
 
-`larql build` writes a vindex and nothing else. `--compile` is refused before anything is built. To export model weights, open the built vindex in `larql repl` and run `COMPILE CURRENT INTO MODEL ... FORMAT safetensors`. That export refuses a vindex that holds retrieval facts, which includes every `INSERT` in a Vindexfile, because model weights have no place for them.
+`larql build` writes a vindex and nothing else. `--compile` is refused before anything is built. A built vindex that holds model weights and no retrieval facts can be exported in `larql repl` with `COMPILE CURRENT INTO MODEL "<dir>" FORMAT safetensors`. Nothing yet exports retrieval facts to model weights, and every `INSERT` in a Vindexfile is one, so such a build is refused there and stays a vindex.
 
 ### 6.3 How a Build Runs
 
@@ -485,7 +485,6 @@ A stage's directives are applied after the shared ones. Without `--stage`, only 
 A Vindexfile is a text file, so it can be version-controlled and built in CI. These are the steps of such a job, on a runner with `larql` installed (workflow templates are planned):
 
 ```bash
-larql pull hf://chrishayuk/gemma-3-4b-it-vindex
 larql build . --stage prod
 larql verify build/vindex/
 larql lql 'USE "build/vindex/"; DESCRIBE "Acme Corp";' | grep London

@@ -317,6 +317,7 @@ fn what_a_build_cannot_do_is_refused_by_name_and_writes_nothing() {
     })
     .unwrap_err();
     assert!(err.contains("COMPILE CURRENT INTO MODEL"), "{err}");
+    assert!(err.contains("Nothing yet exports retrieval facts"), "{err}");
     assert!(!root.path().join("out").exists());
 }
 
