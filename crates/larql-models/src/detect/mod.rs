@@ -19,10 +19,12 @@ mod config_io;
 mod parser;
 pub mod registry;
 
+pub(crate) use config_io::MAX_NUM_HIDDEN_LAYERS;
 use config_io::{
     config_path, read_config_json, require_config_fields, CONFIG_FILE_NAME, CONFIG_KEY_TEXT_CONFIG,
 };
 use parser::parse_model_config;
+pub(crate) use registry::{gguf_qk_row_layout, GgufQkRowLayout};
 
 pub use registry::{
     find_architecture, find_gguf_architecture, find_layer_band_split, gguf_model_type,

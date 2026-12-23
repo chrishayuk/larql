@@ -38,49 +38,46 @@ fn quote_nonfinite_literals(text: &str) -> Option<String> {
     const TOKENS: &[&str] = &["-Infinity", "Infinity", "NaN"];
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len() + 16);
+    // Everything between two rewritten tokens is copied as one slice. Tokens
+    // and quotes are ASCII, so every cut falls on a character boundary.
+    let mut copied = 0;
     let mut i = 0;
     let mut in_string = false;
-    let mut changed = false;
     while i < bytes.len() {
-        let b = bytes[i];
-        if in_string {
-            out.push(b as char);
-            if b == b'\\' && i + 1 < bytes.len() {
-                out.push(bytes[i + 1] as char);
+        match bytes[i] {
+            b'\\' if in_string => {
                 i += 2;
                 continue;
             }
-            if b == b'"' {
-                in_string = false;
-            }
-            i += 1;
-            continue;
+            b'"' => in_string = !in_string,
+            _ => {}
         }
-        if b == b'"' {
-            in_string = true;
-            out.push('"');
+        if in_string {
             i += 1;
             continue;
         }
         let matched = TOKENS.iter().find(|token| {
-            let end = i + token.len();
             bytes[i..].starts_with(token.as_bytes())
                 && bytes
-                    .get(end)
+                    .get(i + token.len())
                     .is_none_or(|next| !next.is_ascii_alphanumeric() && *next != b'_')
         });
-        if let Some(token) = matched {
-            out.push('"');
-            out.push_str(token);
-            out.push('"');
-            i += token.len();
-            changed = true;
+        let Some(token) = matched else {
+            i += 1;
             continue;
-        }
-        out.push(b as char);
-        i += 1;
+        };
+        out.push_str(&text[copied..i]);
+        out.push('"');
+        out.push_str(token);
+        out.push('"');
+        i += token.len();
+        copied = i;
     }
-    changed.then_some(out)
+    if copied == 0 {
+        return None;
+    }
+    out.push_str(&text[copied..]);
+    Some(out)
 }
 
 #[cfg(test)]
@@ -113,6 +110,18 @@ mod tests {
         let value = parse_config_json(r#"{"lo": -Infinity, "x": NaN}"#).unwrap();
         assert_eq!(value["lo"], serde_json::json!("-Infinity"));
         assert_eq!(value["x"], serde_json::json!("NaN"));
+    }
+
+    /// The rewrite touches the literals and nothing else: keys, strings and
+    /// escapes around them come through as written.
+    #[test]
+    fn non_ascii_and_escaped_strings_survive_the_rewrite() {
+        let value =
+            parse_config_json(r#"{"nom": "Modèle 模型 \"NaN\" \\", "clé": NaN, "after": "é"}"#)
+                .unwrap();
+        assert_eq!(value["nom"], serde_json::json!("Modèle 模型 \"NaN\" \\"));
+        assert_eq!(value["clé"], serde_json::json!("NaN"));
+        assert_eq!(value["after"], serde_json::json!("é"));
     }
 
     #[test]

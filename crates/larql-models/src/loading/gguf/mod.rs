@@ -5,18 +5,22 @@
 //! All tensors are dequantized to f32 for use with ModelWeights.
 
 mod bounded;
+mod config_json;
 pub(crate) mod constants;
 mod loader;
 mod metadata;
+mod names;
 mod orient;
 mod parser;
 mod reader;
+mod rope;
+mod translate;
 mod types;
 mod writer;
 
-pub use loader::{
-    load_gguf, load_gguf_keep_quant, load_gguf_validated, normalize_gguf_key, I2S_SCALE_SUFFIX,
-};
+pub use loader::{load_gguf, load_gguf_keep_quant, load_gguf_validated, I2S_SCALE_SUFFIX};
+pub use names::{normalize_gguf_key, normalize_gguf_key_for_arch, refuse_unloadable_tensors};
+pub use translate::restore_checkpoint_values;
 pub use types::{GgufFile, GgufTensorInfo, GgufValue, ShardInfo};
 pub use writer::{write_streaming, GgufTensor, GgufTensorDescriptor, GgufWriter};
 

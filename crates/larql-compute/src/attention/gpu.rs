@@ -34,10 +34,12 @@ pub fn run_attention_block_gpu(
     let seq_len = h.shape()[0];
     let norm_offset = arch.norm_weight_offset();
 
+    // Before the norm: a layer that is not there is `None`, while a present
+    // layer without its norm is a broken load.
+    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
     let h_norm =
         crate::forward::apply_norm(&weights, h, &arch.input_layernorm_key(layer), norm_offset);
 
-    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
     let w_k = weights.tensor(&arch.attn_k_key(layer)).unwrap();
     let v_from_k = !weights.has_tensor(&arch.attn_v_key(layer));
     let w_v = if v_from_k {

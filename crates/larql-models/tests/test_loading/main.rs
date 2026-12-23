@@ -364,6 +364,18 @@ fn gpt_oss_dir(dir: &Path, extra: &[(&str, &str, &[usize], Vec<u8>)]) {
             &[1, 2, 1],
             vec![127u8; 2],
         ),
+        (
+            "layers.0.mlp.experts.down_proj_blocks",
+            "U8",
+            &[1, 4, 1, 16],
+            vec![0x22; 64],
+        ),
+        (
+            "layers.0.mlp.experts.down_proj_scales",
+            "U8",
+            &[1, 4, 1],
+            vec![127u8; 4],
+        ),
     ];
     entries.extend(extra.iter().cloned());
     write_model_dir_with_config(dir, config, &entries);
@@ -372,4 +384,5 @@ fn gpt_oss_dir(dir: &Path, extra: &[(&str, &str, &[usize], Vec<u8>)]) {
 mod deepseek_v4_per_expert_mxfp4_dequantize;
 mod gguf_loading_tests;
 mod gpt_oss_mxfp4_load_mxfp4_expert_tensors;
+mod refusals_and_records;
 mod safetensors_loading_tests;

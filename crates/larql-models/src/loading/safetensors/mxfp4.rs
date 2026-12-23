@@ -8,9 +8,11 @@
 use std::collections::HashMap;
 
 use ndarray::Array2;
+use safetensors::tensor::TensorView;
 
 use crate::detect::ModelError;
 
+use super::shards::ShardViews;
 use super::{
     normalize_key, tensor_to_f32, BLOCK_SPARSE_ROUTER_WEIGHT, MIXTRAL_DOWN_PROJ, MIXTRAL_GATE_PROJ,
     MIXTRAL_UP_PROJ, MXFP4_ROUTER_WEIGHT,
@@ -25,7 +27,10 @@ pub(super) const MXFP4_SCALES_SUFFIX: &str = "_scales";
 pub(super) const MXFP4_GATE_UP_BLOCKS: &str = "gate_up_proj_blocks";
 pub(super) const MXFP4_EXPERTS_GATE_UP_BLOCKS: &str = "experts.gate_up_proj_blocks";
 pub(super) const MXFP4_DOWN_BLOCKS: &str = "down_proj_blocks";
-pub(super) const MXFP4_DOWN_SCALES: &str = "down_proj_scales";
+
+/// Values one MXFP4 scale covers, and how many share a byte.
+const ELEMENTS_PER_GROUP: usize = 32;
+const NIBBLES_PER_BYTE: usize = 2;
 
 /// Load GPT-OSS MXFP4 packed expert tensors from a safetensors file into the
 /// weights map, using per-expert Mixtral-style key names.
@@ -41,132 +46,141 @@ pub(super) const MXFP4_DOWN_SCALES: &str = "down_proj_scales";
 ///   layers.{L}.block_sparse_moe.experts.{E}.w1.weight (gate)
 ///   layers.{L}.block_sparse_moe.experts.{E}.w3.weight (up)
 ///   layers.{L}.block_sparse_moe.experts.{E}.w2.weight (down)
+///
+/// The four tensors of a layer may sit in different shards. One that is absent
+/// from all of them is an error: the layer would load without that projection.
 pub(super) fn load_mxfp4_expert_tensors(
-    st: &safetensors::SafeTensors,
-    tensor_names: &[String],
+    views: &ShardViews,
     prefixes: &[&str],
     skip_key: &impl Fn(&str) -> bool,
     tensors: &mut HashMap<String, crate::WeightArray>,
 ) -> Result<(), ModelError> {
-    for name in tensor_names {
+    for name in views.names() {
+        if name.ends_with(MXFP4_DOWN_BLOCKS) {
+            // Loaded below with its layer's gate/up tensor, so that must exist.
+            let gate_up = name.replace(MXFP4_DOWN_BLOCKS, MXFP4_GATE_UP_BLOCKS);
+            if !skip_key(&normalize_key(name, prefixes)) {
+                companion(views, &gate_up, name)?;
+            }
+        }
         if !name.ends_with(MXFP4_GATE_UP_BLOCKS_SUFFIX) {
             continue;
         }
-
-        let scales_name = name.replace(MXFP4_BLOCKS_SUFFIX, MXFP4_SCALES_SUFFIX);
-        let down_blocks_name = name.replace(MXFP4_GATE_UP_BLOCKS, MXFP4_DOWN_BLOCKS);
-        let down_scales_name = name.replace(MXFP4_GATE_UP_BLOCKS, MXFP4_DOWN_SCALES);
-
-        let blocks_view = st
-            .tensor(name)
-            .map_err(|e| ModelError::Parse(format!("MXFP4 blocks: {e}")))?;
-        let scales_view = st
-            .tensor(&scales_name)
-            .map_err(|e| ModelError::Parse(format!("MXFP4 scales: {e}")))?;
-
-        let shape = blocks_view.shape();
-        if shape.len() != 4 {
-            continue;
-        }
-
-        let num_experts = shape[0];
-        let out_features = shape[1]; // = 2 * hidden (gate + up fused)
-        let groups = shape[2];
-        let in_features = groups * 32;
-        let half = out_features / 2;
-
         let base_key = normalize_key(name, prefixes);
         let layer_prefix = base_key.split(".mlp.").next().unwrap_or("");
-        let should_load_gate_up = (0..num_experts).any(|e| {
-            !skip_key(&mxfp4_expert_key(layer_prefix, e, MIXTRAL_GATE_PROJ))
-                || !skip_key(&mxfp4_expert_key(layer_prefix, e, MIXTRAL_UP_PROJ))
-        });
+        let gate_up = PackedExperts::find(views, name)?;
+        let wanted = |projection: &str| {
+            (0..gate_up.experts).any(|e| !skip_key(&mxfp4_expert_key(layer_prefix, e, projection)))
+        };
+        let mut insert = |expert: usize, projection: &str, rows: usize, data: Vec<f32>| {
+            let key = mxfp4_expert_key(layer_prefix, expert, projection);
+            if !skip_key(&key) {
+                let columns = data.len().checked_div(rows).unwrap_or(0);
+                let array = Array2::from_shape_vec((rows, columns), data)
+                    .map_err(|e| ModelError::Parse(format!("{key}: {e}")))?;
+                tensors.insert(key, array.into_shared());
+            }
+            Ok::<_, ModelError>(())
+        };
 
         // Dequantize and split fused gate_up → separate gate (w1) and up (w3).
-        if should_load_gate_up {
+        if wanted(MIXTRAL_GATE_PROJ) || wanted(MIXTRAL_UP_PROJ) {
+            let half = gate_up.out_features / 2;
             let (gate_experts, up_experts) = crate::quant::mxfp4::split_gate_up_experts(
-                blocks_view.data(),
-                scales_view.data(),
-                num_experts,
-                out_features,
-                groups,
+                gate_up.blocks.data(),
+                gate_up.scales.data(),
+                gate_up.experts,
+                gate_up.out_features,
+                gate_up.groups,
             )?;
-
-            for (e, (gate_data, up_data)) in gate_experts.into_iter().zip(up_experts).enumerate() {
-                let gate_key = mxfp4_expert_key(layer_prefix, e, MIXTRAL_GATE_PROJ);
-                if !skip_key(&gate_key) {
-                    tensors.insert(
-                        gate_key,
-                        Array2::from_shape_vec((half, in_features), gate_data)
-                            .map_err(|e| ModelError::Parse(e.to_string()))?
-                            .into_shared(),
-                    );
-                }
-                let up_key = mxfp4_expert_key(layer_prefix, e, MIXTRAL_UP_PROJ);
-                if !skip_key(&up_key) {
-                    tensors.insert(
-                        up_key,
-                        Array2::from_shape_vec((half, in_features), up_data)
-                            .map_err(|e| ModelError::Parse(e.to_string()))?
-                            .into_shared(),
-                    );
-                }
+            for (e, (gate, up)) in gate_experts.into_iter().zip(up_experts).enumerate() {
+                insert(e, MIXTRAL_GATE_PROJ, half, gate)?;
+                insert(e, MIXTRAL_UP_PROJ, half, up)?;
             }
         }
 
-        // Dequantize down projection.
-        if let (Ok(db), Ok(ds)) = (st.tensor(&down_blocks_name), st.tensor(&down_scales_name)) {
-            let down_shape = db.shape();
-            if down_shape.len() == 4 {
-                let down_out = down_shape[1];
-                let down_groups = down_shape[2];
-                let down_in = down_groups * 32;
-                let should_load_down = (0..num_experts)
-                    .any(|e| !skip_key(&mxfp4_expert_key(layer_prefix, e, MIXTRAL_DOWN_PROJ)));
-                if should_load_down {
-                    let down_experts = crate::quant::mxfp4::dequantize_all_experts(
-                        db.data(),
-                        ds.data(),
-                        num_experts,
-                        down_out,
-                        down_groups,
-                    )?;
-                    for (e, data) in down_experts.into_iter().enumerate() {
-                        let down_key = mxfp4_expert_key(layer_prefix, e, MIXTRAL_DOWN_PROJ);
-                        if !skip_key(&down_key) {
-                            tensors.insert(
-                                down_key,
-                                Array2::from_shape_vec((down_out, down_in), data)
-                                    .map_err(|e| ModelError::Parse(e.to_string()))?
-                                    .into_shared(),
-                            );
-                        }
-                    }
-                }
+        if wanted(MIXTRAL_DOWN_PROJ) {
+            let down_name = name.replace(MXFP4_GATE_UP_BLOCKS, MXFP4_DOWN_BLOCKS);
+            companion(views, &down_name, name)?;
+            let down = PackedExperts::find(views, &down_name)?;
+            if down.experts != gate_up.experts {
+                return Err(ModelError::Parse(format!(
+                    "{down_name} holds {} experts but {name} holds {}",
+                    down.experts, gate_up.experts
+                )));
+            }
+            let down_experts = crate::quant::mxfp4::dequantize_all_experts(
+                down.blocks.data(),
+                down.scales.data(),
+                down.experts,
+                down.out_features,
+                down.groups,
+            )?;
+            for (e, data) in down_experts.into_iter().enumerate() {
+                insert(e, MIXTRAL_DOWN_PROJ, down.out_features, data)?;
             }
         }
 
         // Remap router: mlp.router.weight → block_sparse_moe.gate.weight
         let router_name = name.replace(MXFP4_EXPERTS_GATE_UP_BLOCKS, MXFP4_ROUTER_WEIGHT);
-        if let Ok(router_view) = st.tensor(&router_name) {
-            if let Ok(data) = tensor_to_f32(&router_view) {
-                let s = router_view.shape();
-                if s.len() == 2 {
-                    let router_key = format!("{layer_prefix}.{BLOCK_SPARSE_ROUTER_WEIGHT}");
-                    if !skip_key(&router_key) {
-                        tensors.insert(
-                            router_key,
-                            Array2::from_shape_vec((s[0], s[1]), data)
-                                .map_err(|e| ModelError::Parse(e.to_string()))?
-                                .into_shared(),
-                        );
-                    }
-                }
+        let router_key = format!("{layer_prefix}.{BLOCK_SPARSE_ROUTER_WEIGHT}");
+        if let Some(router) = views.get(&router_name).filter(|_| !skip_key(&router_key)) {
+            if let ([rows, columns], Ok(data)) = (router.shape(), tensor_to_f32(&router)) {
+                tensors.insert(
+                    router_key,
+                    Array2::from_shape_vec((*rows, *columns), data)
+                        .map_err(|e| ModelError::Parse(e.to_string()))?
+                        .into_shared(),
+                );
             }
         }
     }
 
     Ok(())
+}
+
+/// A packed `*_blocks` tensor with its `*_scales`.
+struct PackedExperts<'a> {
+    blocks: TensorView<'a>,
+    scales: TensorView<'a>,
+    experts: usize,
+    out_features: usize,
+    groups: usize,
+}
+
+impl<'a> PackedExperts<'a> {
+    fn find(views: &ShardViews<'a>, blocks_name: &str) -> Result<Self, ModelError> {
+        let scales_name = blocks_name.replace(MXFP4_BLOCKS_SUFFIX, MXFP4_SCALES_SUFFIX);
+        let blocks = companion(views, blocks_name, blocks_name)?;
+        let scales = companion(views, &scales_name, blocks_name)?;
+        let &[experts, out_features, groups, _] = blocks.shape() else {
+            return Err(ModelError::Parse(format!(
+                "{blocks_name} has shape {:?}; packed MXFP4 experts are \
+                 [experts, features, groups, bytes]",
+                blocks.shape()
+            )));
+        };
+        Ok(Self {
+            blocks,
+            scales,
+            experts,
+            out_features,
+            groups,
+        })
+    }
+}
+
+/// `name`, which `wanted_by` cannot be decoded without, from any shard.
+fn companion<'a>(
+    views: &ShardViews<'a>,
+    name: &str,
+    wanted_by: &str,
+) -> Result<TensorView<'a>, ModelError> {
+    views.get(name).ok_or_else(|| {
+        ModelError::Parse(format!(
+            "{wanted_by} needs {name}, which no shard of this checkpoint contains"
+        ))
+    })
 }
 
 /// Key for one dequantised MXFP4 expert projection.
@@ -195,14 +209,16 @@ fn mxfp4_expert_key(layer_prefix: &str, expert_id: usize, projection: &str) -> S
 ///
 /// Detects the format by scanning for `*.experts.<digit>.w[123].weight` tensors
 /// with `I8` dtype. For each match, looks up the companion `.scale` (`F8_E8M0`)
-/// and dequantizes via `quant::mxfp4::dequantize_expert`.
+/// in any shard and dequantizes via `quant::mxfp4::dequantize_expert`. A match
+/// whose companion is absent or does not fit is an error: the packed nibbles
+/// mean nothing on their own.
 ///
 /// Returns the set of tensor names that were consumed (both `.weight` and
 /// `.scale`) so the main loading loop can skip them.
 pub(super) fn dequantize_per_expert_mxfp4(
-    st: &safetensors::SafeTensors,
-    tensor_names: &[String],
+    views: &ShardViews,
     prefixes: &[&str],
+    skip_key: &impl Fn(&str) -> bool,
     tensors: &mut HashMap<String, crate::WeightArray>,
 ) -> Result<std::collections::HashSet<String>, ModelError> {
     use std::collections::HashSet;
@@ -229,65 +245,60 @@ pub(super) fn dequantize_per_expert_mxfp4(
         false
     };
 
-    for name in tensor_names {
+    for name in views.names() {
         if !is_v4_expert_weight(name) {
             continue;
         }
-
-        let weight_view = match st.tensor(name) {
-            Ok(v) => v,
-            Err(_) => continue,
-        };
-        // V4 packed FP4 weights are stored as I8 (signed) per the safetensors header.
-        if weight_view.dtype() != safetensors::Dtype::I8 {
+        // V4 packed FP4 weights are stored as I8 (signed) per the safetensors
+        // header; any other dtype is an ordinary weight for the main loop.
+        let Some(weight) = views
+            .get(name)
+            .filter(|view| view.dtype() == safetensors::Dtype::I8)
+        else {
             continue;
-        }
-
+        };
         let scale_name = name.replacen(".weight", ".scale", 1);
-        let scale_view = match st.tensor(&scale_name) {
-            Ok(v) => v,
-            Err(_) => continue, // No scale companion → not MXFP4, leave to main loop.
-        };
-        if scale_view.dtype() != safetensors::Dtype::F8_E8M0 {
-            continue;
-        }
-
-        // Shape sanity. weight: (out_features, packed_in/2). scale: (out_features, groups).
-        let w_shape = weight_view.shape();
-        let s_shape = scale_view.shape();
-        if w_shape.len() != 2 || s_shape.len() != 2 {
-            continue;
-        }
-        if w_shape[0] != s_shape[0] {
-            continue;
-        }
-
-        let out_features = w_shape[0];
-        let groups = s_shape[1];
-        let in_features = groups * 32;
-
-        // Assert layout consistency: weight cols × 2 (nibbles per byte) == groups × 32.
-        if w_shape[1] * 2 != in_features {
-            continue;
-        }
-
-        let unpacked = crate::quant::mxfp4::dequantize_expert(
-            weight_view.data(),
-            scale_view.data(),
-            out_features,
-            groups,
-        )?;
-
         let key = normalize_key(name, prefixes);
-        let arr = Array2::from_shape_vec((out_features, in_features), unpacked)
-            .map_err(|e| ModelError::Parse(e.to_string()))?;
-        tensors.insert(key, arr.into_shared());
-
-        consumed.insert(name.clone());
+        if !skip_key(&key) {
+            let scale = companion(views, &scale_name, name)?;
+            // weight: (out_features, packed_in/2). scale: (out_features, groups).
+            let (&[out_features, packed], &[scale_rows, groups]) = (weight.shape(), scale.shape())
+            else {
+                return Err(mismatched_scale(name, &weight, &scale));
+            };
+            let in_features = groups.checked_mul(ELEMENTS_PER_GROUP);
+            if scale.dtype() != safetensors::Dtype::F8_E8M0
+                || scale_rows != out_features
+                || packed.checked_mul(NIBBLES_PER_BYTE) != in_features
+            {
+                return Err(mismatched_scale(name, &weight, &scale));
+            }
+            let unpacked = crate::quant::mxfp4::dequantize_expert(
+                weight.data(),
+                scale.data(),
+                out_features,
+                groups,
+            )?;
+            let array = Array2::from_shape_vec((out_features, packed * NIBBLES_PER_BYTE), unpacked)
+                .map_err(|e| ModelError::Parse(e.to_string()))?;
+            tensors.insert(key, array.into_shared());
+        }
+        consumed.insert(name.to_string());
         consumed.insert(scale_name);
     }
 
     Ok(consumed)
+}
+
+fn mismatched_scale(name: &str, weight: &TensorView, scale: &TensorView) -> ModelError {
+    ModelError::Parse(format!(
+        "{name} ({:?} {:?}) is not described by its scale ({:?} {:?}); expected one F8_E8M0 \
+         scale per row and group of {ELEMENTS_PER_GROUP} packed FP4 values",
+        weight.dtype(),
+        weight.shape(),
+        scale.dtype(),
+        scale.shape(),
+    ))
 }
 
 #[cfg(test)]
@@ -331,11 +342,10 @@ mod tests {
         assert!(!k.contains("layers.3.."), "and must not double it: {k}");
     }
 
-    // ── dequantize_per_expert_mxfp4: the rejection ladder ────────────────
+    // ── dequantize_per_expert_mxfp4 ──────────────────────────────────────
     //
-    // Each guard returns "not mine, leave it to the main loop" rather than
-    // erroring, so the observable is an empty `consumed` set plus an
-    // untouched tensor map. Tested one guard at a time.
+    // A tensor that is not a V4 expert is left to the main loop. One that is,
+    // but cannot be decoded, is an error.
 
     #[test]
     fn v4_ignores_names_without_an_experts_index() {
@@ -347,10 +357,10 @@ mod tests {
             vec![2, 16],
             vec![0u8; 32],
         )]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
-        let names = vec!["layers.0.ffn.w1.weight".to_string()];
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        let consumed = dequantize_per_expert_mxfp4(&st, &names, &[], &mut tensors).unwrap();
+        let consumed =
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap();
         assert!(consumed.is_empty());
         assert!(tensors.is_empty());
     }
@@ -359,10 +369,10 @@ mod tests {
     fn v4_ignores_a_non_numeric_expert_segment() {
         let name = "layers.0.ffn.experts.shared.w1.weight";
         let buf = st_bytes(vec![(name, Dtype::I8, vec![2, 16], vec![0u8; 32])]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
         let consumed =
-            dequantize_per_expert_mxfp4(&st, &[name.to_string()], &[], &mut tensors).unwrap();
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap();
         assert!(consumed.is_empty(), "`experts.shared` is not an index");
     }
 
@@ -372,42 +382,44 @@ mod tests {
         // loop must still see, not an MXFP4 one to unpack here.
         let name = "layers.0.ffn.experts.0.w1.weight";
         let buf = st_bytes(vec![(name, Dtype::F32, vec![2, 4], vec![0u8; 32])]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
         let consumed =
-            dequantize_per_expert_mxfp4(&st, &[name.to_string()], &[], &mut tensors).unwrap();
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap();
         assert!(consumed.is_empty());
         assert!(tensors.is_empty(), "must be left for the main loop");
     }
 
     #[test]
-    fn v4_ignores_an_i8_expert_with_no_scale_companion() {
+    fn v4_refuses_an_i8_expert_with_no_scale_companion() {
         let name = "layers.0.ffn.experts.0.w1.weight";
         let buf = st_bytes(vec![(name, Dtype::I8, vec![2, 16], vec![0u8; 32])]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        let consumed =
-            dequantize_per_expert_mxfp4(&st, &[name.to_string()], &[], &mut tensors).unwrap();
-        assert!(consumed.is_empty(), "no `.scale` → not MXFP4");
+        let err =
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap_err();
+        assert!(err.to_string().contains("w1.scale"), "{err}");
+        assert!(tensors.is_empty());
     }
 
     #[test]
-    fn v4_ignores_a_scale_of_the_wrong_dtype() {
+    fn v4_refuses_a_scale_of_the_wrong_dtype() {
         let w = "layers.0.ffn.experts.0.w1.weight";
         let s = "layers.0.ffn.experts.0.w1.scale";
         let buf = st_bytes(vec![
             (w, Dtype::I8, vec![2, 16], vec![0u8; 32]),
             (s, Dtype::U8, vec![2, 1], vec![127u8; 2]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        let consumed =
-            dequantize_per_expert_mxfp4(&st, &[w.to_string()], &[], &mut tensors).unwrap();
-        assert!(consumed.is_empty(), "scale must be F8_E8M0");
+        let err =
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap_err();
+        assert!(err.to_string().contains("F8_E8M0"), "{err}");
+        assert!(tensors.is_empty());
     }
 
     #[test]
-    fn v4_ignores_a_row_count_mismatch_between_weight_and_scale() {
+    fn v4_refuses_a_row_count_mismatch_between_weight_and_scale() {
         let w = "layers.0.ffn.experts.0.w1.weight";
         let s = "layers.0.ffn.experts.0.w1.scale";
         let buf = st_bytes(vec![
@@ -415,15 +427,16 @@ mod tests {
             // 3 rows of scale against 2 rows of weight.
             (s, Dtype::F8_E8M0, vec![3, 1], vec![127u8; 3]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        let consumed =
-            dequantize_per_expert_mxfp4(&st, &[w.to_string()], &[], &mut tensors).unwrap();
-        assert!(consumed.is_empty(), "out_features must agree");
+        let err =
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap_err();
+        assert!(err.to_string().contains("[3, 1]"), "{err}");
+        assert!(tensors.is_empty());
     }
 
     #[test]
-    fn v4_ignores_a_packed_width_that_contradicts_the_group_count() {
+    fn v4_refuses_a_packed_width_that_contradicts_the_group_count() {
         // The layout assertion: weight cols × 2 nibbles must equal
         // groups × 32. Here 16 cols → 32 values, but 2 groups claim 64.
         let w = "layers.0.ffn.experts.0.w1.weight";
@@ -432,11 +445,12 @@ mod tests {
             (w, Dtype::I8, vec![2, 16], vec![0u8; 32]),
             (s, Dtype::F8_E8M0, vec![2, 2], vec![127u8; 4]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        let consumed =
-            dequantize_per_expert_mxfp4(&st, &[w.to_string()], &[], &mut tensors).unwrap();
-        assert!(consumed.is_empty(), "packed width must match groups*32");
+        let err =
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap_err();
+        assert!(err.to_string().contains("[2, 2]"), "{err}");
+        assert!(tensors.is_empty());
     }
 
     #[test]
@@ -449,10 +463,10 @@ mod tests {
             // 127 → 2^0 = 1.0, so the dequantised values are the raw table.
             (s, Dtype::F8_E8M0, vec![2, 1], vec![127u8; 2]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
         let consumed =
-            dequantize_per_expert_mxfp4(&st, &[w.to_string()], &[], &mut tensors).unwrap();
+            dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap();
 
         assert_eq!(consumed.len(), 2, "both weight and scale are consumed");
         assert!(consumed.contains(w) && consumed.contains(s));
@@ -462,52 +476,94 @@ mod tests {
 
     // ── load_mxfp4_expert_tensors (GPT-OSS fused layout) ─────────────────
 
+    /// The main loop skips every `*_blocks` tensor, so a down projection with
+    /// no gate/up partner would otherwise vanish.
     #[test]
-    fn fused_loader_ignores_tensors_without_the_gate_up_blocks_suffix() {
+    fn fused_loader_refuses_down_blocks_without_their_gate_up() {
         let name = "layers.0.mlp.experts.down_proj_blocks";
         let buf = st_bytes(vec![(name, Dtype::U8, vec![1, 2, 1, 16], vec![0u8; 32])]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        load_mxfp4_expert_tensors(&st, &[name.to_string()], &[], &never_skip(), &mut tensors)
-            .unwrap();
-        assert!(
-            tensors.is_empty(),
-            "only *.gate_up_proj_blocks is a trigger"
-        );
+        let err = load_mxfp4_expert_tensors(&views, &[], &never_skip(), &mut tensors).unwrap_err();
+        assert!(err.to_string().contains("gate_up_proj_blocks"), "{err}");
+    }
+
+    #[test]
+    fn v4_refuses_a_scale_that_is_not_a_matrix() {
+        let w = "layers.0.ffn.experts.0.w1.weight";
+        let s = "layers.0.ffn.experts.0.w1.scale";
+        let buf = st_bytes(vec![
+            (w, Dtype::I8, vec![2, 16], vec![0u8; 32]),
+            (s, Dtype::F8_E8M0, vec![2], vec![127u8; 2]),
+        ]);
+        let views = ShardViews::new([&buf[..]]).unwrap();
+        let err = dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut HashMap::new())
+            .unwrap_err();
+        assert!(err.to_string().contains(w), "{err}");
+    }
+
+    /// Loading the smaller count would leave some experts without a down
+    /// projection.
+    #[test]
+    fn fused_loader_refuses_mismatched_expert_counts() {
+        let buf = st_bytes(vec![
+            (
+                "layers.0.mlp.experts.gate_up_proj_blocks",
+                Dtype::U8,
+                vec![2, 2, 1, 16],
+                vec![0x21u8; 64],
+            ),
+            (
+                "layers.0.mlp.experts.gate_up_proj_scales",
+                Dtype::U8,
+                vec![2, 2, 1],
+                vec![127u8; 4],
+            ),
+            (
+                "layers.0.mlp.experts.down_proj_blocks",
+                Dtype::U8,
+                vec![1, 2, 1, 16],
+                vec![0x21u8; 32],
+            ),
+            (
+                "layers.0.mlp.experts.down_proj_scales",
+                Dtype::U8,
+                vec![1, 2, 1],
+                vec![127u8; 2],
+            ),
+        ]);
+        let views = ShardViews::new([&buf[..]]).unwrap();
+        let err =
+            load_mxfp4_expert_tensors(&views, &[], &never_skip(), &mut HashMap::new()).unwrap_err();
+        assert!(err.to_string().contains("holds 1 experts"), "{err}");
     }
 
     #[test]
     fn fused_loader_errors_when_the_scales_companion_is_absent() {
-        // Unlike the V4 path's silent skips, a fused blocks tensor with no
-        // scales is malformed rather than foreign — the pair is written
-        // together by the exporter.
         let name = "layers.0.mlp.experts.gate_up_proj_blocks";
         let buf = st_bytes(vec![(name, Dtype::U8, vec![1, 2, 1, 16], vec![0u8; 32])]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        let err =
-            load_mxfp4_expert_tensors(&st, &[name.to_string()], &[], &never_skip(), &mut tensors)
-                .unwrap_err();
+        let err = load_mxfp4_expert_tensors(&views, &[], &never_skip(), &mut tensors).unwrap_err();
         assert!(
-            format!("{err}").contains("MXFP4 scales"),
+            format!("{err}").contains("gate_up_proj_scales"),
             "error should name the missing side: {err}"
         );
     }
 
     #[test]
-    fn fused_loader_skips_a_blocks_tensor_that_is_not_four_dimensional() {
-        // A 3-D blocks tensor cannot carry [experts, out, groups, 16];
-        // treated as not-this-layout rather than an error.
+    fn fused_loader_refuses_a_blocks_tensor_that_is_not_four_dimensional() {
+        // A 3-D blocks tensor cannot carry [experts, out, groups, 16].
         let b = "layers.0.mlp.experts.gate_up_proj_blocks";
         let s = "layers.0.mlp.experts.gate_up_proj_scales";
         let buf = st_bytes(vec![
             (b, Dtype::U8, vec![2, 1, 16], vec![0u8; 32]),
             (s, Dtype::U8, vec![2, 1], vec![127u8; 2]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        load_mxfp4_expert_tensors(&st, &[b.to_string()], &[], &never_skip(), &mut tensors).unwrap();
-        assert!(tensors.is_empty());
+        let err = load_mxfp4_expert_tensors(&views, &[], &never_skip(), &mut tensors).unwrap_err();
+        assert!(err.to_string().contains("[2, 1, 16]"), "{err}");
     }
 
     #[test]
@@ -520,10 +576,10 @@ mod tests {
             (b, Dtype::U8, vec![1, 2, 1, 16], vec![0x21u8; 32]),
             (s, Dtype::U8, vec![1, 2, 1], vec![127u8; 2]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
         let skip_all = |_: &str| true;
-        load_mxfp4_expert_tensors(&st, &[b.to_string()], &[], &skip_all, &mut tensors).unwrap();
+        load_mxfp4_expert_tensors(&views, &[], &skip_all, &mut tensors).unwrap();
         assert!(tensors.is_empty(), "skip_key must suppress every insert");
     }
 
@@ -536,9 +592,10 @@ mod tests {
             (b, Dtype::U8, vec![1, 2, 1, 16], vec![0x21u8; 32]),
             (s, Dtype::U8, vec![1, 2, 1], vec![127u8; 2]),
         ]);
-        let st = safetensors::SafeTensors::deserialize(&buf).unwrap();
+        let views = ShardViews::new([&buf[..]]).unwrap();
         let mut tensors = HashMap::new();
-        load_mxfp4_expert_tensors(&st, &[b.to_string()], &[], &never_skip(), &mut tensors).unwrap();
+        let skip_down = |key: &str| key.contains(MIXTRAL_DOWN_PROJ);
+        load_mxfp4_expert_tensors(&views, &[], &skip_down, &mut tensors).unwrap();
 
         let gate = mxfp4_expert_key("layers.0", 0, MIXTRAL_GATE_PROJ);
         let up = mxfp4_expert_key("layers.0", 0, MIXTRAL_UP_PROJ);
@@ -547,5 +604,50 @@ mod tests {
         // in_features = groups * 32.
         assert_eq!(tensors[&gate].shape(), &[1, 32]);
         assert_eq!(tensors[&up].shape(), &[1, 32]);
+    }
+
+    /// Shards are cut by size, so a tensor's companions can be in the next one.
+    #[test]
+    fn companions_are_found_in_other_shards() {
+        let packed = |fill| (Dtype::U8, vec![1usize, 2, 1, 16], vec![fill; 32]);
+        let scales = || (Dtype::U8, vec![1usize, 2, 1], vec![127u8; 2]);
+        let named = |n: &'static str, (d, s, b): (Dtype, Vec<usize>, Vec<u8>)| (n, d, s, b);
+        let first = st_bytes(vec![
+            named("layers.0.mlp.experts.gate_up_proj_blocks", packed(0x21)),
+            named("layers.0.mlp.experts.down_proj_scales", scales()),
+        ]);
+        let second = st_bytes(vec![
+            named("layers.0.mlp.experts.gate_up_proj_scales", scales()),
+            named("layers.0.mlp.experts.down_proj_blocks", packed(0x43)),
+        ]);
+        let views = ShardViews::new([&first[..], &second[..]]).unwrap();
+        let mut tensors = HashMap::new();
+        load_mxfp4_expert_tensors(&views, &[], &never_skip(), &mut tensors).unwrap();
+        for projection in [MIXTRAL_GATE_PROJ, MIXTRAL_UP_PROJ, MIXTRAL_DOWN_PROJ] {
+            let key = mxfp4_expert_key("layers.0", 0, projection);
+            assert!(tensors.contains_key(&key), "missing {key}");
+        }
+
+        let w = "layers.0.ffn.experts.0.w1.weight";
+        let s = "layers.0.ffn.experts.0.w1.scale";
+        let first = st_bytes(vec![(w, Dtype::I8, vec![2, 16], vec![0x21u8; 32])]);
+        let second = st_bytes(vec![(s, Dtype::F8_E8M0, vec![2, 1], vec![127u8; 2])]);
+        let views = ShardViews::new([&first[..], &second[..]]).unwrap();
+        let mut tensors = HashMap::new();
+        dequantize_per_expert_mxfp4(&views, &[], &never_skip(), &mut tensors).unwrap();
+        assert_eq!(tensors[w].shape(), &[2, 32]);
+    }
+
+    /// A walk-only load drops the experts; it must not pay for them, nor fail
+    /// on them.
+    #[test]
+    fn v4_skipped_experts_are_consumed_without_being_decoded() {
+        let w = "layers.0.ffn.experts.0.w1.weight";
+        let buf = st_bytes(vec![(w, Dtype::I8, vec![2, 16], vec![0x21u8; 32])]);
+        let views = ShardViews::new([&buf[..]]).unwrap();
+        let mut tensors = HashMap::new();
+        let consumed = dequantize_per_expert_mxfp4(&views, &[], &|_: &str| true, &mut tensors);
+        assert!(consumed.unwrap().contains(w));
+        assert!(tensors.is_empty());
     }
 }

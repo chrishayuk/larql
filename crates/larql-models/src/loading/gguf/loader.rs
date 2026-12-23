@@ -5,16 +5,21 @@ use std::path::Path;
 
 use ndarray::Array2;
 
-use crate::detect::{
-    detect_from_json_validated, find_gguf_architecture, gguf_model_type, ModelError,
-};
+use crate::config::ModelArchitecture;
+use crate::detect::{detect_from_json_validated, ModelError, MAX_NUM_HIDDEN_LAYERS};
 use crate::loading::lm_head::{resolve_lm_head, LM_HEAD_KEY};
 use crate::weights::ModelWeights;
 
 use super::constants::*;
+use super::names::{
+    is_loader_owned, normalize_gguf_key_for_arch, refuse_unloadable_tensors,
+    refuse_unsupported_rank,
+};
 use super::orient::{
     orient_attention_tensors, orient_embedding, orient_ffn_tensors, split_fused_qkv,
 };
+use super::rope::{apply_rope_freqs, declared_rope_scaling};
+use super::translate::{converter_rewrite, restore_checkpoint_values};
 use super::types::GgufFile;
 
 /// Sentinel suffix appended to a BitNet I2_S tensor's key under which
@@ -108,10 +113,13 @@ impl GgufFile {
             if skip_key(&key) {
                 continue;
             }
+            refuse_unsupported_rank(info)?;
 
             let shard = &self.shards[info.shard_idx];
             if shard_mmaps[info.shard_idx].is_none() {
                 let f = std::fs::File::open(&shard.path)?;
+                // SAFETY: the mapping is read-only, and like every mmap-first
+                // load here it relies on the file not changing while open.
                 let m = unsafe { memmap2::Mmap::map(&f)? };
                 shard_mmaps[info.shard_idx] = Some(m);
             }
@@ -197,133 +205,13 @@ impl GgufFile {
                         .map_err(|e| ModelError::Parse(format!("tensor {}: {}", info.name, e)))?;
                     tensors.insert(key, arr.into_shared());
                 }
-                1 => {
+                _ => {
                     vectors.insert(key, floats);
                 }
-                _ => {}
             }
         }
 
         Ok((tensors, vectors, raw_bytes))
-    }
-
-    /// Build a config.json-equivalent from GGUF metadata for architecture detection.
-    ///
-    /// The flat mapping here is shared by every family; anything a family's
-    /// export needs beyond it comes from that family's registry row
-    /// ([`crate::detect::GgufTranslation`]).
-    pub fn to_config_json(&self) -> serde_json::Value {
-        let arch = self.architecture();
-        let family = find_gguf_architecture(arch);
-
-        let hidden_size = self.arch_u32(GGUF_EMBEDDING_LENGTH);
-        let num_heads = self.arch_u32(GGUF_ATTENTION_HEAD_COUNT);
-        let num_kv_heads = self.arch_u32(GGUF_ATTENTION_HEAD_COUNT_KV);
-        let head_dim = match self.arch_u32(GGUF_ATTENTION_KEY_LENGTH) {
-            0 => hidden_size.checked_div(num_heads).unwrap_or(0),
-            key_length => key_length,
-        };
-        let num_kv_heads = if num_kv_heads > 0 {
-            num_kv_heads
-        } else {
-            num_heads
-        };
-
-        // intermediate_size: prefer the global `feed_forward_length`. For
-        // MoE-only models (DeepSeek-V4 family) the global key is omitted,
-        // so we fall back to the per-expert size. The HF config exposes
-        // `intermediate_size` as a single number even on MoE archs because
-        // per-expert and per-layer FFNs share that dim in every
-        // llama.cpp-supported architecture.
-        let intermediate_size = match self.arch_u32(GGUF_FEED_FORWARD_LENGTH) {
-            0 => self.arch_u32(GGUF_EXPERT_FEED_FORWARD_LENGTH),
-            global => global,
-        };
-        let mut config = serde_json::json!({
-            HF_MODEL_TYPE: gguf_model_type(arch),
-            HF_HIDDEN_SIZE: hidden_size,
-            HF_NUM_HIDDEN_LAYERS: self.arch_u32(GGUF_BLOCK_COUNT),
-            HF_INTERMEDIATE_SIZE: intermediate_size,
-            HF_NUM_ATTENTION_HEADS: num_heads,
-            HF_NUM_KEY_VALUE_HEADS: num_kv_heads,
-            HF_HEAD_DIM: head_dim,
-        });
-
-        if let Some(rope_base) = self.arch_f64(GGUF_ROPE_FREQ_BASE) {
-            config[HF_ROPE_THETA] = serde_json::json!(rope_base);
-        }
-        if let Some(vocab_size) = self.arch_u32_opt(GGUF_VOCAB_SIZE).filter(|&v| v > 0) {
-            config[HF_VOCAB_SIZE] = serde_json::json!(vocab_size);
-        }
-
-        if let Some(hook) = family.and_then(|entry| entry.gguf.config) {
-            hook(self, &mut config);
-        }
-
-        // RMSNorm epsilon — llama.cpp emits it for every RMSNorm family
-        // under the arch prefix. Absent → detect_from_json falls back to
-        // its default.
-        if let Some(eps) = self.arch_f64("attention.layer_norm_rms_epsilon") {
-            config["rms_norm_eps"] = serde_json::json!(eps);
-        }
-
-        // ── MLA fields (DeepSeek-V2/V3 family, e.g. Kimi K2) ─────────────────
-        // The HF config exposes `q_lora_rank` / `kv_lora_rank` /
-        // `qk_nope_head_dim` / `qk_rope_head_dim` / `v_head_dim`. llama.cpp
-        // emits the equivalent fields under the `{arch}.attention.*` and
-        // `{arch}.rope.dimension_count` namespace; we surface them here so
-        // the existing parser → `ModelConfig` path picks them up and MLA
-        // absorption (PR #96) fires for GGUF-sourced inputs.
-        //
-        // For per-head dims we prefer the `_mla` variants when present —
-        // those carry the pre-absorption (DeepSeek-V3 standard) split that
-        // `mla_absorb::absorb()` operates on. The non-`_mla` keys can hold
-        // post-absorption / "effective" widths (576/512 on Kimi K2.6) which
-        // are too large to feed back into the absorption math.
-        if let Some(q_lora) = self
-            .arch_u32_opt(GGUF_ATTENTION_Q_LORA_RANK)
-            .filter(|&v| v > 0)
-        {
-            config["q_lora_rank"] = serde_json::json!(q_lora);
-        }
-        if let Some(kv_lora) = self
-            .arch_u32_opt(GGUF_ATTENTION_KV_LORA_RANK)
-            .filter(|&v| v > 0)
-        {
-            config["kv_lora_rank"] = serde_json::json!(kv_lora);
-        }
-        let qk_rope = self
-            .arch_u32_opt(GGUF_ROPE_DIMENSION_COUNT)
-            .filter(|&v| v > 0);
-        if let Some(rope) = qk_rope {
-            config["qk_rope_head_dim"] = serde_json::json!(rope);
-        }
-        // qk_head_dim total: prefer key_length_mla, fall back to key_length.
-        let key_length_mla = self
-            .arch_u32_opt(GGUF_ATTENTION_KEY_LENGTH_MLA)
-            .filter(|&v| v > 0);
-        let key_length = self
-            .arch_u32_opt(GGUF_ATTENTION_KEY_LENGTH)
-            .filter(|&v| v > 0);
-        let qk_head_dim = key_length_mla.or(key_length);
-        if let (Some(qk_total), Some(rope)) = (qk_head_dim, qk_rope) {
-            if qk_total > rope {
-                config["qk_nope_head_dim"] = serde_json::json!(qk_total - rope);
-            }
-        }
-        // v_head_dim: prefer value_length_mla, fall back to value_length.
-        let v_head = self
-            .arch_u32_opt(GGUF_ATTENTION_VALUE_LENGTH_MLA)
-            .filter(|&v| v > 0)
-            .or_else(|| {
-                self.arch_u32_opt(GGUF_ATTENTION_VALUE_LENGTH)
-                    .filter(|&v| v > 0)
-            });
-        if let Some(v) = v_head {
-            config["v_head_dim"] = serde_json::json!(v);
-        }
-
-        config
     }
 }
 
@@ -379,16 +267,19 @@ pub(crate) fn load_gguf_filtered_with_validation_and_keep(
 ) -> Result<ModelWeights, ModelError> {
     let gguf = GgufFile::open(path)?;
 
-    let config_json = gguf.to_config_json();
+    let config_json = gguf.checked_config_json()?;
     let arch = if validate_config {
         detect_from_json_validated(&config_json)?
     } else {
         crate::detect_from_json(&config_json)
     };
     let prefixes = arch.key_prefixes_to_strip();
+    refuse_unloadable_tensors(&gguf, skip_key, &*arch)?;
 
-    let (mut tensors, mut vectors, mut raw_keep) =
-        gguf.load_tensors_filtered_keep_quant(skip_key, keep_types)?;
+    let (mut tensors, mut vectors, mut raw_keep) = gguf.load_tensors_filtered_keep_quant(
+        &|key| is_loader_owned(key) || skip_key(key),
+        keep_types,
+    )?;
 
     let mut normalized_tensors: HashMap<String, crate::WeightArray> = HashMap::new();
     for (k, v) in tensors.drain() {
@@ -406,6 +297,13 @@ pub(crate) fn load_gguf_filtered_with_validation_and_keep(
     orient_ffn_tensors(&mut normalized_tensors, &*arch);
     orient_attention_tensors(&mut normalized_tensors, &*arch);
     split_fused_qkv(&mut normalized_tensors, &mut vectors, &*arch);
+    restore_all_checkpoint_values(
+        &mut normalized_tensors,
+        &mut vectors,
+        &normalized_raw,
+        gguf.architecture(),
+        &*arch,
+    )?;
 
     let embed_key = arch.embed_key();
     let embed_raw = normalized_tensors
@@ -439,7 +337,7 @@ pub(crate) fn load_gguf_filtered_with_validation_and_keep(
         })?;
 
     let cfg_clone = cfg.clone();
-    Ok(ModelWeights {
+    let weights = ModelWeights {
         tensors: normalized_tensors,
         vectors,
         raw_bytes: normalized_raw,
@@ -460,7 +358,45 @@ pub(crate) fn load_gguf_filtered_with_validation_and_keep(
         num_kv_heads: cfg_clone.num_kv_heads,
         rope_base: cfg_clone.rope_base,
         arch,
-    })
+    };
+    weights.require_declared_norms(skip_key)?;
+    Ok(weights)
+}
+
+/// Undo the converter's rewrites on every loaded tensor.
+///
+/// `raw` holds bytes kept un-dequantised. Interleaved rows cannot be reordered
+/// without decoding, so a permuted projection kept raw is refused.
+fn restore_all_checkpoint_values(
+    tensors: &mut HashMap<String, crate::WeightArray>,
+    vectors: &mut HashMap<String, Vec<f32>>,
+    raw: &HashMap<String, Vec<u8>>,
+    gguf_architecture: &str,
+    arch: &dyn ModelArchitecture,
+) -> Result<(), ModelError> {
+    for (key, tensor) in tensors.iter_mut() {
+        if converter_rewrite(key, gguf_architecture, arch)?.is_none() {
+            continue;
+        }
+        if raw.contains_key(key) {
+            return Err(ModelError::Parse(format!(
+                "{key}: this GGUF stores rotary-interleaved Q/K rows, which cannot be put back in \
+                 order while keeping the quantised bytes. Convert without keeping the original \
+                 quantisation"
+            )));
+        }
+        let shape = tensor.shape().to_vec();
+        let mut restored = tensor.as_standard_layout().into_owned();
+        let values = restored
+            .as_slice_mut()
+            .expect("a standard-layout array is contiguous");
+        restore_checkpoint_values(key, &shape, values, gguf_architecture, arch)?;
+        *tensor = restored.into_shared();
+    }
+    for (key, values) in vectors.iter_mut() {
+        restore_checkpoint_values(key, &[values.len()], values, gguf_architecture, arch)?;
+    }
+    Ok(())
 }
 
 /// Load a GGUF file into ModelWeights with optional architecture validation.
@@ -473,6 +409,36 @@ pub(crate) fn load_gguf_filtered_with_validation(
     // runs the same detect/load/orient/embed pipeline and leaves `raw_bytes`
     // empty.  Single source of truth for the GGUF load orchestration.
     load_gguf_filtered_with_validation_and_keep(path, skip_key, validate_config, &[])
+}
+
+impl GgufFile {
+    /// [`Self::to_config_json`], refusing what the config cannot carry: a
+    /// rotary scaling this build does not implement, or a layer count no model
+    /// has. Also folds in the `rope_freqs.weight` table, where Llama 3.x files
+    /// state their scaling. Every reader that goes on to use the weights wants
+    /// this one.
+    pub fn checked_config_json(&self) -> Result<serde_json::Value, ModelError> {
+        let num_layers = self.arch_u32(GGUF_BLOCK_COUNT) as usize;
+        if num_layers > MAX_NUM_HIDDEN_LAYERS {
+            return Err(ModelError::Parse(format!(
+                "GGUF declares {num_layers} layers, more than the {MAX_NUM_HIDDEN_LAYERS} this \
+                 build accepts; the file is corrupt"
+            )));
+        }
+        // `to_config_json` cannot fail, so an unsupported scaling surfaces here.
+        declared_rope_scaling(self)?;
+        let mut config = self.to_config_json();
+        if let Some(divisors) = load_rope_freqs(self)? {
+            apply_rope_freqs(&divisors, &mut config)?;
+        }
+        Ok(config)
+    }
+}
+
+/// The `rope_freqs.weight` table, when the file carries one.
+fn load_rope_freqs(gguf: &GgufFile) -> Result<Option<Vec<f32>>, ModelError> {
+    let (_, mut vectors) = gguf.load_tensors_filtered(&|key| key != GGUF_ROPE_FREQS_TENSOR)?;
+    Ok(vectors.remove(GGUF_ROPE_FREQS_TENSOR))
 }
 
 pub(super) fn read_tokenizer_vocab_size(path: &Path) -> Option<usize> {
@@ -496,32 +462,6 @@ pub(super) fn dequantize(
     n_elements: usize,
 ) -> Result<Vec<f32>, ModelError> {
     crate::quant::ggml::dequantize(data, tensor_type, n_elements)
-}
-
-/// Normalize GGUF tensor key names to match HuggingFace conventions.
-pub fn normalize_gguf_key(name: &str) -> String {
-    // GGUF uses "blk.N.attn_q.weight" format
-    // HF uses "model.layers.N.self_attn.q_proj.weight" format
-    // We normalize to the HF style since that's what ModelArchitecture expects
-
-    GGUF_TO_HF_KEY_REPLACEMENTS
-        .iter()
-        .fold(name.to_string(), |acc, (from, to)| acc.replace(from, to))
-}
-
-/// As [`normalize_gguf_key`], but arch-aware: gemma 2/3/4 GGUFs use a
-/// four-norm layer layout (attn_norm / post_attention_norm / ffn_norm /
-/// post_ffw_norm) plus QK-norms and, on Gemma 4, a per-layer output
-/// scalar. The generic table maps `ffn_norm.` to the llama-style
-/// post-attention slot — actively wrong for gemma — and drops the rest
-/// on the floor, so gemma-specific replacements run first. Gemma 1 has
-/// the llama two-norm layout and stays on the generic path.
-pub fn normalize_gguf_key_for_arch(name: &str, arch: &str) -> String {
-    let family_rules = find_gguf_architecture(arch).map_or(&[][..], |e| e.gguf.key_replacements);
-    family_rules
-        .iter()
-        .chain(GGUF_TO_HF_KEY_REPLACEMENTS)
-        .fold(name.to_string(), |acc, (from, to)| acc.replace(from, to))
 }
 
 #[cfg(test)]

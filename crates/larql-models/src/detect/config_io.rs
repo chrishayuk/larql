@@ -14,6 +14,11 @@ use super::ModelError;
 /// HF-convention config file name read from a model directory.
 pub(super) const CONFIG_FILE_NAME: &str = "config.json";
 
+/// Most layers a config may declare. Every per-layer loop and table is sized
+/// from the declaration, so an unbounded one is unbounded work; no released
+/// model comes within an order of magnitude of this.
+pub(crate) const MAX_NUM_HIDDEN_LAYERS: usize = 4096;
+
 /// Nested-config wrapper used by multimodal models (Gemma 3 IT, Gemma 4).
 pub(super) const CONFIG_KEY_TEXT_CONFIG: &str = "text_config";
 
@@ -150,6 +155,20 @@ pub(super) fn require_config_fields(
             path: config_path.to_path_buf(),
             missing,
         });
+    }
+    let family_layers_key = super::registry::find_architecture(model_type)
+        .and_then(|e| e.config_defaults.layer_count_key);
+    let declared_layers = CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES
+        .iter()
+        .copied()
+        .chain(family_layers_key)
+        .find_map(|key| read_aliased_u64(config, text_config, &[key]));
+    // Before the architecture is built: constructors size per-layer tables.
+    if let Some(layers) = declared_layers.filter(|&n| n > MAX_NUM_HIDDEN_LAYERS as u64) {
+        return Err(ModelError::Parse(format!(
+            "{}: declares {layers} layers, more than the {MAX_NUM_HIDDEN_LAYERS} this build accepts",
+            config_path.display()
+        )));
     }
     Ok(())
 }

@@ -1,6 +1,9 @@
 //! `rope_scaling` / `rope_parameters` → [`RopeScaling`].
 
-use crate::config::RopeScaling;
+use crate::config::{is_supported_rope_type, RopeScaling};
+
+/// Factor recorded for an unimplemented scheme that states none.
+const UNSTATED_FACTOR: f64 = 1.0;
 
 /// Parse one RoPE-scaling block. Four shapes appear in the wild:
 ///
@@ -51,7 +54,14 @@ pub(super) fn parse_rope_scaling(rs: &serde_json::Value) -> Option<RopeScaling> 
         .or_else(|| rs.get("rope_type"))
         .and_then(|v| v.as_str())?
         .to_string();
-    let factor = rs.get("factor")?.as_f64()?;
+    let factor = match rs.get("factor").and_then(|f| f.as_f64()) {
+        Some(factor) => factor,
+        // A scheme this build implements is only a scaling with its factor.
+        None if is_supported_rope_type(&scaling_type) => return None,
+        // Phi-3's `longrope` states two factor tables instead. Dropping the
+        // block here would hide the scheme from config validation.
+        None => UNSTATED_FACTOR,
+    };
     let llama3_low = rs.get("low_freq_factor").and_then(|v| v.as_f64());
     let llama3_high = rs.get("high_freq_factor").and_then(|v| v.as_f64());
     let llama3_old_ctx = rs
