@@ -73,7 +73,25 @@ impl MetalBackend {
             larql_compute::QuantFormat::Q4_0,
             "Q4_0 O-projection weights are not supported on the hybrid path"
         );
-        let o_uses_kquant = layer.wo.format().is_kquant_family();
+        // The O-projection kernel, chosen from `wo`'s own format and
+        // resolved HERE, before any command encoder exists. This used to be
+        // `wo.format().is_kquant_family()` plus an if/else whose last arm
+        // was `q4k_matvec`. But `is_kquant_family()` answers a layout
+        // question, not a capability one: it is true for Q5_K, which has no
+        // Metal kernel, so a Q5_K `wo` was read at Q4_K's 144-byte
+        // super-block stride against its own 176. That is silent corruption
+        // of every O projection, and anything else non-k-quant fell to the
+        // Q8_0 route's external-scale shader. `None` = the Q8_0 legacy route.
+        let o_kquant_pipeline = match layer.wo.format() {
+            larql_compute::QuantFormat::Q4_K => Some(&self.quant.q4k_matvec_pipeline),
+            larql_compute::QuantFormat::Q4_KF => Some(&self.attention.q4kf_proj_pipeline),
+            larql_compute::QuantFormat::Q6_K => Some(&self.quant.q6k_matvec_pipeline),
+            larql_compute::QuantFormat::Q8_0 => None,
+            other => panic!(
+                "hybrid O-projection has no Metal kernel for {other:?} wo weights; \
+                 supported: Q4_K, Q4_KF, Q6_K, Q8_0"
+            ),
+        };
         // The QKV plan from the full (wq, wk, wv) triple — the same
         // authority decode and prefill consult. Selecting on `wq` alone
         // sent the production Gemma 3/4 shape (Q4_K Q/K + Q6_K V) to
@@ -404,17 +422,10 @@ impl MetalBackend {
         let enc_c = cmd.new_compute_command_encoder();
 
         // O projection — dispatched on `wo`'s own format.
-        if o_uses_kquant {
+        if let Some(o_pipeline) = o_kquant_pipeline {
             let o_rows = hidden as u32;
             let o_k = layer_q_dim as u32;
             let o_out = self.bufs.output((hidden * 4) as u64);
-            let o_pipeline = if layer.wo.format() == larql_compute::QuantFormat::Q4_KF {
-                &self.attention.q4kf_proj_pipeline
-            } else if layer.wo.format() == larql_compute::QuantFormat::Q6_K {
-                &self.quant.q6k_matvec_pipeline
-            } else {
-                &self.quant.q4k_matvec_pipeline
-            };
             let num_tgs = (hidden as u64).div_ceil(o_pipeline.rows_per_tg);
             enc_c.set_compute_pipeline_state(&o_pipeline.state);
             enc_c.set_buffer(0, Some(&wo_buf), 0);
