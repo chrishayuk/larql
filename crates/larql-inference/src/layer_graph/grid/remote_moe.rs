@@ -1,8 +1,9 @@
 use super::config::GridRuntimeConfig;
+use super::routers::{build_routers, require_every_layer};
 use super::setup::{build_grid_pipeline_setup, reset_and_preallocate_grid_kv, RemotePatch};
 use super::timing::{moe_call_timed, print_run_summary, print_token_breakdown, LayerTiming};
 use super::GridGenerateResult;
-use crate::ffn::moe_remote::{InflightMoe, MoeRouterWeights, RemoteMoeError};
+use crate::ffn::moe_remote::{InflightMoe, RemoteMoeError};
 use crate::ffn::RemoteMoeBackend;
 use crate::forward::{apply_norm, embed_tokens_pub};
 use crate::layer_graph::generate::detok::Detokenizer;
@@ -13,42 +14,6 @@ use crate::layer_graph::generate::policy::{
 use larql_compute::prelude::*;
 use larql_models::ModelWeights;
 use larql_vindex::VectorIndex;
-
-/// Build `MoeRouterWeights` for one layer from the model's vector store.
-/// Returns None if the required router projection is absent.
-///
-/// `LARQL_MOE_TOP_K=<N>` overrides the architecture-default top_k at runtime
-/// (clamped to `[1, arch_top_k]`).  Cheap accuracy/speed knob — Gemma 4 ships
-/// with top_k=8; testing top_k=4 cuts active experts in half for a roughly
-/// 2× server-compute speedup at the cost of some routing fidelity.
-fn build_router<'a>(
-    weights: &'a ModelWeights,
-    arch: &dyn larql_models::ModelArchitecture,
-    layer: usize,
-    config: &GridRuntimeConfig,
-) -> Option<MoeRouterWeights<'a>> {
-    let router_proj_key = arch.moe_router_key(layer)?;
-    let router_proj = weights.vectors.get(&router_proj_key)?.as_slice();
-    let sl = |k: Option<String>| -> &'a [f32] {
-        k.and_then(|k| weights.vectors.get(&k))
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-    };
-    let arch_top_k = arch.num_experts_per_token();
-    let top_k = config.moe_top_k(arch_top_k);
-    Some(MoeRouterWeights {
-        router_proj,
-        router_scale: sl(arch.moe_router_scale_key(layer)),
-        router_per_expert_scale: sl(arch.moe_router_per_expert_scale_key(layer)),
-        router_norm: sl(arch.moe_router_norm_key(layer)),
-        router_norm_parameter_free: arch.moe_router_norm_parameter_free(),
-        router_input_scalar: arch.moe_router_input_scalar().unwrap_or(1.0),
-        pre_experts_norm: sl(arch.moe_pre_experts_norm_key(layer)),
-        post_experts_norm: sl(arch.moe_post_experts_norm_key(layer)),
-        num_experts: arch.num_experts(),
-        top_k,
-    })
-}
 
 /// Greedy autoregressive generation through a remote-expert grid.
 ///
@@ -74,6 +39,7 @@ pub fn generate_with_remote_moe(
     let layers = setup.layers;
     let hidden = setup.hidden;
     let intermediate = setup.intermediate;
+    let routers = build_routers(weights, &runtime)?;
 
     // ── Open gRPC streams (one pair for the entire generation) ───────────────
     //
@@ -134,7 +100,7 @@ pub fn generate_with_remote_moe(
             if step_error.is_some() {
                 return vec![0.0f32; hidden];
             }
-            let router = match build_router(weights, arch, layer, &runtime) {
+            let router = match &routers[layer] {
                 Some(r) => r,
                 None => return vec![0.0f32; hidden],
             };
@@ -147,7 +113,7 @@ pub fn generate_with_remote_moe(
                 remote,
                 layer,
                 h_post_attn,
-                &router,
+                router,
                 &mut streams,
                 norm_offset,
                 eps,
@@ -253,7 +219,7 @@ pub fn generate_with_remote_moe(
                 if step_error.is_some() {
                     return vec![0.0f32; hidden];
                 }
-                let router = match build_router(weights, arch, layer, &runtime) {
+                let router = match &routers[layer] {
                     Some(r) => r,
                     None => return vec![0.0f32; hidden],
                 };
@@ -266,7 +232,7 @@ pub fn generate_with_remote_moe(
                     remote,
                     layer,
                     h_post_attn,
-                    &router,
+                    router,
                     &mut streams,
                     norm_offset,
                     eps,
@@ -297,7 +263,7 @@ pub fn generate_with_remote_moe(
                 if step_err_cell.borrow().is_some() {
                     return;
                 }
-                let router = match build_router(weights, arch, layer, &runtime) {
+                let router = match &routers[layer] {
                     Some(r) => r,
                     None => return,
                 };
@@ -305,7 +271,7 @@ pub fn generate_with_remote_moe(
                 match remote.forward_moe_stream_fire(
                     layer,
                     h_post_attn,
-                    &router,
+                    router,
                     &streams,
                     norm_offset,
                     eps,
@@ -510,9 +476,7 @@ pub fn generate_with_remote_moe_batch(
     let mut current_ids = prompt_ids.clone();
 
     // Build routers once here so both prefill and decode loops can use them.
-    let routers_all: Vec<MoeRouterWeights<'_>> = (0..num_layers)
-        .filter_map(|l| build_router(weights, arch, l, &runtime))
-        .collect();
+    let routers_all = require_every_layer(build_routers(weights, &runtime)?)?;
 
     for (prefill_idx, &tok_id) in prompt_ids.iter().enumerate() {
         let token_bytes_before = bytes_enabled.then(crate::ffn::moe_remote::metrics::snapshot);

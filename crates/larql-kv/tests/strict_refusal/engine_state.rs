@@ -26,7 +26,7 @@ use larql_execution::RefusalKind;
 use larql_inference::ffn::MoeFfn;
 use larql_inference::kv_engine::EngineError;
 use larql_inference::test_utils::make_test_gemma4_moe_weights;
-use larql_kv::EngineKind;
+use larql_kv::{EngineKind, WindowedCheckpointEngine};
 
 use crate::engines::{Coverage, ALL};
 use crate::entry::{NEXT_TOKEN, PROMPT};
@@ -181,20 +181,17 @@ fn a_refused_prefill_leaves_an_earlier_prefill_intact() {
 /// The one case that cannot be rewound says so.
 ///
 /// `unlimited-context` archives a window's tokens and saves its boundary
-/// checkpoint when the window fills, and neither is undoable. A prompt long
-/// enough to close a window before the refusal therefore leaves a stream the
-/// engine cannot complete — so it reports [`EngineError::StateInvalidated`]
-/// rather than a retryable refusal, and a caller told "recoverable" does not
-/// re-drive it into a duplicated window.
+/// checkpoint when the window fills, and neither is undoable. Tokens fed to a
+/// live stream (`process`) that close a window before the refusal therefore
+/// leave a stream the engine cannot complete — so it reports
+/// [`EngineError::StateInvalidated`] rather than a retryable refusal, and a
+/// caller told "recoverable" does not re-drive it into a duplicated window.
 #[test]
 fn windowed_checkpoint_invalidates_once_a_window_has_closed() {
     /// One token per window, so the prompt below closes windows as it goes.
     const WINDOW: usize = 1;
     let weights = make_test_gemma4_moe_weights();
-    let kind = EngineKind::WindowedCheckpoint {
-        window_size: WINDOW,
-    };
-    let mut engine = kind.build(larql_inference::cpu_engine_backend());
+    let mut engine = WindowedCheckpointEngine::new(WINDOW);
 
     // Serve the first window, then refuse: the refusal has to arrive *after*
     // a close for this to be the unrewindable case rather than the ordinary
@@ -202,7 +199,7 @@ fn windowed_checkpoint_invalidates_once_a_window_has_closed() {
     let route = RefuseAfterFirstPass::new(RefusalKind::Residency);
     let refusing = MoeFfn::strict(&weights, &route);
     let err = engine
-        .prefill(&weights, &refusing, &PROMPT)
+        .process(&weights, &PROMPT, Some(&refusing))
         .expect_err("must refuse");
 
     assert!(
@@ -220,4 +217,35 @@ fn windowed_checkpoint_invalidates_once_a_window_has_closed() {
     // that the operation itself could have succeeded elsewhere.
     assert_eq!(err.refusal_kind(), Some(RefusalKind::Residency));
     assert!(err.operation_is_recoverable());
+}
+
+/// A prefill starts its own stream, so the windows a refused one closed go
+/// with it: the engine is where it was, and the retry it promises is exact.
+#[test]
+fn a_refused_windowed_prefill_retries_exactly_after_closing_windows() {
+    const WINDOW: usize = 1;
+    let weights = make_test_gemma4_moe_weights();
+    let kind = EngineKind::WindowedCheckpoint {
+        window_size: WINDOW,
+    };
+    let clean = MoeFfn::strict(&weights, &ExecutingRoute);
+    let mut reference = kind.clone().build(larql_inference::cpu_engine_backend());
+    let want = reference
+        .prefill(&weights, &clean, &PROMPT)
+        .expect("clean prefill");
+
+    let route = RefuseAfterFirstPass::new(RefusalKind::Residency);
+    let mut engine = kind.build(larql_inference::cpu_engine_backend());
+    let err = engine
+        .prefill(&weights, &MoeFfn::strict(&weights, &route), &PROMPT)
+        .expect_err("must refuse");
+    assert_eq!(err.refusal_kind(), Some(RefusalKind::Residency));
+    assert!(err.engine_state_is_retryable(), "{err:?}");
+    assert_eq!(engine.cold_bytes(), 0, "no window of the refused stream");
+
+    let got = engine
+        .prefill(&weights, &clean, &PROMPT)
+        .expect("the retry");
+    assert_eq!(got, want);
+    assert_eq!(engine.cold_bytes(), reference.cold_bytes());
 }

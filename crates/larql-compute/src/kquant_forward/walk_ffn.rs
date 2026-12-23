@@ -6,6 +6,9 @@ use ndarray::Array2;
 
 use super::dequant::dequantize_matrix;
 
+/// The one block layout `q4k_q8k_gate_up_into` decodes.
+const FUSED_GATE_UP_TAG: &str = "Q4_K";
+
 /// Run one layer's FFN forward on a Q4_K vindex, dequantising gate/up/down
 /// for just this layer and applying the architecture's activation gate.
 pub fn kquant_ffn_forward_layer(
@@ -104,6 +107,16 @@ pub fn kquant_ffn_forward_layer_q8k(
              server must call `load_interleaved_kquant` before serving walk-ffn-q8k"
             )
         });
+
+    // The fused kernel reads both slabs as Q4_K whatever they are, and a
+    // Q6_K slab is long enough to pass its length check.
+    for (name, (_, tag)) in ["gate", "up"].into_iter().zip(ffn) {
+        assert_eq!(
+            tag, FUSED_GATE_UP_TAG,
+            "kquant_ffn_forward_layer_q8k layer {layer}: the {name} weights are {tag}; this \
+             route reads {FUSED_GATE_UP_TAG} only, use the f32 walk-ffn route"
+        );
+    }
 
     // gate + up via the fused Q4K×Q8K kernel (shared activation load).
     let mut gate_flat = vec![0.0f32; intermediate];

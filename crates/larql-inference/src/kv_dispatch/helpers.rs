@@ -170,6 +170,7 @@ pub fn kv_prefill_from_hidden_via_dispatch(
     if initial_hidden.nrows() == 0 {
         return Ok(None);
     }
+    crate::kv_engine::require_per_layer_kv(&*weights.arch)?;
     let num_layers = weights.num_layers;
     let mut handles: Vec<KvHandle> = Vec::with_capacity(num_layers);
     let mut h = initial_hidden.clone();
@@ -370,6 +371,7 @@ pub fn kv_prefill_from_hidden_via_dispatch_async(
     if initial_hidden.nrows() == 0 {
         return Ok(None);
     }
+    crate::kv_engine::require_per_layer_kv(&*weights.arch)?;
     let num_layers = weights.num_layers;
     let mut handles: Vec<KvHandle> = Vec::with_capacity(num_layers);
     let mut h = initial_hidden.clone();

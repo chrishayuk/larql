@@ -4,9 +4,29 @@
 //! Two streams are combined: a model-level projection of the main embeddings,
 //! and a per-layer token embedding lookup, scaled and gated.
 
+use super::embed::token_row;
 use super::{apply_norm, dot_proj};
-use larql_models::ModelWeights;
+use larql_models::{ModelWeights, WeightArray};
 use ndarray::Array2;
+
+/// A tensor the architecture says this model has.
+///
+/// # Panics
+/// If the vindex does not hold it. Skipping per-layer embeddings leaves a
+/// model that still answers, but is not the one that was asked for.
+fn declared_tensor<'w>(weights: &'w ModelWeights, key: &str) -> &'w WeightArray {
+    weights
+        .tensors
+        .get(key)
+        .unwrap_or_else(|| missing_declared(key))
+}
+
+fn missing_declared(key: &str) -> ! {
+    panic!(
+        "this model declares per-layer embeddings but the vindex has no {key}; re-extract it \
+         with a build that writes the per-layer embedding tensors"
+    )
+}
 
 /// Precompute per-layer input signals from token embeddings.
 ///
@@ -38,23 +58,23 @@ pub fn precompute_per_layer_inputs(
         Some(k) => k,
         None => return Vec::new(),
     };
-    let w_model_proj = match weights.tensors.get(&model_proj_key) {
-        Some(w) => w,
-        None => return Vec::new(),
-    };
+    let w_model_proj = declared_tensor(weights, &model_proj_key);
     let projected = dot_proj(main_embeds, w_model_proj);
     let model_proj_scale = (hidden as f32).powf(-0.5);
 
     // Stream 2: per-layer token embeddings
     let ple_embed = arch
         .per_layer_embed_key()
-        .and_then(|key| weights.tensors.get(&key));
+        .map(|key| declared_tensor(weights, &key));
     let embed_scale = (ple_dim as f32).sqrt();
 
     // Per-layer projection norm weight
-    let proj_norm_w = arch
-        .per_layer_projection_norm_key()
-        .and_then(|key| weights.vectors.get(&key));
+    let proj_norm_w = arch.per_layer_projection_norm_key().map(|key| {
+        weights
+            .vectors
+            .get(&key)
+            .unwrap_or_else(|| missing_declared(&key))
+    });
     let norm_offset = arch.norm_weight_offset();
 
     let norm_eps = arch.norm_eps();
@@ -86,8 +106,7 @@ pub fn precompute_per_layer_inputs(
 
             // Add stream 2: per-layer token embedding
             if let Some(embed) = ple_embed {
-                let tok = token_ids[s] as usize;
-                let row = embed.row(tok);
+                let row = token_row(embed, token_ids[s]);
                 for d in 0..ple_dim {
                     layer_input[[s, d]] += row[col_start + d] * embed_scale;
                 }
@@ -133,14 +152,8 @@ pub fn apply_per_layer_embedding(
         Some(k) => k,
         None => return h.clone(),
     };
-    let w_gate = match weights.tensors.get(&gate_key) {
-        Some(w) => w,
-        None => return h.clone(),
-    };
-    let w_proj = match weights.tensors.get(&proj_key) {
-        Some(w) => w,
-        None => return h.clone(),
-    };
+    let w_gate = declared_tensor(weights, &gate_key);
+    let w_proj = declared_tensor(weights, &proj_key);
 
     // gate = h @ w_gate.T → [seq, ple_dim]
     let mut gate = dot_proj(h, w_gate);
@@ -295,6 +308,38 @@ mod tests {
                 layer_input.iter().all(|v| v.is_finite()),
                 "layer {i} input must be finite"
             );
+        }
+    }
+
+    /// Each tensor the architecture declares is required. Without any one of
+    /// them the model used to run on with the per-layer embeddings, or half
+    /// of them, silently left out.
+    #[test]
+    fn a_missing_declared_ple_tensor_is_refused_by_name() {
+        use larql_models::test_fixtures::make_synthetic_e2b_like_weights;
+        let complete = make_synthetic_e2b_like_weights();
+        let arch = &*complete.arch;
+        let keys = [
+            arch.per_layer_model_projection_key(),
+            arch.per_layer_embed_key(),
+            arch.per_layer_projection_norm_key(),
+            arch.per_layer_input_gate_key(0),
+            arch.per_layer_projection_key(0),
+        ]
+        .map(|key| key.expect("the E2B-like fixture declares every PLE tensor"));
+        for key in keys {
+            let mut weights = make_synthetic_e2b_like_weights();
+            let held =
+                weights.tensors.remove(&key).is_some() | weights.vectors.remove(&key).is_some();
+            assert!(held, "the fixture holds {key}");
+            let h = input(1, weights.hidden_size);
+            let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let inputs = precompute_per_layer_inputs(&weights, &h, &[0]);
+                apply_per_layer_embedding(&weights, &h, 0, inputs.first());
+            }))
+            .expect_err("a missing tensor must not be skipped");
+            let message = failure.downcast_ref::<String>().expect("a formatted panic");
+            assert!(message.contains(&key), "{message}");
         }
     }
 

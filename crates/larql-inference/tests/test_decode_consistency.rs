@@ -36,13 +36,14 @@
 //! and rel max_abs ≤ 1%. Threshold matches `test_cpu_metal_parity`'s
 //! tight preset, so the two suites move together.
 //!
-//! Skip semantics mirror the golden / parity tests: missing vindexes
-//! return Ok with a skip note.
+//! Every case is `#[ignore]`d and fails when the vindex its
+//! `LARQL_VINDEX_<NAME>` variable should name is missing.
 
 #![cfg(all(feature = "gpu", target_os = "macos"))]
 
-use std::path::PathBuf;
+mod common;
 
+use common::named_vindex;
 use larql_inference::residual_diff::{compare_captures, ParityThreshold, ResidualCapture};
 use larql_inference::wrap_chat_prompt;
 use larql_vindex::{
@@ -74,39 +75,6 @@ const CASES: &[ConsistencyCase] = &[
     },
 ];
 
-fn find_vindex(name: &str) -> Option<PathBuf> {
-    let filename = format!("{name}.vindex");
-    if let Ok(env_path) = std::env::var(format!(
-        "LARQL_VINDEX_{}",
-        name.to_uppercase().replace('-', "_")
-    )) {
-        let p = PathBuf::from(env_path);
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-    let chris_models = PathBuf::from("/Users/christopherhay/chris-models").join(&filename);
-    if chris_models.is_dir() {
-        return Some(chris_models);
-    }
-    let home = std::env::var("HOME").ok()?;
-    [
-        PathBuf::from(&home)
-            .join(".cache/larql/local")
-            .join(&filename),
-        PathBuf::from("output").join(&filename),
-    ]
-    .into_iter()
-    .find(|p| p.is_dir())
-}
-
-fn strict_mode() -> bool {
-    matches!(
-        std::env::var("LARQL_ARCH_STRICT").ok().as_deref(),
-        Some("1") | Some("true")
-    )
-}
-
 /// Drive Metal through one prefill + N decode tokens, capture the per-layer
 /// output of the **last** decode step against a CPU reference of the same
 /// final sequence length, compare. `n_steps == 1` is the original single-
@@ -116,19 +84,7 @@ fn check_n_steps(case: &ConsistencyCase, n_steps: usize) -> Result<(), String> {
     if n_steps == 0 {
         return Err("n_steps must be >= 1".to_string());
     }
-    let Some(vindex_path) = find_vindex(case.vindex_name) else {
-        if strict_mode() {
-            return Err(format!(
-                "[{}] vindex `{}` not found (LARQL_ARCH_STRICT=1)",
-                case.name, case.vindex_name
-            ));
-        }
-        eprintln!(
-            "[{}] skip: vindex `{}` not found",
-            case.name, case.vindex_name
-        );
-        return Ok(());
-    };
+    let vindex_path = named_vindex(case.vindex_name);
 
     let mut cb = SilentLoadCallbacks;
     let cfg = load_vindex_config(&vindex_path).map_err(|e| format!("load_vindex_config: {e}"))?;
@@ -192,14 +148,13 @@ fn check_n_steps(case: &ConsistencyCase, n_steps: usize) -> Result<(), String> {
     let appended_ids = larql_inference::encode_prompt(&tokenizer, &*w_metal.arch, &appended_prompt)
         .map_err(|e| format!("encode_prompt: {e}"))?;
     if appended_ids.len() != prompt_ids.len() + n_steps {
-        eprintln!(
-            "[{}] note: tokeniser merged generated tokens at boundary \
-             (expected len {} got {}); skipping {n_steps}-step parity",
+        return Err(format!(
+            "[{}] tokeniser merged generated tokens at boundary \
+             (expected len {} got {}); nothing was compared",
             case.name,
             prompt_ids.len() + n_steps,
             appended_ids.len(),
-        );
-        return Ok(());
+        ));
     }
     let new_ids: Vec<u32> = appended_ids[prompt_ids.len()..].to_vec();
 
@@ -231,19 +186,7 @@ fn check_n_steps(case: &ConsistencyCase, n_steps: usize) -> Result<(), String> {
 /// length N+1, compare. Single-step variant — the multi-step test
 /// loops this.
 fn check_one_step(case: &ConsistencyCase) -> Result<(), String> {
-    let Some(vindex_path) = find_vindex(case.vindex_name) else {
-        if strict_mode() {
-            return Err(format!(
-                "[{}] vindex `{}` not found (LARQL_ARCH_STRICT=1)",
-                case.name, case.vindex_name
-            ));
-        }
-        eprintln!(
-            "[{}] skip: vindex `{}` not found",
-            case.name, case.vindex_name
-        );
-        return Ok(());
-    };
+    let vindex_path = named_vindex(case.vindex_name);
 
     let mut cb = SilentLoadCallbacks;
     let cfg = load_vindex_config(&vindex_path).map_err(|e| format!("load_vindex_config: {e}"))?;
@@ -305,12 +248,10 @@ fn check_one_step(case: &ConsistencyCase) -> Result<(), String> {
     let appended_ids = larql_inference::encode_prompt(&tokenizer, &*w_metal.arch, &appended_prompt)
         .map_err(|e| format!("encode_prompt: {e}"))?;
     if appended_ids.len() != prompt_ids.len() + 1 {
-        eprintln!(
-            "[{}] note: tokeniser merged step-0 token into prompt boundary; \
-             skipping decode-consistency for this combination",
+        return Err(format!(
+            "[{}] tokeniser merged step-0 token into prompt boundary; nothing was compared",
             case.name
-        );
-        return Ok(());
+        ));
     }
     let token_0_id = *appended_ids.last().unwrap();
 
@@ -340,26 +281,31 @@ fn check_one_step(case: &ConsistencyCase) -> Result<(), String> {
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn decode_consistency_gemma3_4b() {
     check_one_step(&CASES[0]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn decode_consistency_gemma3_4b_2steps() {
     check_n_steps(&CASES[0], 2).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn decode_consistency_gemma4_31b_dense() {
     check_one_step(&CASES[1]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn decode_consistency_llama2_7b() {
     check_one_step(&CASES[2]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn decode_consistency_mistral_7b() {
     check_one_step(&CASES[3]).unwrap_or_else(|e| panic!("{e}"));
 }

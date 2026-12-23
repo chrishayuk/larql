@@ -26,7 +26,7 @@ pub fn prefill_with_kv(
             Some(backend),
             None,
         )
-        .unwrap();
+        .unwrap_or_else(|| crate::layer_graph::attention_unavailable(layer));
 
         if backend.has_kv_cache() {
             let layer_hd = weights.arch.head_dim_for_layer(layer);

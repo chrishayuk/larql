@@ -408,6 +408,9 @@ pub(crate) fn decode_binary_single_i8(
     let seq_len = seq_len.max(1);
     let mut offset = 12usize;
     let total_floats = checked_mul(seq_len, hidden_size, "i8 single output")?;
+    // One byte per float at least, so a count the body cannot hold is refused
+    // before it sizes an allocation.
+    checked_end(offset, total_floats, body.len(), "i8 single output")?;
     let mut all_floats = Vec::with_capacity(total_floats);
     for _ in 0..seq_len {
         let (pos_floats, next_offset) = decode_i8_position(body, offset, hidden_size)?;
@@ -449,6 +452,7 @@ pub(crate) fn decode_binary_batch_i8(
             ));
         }
         offset += 12;
+        checked_end(offset, num_floats, body.len(), "i8 batch output")?;
         let mut all_floats = Vec::with_capacity(num_floats);
         for _ in 0..seq_len {
             let (pos_floats, next_offset) = decode_i8_position(body, offset, hidden_size)?;

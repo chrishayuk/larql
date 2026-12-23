@@ -30,6 +30,9 @@ pub const BUILTIN_STOP_STRINGS: &[&str] = &[
     "<|eot_id|>",
     "<|eom_id|>",
     "<|end_of_text|>",
+    "<turn|>",
+    "<|return|>",
+    "<|call|>",
 ];
 
 /// JSON keys read from `generation_config.json`.
@@ -183,6 +186,15 @@ mod tests {
         assert!(cfg.is_eos(0, "<|im_end|>"));
         assert!(cfg.is_eos(0, "<|eot_id|>"));
         assert!(cfg.is_eos(0, "<|eom_id|>"));
+    }
+
+    #[test]
+    fn builtin_recognises_turn_and_harmony_terminators() {
+        let cfg = EosConfig::builtin();
+        for stop in ["<turn|>", "<|return|>", "<|call|>"] {
+            assert!(cfg.is_eos(0, stop), "{stop}");
+        }
+        assert!(!cfg.is_eos(0, "<|turn>"), "a turn opener is not a stop");
     }
 
     #[test]

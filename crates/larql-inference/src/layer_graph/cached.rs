@@ -179,7 +179,7 @@ impl AttentionCache {
                 false,
                 None,
             )
-            .unwrap();
+            .unwrap_or_else(|| crate::layer_graph::attention_unavailable(layer));
 
             // Capture FFN-normed input (last token)
             let pre_ffn_key = if arch.has_post_norms() {

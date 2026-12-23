@@ -29,7 +29,7 @@
 //!   number with no error is the failure mode the DEC programme can
 //!   least afford (dec-readiness review, §1).
 
-use crate::cpu::ops::q4_common::{q4k_matmul_into, q6k_matmul_into};
+use crate::cpu::ops::q4_common::{try_q4k_matmul_into, try_q6k_matmul_into};
 use crate::cpu::ops::q4k_q8k_dot::{q4k_q8k_matvec_into, q6k_q8k_matvec_into, Q8KActivation};
 use crate::cpu::ops::KernelShapeError;
 use crate::QuantFormat;
@@ -46,7 +46,8 @@ pub type Q8kMatvecFn =
 
 /// Amortised matmul `(out, x, weight_bytes, rows, cols, seq)` reading
 /// the packed bytes once for all `seq` positions.
-pub type QuantMatmulFn = fn(&mut [f32], &[f32], &[u8], usize, usize, usize);
+pub type QuantMatmulFn =
+    fn(&mut [f32], &[f32], &[u8], usize, usize, usize) -> Result<(), KernelShapeError>;
 
 /// What the CPU compute path can do with one [`QuantFormat`].
 ///
@@ -93,13 +94,13 @@ impl QuantFormat {
                 format: self,
                 dequant_padded: Some(dequant_q4k_padded),
                 q8k_matvec: Some(q4k_q8k_matvec_into),
-                quant_matmul: Some(q4k_matmul_into),
+                quant_matmul: Some(try_q4k_matmul_into),
             },
             Self::Q6_K => FormatRoute {
                 format: self,
                 dequant_padded: Some(dequant_q6k_padded),
                 q8k_matvec: Some(q6k_q8k_matvec_into),
-                quant_matmul: Some(q6k_matmul_into),
+                quant_matmul: Some(try_q6k_matmul_into),
             },
             // Q4_KF/Q4_0/Q8_0 flow through the `QuantMatVec` trait's
             // legacy dispatch; floats and side-metadata formats (I2S)

@@ -8,7 +8,7 @@ use larql_compute::cpu::ops::moe::{
     pre_experts_norm, quantize_h_norm_for_q4k, run_single_expert, run_single_expert_into,
     run_single_expert_q4k_q8k_into, ExpertScratch,
 };
-use larql_compute::cpu::ops::q4_common::quantize_q4_k;
+use larql_compute::cpu::ops::q4_common::{quantize_q4_k, quantize_q6_k};
 use larql_compute::{ExpertMlp, QuantFormat};
 use larql_inference::ffn::expert_fold::{
     count_nonzero_weights, fold_experts_cpu, fold_experts_q8k_prenormed, ExpertFoldOptions,
@@ -175,7 +175,14 @@ struct Q4kStore {
     _file: tempfile::NamedTempFile,
 }
 
-fn with_per_layer_q4k(mut weights: ModelWeights) -> Q4kStore {
+fn with_per_layer_q4k(weights: ModelWeights) -> Q4kStore {
+    with_per_layer_blocks(weights, quantize_q4_k)
+}
+
+fn with_per_layer_blocks(
+    mut weights: ModelWeights,
+    encode: impl Fn(&[f32]) -> Vec<u8>,
+) -> Q4kStore {
     let (h, i) = (GEMMA4_MOE_HIDDEN, GEMMA4_MOE_INTER);
     let entry = |e: usize, rows: usize, cols: usize, salt: f32| -> Vec<f32> {
         (0..rows * cols)
@@ -187,11 +194,8 @@ fn with_per_layer_q4k(mut weights: ModelWeights) -> Q4kStore {
     let mut offset = 0usize;
     for e in 0..GEMMA4_MOE_NUM_EXPERTS {
         for (component, bytes) in [
-            (
-                PER_LAYER_FFN_GATE_UP,
-                quantize_q4_k(&entry(e, 2 * i, h, 0.3)),
-            ),
-            (PER_LAYER_FFN_DOWN, quantize_q4_k(&entry(e, h, i, 0.7))),
+            (PER_LAYER_FFN_GATE_UP, encode(&entry(e, 2 * i, h, 0.3))),
+            (PER_LAYER_FFN_DOWN, encode(&entry(e, h, i, 0.7))),
         ] {
             file.write_all(&bytes).unwrap();
             weights.packed_byte_ranges.insert(
@@ -324,4 +328,48 @@ fn q8k_prenormed_fold_of_an_empty_activation_runs_nothing() {
     let (out, run) =
         fold_experts_q8k_prenormed(&store.weights, LAYER, &empty, &[0, 1], &[1.0, 1.0]);
     assert_eq!((out.len(), run), (0, 0));
+}
+
+/// A per-layer store declares its block format. Reading Q6_K entries as Q4_K
+/// used to give a finite, wrong expert.
+#[test]
+fn a_per_layer_q6k_store_is_read_as_q6k() {
+    let mut store = with_per_layer_blocks(make_test_gemma4_moe_weights(), quantize_q6_k);
+    store
+        .weights
+        .per_layer_ffn_format
+        .insert(LAYER, QuantFormat::Q6_K.registry_tag().to_string());
+    let (out, run) = fold(&store.weights, &[1], &[1.0], ExpertFoldOptions::default());
+    assert_eq!(run, 1);
+
+    let (gu, dn) = store.weights.get_layer_entry_bytes(LAYER, 1).unwrap();
+    let padded = GEMMA4_MOE_INTER.div_ceil(256) * 256;
+    let mut scratch = ExpertScratch::new(GEMMA4_MOE_HIDDEN, GEMMA4_MOE_INTER, padded);
+    let want = run_single_expert_into(
+        &mut scratch,
+        &h_norm(&store.weights, &residual()),
+        gu,
+        dn,
+        GEMMA4_MOE_INTER,
+        QuantFormat::Q6_K,
+        mlp(&store.weights),
+    );
+    assert!(want.iter().any(|v| *v != 0.0));
+    assert_close(&out, want);
+
+    // The Q8K wire carries Q4_K activations only.
+    let q8k = quantize_h_norm_for_q4k(&h_norm(&store.weights, &residual())).unwrap();
+    let (_, run) = fold_experts_q8k_prenormed(&store.weights, LAYER, &q8k, &[1], &[1.0]);
+    assert_eq!(run, 0);
+}
+
+#[test]
+fn a_per_layer_store_in_an_unknown_format_runs_no_expert() {
+    let mut store = with_per_layer_q4k(make_test_gemma4_moe_weights());
+    store
+        .weights
+        .per_layer_ffn_format
+        .insert(LAYER, "NOT_A_FORMAT".to_string());
+    let (_, run) = fold(&store.weights, &[1], &[1.0], ExpertFoldOptions::default());
+    assert_eq!(run, 0);
 }

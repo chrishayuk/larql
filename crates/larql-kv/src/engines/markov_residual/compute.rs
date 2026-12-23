@@ -10,7 +10,7 @@ use ndarray::{s, Array2, ArrayBase, ArrayView1, Data, Ix2};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 
-use larql_inference::attention::apply_rope_partial_at;
+use larql_compute::attention::rope::{apply_rope_plan, layer_rope_plan};
 use larql_inference::forward::{add_bias, apply_norm};
 use larql_inference::residual::{rms_norm_heads_no_weight, rms_norm_qk_for_arch};
 
@@ -244,14 +244,11 @@ pub fn recompute_kv(
         Some(norm_w) => rms_norm_qk_for_arch(&k, norm_w, num_kv, head_dim, qk_norm_off, arch),
         None => k,
     };
-    let k_rope = apply_rope_partial_at(
-        &k_normed,
-        num_kv,
-        head_dim,
-        arch.rope_base_for_layer(layer),
-        arch.rotary_fraction_for_layer(layer),
-        abs_start,
-    );
+    // The attention step rotates the query with this same plan; a K rotated
+    // from the bare base and fraction misses the frequency scaling and the
+    // position divisor.
+    let rope = layer_rope_plan(arch, layer, head_dim).ok()?;
+    let k_rope = apply_rope_plan(&k_normed, num_kv, head_dim, abs_start, &rope);
     Some((k_rope, v))
 }
 

@@ -92,6 +92,9 @@ fn codebook_from_centroids(centroids: &[f32]) -> Codebook {
     }
 }
 
+/// The bit widths a codebook exists for.
+pub const SUPPORTED_BITS: [u8; 2] = [3, 4];
+
 /// Unit-sigma (N(0, 1)) codebook for a bit-width. Callers scale values by
 /// [`wht_coordinate_sigma`] for the actual block dim; every power-of-two
 /// dim the WHT accepts gets a correctly-scaled codebook (no silent

@@ -343,7 +343,7 @@ impl crate::ffn::moe_backend::MoeExpertBackend for RemoteMoeBackend {
         eps: f32,
     ) -> Result<ndarray::Array2<f32>, crate::ffn::moe_backend::MoeBackendError> {
         let arch = &*weights.arch;
-        let Some(router) = crate::vindex::build_moe_router_weights(weights, arch, layer) else {
+        let Some(router) = crate::vindex::build_moe_router_weights(weights, arch, layer)? else {
             return Ok(ndarray::Array2::zeros((h.nrows(), h.ncols())));
         };
         Ok(RemoteMoeBackend::forward_moe_seq(

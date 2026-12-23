@@ -349,7 +349,7 @@ mod tests {
         use crate::generation::{kv_decode_step_run, kv_prefill_run};
         use larql_inference::ffn::WeightFfn;
         use larql_inference::forward::NoopHook;
-        use larql_inference::test_utils::make_synthetic_e2b_like_weights;
+        use larql_inference::test_utils::make_synthetic_ple_weights_own_kv;
 
         const DECODE_STEPS: usize = 3;
         const FIRST_DECODE_TOKEN: u32 = 3;
@@ -363,7 +363,7 @@ mod tests {
         // identically-produced K/V and stay bit-exact.
         const RECOMPUTE_ACCUM_ORDER_REL_TOL: f32 = 1e-5;
 
-        let weights = make_synthetic_e2b_like_weights();
+        let weights = make_synthetic_ple_weights_own_kv();
         let backend = CpuBackend;
         let executor = LocalWalkExecutor::new(&backend);
         let ffn = WeightFfn { weights: &weights };

@@ -31,6 +31,8 @@ pub fn rs_prefill(
     backend: &dyn ComputeBackend,
     moe_ffn: Option<&dyn larql_inference::ffn::FfnBackend>,
 ) -> Result<RsPrefillResult, EngineError> {
+    larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+        .map_err(EngineError::Execution)?;
     let num_layers = weights.num_layers;
     let seq_len = token_ids.len();
     let mut h = embed_tokens_pub(&weights, token_ids);

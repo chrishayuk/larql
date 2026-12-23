@@ -1,9 +1,9 @@
 use ndarray::Array2;
 
-use crate::attention::SharedKV;
+use crate::attention::{AttentionLayerSpec, SharedKV};
 
 use super::dispatch::attn_int8_enabled;
-use super::gqa_step::gqa_attention_decode_step;
+use super::gqa_step::gqa_attention_decode_step_windowed;
 
 /// Int8 decode-step projection: `[1, num_rows] = qw × x_q8k`. The activation
 /// is pre-quantised ONCE by the caller (Q/K/V share `h_norm`'s Q8_K form).
@@ -145,12 +145,11 @@ pub fn decode_step_project_q4k_direct(
     index: &dyn crate::KvIndex,
 ) -> Option<Q4kDecodeProj> {
     use crate::forward::add_bias;
-    use crate::residual::{rms_norm_heads_no_weight, rms_norm_qk_for_arch};
+    use crate::residual::rms_norm_heads_no_weight;
 
     let arch = &*weights.arch;
-    let head_dim = arch.head_dim_for_layer(layer);
-    let num_q = arch.num_q_heads_for_layer(layer);
-    let num_kv = arch.num_kv_heads_for_layer(layer);
+    let spec = AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?;
+    let (head_dim, num_q, num_kv) = (spec.head_dim, spec.num_q, spec.num_kv);
     let norm_offset = arch.norm_weight_offset();
     let position = abs_position;
     let hidden = weights.hidden_size;
@@ -199,34 +198,14 @@ pub fn decode_step_project_q4k_direct(
         add_bias(&mut q_full, bias);
     }
 
-    let qk_offset = weights.arch.qk_norm_weight_offset();
-    let qk_norm_off = if qk_offset != 0.0 {
-        qk_offset
-    } else {
-        norm_offset
-    };
-    let q_normed = match arch
-        .attn_q_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_qk_for_arch(&q_full, norm_w, num_q, head_dim, qk_norm_off, arch),
-        None => q_full,
-    };
-    let layer_rope_base = crate::forward_overrides::effective_rope_base_for_layer(arch, layer);
-    let rotary_frac = arch.rotary_fraction_for_layer(layer);
-    let pos_divisor =
-        crate::forward_overrides::effective_rope_position_divisor_for_layer(arch, layer);
-    let rope_scaling = crate::forward_overrides::effective_rope_freq_scaling(arch);
-    let q_rope = crate::attention::rope::apply_rope_partial_at_full(
-        &q_normed,
-        num_q,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        position,
-        pos_divisor,
-        rope_scaling,
+    let q_normed = spec.qk_norm(
+        arch,
+        arch.attn_q_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        q_full,
+        spec.num_q,
     );
+    let q_rope = spec.rotate(&q_normed, num_q, position);
 
     let mut k_full_new = direct_proj(backend, &wk, h_in, &mut h_norm_q8k, int8, kv_dim, k_store)?;
     let mut v_full_new = direct_proj(backend, &wv, h_in, &mut h_norm_q8k, int8, kv_dim, k_store)?;
@@ -245,25 +224,14 @@ pub fn decode_step_project_q4k_direct(
     if arch.has_v_norm() {
         v_full_new = rms_norm_heads_no_weight(&v_full_new, num_kv, head_dim);
     }
-    let k_normed = match arch
-        .attn_k_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => {
-            rms_norm_qk_for_arch(&k_full_new, norm_w, num_kv, head_dim, qk_norm_off, arch)
-        }
-        None => k_full_new,
-    };
-    let k_new_rope = crate::attention::rope::apply_rope_partial_at_full(
-        &k_normed,
-        num_kv,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        position,
-        pos_divisor,
-        rope_scaling,
+    let k_normed = spec.qk_norm(
+        arch,
+        arch.attn_k_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        k_full_new,
+        spec.num_kv,
     );
+    let k_new_rope = spec.rotate(&k_normed, num_kv, position);
 
     Some(Q4kDecodeProj {
         q_rope,
@@ -290,15 +258,8 @@ pub fn decode_step_attend_q4k_direct(
     use crate::forward::add_bias;
 
     let arch = &*weights.arch;
-    let head_dim = arch.head_dim_for_layer(layer);
-    let num_q = arch.num_q_heads_for_layer(layer);
-    let num_kv = arch.num_kv_heads_for_layer(layer);
-    let reps = num_q / num_kv;
-    let scale = if arch.attention_multiplier() != 1.0 {
-        arch.attention_multiplier() as f64
-    } else {
-        arch.attention_scale_for_layer(layer)
-    };
+    let spec = AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?;
+    let (head_dim, num_q) = (spec.head_dim, spec.num_q);
     let norm_offset = arch.norm_weight_offset();
     let hidden = weights.hidden_size;
     let q_dim = num_q * head_dim;
@@ -306,22 +267,17 @@ pub fn decode_step_attend_q4k_direct(
     let (_wq, _wk, _wv, wo) = crate::pipeline_layer::resolve_attn_weights(index, layer)?;
     let int8 = attn_int8_enabled();
 
-    let softcap = arch.attn_logit_softcapping();
-    let attn_out = gqa_attention_decode_step(
+    let attn_out = gqa_attention_decode_step_windowed(
         q_rope,
         &k_all,
         &v_all,
         num_q,
         head_dim,
-        reps,
-        scale,
-        softcap,
-        crate::attention::sinks::resolve(
-            arch.attn_sinks_key(layer),
-            &weights.vectors,
-            num_q,
-            layer,
-        ),
+        spec.reps,
+        spec.scale,
+        spec.softcap,
+        spec.sinks,
+        spec.window,
     );
 
     // Same stored-width contract as the projection half: the O rows may be

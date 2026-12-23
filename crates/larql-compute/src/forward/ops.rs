@@ -68,12 +68,22 @@ pub fn softmax(logits: &[f32]) -> Vec<f32> {
 }
 
 /// Add a 1D bias vector to each row of a 2D matrix.
+///
+/// # Panics
+/// If the bias is not one value per column. Adding the part that fits would
+/// bias some outputs and not others, with nothing to show for it.
 pub fn add_bias(x: &mut Array2<f32>, bias: &[f32]) {
     let cols = x.shape()[1];
-    let n = cols.min(bias.len());
+    assert_eq!(
+        bias.len(),
+        cols,
+        "bias has {} values for {cols} output columns; the checkpoint's bias tensor does not \
+         match its weight",
+        bias.len()
+    );
     for mut row in x.rows_mut() {
-        for j in 0..n {
-            row[j] += bias[j];
+        for (out, b) in row.iter_mut().zip(bias) {
+            *out += b;
         }
     }
 }
@@ -227,16 +237,15 @@ mod tests {
         }
     }
 
+    /// A bias of the wrong length is refused both ways round. Until 2026-12 the
+    /// part that fitted was added and the rest ignored.
     #[test]
-    fn add_bias_shorter_bias_does_not_overflow() {
-        let mut x = Array2::from_elem((2, 4), 0.0f32);
-        let bias = vec![1.0f32, 2.0]; // shorter than cols
-        add_bias(&mut x, &bias);
-        for row in x.rows() {
-            assert!((row[0] - 1.0).abs() < 1e-6);
-            assert!((row[1] - 2.0).abs() < 1e-6);
-            assert!(row[2].abs() < 1e-6, "col 2 should be unmodified");
-            assert!(row[3].abs() < 1e-6, "col 3 should be unmodified");
+    fn add_bias_refuses_a_bias_of_the_wrong_length() {
+        for len in [2, 5] {
+            let outcome = std::panic::catch_unwind(|| {
+                add_bias(&mut Array2::from_elem((2, 4), 0.0f32), &vec![1.0; len]);
+            });
+            assert!(outcome.is_err(), "{len} bias values for 4 columns");
         }
     }
 

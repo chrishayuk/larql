@@ -140,6 +140,9 @@ pub struct ChatSession {
     /// True if an assistant-open marker has been pushed and the next
     /// `extend_with_generated` will close out that turn.
     pending_assistant_turn: bool,
+    /// The first turn is the system prompt, which eviction keeps.
+    has_system_turn: bool,
+    encode_error: Option<String>,
 }
 
 impl ChatSession {
@@ -151,6 +154,8 @@ impl ChatSession {
             token_ids: Vec::new(),
             turn_lengths: Vec::new(),
             pending_assistant_turn: false,
+            has_system_turn: false,
+            encode_error: None,
         }
     }
 
@@ -176,8 +181,15 @@ impl ChatSession {
 
     /// Append a system prompt as the very first turn. Optional — many
     /// templates handle the absence of a system turn fine.
+    ///
+    /// Eviction keeps it: the instructions of a conversation outlive its
+    /// oldest exchanges.
     pub fn append_system(&mut self, text: &str) {
+        let first = self.turn_lengths.is_empty();
         self.append_role(roles::SYSTEM, text);
+        if first && self.turn_lengths.len() == 1 {
+            self.has_system_turn = true;
+        }
     }
 
     /// Append a fully-formed user turn. Eviction runs after.
@@ -193,14 +205,31 @@ impl ChatSession {
 
     fn append_role(&mut self, role: &str, text: &str) {
         let rendered = self.renderer.render(role, text);
-        let ids = self
-            .tokenizer
-            .encode(rendered, false)
-            .map(|e| e.get_ids().to_vec())
-            .unwrap_or_default();
+        let Some(ids) = self.encode(&rendered) else {
+            return;
+        };
         self.turn_lengths.push(ids.len());
         self.token_ids.extend(ids);
         self.evict_to_max_context();
+    }
+
+    /// Token ids of `text`, or `None` with [`Self::encode_error`] set. The turn
+    /// is then left out rather than recorded as an empty one.
+    fn encode(&mut self, text: &str) -> Option<Vec<u32>> {
+        match self.tokenizer.encode(text, false) {
+            Ok(encoding) => Some(encoding.get_ids().to_vec()),
+            Err(error) => {
+                eprintln!("[chat] a turn could not be tokenised and was left out: {error}");
+                self.encode_error.get_or_insert(error.to_string());
+                None
+            }
+        }
+    }
+
+    /// Why the first turn the tokenizer rejected was left out of the buffer.
+    /// `None` when every turn is in it.
+    pub fn encode_error(&self) -> Option<&str> {
+        self.encode_error.as_deref()
     }
 
     /// Append the assistant-open marker so the model can continue with its
@@ -211,11 +240,9 @@ impl ChatSession {
             return;
         }
         let marker = self.renderer.assistant_open();
-        let ids = self
-            .tokenizer
-            .encode(marker, false)
-            .map(|e| e.get_ids().to_vec())
-            .unwrap_or_default();
+        let Some(ids) = self.encode(&marker) else {
+            return;
+        };
         self.turn_lengths.push(ids.len());
         self.token_ids.extend(ids);
         self.pending_assistant_turn = true;
@@ -241,12 +268,9 @@ impl ChatSession {
     /// `extend_with_generated(&tokenizer.encode(text)…)` but keeps the
     /// session as the single owner of the tokenizer.
     pub fn extend_with_generated_text(&mut self, text: &str) {
-        let ids = self
-            .tokenizer
-            .encode(text, false)
-            .map(|e| e.get_ids().to_vec())
-            .unwrap_or_default();
-        self.extend_with_generated(&ids);
+        if let Some(ids) = self.encode(text) {
+            self.extend_with_generated(&ids);
+        }
     }
 
     /// Full token buffer to pass into generate_with_sampling.
@@ -267,13 +291,19 @@ impl ChatSession {
     }
 
     /// Drop the oldest whole turns until `token_ids.len() <= max_context`,
-    /// or until only one turn remains (whichever happens first). Never
-    /// drops the only remaining turn — the caller's most recent prompt is
+    /// or until only one turn remains (whichever happens first). The system
+    /// turn is kept. Never drops the last remaining turn — the caller's most recent prompt is
     /// always preserved even if it alone exceeds `max_context`.
     fn evict_to_max_context(&mut self) {
-        while self.token_ids.len() > self.max_context && self.turn_lengths.len() > 1 {
-            let drop_n = self.turn_lengths.remove(0);
-            self.token_ids.drain(0..drop_n);
+        let kept = usize::from(self.has_system_turn);
+        let start = if self.has_system_turn {
+            self.turn_lengths[0]
+        } else {
+            0
+        };
+        while self.token_ids.len() > self.max_context && self.turn_lengths.len() > kept + 1 {
+            let drop_n = self.turn_lengths.remove(kept);
+            self.token_ids.drain(start..start + drop_n);
         }
     }
 
@@ -282,6 +312,8 @@ impl ChatSession {
         self.token_ids.clear();
         self.turn_lengths.clear();
         self.pending_assistant_turn = false;
+        self.has_system_turn = false;
+        self.encode_error = None;
     }
 }
 
@@ -419,6 +451,42 @@ mod tests {
         s.append_user("hi bye good morning the capital of france");
         assert_eq!(s.turn_count(), 1);
         assert!(s.token_count() > s.max_context());
+    }
+
+    #[test]
+    fn eviction_keeps_the_system_turn_and_drops_the_oldest_exchange() {
+        let mut s = ChatSession::gemma(tiny_tokenizer());
+        s.append_system("the capital of france");
+        let system = s.token_ids().to_vec();
+        s.append_user("hi");
+        let turn = s.token_count() - system.len();
+        s = s.with_max_context(system.len() + turn);
+        s.append_user("bye");
+        assert_eq!(s.turn_count(), 2);
+        assert_eq!(s.token_ids()[..system.len()], system);
+        let (hi, bye) = (12, 13);
+        assert!(s.token_ids().contains(&bye));
+        assert!(!s.token_ids().contains(&hi));
+    }
+
+    #[test]
+    fn a_turn_the_tokenizer_rejects_is_reported_not_recorded_empty() {
+        // A word-level model whose unknown token is not in its own vocabulary
+        // fails on any word it does not know.
+        let json = serde_json::json!({
+            "version": "1.0", "truncation": null, "padding": null, "added_tokens": [],
+            "normalizer": null, "pre_tokenizer": { "type": "Whitespace" },
+            "post_processor": null, "decoder": null,
+            "model": { "type": "WordLevel", "vocab": { "hi": 0 }, "unk_token": "[UNK]" },
+        });
+        let tokenizer = Tokenizer::from_bytes(serde_json::to_vec(&json).unwrap()).unwrap();
+        let mut s = ChatSession::gemma(tokenizer);
+        s.append_user("bye");
+        s.open_assistant_turn();
+        assert_eq!(s.turn_count(), 0);
+        assert!(s.encode_error().is_some());
+        s.reset();
+        assert!(s.encode_error().is_none());
     }
 
     #[test]

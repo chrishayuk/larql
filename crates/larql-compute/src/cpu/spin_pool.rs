@@ -583,7 +583,9 @@ where
     T: Send,
     F: Fn(usize, &mut [T], &mut [T]) + Sync + Send,
 {
-    debug_assert_eq!(a.len(), b.len(), "par_chunks_mut2 needs equal-length a/b");
+    // A release check: the spin arm sizes both raw slices from `a`, so a
+    // shorter `b` would be written past its end from a safe call.
+    assert_eq!(a.len(), b.len(), "par_chunks_mut2 needs equal-length a/b");
     if chunk == 0 || a.is_empty() {
         return;
     }

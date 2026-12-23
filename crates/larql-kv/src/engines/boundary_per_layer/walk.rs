@@ -37,6 +37,8 @@ pub(super) fn run_prefill(
     window_size: Option<usize>,
     token_ids: &[u32],
 ) -> Result<(Array2<f32>, RsStorePerLayer), EngineError> {
+    larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+        .map_err(EngineError::Execution)?;
     let num_layers = weights.num_layers;
     let seq_len = token_ids.len();
     let mut h = embed_tokens_pub(&weights, token_ids);

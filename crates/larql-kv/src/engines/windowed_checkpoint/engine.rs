@@ -135,12 +135,17 @@ impl KvEngine for WindowedCheckpointEngine {
         if token_ids.is_empty() {
             return Err(EngineError::EmptyPrompt);
         }
-        self.process(weights, token_ids, Some(ffn))?;
-        self.last_hidden
-            .clone()
-            .ok_or_else(|| EngineError::BackendFailure {
-                details: "last_hidden missing after prefill".into(),
-            })
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
+        self.prefill_fresh(|engine| {
+            engine.process(weights, token_ids, Some(ffn))?;
+            engine
+                .last_hidden
+                .clone()
+                .ok_or_else(|| EngineError::BackendFailure {
+                    details: "last_hidden missing after prefill".into(),
+                })
+        })
     }
 
     fn decode_step(
@@ -233,20 +238,26 @@ impl KvEngine for WindowedCheckpointEngine {
         if token_ids.is_empty() {
             return Err(EngineError::EmptyPrompt);
         }
-        if let Some(hidden) = self.try_prefill_via_dispatch(weights, index, token_ids) {
-            return Ok(hidden);
-        }
-        self.kv_handle = None;
-        ensure_attn_tensors_dequantised(&mut self.dequant_scratch, weights, index);
-        self.process_quant(weights, index, token_ids, backend)
-            .ok_or_else(|| EngineError::BackendFailure {
-                details: "process_quant returned None during prefill_quant".into(),
-            })?;
-        self.last_hidden
-            .clone()
-            .ok_or_else(|| EngineError::BackendFailure {
-                details: "last_hidden missing after prefill_quant".into(),
-            })
+        self.prefill_fresh(|engine| {
+            if let Some(hidden) = engine.try_prefill_via_dispatch(weights, index, token_ids) {
+                return Ok(hidden);
+            }
+            larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+                .map_err(EngineError::Execution)?;
+            engine.kv_handle = None;
+            ensure_attn_tensors_dequantised(&mut engine.dequant_scratch, weights, index);
+            engine
+                .process_quant(weights, index, token_ids, backend)
+                .ok_or_else(|| EngineError::BackendFailure {
+                    details: "process_quant returned None during prefill_quant".into(),
+                })?;
+            engine
+                .last_hidden
+                .clone()
+                .ok_or_else(|| EngineError::BackendFailure {
+                    details: "last_hidden missing after prefill_quant".into(),
+                })
+        })
     }
 
     fn decode_step_quant(
@@ -305,17 +316,23 @@ impl KvEngine for WindowedCheckpointEngine {
         if matches!(executor.dispatch_kind(), ExecutorDispatchKind::Fused) {
             return self.prefill_quant(weights, ffn, index, token_ids, executor.backend());
         }
-        ensure_attn_tensors_dequantised(&mut self.dequant_scratch, weights, index);
-        self.process_via_executor(weights, executor, ffn, token_ids)
-            .ok_or_else(|| EngineError::BackendFailure {
-                details: "process_via_executor returned None during prefill_quant_via_executor"
-                    .into(),
-            })?;
-        self.last_hidden
-            .clone()
-            .ok_or_else(|| EngineError::BackendFailure {
-                details: "last_hidden missing after prefill_quant_via_executor".into(),
-            })
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
+        self.prefill_fresh(|engine| {
+            ensure_attn_tensors_dequantised(&mut engine.dequant_scratch, weights, index);
+            engine
+                .process_via_executor(weights, executor, ffn, token_ids)
+                .ok_or_else(|| EngineError::BackendFailure {
+                    details: "process_via_executor returned None during prefill_quant_via_executor"
+                        .into(),
+                })?;
+            engine
+                .last_hidden
+                .clone()
+                .ok_or_else(|| EngineError::BackendFailure {
+                    details: "last_hidden missing after prefill_quant_via_executor".into(),
+                })
+        })
     }
 
     fn decode_step_quant_via_executor(

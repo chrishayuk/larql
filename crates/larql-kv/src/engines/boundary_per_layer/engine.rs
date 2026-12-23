@@ -222,11 +222,15 @@ impl KvEngine for BoundaryPerLayerEngine {
             None => format!("window=full,layers={}", self.policy.num_layers()),
         };
         let mem = self.store.as_ref().map_or(0, |s| s.memory_bytes());
+        let kl_bound = self
+            .record
+            .kl_bound_nats
+            .map_or_else(|| "unmeasured".into(), |kl| format!("{kl:.3} nats"));
         EngineInfo {
             name: "boundary-per-layer".into(),
             description: format!(
-                "per-layer codec policy on cold tier (kl_bound={:.3} nats, mem={:.1}MB)",
-                self.record.kl_bound_nats,
+                "per-layer codec policy on cold tier (kl_bound={}, mem={:.1}MB)",
+                kl_bound,
                 mem as f64 / 1_048_576.0,
             ),
             backend: self.backend.name().to_string(),
@@ -435,6 +439,8 @@ impl KvEngine for BoundaryPerLayerEngine {
             // State policy can't fire under fused dispatch; degrade.
             return self.prefill(weights, ffn, token_ids);
         }
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
         let (hidden, store) = executor::run_prefill(
             larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
             executor,

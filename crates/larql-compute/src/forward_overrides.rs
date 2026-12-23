@@ -38,6 +38,75 @@
 
 use std::sync::OnceLock;
 
+const ENV_FORCE_GLOBAL_LAYERS: &str = "LARQL_FORCE_GLOBAL_LAYERS";
+const ENV_ROPE_POS_DIVISOR: &str = "LARQL_ROPE_POS_DIVISOR";
+const ENV_ROPE_POS_DIVISOR_GLOBAL: &str = "LARQL_ROPE_POS_DIVISOR_GLOBAL";
+const ENV_LLAMA3_ROPE_SCALING: &str = "LARQL_LLAMA3_ROPE_SCALING";
+const ENV_NORM_EPS_OVERRIDE: &str = "LARQL_NORM_EPS_OVERRIDE";
+
+/// Whether an override's parser uses a value as written.
+type AcceptsValue = fn(&str) -> bool;
+
+/// Every override above with what its value must look like and the check that
+/// decides it, so the malformed-value warning and the run-record line cannot
+/// disagree with the parsers.
+const OVERRIDES: [(&str, &str, AcceptsValue); 5] = [
+    (
+        ENV_FORCE_GLOBAL_LAYERS,
+        "`all` or a comma-separated list of layer numbers",
+        |raw| {
+            raw.trim().eq_ignore_ascii_case("all")
+                || raw.split(',').all(|t| t.trim().parse::<usize>().is_ok())
+        },
+    ),
+    (ENV_ROPE_POS_DIVISOR, "a positive number", |raw| {
+        parse_positive_f64(raw).is_some()
+    }),
+    (ENV_ROPE_POS_DIVISOR_GLOBAL, "a positive number", |raw| {
+        parse_positive_f64(raw).is_some()
+    }),
+    (
+        ENV_LLAMA3_ROPE_SCALING,
+        "`factor,low,high,old_ctx`, all positive with high above low",
+        |raw| parse_llama3_rope_scaling(Some(raw)).is_some(),
+    ),
+    (ENV_NORM_EPS_OVERRIDE, "a positive number", |raw| {
+        parse_norm_eps_override(Some(raw)).is_some()
+    }),
+];
+
+/// What is wrong with an override's value, if anything. Blank means unset.
+fn malformed_override(name: &str, raw: &str) -> Option<String> {
+    let (_, expected, accepts) = OVERRIDES.iter().find(|(known, ..)| *known == name)?;
+    (!raw.trim().is_empty() && !accepts(raw)).then(|| {
+        format!("{name}={raw:?} is not {expected}; the part that does not parse is ignored")
+    })
+}
+
+/// Read one override, warning when its value will not be used as written: a
+/// typo would otherwise run the model unmodified and read as "no effect".
+/// Each caller caches the result, so the warning appears once.
+fn read_override(name: &str) -> Option<String> {
+    let raw = std::env::var(name).ok()?;
+    if let Some(problem) = malformed_override(name, &raw) {
+        eprintln!("[forward-overrides] {problem}");
+    }
+    Some(raw)
+}
+
+/// The overrides that are set, as `NAME=value` for a run record. They change
+/// what the model computes, so a number recorded without them is unlabelled.
+pub(crate) fn overrides_in_effect() -> Vec<String> {
+    OVERRIDES
+        .iter()
+        .filter_map(|(name, ..)| {
+            let raw = crate::options::env_nonempty_value(name)?;
+            let mark = malformed_override(name, &raw).map_or("", |_| "(malformed)");
+            Some(format!("{name}={raw}{mark}"))
+        })
+        .collect()
+}
+
 /// Diagnostic override for the sliding-window attention bisection.
 ///
 /// `LARQL_FORCE_GLOBAL_LAYERS=all` forces every layer onto the global-attention
@@ -80,9 +149,7 @@ fn parse_force_global_spec(raw: Option<&str>) -> ForceGlobalSpec {
 
 fn force_global_spec() -> &'static ForceGlobalSpec {
     static CELL: OnceLock<ForceGlobalSpec> = OnceLock::new();
-    CELL.get_or_init(|| {
-        parse_force_global_spec(std::env::var("LARQL_FORCE_GLOBAL_LAYERS").ok().as_deref())
-    })
+    CELL.get_or_init(|| parse_force_global_spec(read_override(ENV_FORCE_GLOBAL_LAYERS).as_deref()))
 }
 
 /// Returns true when `LARQL_FORCE_GLOBAL_LAYERS` requests this layer be
@@ -147,16 +214,20 @@ pub fn effective_attention_window_for_layer(
 /// when the input is `None`, empty, unparseable, non-finite, or
 /// non-positive. Split from [`rope_position_divisor`] for testability.
 fn parse_rope_position_divisor(raw: Option<&str>) -> f64 {
-    raw.and_then(|s| s.trim().parse::<f64>().ok())
+    raw.and_then(parse_positive_f64).unwrap_or(1.0)
+}
+
+fn parse_positive_f64(raw: &str) -> Option<f64> {
+    raw.trim()
+        .parse::<f64>()
+        .ok()
         .filter(|v| v.is_finite() && *v > 0.0)
-        .unwrap_or(1.0)
 }
 
 fn rope_position_divisor() -> f64 {
     static CELL: OnceLock<f64> = OnceLock::new();
-    *CELL.get_or_init(|| {
-        parse_rope_position_divisor(std::env::var("LARQL_ROPE_POS_DIVISOR").ok().as_deref())
-    })
+    *CELL
+        .get_or_init(|| parse_rope_position_divisor(read_override(ENV_ROPE_POS_DIVISOR).as_deref()))
 }
 
 /// Diagnostic position scale read from `LARQL_ROPE_POS_DIVISOR_GLOBAL=<f64>`,
@@ -168,11 +239,7 @@ fn rope_position_divisor_global_only() -> f64 {
     *CELL.get_or_init(|| {
         // Reuses the `LARQL_ROPE_POS_DIVISOR` parser — same validation
         // semantics (finite, positive, defaults to 1.0).
-        parse_rope_position_divisor(
-            std::env::var("LARQL_ROPE_POS_DIVISOR_GLOBAL")
-                .ok()
-                .as_deref(),
-        )
+        parse_rope_position_divisor(read_override(ENV_ROPE_POS_DIVISOR_GLOBAL).as_deref())
     })
 }
 
@@ -188,8 +255,8 @@ fn rope_position_divisor_global_only() -> f64 {
 fn parse_llama3_rope_scaling(raw: Option<&str>) -> Option<larql_models::Llama3RopeScaling> {
     let parts: Vec<f64> = raw?
         .split(',')
-        .filter_map(|s| s.trim().parse::<f64>().ok())
-        .collect();
+        .map(|s| s.trim().parse::<f64>().ok())
+        .collect::<Option<_>>()?;
     if parts.len() != 4 {
         return None;
     }
@@ -214,7 +281,7 @@ fn parse_llama3_rope_scaling(raw: Option<&str>) -> Option<larql_models::Llama3Ro
 fn llama3_rope_scaling_override() -> Option<larql_models::Llama3RopeScaling> {
     static CELL: OnceLock<Option<larql_models::Llama3RopeScaling>> = OnceLock::new();
     *CELL.get_or_init(|| {
-        parse_llama3_rope_scaling(std::env::var("LARQL_LLAMA3_ROPE_SCALING").ok().as_deref())
+        parse_llama3_rope_scaling(read_override(ENV_LLAMA3_ROPE_SCALING).as_deref())
     })
 }
 
@@ -266,9 +333,7 @@ fn parse_norm_eps_override(raw: Option<&str>) -> Option<f32> {
 
 pub fn norm_eps_override() -> Option<f32> {
     static CELL: OnceLock<Option<f32>> = OnceLock::new();
-    *CELL.get_or_init(|| {
-        parse_norm_eps_override(std::env::var("LARQL_NORM_EPS_OVERRIDE").ok().as_deref())
-    })
+    *CELL.get_or_init(|| parse_norm_eps_override(read_override(ENV_NORM_EPS_OVERRIDE).as_deref()))
 }
 
 /// Effective per-layer RoPE position divisor.
@@ -386,6 +451,37 @@ mod tests {
     // …) pin to whatever the env was at first call. The pure parsers
     // below are pure functions of their input — no global state — so
     // we can exhaustively cover the dispatch arms in one test process.
+
+    // ── malformed values ──
+
+    #[test]
+    fn a_malformed_override_is_reported_with_its_name_and_value() {
+        for (name, raw) in [
+            (ENV_FORCE_GLOBAL_LAYERS, "5, oops, 7"),
+            (ENV_ROPE_POS_DIVISOR, "eight"),
+            (ENV_ROPE_POS_DIVISOR_GLOBAL, "-8"),
+            (ENV_LLAMA3_ROPE_SCALING, "32,1,4"),
+            (ENV_LLAMA3_ROPE_SCALING, "32,x,1,4,8192"),
+            (ENV_NORM_EPS_OVERRIDE, "nan"),
+        ] {
+            let problem = malformed_override(name, raw).expect("malformed");
+            assert!(problem.contains(name) && problem.contains(raw), "{problem}");
+        }
+    }
+
+    #[test]
+    fn a_usable_or_blank_override_is_not_reported() {
+        for (name, raw) in [
+            (ENV_FORCE_GLOBAL_LAYERS, " All "),
+            (ENV_FORCE_GLOBAL_LAYERS, "5, 7"),
+            (ENV_ROPE_POS_DIVISOR, " 8.0 "),
+            (ENV_ROPE_POS_DIVISOR_GLOBAL, ""),
+            (ENV_LLAMA3_ROPE_SCALING, "32,1,4,8192"),
+            (ENV_NORM_EPS_OVERRIDE, "1e-5"),
+        ] {
+            assert_eq!(malformed_override(name, raw), None, "{name}={raw}");
+        }
+    }
 
     // ── parse_force_global_spec ──
 

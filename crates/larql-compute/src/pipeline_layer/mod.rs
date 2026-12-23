@@ -20,6 +20,9 @@ use crate::{
 };
 use larql_models::ModelWeights;
 
+mod unsupported;
+pub use unsupported::UnsupportedLayer;
+
 pub const DEFAULT_GPU_KV_CACHE_MAX_SEQ: usize = 4096;
 
 /// Occupancy multiple of the window at which KV compaction runs.
@@ -113,17 +116,14 @@ pub fn build_arch_params<'a>(
     gate: QuantWeight<'a>,
     up: QuantWeight<'a>,
     down: QuantWeight<'a>,
-) -> Result<FullPipelineLayer<'a>, UnsupportedRouting> {
+) -> Result<FullPipelineLayer<'a>, UnsupportedLayer> {
     let arch = &*weights.arch;
     let layer_hd = arch.head_dim_for_layer(layer);
     let layer_nq = arch.num_q_heads_for_layer(layer);
     let layer_nkv = arch.num_kv_heads_for_layer(layer);
-    let rotary_frac = arch.rotary_fraction_for_layer(layer);
-    let rotary_dim = if rotary_frac >= 1.0 {
-        0
-    } else {
-        (layer_hd as f64 * rotary_frac) as usize
-    };
+    // Same resolver the CPU attention paths use, so the GPU cannot be handed a
+    // different notion of this layer's frequencies.
+    let rope_freq = crate::attention::rope::layer_rope_plan(arch, layer, layer_hd)?;
     // Resolved through the shared rule so the Metal spec and the CPU
     // attention path cannot answer this differently. `0` is the wire
     // sentinel for "attend everything" in the kernel's spec struct, which
@@ -219,16 +219,8 @@ pub fn build_arch_params<'a>(
         num_q_heads: layer_nq,
         num_kv_heads: layer_nkv,
         rope_base: effective_rope_base_for_layer(arch, layer) as f32,
-        rotary_dim,
-        // Same resolver the CPU rope path uses, so the GPU cannot be handed a
-        // different notion of this layer's frequencies.
-        rope_freq: crate::attention::rope::rope_freq_plan(
-            layer_hd,
-            rotary_frac,
-            effective_rope_base_for_layer(arch, layer),
-            crate::forward_overrides::effective_rope_position_divisor_for_layer(arch, layer),
-            crate::forward_overrides::effective_rope_freq_scaling(arch),
-        ),
+        rotary_dim: rope_freq.kernel_rotary_dim(layer_hd),
+        rope_freq,
         sliding_window: sw,
         has_v_norm: arch.has_v_norm(),
         layer_scalar,
@@ -428,7 +420,7 @@ pub fn build_pipeline_layers<'a>(
     q4_ffn_mmap: &'a [u8],
     q4_ffn_per_matrix: usize,
     ffn_format: QuantFormat,
-) -> Result<Vec<FullPipelineLayer<'a>>, UnsupportedRouting> {
+) -> Result<Vec<FullPipelineLayer<'a>>, UnsupportedLayer> {
     layer_range
         .map(|layer| {
             let (wq, wk, wv, wo) = resolve_attn_weights(index, layer)
