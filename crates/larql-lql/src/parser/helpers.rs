@@ -304,19 +304,24 @@ impl Parser {
             }
             Token::LParen => {
                 self.advance();
-                let mut items = Vec::new();
-                if !matches!(self.peek(), Token::RParen) {
-                    items.push(self.parse_value()?);
-                    while self.check_comma() {
-                        self.advance();
-                        items.push(self.parse_value()?);
-                    }
-                }
-                self.expect_token(&Token::RParen)?;
-                Ok(Value::List(items))
+                self.nested(Self::parse_value_list)
             }
             _ => Err(ParseError(format!("expected value, got {:?}", self.peek()))),
         }
+    }
+
+    /// After `(`: `[<value> {, <value>}] )`.
+    fn parse_value_list(&mut self) -> Result<Value, ParseError> {
+        let mut items = Vec::new();
+        if !matches!(self.peek(), Token::RParen) {
+            items.push(self.parse_value()?);
+            while self.check_comma() {
+                self.advance();
+                items.push(self.parse_value()?);
+            }
+        }
+        self.expect_token(&Token::RParen)?;
+        Ok(Value::List(items))
     }
 
     pub(crate) fn parse_order_by(&mut self) -> Result<OrderBy, ParseError> {

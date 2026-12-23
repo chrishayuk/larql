@@ -35,6 +35,7 @@ mod extract;
 mod infer_statement;
 mod insert;
 mod introspection_statements;
+mod nesting;
 mod patch_statements;
 mod select;
 mod trace_statements;

@@ -64,12 +64,16 @@ impl KnowledgeSource<'_> {
         }
     }
 
-    /// Every annotation of one layer (raw-token views). V2 serves
-    /// this only in heap mode — mmap vindexes degrade to `None`
-    /// exactly as they did before the seam.
+    /// Every annotation of one layer (raw-token views), slot by slot on
+    /// V2: a vindex read from disk holds its records in the mmap, not on
+    /// the heap `down_meta_at` serves.
     pub(crate) fn feature_metas(&self, layer: usize) -> Option<Vec<Option<FeatureMeta>>> {
         match self {
-            Self::V2(patched) => patched.down_meta_at(layer).map(|m| m.to_vec()),
+            Self::V2(patched) => Some(
+                (0..patched.num_features(layer))
+                    .map(|feature| patched.feature_meta(layer, feature))
+                    .collect(),
+            ),
             Self::V3 { view, overlay } => {
                 let mut metas = view.feature_metas(layer).map(|m| m.to_vec())?;
                 overlay.apply_meta_overrides(layer, &mut metas);

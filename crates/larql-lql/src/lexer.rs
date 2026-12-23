@@ -582,7 +582,13 @@ impl<'a> Lexer<'a> {
                     b't' => '\t',
                     b'r' => '\r',
                     b'0' => '\0',
-                    other => other as char,
+                    // Any other escape stands for the character itself, which
+                    // may be several bytes: leave it to the next segment.
+                    _ => {
+                        segment_start = self.pos;
+                        self.pos += 1;
+                        continue;
+                    }
                 };
                 out.push(decoded);
                 self.pos += 1;

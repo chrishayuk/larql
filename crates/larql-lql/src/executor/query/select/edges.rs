@@ -17,6 +17,7 @@ use crate::error::LqlError;
 use crate::executor::predicate::{EdgePredicate, PredicateScope, RelationOp, RelationPredicate};
 use crate::executor::Session;
 
+use super::columns::{OrderKey, Projection, RowView};
 use super::format::{also_display, banner, format_also, EDGES_DEFAULT_LIMIT, EDGES_WALK_TOP_K};
 
 /// One edge an `EDGES` predicate addresses: a `(layer, feature)` slot
@@ -77,7 +78,7 @@ pub(crate) fn resolve_edge_rows(
 impl Session {
     pub(crate) fn exec_select(
         &self,
-        _fields: &[Field],
+        fields: &[Field],
         conditions: &[Condition],
         nearest: Option<&NearestClause>,
         order: Option<&OrderBy>,
@@ -86,6 +87,11 @@ impl Session {
         // Validate the whole clause before reading anything: a condition
         // SELECT cannot evaluate is refused, not dropped.
         let filters = EdgePredicate::parse(conditions, PredicateScope::EDGES)?;
+        let entity = nearest.map_or(filters.entity, |nc| Some(nc.entity.as_str()));
+        let projection = Projection::parse(fields, entity)?;
+        let order = order
+            .map(|by| Ok::<_, LqlError>((OrderKey::parse(by)?, by.descending)))
+            .transpose()?;
         let ctx = self.browse()?;
 
         if let Some(nc) = nearest {
@@ -98,7 +104,14 @@ impl Session {
                         .into(),
                 ));
             }
-            return self.exec_select_nearest(&ctx, nc, limit);
+            if order.is_some() {
+                return Err(LqlError::Execution(
+                    "unsupported ORDER BY: SELECT … NEAREST TO lists its hits by score; drop the \
+                     clause"
+                        .into(),
+                ));
+            }
+            return self.exec_select_nearest(&ctx, nc, projection.as_ref(), limit);
         }
 
         // With a feature filter the user expects to see that feature at
@@ -170,8 +183,8 @@ impl Session {
             }
         }
 
-        if let Some(ord) = order {
-            sort_rows(&mut rows, ord);
+        if let Some((key, descending)) = order {
+            sort_rows(&mut rows, key, descending);
         }
 
         // SELECT is the preview of a mutation, which is never paged: say
@@ -180,7 +193,10 @@ impl Session {
         rows.truncate(limit);
 
         let mut out = notes;
-        out.extend(format_rows(&rows, filters.relation.is_some()));
+        out.extend(match &projection {
+            Some(projection) => project_rows(&rows, projection),
+            None => format_rows(&rows, filters.relation.is_some()),
+        });
         if matched > limit {
             out.push(format!(
                 "  ({matched} edges match; showing {limit} — raise LIMIT to list them all)"
@@ -270,11 +286,7 @@ impl Session {
              city -> capital\ndollar -> currency\ndialect -> language\nmusic -> none\n\
              {word} ->"
         );
-        let ids = tokenizer
-            .encode(prompt.as_str(), true)
-            .ok()?
-            .get_ids()
-            .to_vec();
+        let ids = crate::executor::query::encode_vindex_prompt(config, &tokenizer, &prompt).ok()?;
         let result = iw.predict_dense(&tokenizer, &ids, 5);
         let (top1, prob) = result.predictions.first()?;
         match_relation_top1(candidates, top1).map(|r| (r, *prob as f32))
@@ -429,34 +441,40 @@ fn collect_via_scan(
     }
 }
 
-fn sort_rows(rows: &mut [EdgeRow], ord: &OrderBy) {
-    match ord.field.as_str() {
-        "confidence" | "c_score" => {
-            rows.sort_by(|a, b| {
-                let cmp = a
-                    .c_score
-                    .partial_cmp(&b.c_score)
-                    .unwrap_or(std::cmp::Ordering::Equal);
-                if ord.descending {
-                    cmp.reverse()
-                } else {
-                    cmp
-                }
-            });
+fn sort_rows(rows: &mut [EdgeRow], key: OrderKey, descending: bool) {
+    rows.sort_by(|a, b| {
+        let cmp = match key {
+            OrderKey::Score => a.c_score.total_cmp(&b.c_score),
+            OrderKey::Layer => a.layer.cmp(&b.layer),
+        };
+        if descending {
+            cmp.reverse()
+        } else {
+            cmp
         }
-        "layer" => {
-            rows.sort_by(|a, b| {
-                let cmp = a.layer.cmp(&b.layer);
-                if ord.descending {
-                    cmp.reverse()
-                } else {
-                    cmp
-                }
-            });
-        }
-        _ => {}
-    }
+    });
 }
+
+fn project_rows(rows: &[EdgeRow], projection: &Projection) -> Vec<String> {
+    let mut out = projection.header();
+    out.extend(rows.iter().map(|row| {
+        projection.row(&RowView {
+            layer: row.layer,
+            feature: row.feature,
+            token: &row.top_token,
+            also: &row.also,
+            relation: &row.relation,
+            score: row.c_score,
+        })
+    }));
+    if rows.is_empty() {
+        out.push(NO_EDGES.into());
+    }
+    out
+}
+
+/// What an empty EDGES listing says.
+const NO_EDGES: &str = "  (no matching edges)";
 
 fn format_rows(rows: &[EdgeRow], explicit_relation_filter: bool) -> Vec<String> {
     let show_relation = explicit_relation_filter || rows.iter().any(|r| !r.relation.is_empty());
@@ -520,7 +538,7 @@ fn format_rows(rows: &[EdgeRow], explicit_relation_filter: bool) -> Vec<String> 
     }
 
     if rows.is_empty() {
-        out.push("  (no matching edges)".into());
+        out.push(NO_EDGES.into());
     }
 
     out
@@ -557,13 +575,7 @@ mod tests {
                 c_score: 0.0,
             },
         ];
-        sort_rows(
-            &mut rows,
-            &OrderBy {
-                field: "layer".into(),
-                descending: true,
-            },
-        );
+        sort_rows(&mut rows, OrderKey::Layer, true);
         assert_eq!(rows[0].layer, 5);
         assert_eq!(rows[1].layer, 3);
         assert_eq!(rows[2].layer, 1);

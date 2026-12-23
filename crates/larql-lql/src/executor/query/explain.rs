@@ -1,15 +1,26 @@
 //! `EXPLAIN WALK` — verbose walk trace for a prompt.
 
-use crate::ast::Range;
+use crate::ast::{LayerBand, Range};
 use crate::error::LqlError;
+use crate::executor::helpers::{layers_in, token_query};
 use crate::executor::Session;
+
+use super::infer_trace::band_to_layer_range;
+use super::select::EDGES_WALK_TOP_K;
+
+/// Features listed per layer without `TOP`, and with `VERBOSE`.
+const DEFAULT_FEATURES: usize = 5;
+const VERBOSE_FEATURES: usize = 10;
 
 impl Session {
     pub(crate) fn exec_explain(
         &self,
         prompt: &str,
         layers: Option<&Range>,
+        band: Option<LayerBand>,
         verbose: bool,
+        top: Option<u32>,
+        relations_only: bool,
     ) -> Result<Vec<String>, LqlError> {
         let ctx = self.browse()?;
 
@@ -24,29 +35,39 @@ impl Session {
         }
 
         let last_tok = *token_ids.last().unwrap();
-        let embed_row = embed.row(last_tok as usize);
-        let query: larql_vindex::ndarray::Array1<f32> = embed_row.mapv(|v| v * embed_scale);
+        let query = token_query(&embed, embed_scale, last_tok)?;
 
-        let all_layers = ctx.source.loaded_layers();
-        let walk_layers: Vec<usize> = if let Some(range) = layers {
-            (range.start as usize..=range.end as usize)
-                .filter(|l| all_layers.contains(l))
-                .collect()
-        } else {
-            all_layers
+        let mut walk_layers = layers_in(ctx.source.loaded_layers(), layers);
+        if let Some((first, last)) = band_to_layer_range(band, &ctx.bands) {
+            walk_layers.retain(|layer| (first..=last).contains(layer));
+        }
+
+        let shown = match top {
+            Some(top) => top as usize,
+            None if verbose => VERBOSE_FEATURES,
+            None => DEFAULT_FEATURES,
         };
-
-        let top_k = if verbose { 10 } else { 5 };
-        let trace = ctx.source.walk(&query, &walk_layers, top_k);
+        // RELATIONS ONLY drops hits after the walk, so it walks wider to still
+        // fill the count with labelled ones.
+        let walked = if relations_only {
+            shown.max(EDGES_WALK_TOP_K)
+        } else {
+            shown
+        };
+        let trace = ctx.source.walk(&query, &walk_layers, walked);
+        let classifier = self.relation_classifier();
+        let labelled = |layer: usize, feature: usize| {
+            classifier
+                .and_then(|rc| rc.label_for_feature(layer, feature))
+                .is_some_and(|label| !label.is_empty())
+        };
 
         let mut out = Vec::new();
         for (layer, hits) in &trace.layers {
-            let show_count = if verbose {
-                hits.len()
-            } else {
-                hits.len().min(5)
-            };
-            for hit in hits.iter().take(show_count) {
+            let kept = hits
+                .iter()
+                .filter(|hit| !relations_only || labelled(*layer, hit.feature));
+            for hit in kept.take(shown) {
                 let down_count = if verbose { 5 } else { 3 };
                 let down_tokens: String = hit
                     .meta

@@ -21,6 +21,7 @@ use crate::ast::Condition;
 use crate::error::LqlError;
 use crate::executor::predicate::{EdgePredicate, PredicateScope};
 
+mod dispatch;
 mod mutation;
 mod query;
 

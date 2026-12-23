@@ -118,11 +118,8 @@ impl Session {
         let all_target_ids: Vec<u32> = target_encoding.get_ids().to_vec();
         let target_id = all_target_ids.first().copied().unwrap_or(0);
 
-        let mut target_embed = vec![0.0f32; hidden];
-        let row = embed.row(target_id as usize);
-        for j in 0..hidden {
-            target_embed[j] = row[j] * embed_scale;
-        }
+        let target_embed =
+            crate::executor::helpers::token_query(&embed, embed_scale, target_id)?.to_vec();
 
         Ok(InstallPlan {
             layers,

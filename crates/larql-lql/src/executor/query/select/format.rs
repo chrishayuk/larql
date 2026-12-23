@@ -34,7 +34,7 @@ pub(super) const FEATURES_DEFAULT_LIMIT: usize = 34;
 /// low cosine with deep-layer gate directions because the residual
 /// has been transformed by N layers of attention+FFN, so we need a
 /// wide scan to find the relation-labelled features that fire.
-pub(super) const EDGES_WALK_TOP_K: usize = 500;
+pub(in crate::executor::query) const EDGES_WALK_TOP_K: usize = 500;
 
 /// Number of "also" tokens to surface alongside the top-1 in row
 /// outputs. Three is enough to disambiguate without crowding the
