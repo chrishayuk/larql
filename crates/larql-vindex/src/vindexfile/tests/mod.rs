@@ -1,12 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use super::plan::resolve_vindexfile_path;
+use super::plan::{resolve_base, resolve_local_path};
 use super::*;
 use crate::format::filenames::KNN_STORE_BIN;
 use crate::patch::core::{encode_gate_vector, PatchOp, VindexPatch};
 use crate::patch::knn_store::KnnStore;
 
 mod deletes;
+mod hf_base;
 mod refusals;
 
 const BASE: &str = "base.vindex";
@@ -168,10 +169,10 @@ fn a_stage_adds_its_directives_after_the_shared_ones() {
 fn local_paths_resolve_against_the_working_directory() {
     let dir = workspace();
     assert_eq!(
-        resolve_vindexfile_path(BASE, dir.path()).unwrap(),
+        resolve_base(BASE, dir.path()).unwrap(),
         dir.path().join(BASE)
     );
-    let err = resolve_vindexfile_path("nope.vindex", dir.path()).unwrap_err();
+    let err = resolve_local_path("nope.vindex", dir.path()).unwrap_err();
     assert!(err.to_string().contains("path not found"), "{err}");
 }
 
@@ -179,19 +180,7 @@ fn local_paths_resolve_against_the_working_directory() {
 fn http_urls_are_not_yet_implemented() {
     let dir = workspace();
     for url in ["https://example.com/v", "http://example.com/v"] {
-        let err = resolve_vindexfile_path(url, dir.path()).unwrap_err();
+        let err = resolve_local_path(url, dir.path()).unwrap_err();
         assert!(err.to_string().contains("not yet implemented"), "{err}");
     }
-}
-
-#[test]
-fn hf_references_dispatch_to_the_hf_resolver() {
-    // An invalid repo id never reaches the network; what matters is that the
-    // refusal is the resolver's, not the local-path or URL one.
-    let dir = workspace();
-    let err = resolve_vindexfile_path("hf://", dir.path())
-        .unwrap_err()
-        .to_string();
-    assert!(!err.contains("path not found"), "{err}");
-    assert!(!err.contains("not yet implemented"), "{err}");
 }

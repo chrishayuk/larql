@@ -5,7 +5,7 @@ use larql_lql::ast::{
     CompareOp, CompileTarget, Condition, InsertMode, Statement, UseTarget, Value, VindexRef,
 };
 use larql_lql::Session;
-use larql_vindex::format::fresh_output::check_fresh_destination;
+use larql_vindex::format::fresh_output::{check_empty_destination, check_fresh_destination};
 use larql_vindex::{plan_vindexfile_build, VindexfileStep};
 
 #[cfg(test)]
@@ -33,8 +33,8 @@ pub struct BuildArgs {
     #[arg(short, long)]
     output: Option<PathBuf>,
 
-    /// Not supported: refused before anything is built. Export the built
-    /// vindex with LQL `COMPILE CURRENT INTO MODEL` instead.
+    /// Not supported: refused before anything is built. LQL `COMPILE CURRENT
+    /// INTO MODEL` exports a built vindex that holds no retrieval facts.
     #[arg(long)]
     compile: Option<String>,
 }
@@ -48,8 +48,11 @@ pub struct BuildArgs {
 pub fn run(args: BuildArgs) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(format) = &args.compile {
         return Err(format!(
-            "--compile {format} is not supported by `larql build`. Build without it, then run \
-             `COMPILE CURRENT INTO MODEL` in `larql repl` on the built vindex"
+            "--compile {format} is not supported by `larql build`. Build without it. If the \
+             built vindex holds model weights and no retrieval facts, `COMPILE CURRENT INTO MODEL \
+             \"<dir>\" FORMAT safetensors` in `larql repl` exports it. Nothing yet exports \
+             retrieval facts, which is how a Vindexfile INSERT is stored, to model weights: use \
+             such a build as a vindex"
         )
         .into());
     }
@@ -60,11 +63,14 @@ pub fn run(args: BuildArgs) -> Result<(), Box<dyn std::error::Error>> {
 
     eprintln!("Parsing Vindexfile: {}", vindexfile_path.display());
     let vf = larql_vindex::parse_vindexfile(&vindexfile_path)?;
-    let plan = plan_vindexfile_build(&vf, args.stage.as_deref(), &args.dir)?;
     let output = args
         .output
         .unwrap_or_else(|| args.dir.join(DEFAULT_OUTPUT.iter().collect::<PathBuf>()));
-    // COMPILE checks this too; asked here, a refusal costs no model load.
+    // COMPILE checks the output too; asked here, a refusal costs neither the
+    // download of an `hf://` base nor a model load.
+    check_empty_destination(&output)?;
+    eprintln!("Resolving the base and patches (an hf:// base not yet cached is downloaded now)");
+    let plan = plan_vindexfile_build(&vf, args.stage.as_deref(), &args.dir)?;
     check_fresh_destination(&plan.base, &output)?;
 
     eprintln!("  Stage: {}", args.stage.as_deref().unwrap_or("(default)"));
