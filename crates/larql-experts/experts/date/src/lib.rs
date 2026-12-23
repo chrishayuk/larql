@@ -49,13 +49,16 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
         "add_days" => {
             let (y, m, d) = ymd(args, "date")?;
             let delta = arg_i64(args, "days")?;
-            let (ny, nm, nd) = from_jdn(to_jdn(y, m, d) + delta);
+            let jdn = to_jdn(y, m, d).checked_add(delta)?;
+            if !(to_jdn(0, 1, 1)..=to_jdn(MAX_YEAR as i32, 12, 31)).contains(&jdn) { return None; }
+            let (ny, nm, nd) = from_jdn(jdn);
             Some(json!({"year": ny, "month": nm, "day": nd}))
         }
-        "is_leap_year" => Some(json!(is_leap(arg_i64(args, "year")? as i32))),
+        "is_leap_year" => Some(json!(is_leap(year(arg_i64(args, "year")?)?))),
         "days_in_month" => {
-            let y = arg_i64(args, "year")? as i32;
-            let m = arg_u64(args, "month")? as u32;
+            let y = year(arg_i64(args, "year")?)?;
+            let m = u32::try_from(arg_u64(args, "month")?).ok()?;
+            if !(1..=12).contains(&m) { return None; }
             Some(json!(days_in_month(y, m)))
         }
         _ => None,
@@ -65,11 +68,19 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
 /// Extract `{year, month, day}` object into an (i32, u32, u32) triple.
 fn ymd(args: &Value, key: &str) -> Option<(i32, u32, u32)> {
     let obj = args.get(key)?;
-    let y = obj.get("year")?.as_i64()? as i32;
-    let m = obj.get("month")?.as_u64()? as u32;
-    let d = obj.get("day")?.as_u64()? as u32;
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) { return None; }
+    let y = year(obj.get("year")?.as_i64()?)?;
+    let m = u32::try_from(obj.get("month")?.as_u64()?).ok()?;
+    let d = u32::try_from(obj.get("day")?.as_u64()?).ok()?;
+    if d == 0 || d > days_in_month(y, m) { return None; }
     Some((y, m, d))
+}
+
+/// Years the day-number arithmetic is exact for. It divides towards zero, so
+/// it is wrong before 4800 BC, and `from_jdn` counts years in an `i32`.
+const MAX_YEAR: i64 = 1_000_000;
+
+fn year(y: i64) -> Option<i32> {
+    (0..=MAX_YEAR).contains(&y).then_some(y as i32)
 }
 
 fn to_jdn(y: i32, m: u32, d: u32) -> i64 {
@@ -108,5 +119,35 @@ fn days_in_month(y: i32, m: u32) -> u32 {
         4 | 6 | 9 | 11 => 30,
         2 => if is_leap(y) { 29 } else { 28 },
         _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_date_that_does_not_exist_is_declined() {
+        let feb = |day: u32| json!({"date": {"year": 2023, "month": 2, "day": day}});
+        assert_eq!(dispatch("day_of_week", &feb(28)), Some(json!(2)));
+        for args in [
+            feb(29),
+            json!({"date": {"year": 2023, "month": 4_294_967_298u64, "day": 1}}),
+            json!({"date": {"year": 4_294_969_319i64, "month": 1, "day": 1}}),
+        ] {
+            assert_eq!(dispatch("day_of_week", &args), None, "{args}");
+        }
+        assert_eq!(dispatch("days_in_month", &json!({"year": 2023, "month": 13})), None);
+    }
+
+    #[test]
+    fn adding_days_out_of_range_is_declined() {
+        let add = |days: i64| {
+            dispatch("add_days", &json!({"date": {"year": 2024, "month": 2, "day": 28}, "days": days}))
+        };
+        assert_eq!(add(2), Some(json!({"year": 2024, "month": 3, "day": 1})));
+        for days in [i64::MAX, 1 << 40, -(1 << 40)] {
+            assert_eq!(add(days), None, "{days}");
+        }
     }
 }

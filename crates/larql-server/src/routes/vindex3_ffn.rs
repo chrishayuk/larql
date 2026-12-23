@@ -86,7 +86,7 @@ pub async fn binary_forward(
         timing.decode_ns = started.elapsed().as_nanos() as u64;
     }
     let queued = profiling.then(Instant::now);
-    let (row, mut timing) = tokio::task::spawn_blocking(move || {
+    let (row, mut timing) = crate::work::spawn_blocking(move || {
         if let Some(queued) = queued {
             timing.queue_ns = queued.elapsed().as_nanos() as u64;
         }
@@ -177,7 +177,7 @@ pub async fn forward(
         .validate_row(request.layer, &request.row)
         .map_err(ServerError::BadRequest)?;
     let queued = profiling.then(Instant::now);
-    let (response, mut timing) = tokio::task::spawn_blocking(move || {
+    let (response, mut timing) = crate::work::spawn_blocking(move || {
         if let Some(queued) = queued {
             timing.queue_ns = queued.elapsed().as_nanos() as u64;
         }

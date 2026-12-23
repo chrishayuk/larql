@@ -35,8 +35,9 @@
 //!
 //! Generation runs on the blocking pool; the stream channel is
 //! capacity-bounded so the producer back-pressures naturally on slow
-//! clients. Client disconnect cleans up early on the next
-//! `blocking_send` failure.
+//! clients. After a client disconnect the next `blocking_send` fails and
+//! nothing more is sent, but this engine's decode loop has no stop input,
+//! so it runs to its token budget. The VINDEX3 path stops.
 //!
 //! ## Logprobs
 //!
@@ -58,9 +59,11 @@ use tokio_stream::StreamExt as _;
 use crate::error::ServerError;
 use crate::routes::openai::OpenAIError;
 use crate::state::{AppState, LoadedModel};
+use crate::stop::StopSignal;
 
+use super::token_tap::{EmitFailure, TokenTap};
 use super::util::{
-    contains_any, error_chunk, new_id_suffix, trim_at_stop, unix_now, StopSpec,
+    contains_any, error_chunk, join_generation, new_id_suffix, trim_at_stop, unix_now, StopSpec,
     FINISH_REASON_LENGTH, FINISH_REASON_STOP, SSE_CHANNEL_DEPTH, SSE_DONE,
 };
 
@@ -295,12 +298,16 @@ pub async fn handle_completions(
     // without it, a stuck/slow generation call holds `LoadedModel.weights`'
     // write guard for as long as the spawned thread runs, and every other
     // OpenAI-route request queues on that guard indefinitely. On timeout we
-    // drop the JoinHandle and respond 504; the spawned thread finishes (or
-    // doesn't) in the background, same tradeoff /v1/infer already accepts.
+    // respond 504 and raise the stop signal: a run still waiting for the
+    // weights, or between the prompts of a batch, gives up. One prompt's
+    // decode loop has no stop input and finishes in the background.
     let logprobs_requested = req.logprobs;
     let started = std::time::Instant::now();
-    let _gen_guard = Arc::clone(&state.runtime).enter_generation();
-    let handle = tokio::task::spawn_blocking(move || -> Result<_, ServerError> {
+    let gen_guard = Arc::clone(&state.runtime).enter_generation();
+    let stop = StopSignal::default();
+    let _stop_when_gone = stop.stop_on_drop();
+    let handle = crate::work::spawn_blocking(move || -> Result<_, ServerError> {
+        let _gen_guard = gen_guard;
         let mut tally = crate::runtime_stats::GenerationTally::new();
         let out = run_completions_loop(
             &model_arc,
@@ -310,32 +317,13 @@ pub async fn handle_completions(
             &stop_strings,
             echo,
             logprobs_requested,
+            &stop,
             &mut tally,
         )?;
         Ok((out, tally))
     });
-    let timeout = state.infer_timeout;
-    let ((choices, prompt_tokens, completion_tokens), tally) = if timeout.is_zero() {
-        handle
-            .await
-            .map_err(|e| ServerError::Internal(e.to_string()))??
-    } else {
-        match tokio::time::timeout(timeout, handle).await {
-            Ok(join_result) => join_result.map_err(|e| ServerError::Internal(e.to_string()))??,
-            Err(_elapsed) => {
-                tracing::warn!(
-                    target: "larql_server::openai::completions",
-                    "completion timed out after {:.1}s; dropping in-flight task and \
-                     responding 504 (background thread will finish on its own)",
-                    started.elapsed().as_secs_f64(),
-                );
-                return Err(OpenAIError::from(ServerError::Timeout(format!(
-                    "completion exceeded server-side timeout of {}s",
-                    timeout.as_secs(),
-                ))));
-            }
-        }
-    };
+    let ((choices, prompt_tokens, completion_tokens), tally) =
+        join_generation(handle, state.infer_timeout).await?;
     state
         .runtime
         .record(tally.into_sample(crate::state::elapsed_ms(started)));
@@ -372,7 +360,7 @@ fn stream_completions(
     let cmpl_id = format!("cmpl-{}", new_id_suffix());
     let call_started = std::time::Instant::now();
 
-    tokio::task::spawn_blocking(move || {
+    crate::work::spawn_blocking(move || {
         let _gen_guard = runtime.clone().enter_generation();
 
         // BitNet (--keep-quant) vindexes take the native-ternary
@@ -404,12 +392,11 @@ fn stream_completions(
 
             let (sampling, eos) = super::util::build_sampling_eos(sampling_params, &stop_strings);
 
-            let cmpl_id_cb = cmpl_id.clone();
-            let model_id_cb = model_id.clone();
-            let tx_cb = tx.clone();
-            let stop_strings_cb = stop_strings.clone();
-            let mut completion_text = String::new();
-            let mut early_stop = false;
+            let send_text = |t: &str| {
+                let chunk = build_text_completion_chunk(&cmpl_id, &model_id, Some(t), None);
+                tx.blocking_send(chunk).is_ok()
+            };
+            let mut tap = TokenTap::new(&stop_strings, EmitFailure::Halt);
             let mut emitted = 0usize;
             let _ = larql_inference::ternary::generate_streaming_bitnet(
                 bitnet,
@@ -419,24 +406,14 @@ fn stream_completions(
                 sampling,
                 &eos,
                 |_id, text, _ms| {
-                    if early_stop {
+                    if tap.halted() {
                         return;
                     }
-                    let chunk =
-                        build_text_completion_chunk(&cmpl_id_cb, &model_id_cb, Some(text), None);
-                    if tx_cb.blocking_send(chunk).is_err() {
-                        early_stop = true;
-                        return;
-                    }
-                    completion_text.push_str(text);
+                    tap.feed(text, send_text);
                     emitted += 1;
-                    if !stop_strings_cb.is_empty()
-                        && contains_any(&completion_text, &stop_strings_cb)
-                    {
-                        early_stop = true;
-                    }
                 },
             );
+            tap.finish(send_text);
 
             // Record the generation the same way the dense path does,
             // or `/v1/stats` would report BitNet traffic as zero
@@ -449,7 +426,7 @@ fn stream_completions(
             tally.add_v3(prompt_ids.len(), emitted, 0.0, elapsed);
             runtime.record(tally.into_sample(elapsed));
 
-            let finish_reason: &'static str = if early_stop || emitted < max_tokens {
+            let finish_reason: &'static str = if tap.halted() || emitted < max_tokens {
                 FINISH_REASON_STOP
             } else {
                 FINISH_REASON_LENGTH
@@ -467,6 +444,10 @@ fn stream_completions(
                 return;
             }
         };
+        // The client may have gone while this waited for the weights.
+        if tx.is_closed() {
+            return;
+        }
         let weights: &mut larql_inference::ModelWeights = &mut weights_guard;
         let encoding = match model.tokenizer.encode(prompt.as_str(), true) {
             Ok(e) => e,
@@ -484,17 +465,22 @@ fn stream_completions(
         let (sampling, eos) = super::util::build_sampling_eos(sampling_params, &stop_strings);
 
         let patched = model.patched.blocking_read();
-        let index = patched.base();
+        let index = match crate::state::base_only(&patched, "generation") {
+            Ok(index) => index,
+            Err(e) => {
+                let _ = tx.blocking_send(error_chunk(&e.to_string()));
+                return;
+            }
+        };
         let backend = larql_compute::default_backend();
         let cached_layers = larql_inference::CachedLayerGraph::from_residuals(Vec::new());
         let num_layers = weights.num_layers;
 
-        let cmpl_id_cb = cmpl_id.clone();
-        let model_id_cb = model_id.clone();
-        let tx_cb = tx.clone();
-        let stop_strings_cb = stop_strings.clone();
-        let mut completion_text = String::new();
-        let mut early_stop = false;
+        let send_text = |t: &str| {
+            let chunk = build_text_completion_chunk(&cmpl_id, &model_id, Some(t), None);
+            tx.blocking_send(chunk).is_ok()
+        };
+        let mut tap = TokenTap::new(&stop_strings, EmitFailure::Halt);
         let result = larql_inference::layer_graph::generate_streaming(
             weights,
             &model.tokenizer,
@@ -506,25 +492,12 @@ fn stream_completions(
             0..num_layers,
             sampling,
             &eos,
-            |_id, text, _prob| {
-                if early_stop {
-                    return;
-                }
-                let chunk =
-                    build_text_completion_chunk(&cmpl_id_cb, &model_id_cb, Some(text), None);
-                if tx_cb.blocking_send(chunk).is_err() {
-                    early_stop = true;
-                    return;
-                }
-                completion_text.push_str(text);
-                if !stop_strings_cb.is_empty() && contains_any(&completion_text, &stop_strings_cb) {
-                    early_stop = true;
-                }
-            },
+            |_id, text, _prob| tap.feed(text, send_text),
             None,
         );
+        tap.finish(send_text);
 
-        let finish_reason: &'static str = if early_stop || result.tokens.len() < max_tokens {
+        let finish_reason: &'static str = if tap.halted() || result.tokens.len() < max_tokens {
             FINISH_REASON_STOP
         } else {
             FINISH_REASON_LENGTH
@@ -622,6 +595,7 @@ fn run_completions_loop(
     stop_strings: &[String],
     echo: bool,
     logprobs_requested: Option<usize>,
+    stop: &StopSignal,
     tally: &mut crate::runtime_stats::GenerationTally,
 ) -> Result<(Vec<CompletionChoice>, usize, usize), ServerError> {
     // Take an exclusive write guard on the weights. Each prompt in
@@ -633,7 +607,7 @@ fn run_completions_loop(
     let weights: &mut larql_inference::ModelWeights = &mut weights_guard;
 
     let patched = model.patched.blocking_read();
-    let index = patched.base();
+    let index = crate::state::base_only(&patched, "generation")?;
     let backend = larql_compute::default_backend();
     let cached_layers = larql_inference::CachedLayerGraph::from_residuals(Vec::new());
     let num_layers = weights.num_layers;
@@ -643,6 +617,9 @@ fn run_completions_loop(
     let mut total_completion_tokens = 0usize;
 
     for (idx, prompt) in prompts.iter().enumerate() {
+        if stop.is_stopped() {
+            return Err(super::util::request_gone());
+        }
         let encoding = model
             .tokenizer
             .encode(prompt.as_str(), true)

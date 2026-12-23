@@ -221,6 +221,18 @@ struct Cli {
     #[arg(long, env = "LARQL_GRID_KEY")]
     grid_key: Option<String>,
 
+    /// Key clients must present on the HTTP port as
+    /// `Authorization: Bearer <key>`. `/v1/health` and `/metrics` stay
+    /// open. Unset (the default) leaves the HTTP port open: `--grid-key`
+    /// guards the grid only.
+    #[arg(long, env = larql_router::exposure::HTTP_KEY_ENV)]
+    http_key: Option<String>,
+
+    /// API key the router presents to its shards, for shards started with
+    /// `--api-key`. One key for every shard.
+    #[arg(long, env = larql_router::exposure::SHARD_KEY_ENV)]
+    shard_key: Option<String>,
+
     /// GT6: seconds between rebalancer checks (default: 30).
     /// Set to 0 to disable dynamic rebalancing.
     #[arg(long, default_value = "30")]
@@ -355,7 +367,7 @@ struct Cli {
 // `AppState`, the HTTP handlers, and the `build_router` factory live in
 // `larql_router::http` so they can be exercised by integration tests
 // without spawning the binary.
-use larql_router::http::{build_router, AppState};
+use larql_router::http::{build_router_with_key, AppState};
 
 // ── Main ───────────────────────────────────────────────────────────────────────
 
@@ -457,6 +469,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         host: &cli.host,
         grid_enabled: cli.grid_port.is_some(),
         grid_key: cli.grid_key.as_deref(),
+        http_key: cli.http_key.as_deref(),
         insecure_public: cli.insecure_public,
     };
     if let Err(msg) = exposure.check_network_exposure() {
@@ -464,7 +477,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         std::process::exit(EXIT_CONFIG_ERROR);
     }
 
-    let client = larql_router::cli_helpers::build_shard_client(cli.timeout_secs)?;
+    for (flag, key) in [
+        (larql_router::exposure::HTTP_KEY_FLAG, &cli.http_key),
+        (larql_router::exposure::SHARD_KEY_FLAG, &cli.shard_key),
+    ] {
+        if let Err(msg) = larql_router::exposure::check_key_not_empty(flag, key.as_deref()) {
+            eprintln!("error: {msg}");
+            std::process::exit(EXIT_CONFIG_ERROR);
+        }
+    }
+    if let Some(warning) = exposure.open_http_warning() {
+        warn!("{warning}");
+    }
+
+    let client =
+        larql_router::cli_helpers::build_shard_client(cli.timeout_secs, cli.shard_key.as_deref())?;
 
     let static_shards = if let Some(spec) = &cli.shards {
         let shards = parse_shards(spec).map_err(|e| format!("--shards: {e}"))?;
@@ -600,7 +627,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             "0.0.0.0:0".parse().unwrap(),
             cli.shard_cert_fingerprint.clone(),
         )
-        .map_err(|e| format!("HTTP/3 client setup: {e}"))?;
+        .map_err(|e| format!("HTTP/3 client setup: {e}"))?
+        .with_bearer(cli.shard_key.clone());
         info!(
             fingerprint = ?cli.shard_cert_fingerprint,
             "HTTP/3 shard transport: enabled"
@@ -621,7 +649,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         openai_responses: Default::default(),
     });
 
-    let app = build_router(state);
+    let app = build_router_with_key(state, cli.http_key.as_deref());
 
     let addr = format!("{}:{}", cli.host, cli.port);
     info!("HTTP listening: http://{}", addr);

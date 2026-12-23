@@ -2,7 +2,7 @@
 
 use crate::dispatch::{
     build_subrequest_body, group_layers_by_url, hedged_post_json, merge_shard_responses,
-    HedgeOutcome,
+    HedgeOutcome, ShardError, ShardReply,
 };
 use axum::extract::State;
 use axum::http::{header, StatusCode};
@@ -36,9 +36,8 @@ pub async fn handle_walk_ffn(
     }
     if let Some(m) = &state.metrics {
         let label = match &result {
-            Ok(_) => "success",
-            Err((status, _)) if status.is_client_error() => "error_4xx",
-            Err(_) => "error_5xx",
+            Ok(response) => status_label(response.status()),
+            Err((status, _)) => status_label(*status),
         };
         m.walk_ffn_requests_total.with_label_values(&[label]).inc();
     }
@@ -58,6 +57,18 @@ pub async fn handle_walk_ffn(
             }
             builder.body(axum::body::Body::from(body)).unwrap()
         }
+    }
+}
+
+/// Metric label for an answered status. A proxied shard error counts as an
+/// error, not as a success of the proxying.
+fn status_label(status: StatusCode) -> &'static str {
+    if status.is_client_error() {
+        "error_4xx"
+    } else if status.is_server_error() {
+        "error_5xx"
+    } else {
+        "success"
     }
 }
 
@@ -83,10 +94,18 @@ pub(super) async fn handle_walk_ffn_inner(
         return Err((StatusCode::BAD_REQUEST, "empty layer list".to_string()));
     }
 
+    if let Some(grid) = &state.grid {
+        grid.read()
+            .check_model_named(model_id_owned.as_deref())
+            .map_err(|m| (StatusCode::BAD_REQUEST, m))?;
+    }
+
     // ADR-0018 — MoE dispatch branches off here. Dense path continues
     // through the rest of the function unchanged.
     if let RequestSpec::Moe(pairs) = &spec {
-        return handle_moe_dispatch(state, model_id_owned.as_deref(), pairs).await;
+        let body: Value = serde_json::from_slice(&body_bytes)
+            .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid JSON: {e}")))?;
+        return handle_moe_dispatch(state, model_id_owned.as_deref(), pairs, &body).await;
     }
     let layers: Vec<usize> = match spec {
         RequestSpec::Dense(l) => l,
@@ -161,16 +180,8 @@ pub(super) async fn handle_walk_ffn_inner(
         if let Some(grid) = &state.grid {
             let guard = grid.read();
             for (primary, shard_layers) in &by_url {
-                // Any layer in the group resolves the same replica set
-                // (groups share a primary URL → same owning shard range).
-                let probe_layer = *shard_layers.first().unwrap_or(&0) as u32;
-                let ranked = guard.route_with_rank(mid, probe_layer, 2);
-                // Pick the first ranked URL that isn't the primary —
-                // route_with_rank's ordering can change between the
-                // resolve_all snapshot and this read if a heartbeat
-                // landed in between.
-                let secondary = ranked.into_iter().find(|u| u != primary);
-                out.insert(primary.clone(), secondary);
+                let units: Vec<_> = shard_layers.iter().map(|&l| (l as u32, None)).collect();
+                out.insert(primary.clone(), guard.hedge_target(mid, &units, primary));
             }
         }
         out
@@ -178,8 +189,9 @@ pub(super) async fn handle_walk_ffn_inner(
         HashMap::new()
     };
 
+    let groups: Vec<(String, Vec<usize>)> = by_url.into_iter().collect();
     let mut handles = Vec::new();
-    for (url, shard_layers) in &by_url {
+    for (url, shard_layers) in &groups {
         let sub_body = build_subrequest_body(&body_value, shard_layers);
         let client = state.client.clone();
         let primary = url.clone();
@@ -198,10 +210,17 @@ pub(super) async fn handle_walk_ffn_inner(
         }));
     }
 
-    let joined: Vec<(Result<Value, String>, HedgeOutcome)> = futures::future::join_all(handles)
+    let joined: Vec<(Result<Value, ShardError>, HedgeOutcome)> = futures::future::join_all(handles)
         .await
         .into_iter()
-        .map(|jh| jh.unwrap_or_else(|e| (Err(e.to_string()), HedgeOutcome::default())))
+        .map(|jh| {
+            jh.unwrap_or_else(|e| {
+                (
+                    Err(ShardError::Transport(e.to_string())),
+                    HedgeOutcome::default(),
+                )
+            })
+        })
         .collect();
 
     // Surface hedge outcomes to metrics before the early-return on
@@ -217,13 +236,16 @@ pub(super) async fn handle_walk_ffn_inner(
         }
     }
 
-    let responses: Vec<Value> = joined
-        .into_iter()
-        .map(|(result, _)| result)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("shard error: {e}")))?;
+    let mut replies = Vec::with_capacity(groups.len());
+    for ((url, layers), (result, _)) in groups.into_iter().zip(joined) {
+        let body = result.map_err(|e| {
+            let (status, message) = e.into_http();
+            (status, format!("shard {url}: {message}"))
+        })?;
+        replies.push(ShardReply { url, layers, body });
+    }
 
-    let merged = merge_shard_responses(&responses);
+    let merged = merge_shard_responses(&replies).map_err(|m| (StatusCode::BAD_GATEWAY, m))?;
     let json_bytes = serde_json::to_vec(&merged)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Response::builder()

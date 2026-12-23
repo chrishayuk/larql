@@ -1,44 +1,76 @@
-use std::path::Path;
-use std::time::SystemTime;
+//! Compiling expert modules and running them inside limits.
+//!
+//! Nothing here reads precompiled code from disk. A serialized module is
+//! native code that wasmtime runs without checking, so a `.cwasm` file that
+//! came with an expert directory would run outside the sandbox.
 
-use wasmtime::{Engine, Instance, Linker, Module, Store};
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Mutex, OnceLock};
+
+use wasmtime::{Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
 use wasmtime_wasi::preview1::{self, WasiP1Ctx};
 
-/// Per-instance store data — just the WASI preview1 context.
+/// Most linear memory one expert may hold. The shipped ones use a few MiB.
+const MAX_MEMORY_BYTES: usize = 64 << 20;
+
+/// Most work one call may do, in wasmtime fuel (about one unit per
+/// instruction): around a second. The model chooses the arguments, so a call
+/// has to end whatever they are.
+const FUEL_PER_CALL: u64 = 1_000_000_000;
+
+/// Per-instance store data: the WASI preview1 context and the memory bound.
 pub struct ExpertStore {
     pub wasi: WasiP1Ctx,
+    limits: StoreLimits,
 }
 
-/// Compile (or load from cache) a WASM expert's `Module` without
-/// instantiating it. Instantiation is deferred until the first `call()` so the
-/// registry does not pay ~1 MiB of linear memory per expert at startup.
-pub fn load_module(engine: &Engine, path: &Path) -> anyhow::Result<Module> {
-    let cache_path = path.with_extension("cwasm");
+/// Modules this process has compiled, by the bytes they were compiled from.
+/// Compiling is the slow part of loading an expert, and every registry loads
+/// the same few.
+static COMPILED: OnceLock<Mutex<HashMap<Vec<u8>, Module>>> = OnceLock::new();
 
-    if cache_is_fresh(&cache_path, path) {
-        // SAFETY: `Module::deserialize_file` is unsafe because it trusts the
-        // precompiled artifact (mismatched wasmtime versions or corruption can
-        // cause UB). We only deserialize files this process wrote itself into
-        // a cache path next to the source `.wasm`, so the trust boundary stays
-        // inside the same build output tree. Any error falls through to a
-        // canonical compile-from-source.
-        if let Ok(m) = unsafe { Module::deserialize_file(engine, &cache_path) } {
-            return Ok(m);
+/// The engine every registry shares, whose modules can be held to
+/// [`FUEL_PER_CALL`]. A module runs only on the engine it was compiled for.
+pub(super) fn engine() -> anyhow::Result<Engine> {
+    static ENGINE: OnceLock<Engine> = OnceLock::new();
+    if let Some(engine) = ENGINE.get() {
+        return Ok(engine.clone());
+    }
+    let engine = Engine::new(Config::new().consume_fuel(true))?;
+    Ok(ENGINE.get_or_init(|| engine).clone())
+}
+
+/// Compile a WASM expert's `Module` without instantiating it. Instantiation is
+/// deferred until the first `call()` so the registry does not pay ~1 MiB of
+/// linear memory per expert at startup.
+pub fn load_module(engine: &Engine, path: &Path) -> anyhow::Result<Module> {
+    let bytes = std::fs::read(path)?;
+    // The lock is held while compiling, so two registries loading at once do
+    // not compile the same module twice. Nothing is half-written in the map
+    // after a panic.
+    let mut compiled = COMPILED
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    if let Some(module) = compiled.get(&bytes) {
+        if Engine::same(engine, module.engine()) {
+            return Ok(module.clone());
         }
     }
-
-    let module = Module::from_file(engine, path)?;
-
-    // Best-effort: write the serialized form next to the source. A read-only
-    // target dir or full disk must not break loading.
-    if let Ok(bytes) = module.serialize() {
-        let _ = std::fs::write(&cache_path, bytes);
-    }
-
+    let module = Module::new(engine, &bytes)?;
+    compiled.insert(bytes, module.clone());
     Ok(module)
 }
 
-/// Instantiate a previously loaded `Module` with a fresh WASI context.
+/// Give `store` the fuel for one call.
+pub(super) fn refuel(store: &mut Store<ExpertStore>) -> anyhow::Result<()> {
+    store.set_fuel(FUEL_PER_CALL)
+}
+
+/// Instantiate a previously loaded `Module` with a fresh WASI context, under
+/// the memory bound and with fuel for one call. Refused when `engine` does not
+/// count fuel: the module would run unbounded.
 pub fn instantiate(
     engine: &Engine,
     module: &Module,
@@ -46,7 +78,12 @@ pub fn instantiate(
     let wasi = wasmtime_wasi::WasiCtxBuilder::new()
         .inherit_stderr()
         .build_p1();
-    let mut store = Store::new(engine, ExpertStore { wasi });
+    let limits = StoreLimitsBuilder::new()
+        .memory_size(MAX_MEMORY_BYTES)
+        .build();
+    let mut store = Store::new(engine, ExpertStore { wasi, limits });
+    store.limiter(|s| &mut s.limits);
+    refuel(&mut store)?;
 
     let mut linker: Linker<ExpertStore> = Linker::new(engine);
     preview1::add_to_linker_sync(&mut linker, |s: &mut ExpertStore| &mut s.wasi)?;
@@ -57,190 +94,114 @@ pub fn instantiate(
 
 /// Compile and instantiate a WASM expert in one step — kept for callers that
 /// want the historical semantics (e.g. tests that need immediate metadata
-/// without touching the registry layer).
+/// without touching the registry layer). `engine` must count fuel; see
+/// [`instantiate`].
 pub fn load_expert(engine: &Engine, path: &Path) -> anyhow::Result<(Store<ExpertStore>, Instance)> {
     let module = load_module(engine, path)?;
     instantiate(engine, &module)
 }
 
-fn cache_is_fresh(cache: &Path, source: &Path) -> bool {
-    let cache_mtime = match std::fs::metadata(cache).and_then(|m| m.modified()) {
-        Ok(t) => t,
-        Err(_) => return false,
-    };
-    let source_mtime = match std::fs::metadata(source).and_then(|m| m.modified()) {
-        Ok(t) => t,
-        Err(_) => return false,
-    };
-    cache_mtime >= source_mtime || {
-        // Some filesystems round mtimes to 1s — treat equal-within-1s as fresh.
-        cache_mtime
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs()
-            >= source_mtime
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-
-    fn fresh_path(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!(
-            "larql_loader_{name}_{}_{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ))
-    }
-
-    #[test]
-    fn cache_is_fresh_returns_false_when_cache_missing() {
-        let cache = fresh_path("missing_cache");
-        let source = fresh_path("missing_source_for_cache_test");
-        std::fs::write(&source, b"src").unwrap();
-        assert!(!cache_is_fresh(&cache, &source));
-        let _ = std::fs::remove_file(&source);
-    }
-
-    #[test]
-    fn cache_is_fresh_returns_false_when_source_missing() {
-        let cache = fresh_path("cache_no_source");
-        std::fs::write(&cache, b"compiled").unwrap();
-        let source = fresh_path("does_not_exist");
-        assert!(!cache_is_fresh(&cache, &source));
-        let _ = std::fs::remove_file(&cache);
-    }
-
-    #[test]
-    fn cache_is_fresh_returns_true_when_cache_newer_than_source() {
-        let source = fresh_path("source_old");
-        std::fs::write(&source, b"src").unwrap();
-        // Sleep 1ms so the cache mtime is strictly later.
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        let cache = fresh_path("cache_new");
-        std::fs::write(&cache, b"compiled").unwrap();
-        assert!(cache_is_fresh(&cache, &source));
-        let _ = std::fs::remove_file(&source);
-        let _ = std::fs::remove_file(&cache);
-    }
-
-    #[test]
-    fn cache_is_fresh_returns_false_when_source_newer_than_cache() {
-        let cache = fresh_path("cache_old");
-        std::fs::write(&cache, b"compiled").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        let source = fresh_path("source_new");
-        // mtime needs to be detectably newer; on some filesystems the
-        // resolution is 1s. Force a non-trivial gap.
-        std::fs::write(&source, b"src").unwrap();
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .open(&source)
-            .unwrap();
-        f.write_all(b"src updated").unwrap();
-        drop(f);
-        // The source-newer assertion is filesystem-resolution-dependent
-        // — on filesystems with 1s mtime resolution the seconds-fallback
-        // may treat them as equal. So just verify the call returns
-        // without panicking; on a fine-resolution FS it returns false.
-        let _ = cache_is_fresh(&cache, &source);
-        let _ = std::fs::remove_file(&source);
-        let _ = std::fs::remove_file(&cache);
-    }
 
     /// Minimal valid WASM module — 8-byte magic + version header.
-    /// `wasmtime::Module::new` accepts this as an empty (no-export) module,
-    /// which is enough to drive every code path in `load_module` /
-    /// `instantiate` / `load_expert` without bundling a real expert binary.
     const MINIMAL_WASM: &[u8] = &[0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
 
-    fn write_minimal_wasm(name: &str) -> std::path::PathBuf {
-        let path = fresh_path(name).with_extension("wasm");
-        std::fs::write(&path, MINIMAL_WASM).expect("write wasm");
-        path
+    /// `(func (export "spin") (loop (br 0)))` and
+    /// `(memory (export "memory") 1)`, `(func (export "grow") (result i32)
+    /// (memory.grow (i32.const 2048)))`: a call that never ends and one that
+    /// asks for 128 MiB.
+    const HOSTILE_WASM: &[u8] = &[
+        0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // header
+        0x01, 0x08, 0x02, 0x60, 0x00, 0x00, 0x60, 0x00, 0x01, 0x7f, // types
+        0x03, 0x03, 0x02, 0x00, 0x01, // functions
+        0x05, 0x03, 0x01, 0x00, 0x01, // memory, one page
+        0x07, 0x18, 0x03, // exports
+        0x04, b's', b'p', b'i', b'n', 0x00, 0x00, //
+        0x04, b'g', b'r', b'o', b'w', 0x00, 0x01, //
+        0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00, //
+        0x0a, 0x11, 0x02, // code
+        0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b, //
+        0x07, 0x00, 0x41, 0x80, 0x10, 0x40, 0x00, 0x0b,
+    ];
+
+    fn module_file(bytes: &[u8]) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("expert.wasm");
+        std::fs::write(&path, bytes).expect("write wasm");
+        (dir, path)
     }
 
-    fn cleanup(path: &Path) {
-        let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(path.with_extension("cwasm"));
+    /// A precompiled module from elsewhere is native code: it must be neither
+    /// run nor produced.
+    #[test]
+    fn a_precompiled_file_beside_the_module_is_not_loaded() {
+        let engine = engine().expect("engine");
+        let (_dir, path) = module_file(MINIMAL_WASM);
+        let planted = path.with_extension("cwasm");
+        let other = Module::new(&engine, HOSTILE_WASM).expect("compile");
+        std::fs::write(&planted, other.serialize().expect("serialize")).expect("write");
+
+        let module = load_module(&engine, &path).expect("compile from source");
+        assert_eq!(module.exports().count(), 0, "the planted module was loaded");
+
+        std::fs::remove_file(&planted).expect("remove");
+        load_module(&engine, &path).expect("compile");
+        assert!(!planted.exists());
+    }
+
+    /// The bytes decide, not the path: a replaced file is compiled again.
+    #[test]
+    fn a_module_is_compiled_once_per_content() {
+        let engine = engine().expect("engine");
+        let (_dir, path) = module_file(HOSTILE_WASM);
+        let first = load_module(&engine, &path).expect("compile");
+        let again = load_module(&engine, &path).expect("reuse");
+        assert_eq!(first.text().as_ptr(), again.text().as_ptr());
+
+        std::fs::write(&path, MINIMAL_WASM).expect("replace");
+        let replaced = load_module(&engine, &path).expect("compile");
+        assert_eq!(replaced.exports().count(), 0);
     }
 
     #[test]
-    fn load_module_compiles_and_writes_cache() {
-        let engine = Engine::default();
-        let path = write_minimal_wasm("load_module_compile");
-        let cache_path = path.with_extension("cwasm");
-        assert!(
-            !cache_path.exists(),
-            "cache must not exist before first load"
+    fn a_call_that_never_ends_runs_out_of_fuel() {
+        let (_dir, path) = module_file(HOSTILE_WASM);
+        let (mut store, instance) = load_expert(&engine().expect("engine"), &path).expect("load");
+        store.set_fuel(10_000).expect("fuel is counted");
+        let spin = instance
+            .get_typed_func::<(), ()>(&mut store, "spin")
+            .expect("export");
+        let error = spin.call(&mut store, ()).expect_err("it never returns");
+        assert_eq!(
+            error.downcast_ref::<wasmtime::Trap>(),
+            Some(&wasmtime::Trap::OutOfFuel)
         );
-
-        // First call: cache miss → compile + best-effort cache write.
-        let _ = load_module(&engine, &path).expect("load_module compile path");
-        // The serialize step is best-effort; check the cache appeared on
-        // any filesystem that allows write next to source.
-        assert!(cache_path.exists(), "cache write must succeed in tempdir");
-
-        cleanup(&path);
     }
 
     #[test]
-    fn load_module_uses_cache_on_second_call() {
-        let engine = Engine::default();
-        let path = write_minimal_wasm("load_module_cached");
-        // Prime the cache.
-        let _ = load_module(&engine, &path).expect("first load");
-        let cache_path = path.with_extension("cwasm");
-        assert!(cache_path.exists(), "cache must be primed");
-
-        // Second call: cache_is_fresh=true → deserialize branch.
-        let _ = load_module(&engine, &path).expect("cached load");
-
-        cleanup(&path);
+    fn an_expert_cannot_grow_past_the_memory_bound() {
+        let (_dir, path) = module_file(HOSTILE_WASM);
+        let (mut store, instance) = load_expert(&engine().expect("engine"), &path).expect("load");
+        let grow = instance
+            .get_typed_func::<(), i32>(&mut store, "grow")
+            .expect("export");
+        assert_eq!(grow.call(&mut store, ()).expect("returns"), -1);
     }
 
     #[test]
-    fn load_module_falls_through_when_cache_corrupt() {
-        let engine = Engine::default();
-        let path = write_minimal_wasm("load_module_corrupt_cache");
-        let cache_path = path.with_extension("cwasm");
-        // Create a fresh-looking but invalid cache: deserialize will fail,
-        // exercising the fall-through to canonical compile.
-        std::fs::write(&cache_path, b"definitely not a wasmtime artifact").unwrap();
-        // Ensure cache mtime >= source mtime so cache_is_fresh returns true.
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        // Touch cache to be newer.
-        std::fs::write(&cache_path, b"still not a wasmtime artifact").unwrap();
-
-        let _ = load_module(&engine, &path).expect("fallback compile path");
-
-        cleanup(&path);
+    fn an_engine_that_does_not_count_fuel_is_refused() {
+        let (_dir, path) = module_file(MINIMAL_WASM);
+        assert!(load_expert(&Engine::default(), &path).is_err());
     }
 
+    /// A guest may return any pointer.
     #[test]
-    fn instantiate_returns_store_and_instance() {
-        let engine = Engine::default();
-        let path = write_minimal_wasm("instantiate_test");
-        let module = load_module(&engine, &path).expect("module");
-
-        let (_store, _instance) = instantiate(&engine, &module).expect("instantiate empty module");
-
-        cleanup(&path);
-    }
-
-    #[test]
-    fn load_expert_compiles_and_instantiates_in_one_step() {
-        let engine = Engine::default();
-        let path = write_minimal_wasm("load_expert_test");
-        let (_store, _instance) = load_expert(&engine, &path).expect("load_expert");
-        cleanup(&path);
+    fn a_result_pointer_outside_memory_is_an_error() {
+        let (_dir, path) = module_file(HOSTILE_WASM);
+        let (mut store, instance) = load_expert(&engine().expect("engine"), &path).expect("load");
+        let read = super::super::caller::read_cstring(&mut store, &instance, u32::MAX);
+        assert!(read.is_err());
     }
 }

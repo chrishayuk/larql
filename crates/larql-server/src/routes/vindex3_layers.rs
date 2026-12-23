@@ -35,7 +35,7 @@ pub async fn forward(
     binding
         .validate_rows(&request.rows)
         .map_err(ServerError::BadRequest)?;
-    tokio::task::spawn_blocking(move || model.execute_layer_prefix(request).map(Json))
+    crate::work::spawn_blocking(move || model.execute_layer_prefix(request).map(Json))
         .await
         .map_err(|e| ServerError::Internal(e.to_string()))?
 }

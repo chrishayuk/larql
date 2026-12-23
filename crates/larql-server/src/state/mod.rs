@@ -11,6 +11,7 @@
 //!   actually built with, `docs/runtime-lifecycle-design.md` §7) and
 //!   `LifecycleState` (the single-slot load/unload state machine
 //!   `routes/runtime_lifecycle.rs` drives).
+//! - `base_only.rs`    — the check for routes that cannot see patches.
 //! - this file          — `AppState` itself and small free-standing
 //!   helpers that don't belong to any of the above.
 //!
@@ -19,10 +20,12 @@
 //! stays reachable at its original `crate::state::*` path via the
 //! re-exports below.
 
+mod base_only;
 mod lifecycle;
 mod loaded_model;
 mod model_set;
 
+pub use base_only::base_only;
 pub use lifecycle::{
     decide_load, decide_unload, LifecycleError, LifecycleState, LoadDecision, RouterTopology,
     UnloadDecision,
@@ -79,10 +82,11 @@ pub struct AppState {
     pub describe_cache: DescribeCache,
     /// Server-side hard timeout for `/v1/infer` and friends.  When
     /// the wall-time of the spawn_blocking future exceeds this, the
-    /// handler responds 504 and drops the JoinHandle.  The blocking
-    /// thread is *not* killed (we don't have cooperative cancel on
-    /// the inference path) — it runs to completion in the
-    /// background and its result is discarded.  Default: 60s; set
+    /// handler responds 504 and drops the JoinHandle.  A thread cannot
+    /// be killed: a VINDEX3 or constrained generation is asked to stop at
+    /// its next token ([`crate::stop`]), and other work runs to the end
+    /// with its result discarded, still counted by [`crate::work`].
+    /// Default: 60s; set
     /// to 0 to disable.  See BUG-infer-deadlock §5.6.
     pub infer_timeout: std::time::Duration,
     /// Where `POST /v1/patches` may load a patch by `url`.

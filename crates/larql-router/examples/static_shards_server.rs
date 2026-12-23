@@ -47,7 +47,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Shared reqwest::Client with a connection pool reused across
     // every fan-out call. 120 s timeout matches the default
     // `--timeout-secs` in the CLI binary.
-    let client = build_shard_client(120)?;
+    let client = build_shard_client(120, None)?;
 
     let state = Arc::new(AppState {
         static_shards: shards,

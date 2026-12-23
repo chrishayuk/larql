@@ -6,7 +6,6 @@ pub const HEALTH_PATH: &str = "/v1/health";
 // re-exported under the historical name used by embed routes and tests.
 pub use larql_inference::ffn::remote::BINARY_CT as BINARY_FFN_CONTENT_TYPE;
 pub const JSON_CONTENT_TYPE: &str = "application/json";
-pub const BEARER_PREFIX: &str = "Bearer ";
 
 /// Default upper bound for HTTP request bodies on most routes (FFN binary,
 /// embed JSON, walk-ffn binary). Sized for the largest realistic per-request

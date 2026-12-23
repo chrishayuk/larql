@@ -32,7 +32,7 @@ pub(super) fn sse_response(
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let (tx, rx) = tokio::sync::mpsc::channel::<EventFrame>(SSE_CHANNEL_DEPTH);
 
-    tokio::task::spawn_blocking(move || stream_worker(&state, &plan, &tx));
+    crate::work::spawn_blocking(move || stream_worker(&state, &plan, &tx));
 
     let stream = ReceiverStream::new(rx)
         .map(|(name, data)| Event::default().event(name).data(data))
@@ -97,7 +97,8 @@ fn stream_worker(state: &AppState, plan: &RequestPlan, tx: &tokio::sync::mpsc::S
             if tools_active {
                 // Deltas for tool output are withheld; the parsed call
                 // is emitted whole after generation.
-                return true;
+                client_gone = tx.is_closed();
+                return !client_gone;
             }
             let frame = seq.output_text_delta(&message_id, 0, 0, text);
             if tx.blocking_send(frame).is_err() {
@@ -114,6 +115,7 @@ fn stream_worker(state: &AppState, plan: &RequestPlan, tx: &tokio::sync::mpsc::S
             &plan.stop_strings,
             plan.schema.clone(),
             resume,
+            &crate::stop::StopSignal::default(),
             &mut on_token,
         )
     };

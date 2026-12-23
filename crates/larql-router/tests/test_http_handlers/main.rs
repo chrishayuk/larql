@@ -265,5 +265,7 @@ mod adr_0017_metrics_endpoint;
 mod adr_0018_moe_expert_routing_dispatch;
 mod adr_0019_http_3_end_to_end_smoke;
 mod adr_0021_hedged_dispatch;
+mod http_key;
 mod moe_hedge_and_failure;
+mod shard_failures;
 mod walk_ffn_handlers;

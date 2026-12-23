@@ -185,7 +185,7 @@ pub async fn handle_select(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             select_edges(&sessions_of.sessions, session_id.as_deref(), &model, &req)
         })
     }
@@ -217,7 +217,7 @@ pub async fn handle_select_multi(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             select_edges(&sessions_of.sessions, session_id.as_deref(), &model, &req)
         })
     }

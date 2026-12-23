@@ -8,6 +8,7 @@
 //! ├── cli.rs       — clap definition, arg defaults, argv parsers
 //! ├── load.rs      — vindex/model loading (V2/V3 artifact fork)
 //! ├── models.rs    — boot phase 1: load models, memcheck, pre-load weights
+//! ├── runtime_load.rs — what a runtime model load may load, and how
 //! ├── listeners.rs — optional HTTP/3 listener (ADR-0019)
 //! └── tests/       — unit tests (module tests folder)
 //! ```
@@ -16,6 +17,7 @@ mod cli;
 mod listeners;
 mod load;
 mod models;
+mod runtime_load;
 
 #[cfg(test)]
 mod tests;
@@ -31,14 +33,18 @@ pub use load::{
     LoadVindexOptions, LoadedArtifact, SourceKind, UnitManifest,
 };
 
+pub use runtime_load::{ModelSources, RuntimeLoadPolicy, ALLOW_MODEL_SOURCE_FLAG};
+
 use std::sync::Arc;
 
 use axum::middleware;
 use tracing::{info, warn};
 
 use crate::cache::DescribeCache;
+use crate::origin::AllowedOrigins;
 use crate::session::SessionManager;
 use crate::state::AppState;
+use crate::work::WorkLimit;
 use crate::{announce, auth, grpc, grpc_expert, ratelimit, routes};
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -69,26 +75,22 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
     );
 
     let layer_range = cli.layer_range()?;
-    let (models, v3_models) = models::load_models(&cli)?;
+    let allowed_origins = AllowedOrigins::parse(&cli.cors_origin)?;
+    let rate_limiter = match cli.rate_limit.as_deref() {
+        Some(spec) => {
+            let limiter = ratelimit::RateLimiter::parse(spec).ok_or_else(|| {
+                format!("--rate-limit '{spec}' is not a rate (expected e.g. '100/min' or '10/sec')")
+            })?;
+            info!("Rate limit: {spec}");
+            Some(Arc::new(limiter))
+        }
+        None => None,
+    };
+    let load_options = models::load_options(&cli)?;
+    let runtime_load = RuntimeLoadPolicy::from_cli(&cli, load_options.clone());
+    let (models, v3_models) = models::load_models(&cli, load_options)?;
     models::memory_preflight(&cli, &models)?;
     models::preload_weights(&cli, &models)?;
-
-    let rate_limiter =
-        cli.rate_limit
-            .as_ref()
-            .and_then(|spec| match ratelimit::RateLimiter::parse(spec) {
-                Some(rl) => {
-                    info!("Rate limit: {}", spec);
-                    Some(Arc::new(rl))
-                }
-                None => {
-                    warn!(
-                        "Invalid rate limit format: {} (expected e.g. '100/min')",
-                        spec
-                    );
-                    None
-                }
-            });
 
     // Frozen once, from the exact same boot-time count that decides
     // which axum `Router` gets built below — computing both from one
@@ -96,6 +98,9 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
     // actually exists can never disagree with each other.
     let router_topology =
         crate::state::RouterTopology::for_boot_count(models.len() + v3_models.len());
+    if let Some(warning) = runtime_load::open_sources_warning(&cli, router_topology) {
+        warn!("{warning}");
+    }
     // The lifecycle flag's initial value: `Ready` only when boot
     // loaded exactly the one model a single-model topology can ever
     // hold; `Idle` for zero models *and* for a multi-model boot (2+).
@@ -347,9 +352,8 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
         ));
     }
 
-    // OpenAPI / Swagger UI. Mounted before auth so the docs stay reachable
-    // without the API key — consistent with --cors behavior. Flip the
-    // ordering if operators want docs gated.
+    // OpenAPI / Swagger UI. A layer covers the routes mounted before it, so
+    // with an API key set the docs need it too.
     if !cli.no_docs {
         app = app.merge(crate::openapi::swagger_router());
         info!("OpenAPI: /swagger-ui and /v1/openapi.json enabled");
@@ -368,11 +372,39 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
     if cli.cors {
         use tower_http::cors::CorsLayer;
         app = app.layer(CorsLayer::permissive());
-        info!("CORS: enabled");
+        warn!(
+            "CORS: enabled for every origin, so any web page can call this server from a \
+             visitor's browser. Name the pages with --cors-origin instead"
+        );
+    }
+    if let Some(origins) = allowed_origins {
+        use tower_http::cors::{Any, CorsLayer};
+        info!("CORS: enabled for {}", cli.cors_origin.join(", "));
+        app = app
+            .layer(middleware::from_fn_with_state(
+                origins.clone(),
+                crate::origin::check_websocket_origin,
+            ))
+            .layer(
+                CorsLayer::new()
+                    .allow_origin(origins.list())
+                    .allow_methods(Any)
+                    .allow_headers([
+                        axum::http::header::AUTHORIZATION,
+                        axum::http::header::CONTENT_TYPE,
+                        axum::http::HeaderName::from_static(crate::session::HEADER_SESSION_ID),
+                    ]),
+            );
     }
 
-    // Concurrency limit.
-    app = app.layer(tower::limit::ConcurrencyLimitLayer::new(cli.max_concurrent));
+    app = app.layer(axum::Extension(runtime_load));
+
+    // Concurrency limit: one bound for every route, and for gRPC below.
+    let work_limit = WorkLimit::new(cli.max_concurrent);
+    app = app.layer(middleware::from_fn_with_state(
+        work_limit.clone(),
+        crate::work::limit_middleware,
+    ));
     info!("Max concurrent: {}", cli.max_concurrent);
 
     // Trace middleware.
@@ -383,7 +415,7 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
         let grpc_addr = format!("{}:{}", cli.host, grpc_port).parse()?;
         let grpc_state = Arc::clone(&state);
         let grpc_api_key = cli.api_key.clone();
-        let grpc_max_concurrent = cli.max_concurrent;
+        let grpc_work_limit = work_limit.clone();
         // Exp 53 ShardService. Vindex-backed: the cache shares the
         // server's loaded `PatchedVindex`, so "compiled facts" live as
         // vindex patches (via `PatchedVindex::add_patch` etc.) and we
@@ -417,7 +449,7 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
             // Same key and concurrency bound as the HTTP listener.
             let auth = auth::grpc_interceptor(grpc_api_key);
             let mut builder = tonic::transport::Server::builder()
-                .concurrency_limit_per_connection(grpc_max_concurrent)
+                .layer(grpc_work_limit)
                 .add_service(
                     grpc::proto::vindex_service_server::VindexServiceServer::with_interceptor(
                         vindex_svc,
@@ -567,6 +599,12 @@ pub async fn serve(cli: Cli) -> Result<(), BoxError> {
             announce::run_announce_after_content_hash(configs, m.path.clone());
         }
     }
+
+    // From here on the state alone keeps the models alive. A handle kept by
+    // this function would hold an unloaded model in memory until exit.
+    drop(boot_models);
+    drop(models);
+    drop(v3_models);
 
     // TLS or plain HTTP.
     if let (Some(cert_path), Some(key_path)) = (&cli.tls_cert, &cli.tls_key) {

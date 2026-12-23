@@ -54,6 +54,18 @@ fn compute_semaphore() -> &'static Semaphore {
     })
 }
 
+/// The fold reads `hidden_size` values; a residual of another length would
+/// give an answer for some other input.
+fn check_residual_length(state: &AppState, got: usize) -> Result<(), ServerError> {
+    let hidden = state.model_or_err(None)?.config.hidden_size;
+    if got == hidden {
+        return Ok(());
+    }
+    Err(ServerError::BadRequest(format!(
+        "residual length {got} != hidden_size {hidden}"
+    )))
+}
+
 #[utoipa::path(
     post,
     path = "/v1/experts/layer-batch",
@@ -90,6 +102,7 @@ pub async fn handle_experts_layer_batch(
         None
     };
 
+    check_residual_length(&state, residual.len())?;
     let expert_ids: Vec<usize> = expert_ids_u32.iter().map(|&e| e as usize).collect();
     let n_requested = count_nonzero_weights(&expert_weights);
 
@@ -97,11 +110,13 @@ pub async fn handle_experts_layer_batch(
     // Acquire a compute slot before spawning.  Limits concurrent
     // `run_experts_cpu_batch` calls to N_CORES so rayon is not oversubscribed
     // when many predispatch requests arrive simultaneously.
-    let _permit = compute_semaphore()
+    let slot = compute_semaphore()
         .acquire()
         .await
         .map_err(|_| ServerError::Internal("compute semaphore closed".into()))?;
-    let (weighted_sum, t_spawn_internal) = tokio::task::spawn_blocking(move || {
+    let (weighted_sum, t_spawn_internal) = crate::work::spawn_blocking(move || {
+        // Held by the computation: a disconnect drops the handler, not this.
+        let _slot = slot;
         let t_in = std::time::Instant::now();
         let r = run_experts_cpu_batch(&state, layer, &residual, &expert_ids, &expert_weights);
         let t_internal = t_in.elapsed();
@@ -184,15 +199,18 @@ pub async fn handle_experts_layer_batch_f16(
         None
     };
 
+    check_residual_length(&state, residual.len())?;
     let expert_ids: Vec<usize> = expert_ids_u32.iter().map(|&e| e as usize).collect();
     let n_requested = count_nonzero_weights(&expert_weights);
 
     let t_spawn_in = std::time::Instant::now();
-    let _permit = compute_semaphore()
+    let slot = compute_semaphore()
         .acquire()
         .await
         .map_err(|_| ServerError::Internal("compute semaphore closed".into()))?;
-    let (weighted_sum, t_spawn_internal) = tokio::task::spawn_blocking(move || {
+    let (weighted_sum, t_spawn_internal) = crate::work::spawn_blocking(move || {
+        // Held by the computation: a disconnect drops the handler, not this.
+        let _slot = slot;
         let t_in = std::time::Instant::now();
         let r = run_experts_cpu_batch(&state, layer, &residual, &expert_ids, &expert_weights);
         let t_internal = t_in.elapsed();

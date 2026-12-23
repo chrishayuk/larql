@@ -28,7 +28,7 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
     match op {
         "step" => Some(json!(step(&grid))),
         "simulate" => {
-            let gens = arg_u64(args, "generations")? as u32;
+            let gens = u32::try_from(arg_u64(args, "generations")?).ok()?;
             let mut g = grid;
             for _ in 0..gens { g = step(&g); }
             Some(json!({

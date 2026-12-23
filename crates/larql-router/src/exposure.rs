@@ -7,10 +7,13 @@
 //! the operator opts in with `--insecure-public`: the same convention
 //! `larql-server` follows with `--api-key` / `--insecure-public`.
 //!
-//! The grid key is the router's only credential and it guards the grid
-//! (registration, drain, assign). A router with no grid listener has no
-//! credential at all, so on a network address it needs the explicit
-//! opt-in; a key there would guard nothing and does not count.
+//! The router has two credentials. The grid key guards the grid
+//! (registration, drain, assign); the HTTP key guards the HTTP port. Each
+//! counts only for the listener it guards: a router with no grid needs the
+//! HTTP key, a router with one needs the grid key. A grid router on the
+//! network without an HTTP key still starts, because deployments run that
+//! way today, but its HTTP port answers anyone and startup says so
+//! ([`BindRequest::open_http_warning`]).
 
 use std::net::IpAddr;
 
@@ -26,6 +29,27 @@ pub const GRID_KEY_FLAG: &str = "--grid-key";
 
 /// Environment variable that supplies the grid key.
 pub const GRID_KEY_ENV: &str = "LARQL_GRID_KEY";
+
+/// Flag that supplies the key clients present on the HTTP port.
+pub const HTTP_KEY_FLAG: &str = "--http-key";
+
+/// Environment variable that supplies the HTTP key.
+pub const HTTP_KEY_ENV: &str = "LARQL_ROUTER_HTTP_KEY";
+
+/// Flag that supplies the key the router presents to its shards.
+pub const SHARD_KEY_FLAG: &str = "--shard-key";
+
+/// Environment variable that supplies the shard key.
+pub const SHARD_KEY_ENV: &str = "LARQL_ROUTER_SHARD_KEY";
+
+/// Refuse a key that was supplied but is empty: it would read as
+/// protection and give none.
+pub fn check_key_not_empty(flag: &str, key: Option<&str>) -> Result<(), String> {
+    match key {
+        Some("") => Err(format!("{flag} is empty: pass a key, or leave it unset")),
+        _ => Ok(()),
+    }
+}
 
 /// True when `host` is an IP literal on the loopback interface. A hostname
 /// that is not an IP literal counts as a network address, as in
@@ -43,20 +67,44 @@ pub struct BindRequest<'a> {
     pub grid_enabled: bool,
     /// `--grid-key` / `LARQL_GRID_KEY`. An empty key is no key.
     pub grid_key: Option<&'a str>,
+    /// `--http-key` / `LARQL_ROUTER_HTTP_KEY`. An empty key is no key.
+    pub http_key: Option<&'a str>,
     /// `--insecure-public`.
     pub insecure_public: bool,
 }
 
 impl BindRequest<'_> {
-    fn has_grid_credential(&self) -> bool {
-        self.grid_enabled && self.grid_key.is_some_and(|key| !key.is_empty())
+    fn has_http_key(&self) -> bool {
+        self.http_key.is_some_and(|key| !key.is_empty())
+    }
+
+    /// The credential the router's most powerful listener needs.
+    fn has_credential(&self) -> bool {
+        if self.grid_enabled {
+            self.grid_key.is_some_and(|key| !key.is_empty())
+        } else {
+            self.has_http_key()
+        }
+    }
+
+    /// What to log when the HTTP port is reachable from the network and
+    /// answers without a key.
+    pub fn open_http_warning(&self) -> Option<String> {
+        if is_loopback_host(self.host) || self.has_http_key() {
+            return None;
+        }
+        Some(format!(
+            "the HTTP port on {} answers requests without a key ({GRID_KEY_FLAG} guards the \
+             grid only): pass {HTTP_KEY_FLAG} (or set {HTTP_KEY_ENV}) to require one",
+            self.host
+        ))
     }
 
     /// Refuse an unauthenticated bind to a network address unless the
     /// operator opted in with `--insecure-public`. Returns the user-facing
     /// message on refusal.
     pub fn check_network_exposure(&self) -> Result<(), String> {
-        if is_loopback_host(self.host) || self.insecure_public || self.has_grid_credential() {
+        if is_loopback_host(self.host) || self.insecure_public || self.has_credential() {
             return Ok(());
         }
         let host = self.host;
@@ -68,8 +116,8 @@ impl BindRequest<'_> {
             )
         } else {
             format!(
-                "refusing to serve unauthenticated on {host}: a router without a grid has \
-                 no credential, so bind a loopback --host or accept the exposure with \
+                "refusing to serve unauthenticated on {host}: pass {HTTP_KEY_FLAG} (or set \
+                 {HTTP_KEY_ENV}), bind a loopback --host, or accept the exposure with \
                  {INSECURE_PUBLIC_FLAG}"
             )
         })

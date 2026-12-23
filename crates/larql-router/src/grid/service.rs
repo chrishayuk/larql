@@ -33,8 +33,9 @@ use tokio_stream::StreamExt;
 use tonic::{Request, Response, Status, Streaming};
 
 use larql_router_protocol::{
-    AckMsg, AdminAck, AnnounceMsg, AssignRangeRequest, DrainRequest, GridService, RouterMessage,
-    RouterPayload, ServerMessage, ServerPayload, StatusRequest, StatusResponse, UnassignMsg,
+    AckMsg, AdminAck, AnnounceMsg, AssignRangeRequest, AvailableMsg, DrainRequest, GridService,
+    RejectMsg, RouterMessage, RouterPayload, ServerMessage, ServerPayload, StatusRequest,
+    StatusResponse, UnassignMsg,
 };
 
 use crate::metrics::RouterMetrics;
@@ -90,10 +91,40 @@ impl GridServiceImpl {
 
 type JoinStream = Pin<Box<dyn futures_core::Stream<Item = Result<RouterMessage, Status>> + Send>>;
 
-/// Metadata key the grid key travels under.
-const AUTHORIZATION: &str = "authorization";
-/// Scheme prefix of the grid key's metadata value.
-const BEARER: &str = "Bearer ";
+use larql_router_protocol::bearer::{bearer_matches, AUTHORIZATION};
+
+/// Most layers one announced shard may span. The route table holds one
+/// entry per announced layer, so an unbounded range is an allocation the
+/// announcing peer chooses. Far above any transformer's depth.
+pub const MAX_ANNOUNCED_LAYERS: u32 = 4096;
+
+/// Refuse a layer range that is inverted or too wide to index.
+fn check_layer_range(layer_start: u32, layer_end: u32) -> Result<(), String> {
+    if layer_end < layer_start {
+        return Err(format!(
+            "layer range {layer_start}-{layer_end} is inverted (bounds are inclusive)"
+        ));
+    }
+    if layer_end >= MAX_ANNOUNCED_LAYERS {
+        return Err(format!(
+            "layer range {layer_start}-{layer_end} goes past layer {}, the highest this \
+             router indexes",
+            MAX_ANNOUNCED_LAYERS - 1
+        ));
+    }
+    Ok(())
+}
+
+/// Tell a peer its registration was refused, and log it.
+async fn reject(tx: &mpsc::Sender<Result<RouterMessage, Status>>, server_id: &str, reason: String) {
+    tracing::warn!(server_id = %server_id, reason = %reason, "Grid: registration refused");
+    // A peer that already hung up needs no answer.
+    let _ = tx
+        .send(Ok(RouterMessage {
+            payload: Some(RouterPayload::Reject(RejectMsg { reason })),
+        }))
+        .await;
+}
 
 impl GridServiceImpl {
     /// Refuse a request that does not carry the grid key, when one is set.
@@ -108,9 +139,8 @@ impl GridServiceImpl {
         let presented = request
             .metadata()
             .get(AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix(BEARER));
-        if presented == Some(expected.as_str()) {
+            .and_then(|v| v.to_str().ok());
+        if bearer_matches(presented, expected) {
             Ok(())
         } else {
             Err(Status::unauthenticated("invalid grid key"))
@@ -139,6 +169,9 @@ impl GridService for GridServiceImpl {
         tokio::spawn(async move {
             let mut registered_model: Option<(String, u32, u32)> = None; // (model_id, start, end)
             let mut is_available = false; // true while in Mode B available pool
+                                          // The capacity a Mode B spare advertised, to put it back in the
+                                          // pool when it refuses an assignment.
+            let mut capacity: Option<AvailableMsg> = None;
 
             while let Some(msg) = inbound.next().await {
                 match msg {
@@ -160,6 +193,10 @@ impl GridService for GridServiceImpl {
                             serves_openai,
                             shard_sha256,
                         }) => {
+                            if let Err(reason) = check_layer_range(layer_start, layer_end) {
+                                reject(&tx, &sid, reason).await;
+                                break;
+                            }
                             let entry = ServerEntry {
                                 server_id: sid.clone(),
                                 listen_url: listen_url.clone(),
@@ -259,6 +296,7 @@ impl GridService for GridServiceImpl {
                                 av.store_path.clone(),
                             );
                             is_available = true;
+                            capacity = Some(av.clone());
                             tracing::info!(
                                 server_id = %sid,
                                 ram_gb = av.ram_bytes / (1024 * 1024 * 1024),
@@ -309,6 +347,10 @@ impl GridService for GridServiceImpl {
                             // hash the spare verified its download against
                             // (empty when it loaded unverified); origin selection
                             // prefers replicas whose content hash is known.
+                            if let Err(reason) = check_layer_range(r.layer_start, r.layer_end) {
+                                reject(&tx, &sid, reason).await;
+                                break;
+                            }
                             let entry = ServerEntry {
                                 server_id: sid.clone(),
                                 listen_url: r.listen_url.clone(),
@@ -359,13 +401,27 @@ impl GridService for GridServiceImpl {
                         }
 
                         ServerPayload::Refuse(r) => {
-                            // Mode B: server refused the assignment. Re-add to available pool.
+                            // Mode B: server refused the assignment (its download
+                            // failed, say). Assigning took it out of the available
+                            // pool; put it back, or it idles on an open stream that
+                            // nothing will use again. The next gap or replication
+                            // check picks it up; assigning here at once would retry a
+                            // failing origin in a tight loop.
                             tracing::warn!(
                                 server_id = %sid,
                                 reason = %r.reason,
                                 "Grid: Mode B server refused assignment — re-queuing"
                             );
-                            // The tx clone is lost here; server must reconnect. Just log.
+                            if let Some(av) = &capacity {
+                                state.write().register_available(
+                                    sid.clone(),
+                                    tx.clone(),
+                                    av.ram_bytes,
+                                    av.disk_bytes,
+                                    av.store_path.clone(),
+                                );
+                                is_available = true;
+                            }
                         }
                     },
                 }
@@ -489,6 +545,9 @@ impl GridService for GridServiceImpl {
     ) -> Result<Response<AdminAck>, Status> {
         self.authorize(&request)?;
         let req = request.into_inner();
+        if let Err(message) = check_layer_range(req.layer_start, req.layer_end) {
+            return Ok(Response::new(AdminAck { ok: false, message }));
+        }
         let mut guard = self.state.write();
 
         // Resolve the origin: explicit > live replica.
@@ -581,5 +640,19 @@ mod tests {
         // new_with_key wires the key field.
         let _svc_keyed = GridServiceImpl::new_with_key(state, Some("secret".into()));
         // Field is private; constructing it exercises the branch.
+    }
+
+    #[test]
+    fn layer_ranges_are_ordered_and_bounded() {
+        assert!(check_layer_range(0, 0).is_ok());
+        assert!(check_layer_range(0, MAX_ANNOUNCED_LAYERS - 1).is_ok());
+        for (start, end) in [
+            (3, 2),
+            (0, MAX_ANNOUNCED_LAYERS),
+            (0, u32::MAX),
+            (u32::MAX, u32::MAX),
+        ] {
+            assert!(check_layer_range(start, end).is_err(), "{start}-{end}");
+        }
     }
 }

@@ -1,12 +1,16 @@
 //! A connection pins one immutable worker incarnation. No KV or retry state.
 use super::*;
+use crate::work::WorkLimit;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::Extension;
 use std::time::Duration;
 
 pub async fn upgrade(
     State(state): State<Arc<AppState>>,
+    work_limit: Option<Extension<WorkLimit>>,
     ws: WebSocketUpgrade,
 ) -> Result<Response, ServerError> {
+    let work_limit = work_limit.map(|Extension(limit)| limit);
     let model = worker(&state)?;
     let wire = model
         .ffn_wire
@@ -28,7 +32,7 @@ pub async fn upgrade(
         .on_upgrade(move |socket| async move {
             // Any malformed frame, failed operation or disconnected peer ends
             // the stream. Never send a substitute numerical contribution.
-            if let Err(error) = serve(socket, model, state).await {
+            if let Err(error) = serve(socket, model, state, work_limit).await {
                 tracing::debug!(%error, "V3 FFN stream ended");
             }
         }))
@@ -51,6 +55,7 @@ async fn serve(
     mut socket: WebSocket,
     model: Arc<V3Model>,
     state: Arc<AppState>,
+    work_limit: Option<WorkLimit>,
 ) -> Result<(), String> {
     let Message::Text(options) = receive(&mut socket).await? else {
         return Err("stream requires initial options".into());
@@ -88,7 +93,7 @@ async fn serve(
         }
         let queued = started.map(|_| Instant::now());
         let worker = model.clone();
-        let (row, mut timing) = tokio::task::spawn_blocking(move || {
+        let apply = move || {
             if let Some(queued) = queued {
                 timing.queue_ns = queued.elapsed().as_nanos() as u64;
             }
@@ -105,9 +110,17 @@ async fn serve(
                 timing.execute_ns = timing.ffn_ns;
             }
             Ok::<_, String>((row, timing))
-        })
-        .await
-        .map_err(|e| e.to_string())??;
+        };
+        // The upgrade request, and its permit, ended before the first frame.
+        let applied = match &work_limit {
+            Some(limit) => {
+                limit
+                    .run(async { crate::work::spawn_blocking(apply).await })
+                    .await
+            }
+            None => crate::work::spawn_blocking(apply).await,
+        };
+        let (row, mut timing) = applied.map_err(|e| e.to_string())??;
         let encode = started.map(|_| Instant::now());
         let body = binary::encode(
             Direction::Response,

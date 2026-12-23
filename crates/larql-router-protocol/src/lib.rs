@@ -34,6 +34,8 @@ pub use shard_proto::shard_service_client::ShardServiceClient;
 pub use shard_proto::shard_service_server::{ShardService, ShardServiceServer};
 pub use shard_proto::{ShardQuery, ShardResult};
 
+pub mod bearer;
+
 pub mod vindex3;
 
 pub mod walk_ffn;

@@ -43,22 +43,25 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
         "future_value" => {
             let pv = arg_f64(args, "pv")?;
             let rate_pct = arg_f64(args, "rate_pct")?;
-            let years = arg_u64(args, "years")? as u32;
-            let compounding = args.get("compounding").and_then(|v| v.as_str()).unwrap_or("annual");
-            let (periods, r) = periods_and_rate(years, rate_pct, compounding);
+            let years = u32::try_from(arg_u64(args, "years")?).ok()?;
+            let compounding = match args.get("compounding") {
+                None | Some(Value::Null) => "annual",
+                Some(name) => name.as_str()?,
+            };
+            let (periods, r) = periods_and_rate(years, rate_pct, compounding)?;
             Some(json!(pv * pow_int(1.0 + r, periods)))
         }
         "present_value" => {
             let fv = arg_f64(args, "fv")?;
             let rate_pct = arg_f64(args, "rate_pct")?;
-            let years = arg_u64(args, "years")? as u32;
+            let years = u32::try_from(arg_u64(args, "years")?).ok()?;
             let r = rate_pct / 100.0;
             Some(json!(fv / pow_int(1.0 + r, years)))
         }
         "compound_interest" => {
             let p = arg_f64(args, "principal")?;
             let r = arg_f64(args, "rate_pct")? / 100.0;
-            let n = arg_u64(args, "years")? as u32;
+            let n = u32::try_from(arg_u64(args, "years")?).ok()?;
             Some(json!(p * pow_int(1.0 + r, n) - p))
         }
         "simple_interest" => {
@@ -112,12 +115,16 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
     }
 }
 
-fn periods_and_rate(years: u32, annual_pct: f64, compounding: &str) -> (u32, f64) {
-    match compounding {
-        "monthly" => (years * 12, annual_pct / 100.0 / 12.0),
-        "quarterly" => (years * 4, annual_pct / 100.0 / 4.0),
-        _ => (years, annual_pct / 100.0),
-    }
+/// `None` for a compounding this does not know: annual figures would be a wrong
+/// answer to a question about, say, daily compounding.
+fn periods_and_rate(years: u32, annual_pct: f64, compounding: &str) -> Option<(u32, f64)> {
+    let per_year = match compounding {
+        "annual" => 1,
+        "quarterly" => 4,
+        "monthly" => 12,
+        _ => return None,
+    };
+    Some((years.checked_mul(per_year)?, annual_pct / 100.0 / f64::from(per_year)))
 }
 
 fn pow_int(x: f64, n: u32) -> f64 {
@@ -130,4 +137,22 @@ fn pow_int(x: f64, n: u32) -> f64 {
         exp >>= 1;
     }
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_compounding_is_declined() {
+        let value = |compounding: Value| {
+            let args = json!({"pv": 100, "rate_pct": 12, "years": 1, "compounding": compounding});
+            dispatch("future_value", &args).map(|v| v.as_f64().unwrap())
+        };
+        assert_eq!(value(json!("annual")), value(Value::Null));
+        assert!(value(json!("monthly")) > value(json!("annual")));
+        for unknown in [json!("daily"), json!("Monthly "), json!(12)] {
+            assert_eq!(value(unknown.clone()), None, "{unknown}");
+        }
+    }
 }

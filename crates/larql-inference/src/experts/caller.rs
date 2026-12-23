@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_pointer_outside_guest_memory_is_an_error_not_a_panic() {
-        let engine = wasmtime::Engine::default();
+        let engine = super::super::loader::engine().expect("engine");
         let module = wasmtime::Module::new(&engine, WILD_POINTER_GUEST).expect("valid module");
         let (mut store, instance) =
             super::super::loader::instantiate(&engine, &module).expect("no imports");

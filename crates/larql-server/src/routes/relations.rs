@@ -279,7 +279,7 @@ pub async fn handle_relations(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             list_relations(&sessions_of.sessions, session_id.as_deref(), &model)
         })
     }
@@ -313,7 +313,7 @@ pub async fn handle_relations_multi(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             list_relations(&sessions_of.sessions, session_id.as_deref(), &model)
         })
     }

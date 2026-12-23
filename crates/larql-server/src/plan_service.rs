@@ -38,7 +38,7 @@ use larql_vindex::format::vindex3::plan::{
     plan_resolved, VerdictCacheKey, PLANNER_SEMANTICS_VERSION,
 };
 use serde_json::Value;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tracing::info;
 
 use crate::capabilities::{plans_source, ServerProfile, SourceScheme};
@@ -75,7 +75,7 @@ pub struct PlanService {
     resolver: CommitResolver,
     cache: Mutex<HashMap<VerdictCacheKey, Value>>,
     cache_capacity: usize,
-    permits: Semaphore,
+    permits: Arc<Semaphore>,
     work: Arc<PlanWork>,
 }
 
@@ -145,7 +145,7 @@ impl PlanService {
             resolver,
             cache: Mutex::new(HashMap::new()),
             cache_capacity,
-            permits: Semaphore::new(max_concurrent),
+            permits: Arc::new(Semaphore::new(max_concurrent)),
             work: Arc::new(PlanWork::default()),
         }
     }
@@ -233,11 +233,17 @@ impl PlanService {
     /// optimisation, and a repo that cannot be reached will fail again
     /// in the planning path below with a better message than a bare
     /// commit lookup can give.
-    async fn lookup_key(&self, specs: &[PathBuf]) -> Option<VerdictCacheKey> {
+    async fn lookup_key(
+        &self,
+        specs: &[PathBuf],
+        permit: &Arc<OwnedSemaphorePermit>,
+    ) -> Option<VerdictCacheKey> {
+        let permit = Arc::clone(permit);
         let owned = specs.to_vec();
         let work = Arc::clone(&self.work);
         let resolver = Arc::clone(&self.resolver);
-        let commits = tokio::task::spawn_blocking(move || {
+        let commits = crate::work::spawn_blocking(move || {
+            let _permit = permit;
             work.commits_resolved
                 .fetch_add(owned.len() as u64, Ordering::Relaxed);
             resolver(&owned)
@@ -276,15 +282,19 @@ impl PlanService {
         // than `acquire`: a caller waiting behind a slow remote fetch
         // learns nothing useful, and a queue is the thing being
         // defended against.
-        let _permit = self.permits.try_acquire().map_err(|_| {
+        //
+        // The permit is shared with the blocking tasks: a client that
+        // disconnects drops this future, not the staging it started.
+        let permit = Arc::new(Arc::clone(&self.permits).try_acquire_owned().map_err(|_| {
             ServerError::Conflict(format!(
-                "{MAX_CONCURRENT_PLANS} plans already in flight — planning reads a remote \
-                 checkpoint's headers, so this server runs a bounded number at once. Retry."
+                "{MAX_CONCURRENT_PLANS} plans already in flight — planning reads a \
+                         remote checkpoint's headers, so this server runs a bounded number at \
+                         once. Retry."
             ))
-        })?;
+        })?);
 
         // ── the cheap half ──
-        let probe_key = self.lookup_key(&specs).await;
+        let probe_key = self.lookup_key(&specs, &permit).await;
         if let Some(key) = &probe_key {
             if let Some(hit) = self.cached(key) {
                 return Ok(with_serving(hit, true, true, self.profile));
@@ -294,9 +304,12 @@ impl PlanService {
         // ── the expensive half, only on a miss ──
         let work = Arc::clone(&self.work);
         let owned = specs.clone();
-        let planned = tokio::task::spawn_blocking(move || plan_specs(&owned, &work))
-            .await
-            .map_err(|e| ServerError::Internal(format!("plan task failed: {e}")))??;
+        let planned = crate::work::spawn_blocking(move || {
+            let _permit = permit;
+            plan_specs(&owned, &work)
+        })
+        .await
+        .map_err(|e| ServerError::Internal(format!("plan task failed: {e}")))??;
         let Planned {
             document,
             cache_key,
@@ -543,7 +556,7 @@ mod tests {
     async fn one_unpinned_artifact_makes_the_whole_plan_uncacheable() {
         let s = service(vec![Some("abc"), None]);
         assert!(
-            s.lookup_key(&[PathBuf::from("a"), PathBuf::from("b")])
+            s.lookup_key(&[PathBuf::from("a"), PathBuf::from("b")], &one_permit())
                 .await
                 .is_none(),
             "every artifact must be pinned, or there is no key at all"
@@ -561,7 +574,10 @@ mod tests {
             ))
         });
         let s = PlanService::with_resolver(ServerProfile::SingleModel, 2, 8, failing);
-        assert!(s.lookup_key(&[PathBuf::from("hf://o/r")]).await.is_none());
+        assert!(s
+            .lookup_key(&[PathBuf::from("hf://o/r")], &one_permit())
+            .await
+            .is_none());
 
         let dir = checkpoint();
         let out = s
@@ -570,6 +586,40 @@ mod tests {
             .unwrap();
         assert_eq!(out["serving"]["cached"], serde_json::json!(false));
         assert_eq!(s.work().snapshot().2, 1, "it planned anyway");
+    }
+
+    fn one_permit() -> Arc<OwnedSemaphorePermit> {
+        let permits = Arc::new(Semaphore::new(1));
+        Arc::new(permits.try_acquire_owned().expect("one is free"))
+    }
+
+    /// The client hangs up; the blocking task it started runs on.
+    #[tokio::test]
+    async fn a_disconnected_plan_keeps_its_permit_until_the_work_ends() {
+        let (finish, wait) = std::sync::mpsc::channel::<()>();
+        let wait = Mutex::new(wait);
+        let slow: CommitResolver = Arc::new(move |_: &[PathBuf]| {
+            let _ = wait.lock().expect("one caller").recv();
+            Ok(vec![None])
+        });
+        let s = PlanService::with_resolver(ServerProfile::SingleModel, 1, 8, slow);
+        let plan = s.plan(vec!["/nonexistent".into()]);
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(50), plan)
+                .await
+                .is_err(),
+            "the probe is blocked, so the plan must be waiting"
+        );
+        assert_eq!(s.permits.available_permits(), 0);
+
+        finish.send(()).expect("the probe is waiting");
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while s.permits.available_permits() == 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the permit returns with the work");
     }
 
     #[tokio::test]

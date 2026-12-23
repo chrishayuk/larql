@@ -81,8 +81,9 @@ async fn v3_buffered_response_matches_the_direct_runtime() {
 async fn v3_stream_honours_client_stop_strings() {
     let container = v3_container();
     let expected = direct_arm(container.path(), NEW_TOKENS);
-    // Stop on the third token's surface text: chunks 1..=3 stream,
-    // then the final chunk closes with "stop".
+    // Stop on the third token's surface text: the two tokens before it
+    // stream, then the final chunk closes with "stop". The stop string
+    // itself is not part of the answer.
     let stop = expected[2].1.clone();
     assert!(!stop.trim().is_empty(), "stop token must have surface text");
 
@@ -104,8 +105,11 @@ async fn v3_stream_honours_client_stop_strings() {
         .unwrap();
     let body = String::from_utf8(bytes.to_vec()).unwrap();
     let chunks = sse_chunks(&body);
-    assert_eq!(chunks.len(), 3 + 1, "stream must stop after the match");
-    assert_eq!(chunks[3]["choices"][0]["finish_reason"], "stop");
+    assert_eq!(chunks.len(), 2 + 1, "stream must stop at the match");
+    assert_eq!(chunks[2]["choices"][0]["finish_reason"], "stop");
+    assert!(chunks
+        .iter()
+        .all(|c| c["choices"][0]["text"] != expected[2].1.as_str()));
 }
 
 /// The negative control: the container this server is happily serving
@@ -485,4 +489,28 @@ fn v3_generation_in_flight_counter_reflects_genuine_concurrency() {
         0,
         "the guard must decrement back to 0 once generation returns"
     );
+}
+
+/// The runtime lifecycle binds and releases a VINDEX3 container as it does a
+/// V2 one, and the unload waits for whoever still holds the model.
+#[tokio::test]
+async fn v3_model_loads_and_unloads_at_run_time() {
+    const ROUTE: &str = "/v1/runtime/model";
+    let container = v3_container();
+    let state = v3_state(container.path());
+    state.model_set.write().unwrap().v3_models.clear();
+    let app = larql_server::routes::single_model_router(state.clone());
+
+    let load = serde_json::json!({"path": container.path()});
+    let resp = common::post_json(app.clone(), ROUTE, load).await;
+    assert_eq!(resp.status(), axum::http::StatusCode::OK);
+
+    let held = state.model_set.read().unwrap().v3_models[0].clone();
+    let unload = tokio::spawn(common::delete(app, ROUTE));
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!unload.is_finished(), "a request still holds the model");
+    drop(held);
+    let resp = unload.await.unwrap();
+    assert_eq!(resp.status(), axum::http::StatusCode::OK);
+    assert!(common::body_json(resp.into_body()).await["model"].is_null());
 }

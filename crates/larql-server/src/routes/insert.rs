@@ -48,22 +48,16 @@ fn default_confidence() -> f32 {
 
 /// Compute insert layers and residuals from a forward pass.
 /// Needs only read access to the patched vindex.
+///
+/// The caller takes the weights guard, because it has to be the first lock:
+/// see [`run_insert`].
 fn compute_residuals(
     model: &LoadedModel,
+    weights: &larql_inference::ModelWeights,
     patched: &larql_vindex::PatchedVindex,
     req: &InsertRequest,
     insert_layers: &[usize],
 ) -> Vec<(usize, Vec<f32>)> {
-    if !model.config.has_model_weights {
-        return Vec::new();
-    }
-
-    let weights_guard = match model.get_or_load_weights() {
-        Ok(w) => w,
-        Err(_) => return Vec::new(),
-    };
-    let weights: &larql_inference::ModelWeights = &weights_guard;
-
     let prompt = format!(
         "The {} of {} is",
         req.relation.replace(['-', '_'], " "),
@@ -193,6 +187,11 @@ fn apply_insert(
     (inserted, use_constellation)
 }
 
+/// Lock order: weights, then the session map, then `model.patched`.
+/// Inference holds the weights while it waits for the other two, so taking
+/// them the other way round stops both requests for good, and every session
+/// with them. The forward pass therefore runs under read guards only, and the
+/// write guard is held just while the features are written.
 fn run_insert(
     state: &AppState,
     model: &LoadedModel,
@@ -200,6 +199,15 @@ fn run_insert(
     session_id: Option<&str>,
 ) -> Result<serde_json::Value, ServerError> {
     let start = std::time::Instant::now();
+
+    if let Some(layer) = req.layer.filter(|&l| l >= model.config.num_layers) {
+        return Err(ServerError::BadRequest(format!(
+            "layer {layer} is out of range: model '{}' has {} layers (0-{})",
+            model.id,
+            model.config.num_layers,
+            model.config.num_layers.saturating_sub(1),
+        )));
+    }
 
     // Determine insert layers
     let bands = get_layer_bands(model);
@@ -212,27 +220,15 @@ fn run_insert(
     };
 
     let (inserted, use_constellation) = if let Some(sid) = session_id {
-        // Session-scoped: read from session for residuals, write to session for insert
-        let mut sessions = state.sessions.sessions_blocking_write();
-        let now = std::time::Instant::now();
-
-        let session = state
-            .sessions
-            .bind_in_guard(&mut sessions, sid, &model.id, now);
-        session
-            .admit_edit_for(&model.id)
-            .map_err(|e| ServerError::BadRequest(e.to_string()))?;
-        // Inserting writes to the overlay, so materialise it here if this
-        // is the session's first mutation.
-        let patched = session.overlay_mut(|| model.patched.blocking_read().base().clone());
-
-        let residuals = compute_residuals(model, patched, req, &insert_layers);
-        apply_insert(model, patched, req, &insert_layers, &residuals)
+        insert_into_session(state, model, req, sid, &insert_layers)?
     } else {
         // Global: read from global for residuals, write to global for insert
-        let residuals = {
-            let patched = model.patched.blocking_read();
-            compute_residuals(model, &patched, req, &insert_layers)
+        let residuals = match residual_weights(model) {
+            Some(weights) => {
+                let patched = model.patched.blocking_read();
+                compute_residuals(model, &weights, &patched, req, &insert_layers)
+            }
+            None => Vec::new(),
         };
 
         let mut patched = model.patched.blocking_write();
@@ -251,6 +247,80 @@ fn run_insert(
         "session": session_id,
         "latency_ms": elapsed_ms(start),
     }))
+}
+
+/// The weights to compute residuals with, or `None` when this vindex has none
+/// to load and the insert uses the entity embedding instead.
+fn residual_weights(
+    model: &LoadedModel,
+) -> Option<std::sync::RwLockReadGuard<'_, larql_inference::ModelWeights>> {
+    if !model.config.has_model_weights {
+        return None;
+    }
+    model.get_or_load_weights().ok()
+}
+
+fn insert_into_session(
+    state: &AppState,
+    model: &LoadedModel,
+    req: &InsertRequest,
+    sid: &str,
+    insert_layers: &[usize],
+) -> Result<(usize, bool), ServerError> {
+    let refused = |e: larql_vindex::VindexError| ServerError::BadRequest(e.to_string());
+    let fresh_overlay = || {
+        let base = model.patched.blocking_read().base().clone();
+        larql_vindex::PatchedVindex::new(base)
+    };
+
+    let (residuals, mut fresh) = {
+        let weights = residual_weights(model);
+        let view = state.sessions.view_blocking(model, Some(sid));
+        if view.is_session() {
+            let residuals = weights
+                .map(|w| compute_residuals(model, &w, &view, req, insert_layers))
+                .unwrap_or_default();
+            (residuals, None)
+        } else {
+            drop(view);
+            state
+                .sessions
+                .admit_edit_blocking(sid, &model.id)
+                .map_err(refused)?;
+            // The session's first edit: the overlay it will get starts from
+            // the model's base, so the residuals are read from that too.
+            let overlay = fresh_overlay();
+            let residuals = weights
+                .map(|w| compute_residuals(model, &w, &overlay, req, insert_layers))
+                .unwrap_or_default();
+            (residuals, Some(overlay))
+        }
+    };
+
+    loop {
+        let mut sessions = state.sessions.sessions_blocking_write();
+        let session =
+            state
+                .sessions
+                .bind_in_guard(&mut sessions, sid, &model.id, std::time::Instant::now());
+        session.admit_edit_for(&model.id).map_err(refused)?;
+        if session.overlay_existing_mut().is_none() {
+            match fresh.take() {
+                Some(overlay) => session.install_overlay(overlay),
+                None => {
+                    // The session expired while the residuals were computed.
+                    // Read the base again without holding the session map.
+                    drop(sessions);
+                    fresh = Some(fresh_overlay());
+                    continue;
+                }
+            }
+        }
+        let patched = session
+            .overlay_existing_mut()
+            .expect("the overlay was found or installed just above, under this guard");
+        return Ok(apply_insert(model, patched, req, insert_layers, &residuals));
+    }
 }
 
 #[utoipa::path(
@@ -274,7 +344,7 @@ pub async fn handle_insert(
     let sid = extract_session_id(&headers);
     let state2 = Arc::clone(&state);
     let result =
-        tokio::task::spawn_blocking(move || run_insert(&state2, &model, &req, sid.as_deref()))
+        crate::work::spawn_blocking(move || run_insert(&state2, &model, &req, sid.as_deref()))
             .await
             .map_err(|e| ServerError::Internal(e.to_string()))??;
     Ok(Json(result))
@@ -303,7 +373,7 @@ pub async fn handle_insert_multi(
     let sid = extract_session_id(&headers);
     let state2 = Arc::clone(&state);
     let result =
-        tokio::task::spawn_blocking(move || run_insert(&state2, &model, &req, sid.as_deref()))
+        crate::work::spawn_blocking(move || run_insert(&state2, &model, &req, sid.as_deref()))
             .await
             .map_err(|e| ServerError::Internal(e.to_string()))??;
     Ok(Json(result))

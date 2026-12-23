@@ -233,6 +233,54 @@ impl GridState {
             .collect()
     }
 
+    /// ADR-0021 — the best replica other than `primary` that owns every
+    /// `(layer, expert)` in `units` (`None` for a dense layer), or `None`
+    /// when no single replica does. A group shares its primary, not its
+    /// replica set: a hedge sent to a replica that owns only part of the
+    /// group would be refused, or answer short.
+    pub fn hedge_target(
+        &self,
+        model_id: Option<&str>,
+        units: &[(u32, Option<u32>)],
+        primary: &str,
+    ) -> Option<String> {
+        let ranked = |&(layer, expert): &(u32, Option<u32>)| match expert {
+            Some(e) => self.route_expert_with_rank(model_id, layer, e, usize::MAX),
+            None => self.route_with_rank(model_id, layer, usize::MAX),
+        };
+        let (first, rest) = units.split_first()?;
+        let mut candidates = ranked(first);
+        candidates.retain(|url| url != primary);
+        for unit in rest {
+            if candidates.is_empty() {
+                break;
+            }
+            let owners = ranked(unit);
+            candidates.retain(|url| owners.contains(url));
+        }
+        candidates.into_iter().next()
+    }
+
+    /// Refuse a request that names no model when the grid serves several:
+    /// routing by layer number alone would answer some layers from one
+    /// model and some from another.
+    pub fn check_model_named(&self, model_id: Option<&str>) -> Result<(), String> {
+        if model_id.is_some() {
+            return Ok(());
+        }
+        let models: std::collections::BTreeSet<&str> =
+            self.servers.values().map(|e| e.model_id.as_str()).collect();
+        if models.len() <= 1 {
+            return Ok(());
+        }
+        Err(format!(
+            "this grid serves {} models ({}) and the request names none: send JSON with \
+             'model_id' (the binary format cannot carry one), or run one router per model",
+            models.len(),
+            models.into_iter().collect::<Vec<_>>().join(", ")
+        ))
+    }
+
     /// Rebuild layer→servers index. Called only on join/leave (cold path).
     pub(super) fn rebuild_route_table(&mut self) {
         let mut rt: HashMap<(String, u32), Vec<String>> = HashMap::new();
@@ -542,6 +590,49 @@ mod tests {
         let ranked = state.route_with_rank(Some("m"), 2, 2);
         // a is over the ceiling, so it's filtered out.
         assert_eq!(ranked, vec!["http://b".to_string()]);
+    }
+
+    #[test]
+    fn hedge_target_owns_the_whole_group_or_is_absent() {
+        use super::super::testing::entry_with_experts;
+        let mut state = GridState::default();
+        state.register(entry("wide", "http://wide", "m", 0, 4));
+        state.register(entry("narrow", "http://narrow", "m", 0, 1));
+        let dense = |layers: &[u32]| layers.iter().map(|&l| (l, None)).collect::<Vec<_>>();
+        assert_eq!(
+            state.hedge_target(Some("m"), &dense(&[0, 1]), "http://wide"),
+            Some("http://narrow".into())
+        );
+        // `narrow` owns the first layer of this group but not the last.
+        assert_eq!(
+            state.hedge_target(Some("m"), &dense(&[0, 3]), "http://wide"),
+            None
+        );
+        assert_eq!(state.hedge_target(Some("m"), &[], "http://wide"), None);
+
+        state.register(entry_with_experts("e1", "http://e1", "moe", 5, 5, 0, 7));
+        state.register(entry_with_experts("e2", "http://e2", "moe", 5, 5, 0, 3));
+        assert_eq!(
+            state.hedge_target(Some("moe"), &[(5, Some(1)), (5, Some(3))], "http://e1"),
+            Some("http://e2".into())
+        );
+        assert_eq!(
+            state.hedge_target(Some("moe"), &[(5, Some(1)), (5, Some(6))], "http://e1"),
+            None
+        );
+    }
+
+    #[test]
+    fn an_unnamed_model_is_refused_only_when_it_is_ambiguous() {
+        let mut state = GridState::default();
+        assert!(state.check_model_named(None).is_ok());
+        state.register(entry("a", "http://a", "base", 0, 4));
+        state.register(entry("b", "http://b", "base", 0, 4));
+        assert!(state.check_model_named(None).is_ok());
+        state.register(entry("c", "http://c", "tuned", 0, 4));
+        let err = state.check_model_named(None).unwrap_err();
+        assert!(err.contains("base, tuned"), "{err}");
+        assert!(state.check_model_named(Some("base")).is_ok());
     }
 
     #[test]

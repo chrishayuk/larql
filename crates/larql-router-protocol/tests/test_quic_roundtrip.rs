@@ -290,3 +290,37 @@ async fn quic_round_trip_with_skip_verify_uses_accept_any() {
         resp.err()
     );
 }
+
+/// Shutting the write half down is what tells the peer no more is coming.
+#[tokio::test]
+async fn shutting_a_stream_down_ends_the_peers_read() {
+    use larql_router_protocol::transport::quic::QuicStream;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    const NAME: &str = "router";
+    const SENT: &[u8] = b"last words";
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let any: SocketAddr = "127.0.0.1:0".parse().unwrap();
+    let tls = self_signed_tls(NAME).unwrap();
+    let server = server_endpoint(any, &tls).unwrap();
+    let addr = server.local_addr().unwrap();
+    let reading = tokio::spawn(async move {
+        let connection = server.accept().await.unwrap().await.unwrap();
+        let (send, recv) = connection.accept_bi().await.unwrap();
+        let mut received = Vec::new();
+        let mut stream = QuicStream::new(send, recv);
+        stream.read_to_end(&mut received).await.unwrap();
+        received
+    });
+
+    let client = client_endpoint(any, Some(tls.fingerprint.clone())).unwrap();
+    let connection = client.connect(addr, NAME).unwrap().await.unwrap();
+    let (send, recv) = connection.open_bi().await.unwrap();
+    let mut stream = QuicStream::new(send, recv);
+    stream.write_all(SENT).await.unwrap();
+    stream.shutdown().await.unwrap();
+    let received = tokio::time::timeout(Duration::from_secs(10), reading)
+        .await
+        .expect("the read ends")
+        .unwrap();
+    assert_eq!(received, SENT);
+}

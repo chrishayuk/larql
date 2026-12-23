@@ -13,11 +13,15 @@ use std::sync::Arc;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
 use axum::response::Response;
+use axum::Extension;
 
 use crate::band_utils::{
-    filter_layers_by_band, get_layer_bands, INFER_MODE_DENSE, PROBE_RELATION_SOURCE,
+    filter_layers_by_band, get_layer_bands, INFER_MODE_DENSE, INFER_MODE_WALK,
+    PROBE_RELATION_SOURCE,
 };
+use crate::routes::limits;
 use crate::state::{elapsed_ms, AppState};
+use crate::work::WorkLimit;
 
 // WebSocket message type strings (outbound protocol contract).
 const WS_TYPE_ERROR: &str = "error";
@@ -32,6 +36,9 @@ const WS_CMD_INFER: &str = "infer";
 const WS_CMD_GENERATE: &str = "generate";
 const WS_CMD_CANCEL: &str = "cancel";
 const WS_TYPE_TOKEN: &str = "token";
+
+/// Predictions a WebSocket `infer` command gets when it omits `top`.
+const DEFAULT_INFER_ROWS: usize = 5;
 
 /// Default `max_tokens` for a WebSocket `generate` command that omits it.
 const DEFAULT_STREAM_MAX_TOKENS: usize = 256;
@@ -107,6 +114,27 @@ fn ws_infer_done(
     })
 }
 
+/// The reply to `cancel`. A running V2 generation has no way to be told to
+/// stop: its tokens are discarded, but it computes to its end. The reply says
+/// so rather than claim the work is over.
+fn ws_cancelled(tokens: usize, compute_stopped: bool, latency_ms: f64) -> serde_json::Value {
+    serde_json::json!({
+        "type": WS_TYPE_DONE,
+        "tokens": tokens,
+        "cancelled": true,
+        "compute_stopped": compute_stopped,
+        "latency_ms": latency_ms,
+    })
+}
+
+/// `top` of an infer command. It sizes an allocation, so it is bounded.
+fn requested_rows(request: &serde_json::Value) -> Result<usize, String> {
+    let top = request["top"].as_u64().map_or(DEFAULT_INFER_ROWS, |n| {
+        usize::try_from(n).unwrap_or(usize::MAX)
+    });
+    limits::within("top", top, limits::MAX_RESULT_ROWS)
+}
+
 #[utoipa::path(
     get,
     path = "/v1/stream",
@@ -126,11 +154,18 @@ streams top-K predictions one at a time.\n\n\
 - `{\"type\":\"error\", \"message\":...}` — protocol or runtime error.\n"),
     ),
 )]
-pub async fn handle_stream(State(state): State<Arc<AppState>>, ws: WebSocketUpgrade) -> Response {
-    ws.on_upgrade(move |socket| handle_socket(socket, state))
+pub async fn handle_stream(
+    State(state): State<Arc<AppState>>,
+    limit: Option<Extension<WorkLimit>>,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let limit = limit.map(|Extension(limit)| limit);
+    ws.on_upgrade(move |socket| handle_socket(socket, state, limit))
 }
 
-async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
+/// The upgrade request is over by the time this runs, so each command takes
+/// its own permit from `limit`; an idle connection holds none.
+async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>, limit: Option<WorkLimit>) {
     while let Some(Ok(msg)) = socket.recv().await {
         let text = match msg {
             Message::Text(t) => t,
@@ -146,31 +181,41 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
             }
         };
 
-        let msg_type = request["type"].as_str().unwrap_or("");
-        match msg_type {
-            WS_CMD_DESCRIBE => {
-                handle_stream_describe(&mut socket, &state, &request).await;
-            }
-            WS_CMD_INFER => {
-                handle_stream_infer(&mut socket, &state, &request).await;
-            }
-            WS_CMD_GENERATE => {
-                handle_stream_generate(&mut socket, &state, &request).await;
-            }
-            WS_CMD_CANCEL => {
-                // cancel is handled inside handle_stream_generate via the socket
-                // receiving a cancel frame while generation is running. A
-                // top-level cancel (no active generation) is a no-op.
-            }
-            _ => {
-                send_error(
-                    &mut socket,
-                    format!(
-                        "unknown message type: {msg_type}. Supported: describe, infer, generate"
-                    ),
-                )
-                .await;
-            }
+        let command = handle_command(&mut socket, &state, &request);
+        match &limit {
+            Some(limit) => limit.run(command).await,
+            None => command.await,
+        }
+    }
+}
+
+async fn handle_command(
+    socket: &mut WebSocket,
+    state: &Arc<AppState>,
+    request: &serde_json::Value,
+) {
+    let msg_type = request["type"].as_str().unwrap_or("");
+    match msg_type {
+        WS_CMD_DESCRIBE => {
+            handle_stream_describe(socket, state, request).await;
+        }
+        WS_CMD_INFER => {
+            handle_stream_infer(socket, state, request).await;
+        }
+        WS_CMD_GENERATE => {
+            handle_stream_generate(socket, state, request).await;
+        }
+        WS_CMD_CANCEL => {
+            // cancel is handled inside handle_stream_generate via the socket
+            // receiving a cancel frame while generation is running. A
+            // top-level cancel (no active generation) is a no-op.
+        }
+        _ => {
+            send_error(
+                socket,
+                format!("unknown message type: {msg_type}. Supported: describe, infer, generate"),
+            )
+            .await;
         }
     }
 }
@@ -323,10 +368,22 @@ async fn handle_stream_infer(
         return;
     }
 
-    let top_k = request["top"].as_u64().unwrap_or(5) as usize;
-    let mode = request["mode"]
-        .as_str()
-        .unwrap_or(crate::band_utils::INFER_MODE_WALK);
+    let top_k = match requested_rows(request) {
+        Ok(n) => n,
+        Err(e) => {
+            send_error(socket, e).await;
+            return;
+        }
+    };
+    let mode = request["mode"].as_str().unwrap_or(INFER_MODE_WALK);
+    if mode != INFER_MODE_WALK && mode != INFER_MODE_DENSE {
+        send_error(
+            socket,
+            format!("unknown mode '{mode}' (expected '{INFER_MODE_WALK}' or '{INFER_MODE_DENSE}')"),
+        )
+        .await;
+        return;
+    }
 
     let encoding = match model.tokenizer.encode(prompt.as_str(), true) {
         Ok(e) => e,
@@ -347,7 +404,7 @@ async fn handle_stream_infer(
     // which belongs on an async thread: `blocking_read` panics on one.
     let dense = mode == INFER_MODE_DENSE;
     let computing = Arc::clone(&model);
-    let computed = tokio::task::spawn_blocking(move || {
+    let computed = crate::work::spawn_blocking(move || {
         let weights = computing.get_or_load_weights()?;
         if dense {
             let out = larql_inference::predict(&weights, &computing.tokenizer, &token_ids, top_k);
@@ -401,6 +458,9 @@ async fn handle_stream_infer(
 ///
 /// Client can abort early by sending:
 ///   → {"type": "cancel"}
+///   ← {"type": "done", "tokens": N, "cancelled": true, "compute_stopped": false}
+/// `compute_stopped` is false while the engine is still working through the
+/// abandoned generation; no more of it is sent.
 ///
 /// Uses `generate_streaming` — the same engine as SSE /v1/chat/completions.
 /// Requires inference-level weights (same constraints as `infer`).
@@ -419,17 +479,14 @@ async fn handle_stream_generate(
     let requested = request["max_tokens"]
         .as_u64()
         .map(|v| usize::try_from(v).unwrap_or(usize::MAX));
-    let max_tokens = match crate::routes::limits::generation_tokens(
-        "max_tokens",
-        requested,
-        DEFAULT_STREAM_MAX_TOKENS,
-    ) {
-        Ok(n) => n,
-        Err(e) => {
-            send_error(socket, e).await;
-            return;
-        }
-    };
+    let max_tokens =
+        match limits::generation_tokens("max_tokens", requested, DEFAULT_STREAM_MAX_TOKENS) {
+            Ok(n) => n,
+            Err(e) => {
+                send_error(socket, e).await;
+                return;
+            }
+        };
 
     let model = match state.v2_or_unsupported(None) {
         Ok(m) => m,
@@ -464,7 +521,7 @@ async fn handle_stream_generate(
     let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(64);
     let start = std::time::Instant::now();
 
-    let gen_handle = tokio::task::spawn_blocking(move || {
+    let gen_handle = crate::work::spawn_blocking(move || {
         let mut weights_guard = match model.lock_weights_for_gen() {
             Ok(w) => w,
             Err(e) => {
@@ -474,9 +531,19 @@ async fn handle_stream_generate(
                 return;
             }
         };
+        // The client may have gone while this waited for the weights.
+        if tx.is_closed() {
+            return;
+        }
         let weights: &mut larql_inference::ModelWeights = &mut weights_guard;
         let patched = model.patched.blocking_read();
-        let index = patched.base();
+        let index = match crate::state::base_only(&patched, "WebSocket generate") {
+            Ok(index) => index,
+            Err(e) => {
+                let _ = tx.blocking_send(ws_error(e.message()).to_string());
+                return;
+            }
+        };
         let backend = larql_compute::default_backend();
         let cached_layers = larql_inference::CachedLayerGraph::from_residuals(Vec::new());
         let num_layers = weights.num_layers;
@@ -530,13 +597,14 @@ async fn handle_stream_generate(
                     Some(Ok(Message::Text(t))) => {
                         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
                             if v["type"].as_str() == Some(WS_CMD_CANCEL) {
+                                // Only a generation that has not started yet
+                                // can still be called off here.
                                 gen_handle.abort();
-                                let _ = send_msg(socket, &serde_json::json!({
-                                    "type": WS_TYPE_DONE,
-                                    "tokens": token_count,
-                                    "cancelled": true,
-                                    "latency_ms": elapsed_ms(start),
-                                })).await;
+                                let _ = send_msg(socket, &ws_cancelled(
+                                    token_count,
+                                    gen_handle.is_finished(),
+                                    elapsed_ms(start),
+                                )).await;
                                 return;
                             }
                         }
@@ -564,249 +632,4 @@ async fn handle_stream_generate(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashMap;
-    use std::sync::atomic::AtomicU64;
-
-    use larql_vindex::ndarray::Array2;
-    use larql_vindex::{
-        ExtractLevel, FeatureMeta, LayerBands, PatchedVindex, QuantFormat, VectorIndex,
-        VindexConfig, VindexLayerInfo,
-    };
-    use tokio::sync::RwLock;
-
-    use crate::cache::DescribeCache;
-    use crate::session::SessionManager;
-    use crate::state::LoadedModel;
-
-    #[test]
-    fn websocket_error_shape_is_stable() {
-        let msg = ws_error("bad input");
-        assert_eq!(msg["type"], WS_TYPE_ERROR);
-        assert_eq!(msg["message"], "bad input");
-    }
-
-    // The send helpers need a live WebSocket to exercise; they're
-    // covered transitively by the integration suite (test_http_*),
-    // which exercises the WS upgrade path. The intent of the refactor
-    // is purely a deduplication of the
-    // `socket.send(Message::Text(value.to_string().into())).await`
-    // pattern that previously appeared at 8 sites.
-
-    #[test]
-    fn websocket_layer_shape_includes_edges() {
-        let msg = ws_layer(
-            7,
-            vec![serde_json::json!({
-                "target": "Paris",
-                "gate_score": 9.1,
-                "feature": 3,
-            })],
-        );
-        assert_eq!(msg["type"], WS_TYPE_LAYER);
-        assert_eq!(msg["layer"], 7);
-        assert_eq!(msg["edges"][0]["target"], "Paris");
-    }
-
-    #[test]
-    fn websocket_done_shapes_are_stable() {
-        let empty = ws_empty_done();
-        assert_eq!(empty["type"], WS_TYPE_DONE);
-        assert_eq!(empty["total_edges"], 0);
-
-        let done = ws_done("France", 2, 1.25);
-        assert_eq!(done["type"], WS_TYPE_DONE);
-        assert_eq!(done["entity"], "France");
-        assert_eq!(done["total_edges"], 2);
-        assert_eq!(done["latency_ms"], 1.25);
-    }
-
-    #[test]
-    fn websocket_prediction_rounds_probability() {
-        let msg = ws_prediction(2, "Paris", 0.123456);
-        assert_eq!(msg["type"], WS_TYPE_PREDICTION);
-        assert_eq!(msg["rank"], 2);
-        assert_eq!(msg["token"], "Paris");
-        assert_eq!(msg["probability"], 0.1235);
-    }
-
-    #[test]
-    fn websocket_infer_done_shape_is_stable() {
-        let msg = ws_infer_done("prompt", "walk", 3, 4.5);
-        assert_eq!(msg["type"], WS_TYPE_INFER_DONE);
-        assert_eq!(msg["prompt"], "prompt");
-        assert_eq!(msg["mode"], "walk");
-        assert_eq!(msg["predictions"], 3);
-        assert_eq!(msg["latency_ms"], 4.5);
-    }
-
-    fn functional_tokenizer() -> larql_vindex::tokenizers::Tokenizer {
-        let json = r#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":null,"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"France":0,"Germany":1,"capital":2,"UNK":7},"unk_token":"UNK"}}"#;
-        larql_vindex::tokenizers::Tokenizer::from_bytes(json.as_bytes()).unwrap()
-    }
-
-    fn test_model(labels: HashMap<(usize, usize), String>) -> Arc<LoadedModel> {
-        let mut gate = Array2::<f32>::zeros((3, 4));
-        gate[[0, 0]] = 10.0;
-        gate[[1, 1]] = 10.0;
-        gate[[2, 2]] = 1.0;
-        let meta = vec![
-            Some(FeatureMeta {
-                top_token: "Paris".into(),
-                top_token_id: 10,
-                c_score: 0.9,
-                top_k: vec![],
-            }),
-            Some(FeatureMeta {
-                top_token: "French".into(),
-                top_token_id: 11,
-                c_score: 0.8,
-                top_k: vec![],
-            }),
-            Some(FeatureMeta {
-                top_token: "x".into(),
-                top_token_id: 12,
-                c_score: 0.1,
-                top_k: vec![],
-            }),
-        ];
-        let mut embeddings = Array2::<f32>::zeros((8, 4));
-        embeddings[[0, 0]] = 1.0;
-        embeddings[[1, 1]] = 1.0;
-        let config = VindexConfig {
-            version: 2,
-            model: "test/model".into(),
-            family: "test".into(),
-            source: None,
-            checksums: None,
-            num_layers: 1,
-            hidden_size: 4,
-            intermediate_size: 3,
-            vocab_size: 8,
-            embed_scale: 1.0,
-            extract_level: ExtractLevel::Browse,
-            dtype: larql_vindex::StorageDtype::default(),
-            quant: QuantFormat::None,
-            layer_bands: Some(LayerBands {
-                syntax: (0, 0),
-                knowledge: (0, 0),
-                output: (0, 0),
-            }),
-            layers: vec![VindexLayerInfo {
-                layer: 0,
-                num_features: 3,
-                offset: 0,
-                length: 48,
-                num_experts: None,
-                num_features_per_expert: None,
-            }],
-            down_top_k: 5,
-            has_model_weights: false,
-            model_config: None,
-            fp4: None,
-            ffn_layout: None,
-            bitnet_layout: None,
-        };
-        Arc::new(LoadedModel {
-            id: "model".into(),
-            path: std::path::PathBuf::from("/nonexistent"),
-            config,
-            patched: Arc::new(RwLock::new(PatchedVindex::new(VectorIndex::new(
-                vec![Some(gate)],
-                vec![Some(meta)],
-                1,
-                4,
-            )))),
-            embeddings,
-            embed_scale: 1.0,
-            tokenizer: functional_tokenizer(),
-            infer_disabled: true,
-            ffn_only: false,
-            embed_only: false,
-            embed_store: None,
-            release_mmap_after_request: false,
-            weights: std::sync::OnceLock::new(),
-            weights_init: std::sync::Mutex::new(()),
-            bitnet_model: std::sync::OnceLock::new(),
-            bitnet_init: std::sync::Mutex::new(()),
-            probe_labels: labels,
-            layer_latency_tracker: std::sync::Arc::new(crate::metrics::LayerLatencyTracker::new()),
-            requests_in_flight: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
-            requests_total: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
-            expert_filter: None,
-            unit_filter: None,
-            moe_remote: None,
-            #[cfg(all(feature = "metal-experts", target_os = "macos"))]
-            metal_backend: std::sync::OnceLock::new(),
-            #[cfg(all(feature = "metal-experts", target_os = "macos"))]
-            moe_scratches: std::sync::Mutex::new(std::collections::HashMap::new()),
-            #[cfg(all(feature = "metal-experts", target_os = "macos"))]
-            metal_ffn_layer_bufs: std::sync::OnceLock::new(),
-        })
-    }
-
-    fn test_state(models: Vec<Arc<LoadedModel>>) -> Arc<AppState> {
-        let router_topology = crate::state::RouterTopology::for_boot_count(models.len());
-        Arc::new(AppState {
-            model_set: std::sync::RwLock::new(crate::state::ModelSet {
-                models,
-                v3_models: Vec::new(),
-                aliases: Default::default(),
-            }),
-            router_topology,
-            lifecycle: std::sync::Mutex::new(crate::state::LifecycleState::Idle),
-            started_at: std::time::Instant::now(),
-            requests_served: AtomicU64::new(0),
-            api_key: None,
-            sessions: SessionManager::new(3600),
-            describe_cache: DescribeCache::new(0),
-            infer_timeout: std::time::Duration::from_secs(60),
-            patch_sources: Default::default(),
-            responses: crate::response_store::ResponseStore::new(),
-            v3_kv: crate::response_kv::ResponseKvCache::new(
-                crate::response_kv::DEFAULT_MAX_ENTRIES,
-                crate::response_kv::DEFAULT_TTL_SECS,
-            ),
-            runtime: std::sync::Arc::new(crate::runtime_stats::RuntimeRecorder::new()),
-        })
-    }
-
-    #[tokio::test]
-    async fn stream_describe_messages_reports_missing_entity() {
-        let state = test_state(vec![test_model(HashMap::new())]);
-        let messages = stream_describe_messages(&state, &serde_json::json!({})).await;
-        assert_eq!(messages.len(), 1);
-        assert_eq!(messages[0]["type"], WS_TYPE_ERROR);
-        assert_eq!(messages[0]["message"], "missing entity");
-    }
-
-    #[tokio::test]
-    async fn stream_describe_messages_reports_no_model() {
-        let state = test_state(vec![]);
-        let messages =
-            stream_describe_messages(&state, &serde_json::json!({"entity": "France"})).await;
-        assert_eq!(messages.len(), 1);
-        assert_eq!(messages[0]["type"], WS_TYPE_ERROR);
-        assert_eq!(messages[0]["message"], "no model loaded");
-    }
-
-    #[tokio::test]
-    async fn stream_describe_messages_builds_layer_and_done_messages() {
-        let mut labels = HashMap::new();
-        labels.insert((0, 0), "capital".into());
-        let state = test_state(vec![test_model(labels)]);
-        let messages =
-            stream_describe_messages(&state, &serde_json::json!({"entity": "France"})).await;
-
-        assert_eq!(messages.len(), 2);
-        assert_eq!(messages[0]["type"], WS_TYPE_LAYER);
-        assert_eq!(messages[0]["layer"], 0);
-        assert_eq!(messages[0]["edges"][0]["target"], "Paris");
-        assert_eq!(messages[0]["edges"][0]["relation"], "capital");
-        assert_eq!(messages[0]["edges"][0]["source"], PROBE_RELATION_SOURCE);
-        assert_eq!(messages[1]["type"], WS_TYPE_DONE);
-        assert_eq!(messages[1]["entity"], "France");
-        assert_eq!(messages[1]["total_edges"], 1);
-    }
-}
+mod tests;

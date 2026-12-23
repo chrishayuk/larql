@@ -6,7 +6,7 @@ use serde_json::Value;
 use wasmtime::{Engine, Instance, Module, Store};
 
 use super::caller::{self, ExpertMetadata, ExpertResult};
-use super::loader::{instantiate, load_module, ExpertStore};
+use super::loader::{engine, instantiate, load_module, refuel, ExpertStore};
 
 /// Runtime information about an expert's WASM module — used to prove (in
 /// demos, tests, tooling) that calls actually traverse the sandbox.
@@ -43,7 +43,13 @@ impl ExpertHandle {
     pub fn call(&mut self, op: &str, args: &Value) -> anyhow::Result<Option<ExpertResult>> {
         self.ensure_live()?;
         let (store, instance) = self.live.as_mut().expect("ensure_live");
-        caller::call(store, instance, op, args)
+        refuel(store)?;
+        let result = caller::call(store, instance, op, args);
+        if result.is_err() {
+            // It may have stopped anywhere, so its memory is not used again.
+            self.evict();
+        }
+        result
     }
 
     /// Drop the live `Store` + `Instance` so this expert no longer occupies
@@ -96,7 +102,7 @@ pub struct ExpertRegistry {
 impl ExpertRegistry {
     /// Load all `.wasm` files from `dir`, sorted by tier (from metadata).
     pub fn load_dir(dir: &Path) -> anyhow::Result<Self> {
-        let engine = Arc::new(Engine::default());
+        let engine = Arc::new(engine()?);
         let mut handles: Vec<ExpertHandle> = Vec::new();
 
         let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)?
@@ -223,7 +229,7 @@ impl ExpertRegistry {
 impl Default for ExpertRegistry {
     fn default() -> Self {
         Self {
-            engine: Arc::new(Engine::default()),
+            engine: Arc::new(engine().expect("fuel metering is supported on every target")),
             experts: Vec::new(),
             op_index: HashMap::new(),
         }
