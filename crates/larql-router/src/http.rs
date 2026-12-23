@@ -23,6 +23,7 @@ use larql_router_protocol::walk_ffn as walk_ffn_wire;
 pub use larql_router_protocol::walk_ffn::BINARY_CT;
 
 mod admin;
+mod key;
 mod moe_dispatch;
 mod request;
 mod walk_ffn;
@@ -99,15 +100,33 @@ impl AppState {
     }
 }
 
+/// Liveness endpoint; never needs a key.
+pub const HEALTH_PATH: &str = "/v1/health";
+/// Prometheus endpoint; never needs a key.
+pub const METRICS_PATH: &str = "/metrics";
+
+/// [`build_router`], requiring `Authorization: Bearer <http_key>` on every
+/// route but health and metrics when a key is given.
+pub fn build_router_with_key(state: Arc<AppState>, http_key: Option<&str>) -> Router {
+    let router = build_router(state);
+    match http_key {
+        Some(key) => router.layer(axum::middleware::from_fn_with_state(
+            Arc::<str>::from(key),
+            key::require_http_key,
+        )),
+        None => router,
+    }
+}
+
 /// Build the axum `Router` for the public HTTP surface. Held separate
 /// from the binary's `main()` so integration tests can mount it onto an
 /// in-process listener.
 pub fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route(walk_ffn_wire::PATH, post(handle_walk_ffn))
-        .route("/v1/health", get(handle_health))
+        .route(HEALTH_PATH, get(handle_health))
         .route("/v1/stats", get(handle_stats))
-        .route("/metrics", get(handle_metrics))
+        .route(METRICS_PATH, get(handle_metrics))
         // N0-router — the OpenAI surface on the grid front door; each
         // request proxies to a `serves_openai` grid server (openai.rs).
         .route("/v1/models", get(crate::openai::handle_models))

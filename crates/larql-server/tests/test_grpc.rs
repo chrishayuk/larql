@@ -411,13 +411,57 @@ async fn grpc_walk_ffn_no_model_returns_not_found() {
 }
 
 #[tokio::test]
-async fn grpc_walk_ffn_multi_layer_batch_returns_all() {
-    let svc = svc_functional();
-    // layers=[0,0] → two results (same layer twice is valid).
-    let resp = svc
+async fn grpc_walk_ffn_refuses_a_repeated_layer() {
+    // Each repeat is a full forward the caller already has the answer to.
+    let err = svc_functional()
         .walk_ffn(Request::new(WalkFfnRequest {
             layer: 0,
             layers: vec![0, 0],
+            residual: vec![1.0f32, 0.0, 0.0, 0.0],
+            seq_len: 1,
+            top_k: 3,
+            full_output: false,
+        }))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument);
+}
+
+#[tokio::test]
+async fn grpc_walk_ffn_refuses_a_layer_this_shard_does_not_own() {
+    use larql_server::bootstrap::{load_artifact, LoadVindexOptions, LoadedArtifact};
+    let fixture = synthetic_vindex::build();
+    let options = LoadVindexOptions {
+        layer_range: Some((0, 1)),
+        ..Default::default()
+    };
+    let LoadedArtifact::V2(model) = load_artifact(&fixture.dir.to_string_lossy(), options).unwrap()
+    else {
+        panic!("the fixture is a V2 vindex");
+    };
+    let hidden = model.config.hidden_size;
+    let err = svc(vec![std::sync::Arc::new(*model)])
+        .walk_ffn(Request::new(WalkFfnRequest {
+            layer: 1,
+            layers: vec![],
+            residual: vec![0.5; hidden],
+            seq_len: 1,
+            top_k: 3,
+            full_output: false,
+        }))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument);
+    assert!(err.message().contains("not served"), "{}", err.message());
+}
+
+#[tokio::test]
+async fn grpc_walk_ffn_multi_layer_batch_returns_all() {
+    let svc = svc_functional();
+    let resp = svc
+        .walk_ffn(Request::new(WalkFfnRequest {
+            layer: 0,
+            layers: vec![0, 1],
             residual: vec![1.0f32, 0.0, 0.0, 0.0],
             seq_len: 1,
             top_k: 3,

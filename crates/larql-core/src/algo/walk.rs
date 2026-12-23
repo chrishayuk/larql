@@ -13,66 +13,72 @@ pub struct WalkResult {
     pub min_confidence: f64,
 }
 
-/// Walk following relations, collecting ALL paths (not just highest confidence).
-/// Returns paths sorted by minimum confidence along the path (best first).
+/// Walk following relations, collecting the `max_paths` best paths rather than
+/// only the highest-confidence edge at each hop.
+///
+/// Returns paths sorted by minimum confidence along the path (best first),
+/// equals in the order they were found. A branch is abandoned only once it
+/// cannot beat the paths already kept, so no better path is ever omitted.
 pub fn walk_all_paths(
     graph: &Graph,
     subject: &str,
     relations: &[&str],
     max_paths: usize,
 ) -> Vec<WalkResult> {
-    let mut results = Vec::new();
-    walk_recursive(
-        graph,
-        subject,
-        relations,
-        0,
-        &mut Vec::new(),
-        &mut results,
-        max_paths * 10,
-    );
-
-    results.sort_by(|a, b| b.min_confidence.partial_cmp(&a.min_confidence).unwrap());
-    results.truncate(max_paths);
-    results
+    let mut best = Vec::new();
+    if max_paths > 0 {
+        walk_recursive(
+            graph,
+            subject,
+            relations,
+            &mut Vec::new(),
+            f64::INFINITY,
+            &mut best,
+            max_paths,
+        );
+    }
+    best
 }
 
+/// Extend `path`, whose weakest edge is `min_confidence`, by the remaining
+/// `relations`, keeping `best` sorted and at most `max_paths` long.
 fn walk_recursive(
     graph: &Graph,
     current: &str,
     relations: &[&str],
-    depth: usize,
     path: &mut Vec<Edge>,
-    results: &mut Vec<WalkResult>,
-    limit: usize,
+    min_confidence: f64,
+    best: &mut Vec<WalkResult>,
+    max_paths: usize,
 ) {
-    if depth >= relations.len() {
-        let min_conf = path
-            .iter()
-            .map(|e| e.confidence)
-            .fold(f64::INFINITY, f64::min);
-        results.push(WalkResult {
-            destination: current.to_string(),
-            path: path.clone(),
-            min_confidence: if path.is_empty() { 0.0 } else { min_conf },
-        });
+    let worst_kept = best.last().map(|r| r.min_confidence);
+    if best.len() == max_paths && worst_kept.is_some_and(|worst| min_confidence <= worst) {
         return;
     }
-    if results.len() >= limit {
+    let Some((relation, rest)) = relations.split_first() else {
+        let min_confidence = if path.is_empty() { 0.0 } else { min_confidence };
+        let at = best.partition_point(|r| r.min_confidence >= min_confidence);
+        best.insert(
+            at,
+            WalkResult {
+                destination: current.to_string(),
+                path: path.clone(),
+                min_confidence,
+            },
+        );
+        best.truncate(max_paths);
         return;
-    }
-
-    let edges = graph.select(current, Some(relations[depth]));
-    for edge in edges {
+    };
+    for edge in graph.select(current, Some(relation)) {
         path.push(edge.clone());
         walk_recursive(
             graph,
             &edge.object,
-            relations,
-            depth + 1,
+            rest,
             path,
-            results,
-            limit,
+            min_confidence.min(edge.confidence),
+            best,
+            max_paths,
         );
         path.pop();
     }

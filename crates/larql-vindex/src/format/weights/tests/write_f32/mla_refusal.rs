@@ -1,9 +1,9 @@
-//! MLA absorption
+//! The f32 layout refuses multi-head latent attention.
 
 use super::*;
 
 #[test]
-fn mla_projections_are_absorbed_into_standard_qkvo() {
+fn mla_projections_are_refused_rather_than_flattened_without_their_norms() {
     // DeepSeek-V2-style geometry, tiny: 2 Q heads over 1 KV head.
     const MLA_HIDDEN: usize = 8;
     const QK_NOPE: usize = 2;
@@ -56,46 +56,16 @@ fn mla_projections_are_absorbed_into_standard_qkvo() {
         weights.tensors.insert(key, t.into_shared());
     }
 
-    // Attention-only tier: no FFN / lm_head needed, no index.json update
-    // hazards beyond the standard one.
-    let scaffold = qwen2_model_weights();
-    write_vindex_scaffolding(tmp.path(), &scaffold);
+    write_vindex_scaffolding(tmp.path(), &qwen2_model_weights());
     let opts = WriteWeightsOptions {
         level: crate::ExtractLevel::Attention,
         ..Default::default()
     };
-    write_model_weights_with_opts(&weights, tmp.path(), &mut SilentBuildCallbacks, opts).unwrap();
-
-    let entries = manifest_entries(tmp.path());
-    let shape_of = |key: &str| -> Vec<usize> {
-        entries
-            .iter()
-            .find(|e| e.key == key)
-            .unwrap_or_else(|| panic!("missing {key}"))
-            .shape
-            .clone()
-    };
-    // Absorbed tensors land under the standard names with dense shapes.
-    assert_eq!(
-        shape_of(&weights.arch.attn_q_key(0)),
-        vec![NUM_Q_HEADS * QK_HD, MLA_HIDDEN]
-    );
-    assert_eq!(
-        shape_of(&weights.arch.attn_k_key(0)),
-        vec![NUM_KV_HEADS * QK_HD, MLA_HIDDEN]
-    );
-    assert_eq!(
-        shape_of(&weights.arch.attn_v_key(0)),
-        vec![NUM_KV_HEADS * V_HEAD, MLA_HIDDEN]
-    );
-    // O is passed through untouched — verify bytes.
-    let o_key = weights.arch.attn_o_key(0);
-    let o_entry = entries.iter().find(|e| e.key == o_key).unwrap();
-    let attn_bytes = std::fs::read(tmp.path().join(ATTN_WEIGHTS_BIN)).unwrap();
-    let raw = &attn_bytes[o_entry.offset as usize..(o_entry.offset + o_entry.length) as usize];
-    let decoded = crate::config::dtype::decode_floats(raw, StorageDtype::F32);
-    assert_eq!(
-        decoded,
-        weights.tensors.get(&o_key).unwrap().as_slice().unwrap()
+    let err = write_model_weights_with_opts(&weights, tmp.path(), &mut SilentBuildCallbacks, opts)
+        .unwrap_err();
+    assert!(err.to_string().contains("larql vindex3 encode"), "{err}");
+    assert!(
+        !tmp.path().join(ATTN_WEIGHTS_BIN).exists(),
+        "a refused write must leave no attention file"
     );
 }

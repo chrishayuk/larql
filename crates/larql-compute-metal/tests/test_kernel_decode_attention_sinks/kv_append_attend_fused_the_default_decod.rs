@@ -4,9 +4,7 @@ use super::*;
 
 #[test]
 fn kv_append_attend_fused_with_sinks_matches_cpu_reference() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5usize, 2usize, 2usize, 8usize);
     let scale = 1.0f32 / (head_dim as f32).sqrt();
     let (q, ck, cv, nk, nv, ref_k, ref_v) = decode_fixture(t_len, num_q, num_kv, head_dim);
@@ -51,9 +49,7 @@ fn kv_append_attend_fused_with_sinks_matches_cpu_reference() {
 
 #[test]
 fn kv_append_attend_fused_without_sinks_is_unchanged() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5usize, 2usize, 2usize, 8usize);
     let scale = 1.0f32 / (head_dim as f32).sqrt();
     let (q, ck, cv, nk, nv, ref_k, ref_v) = decode_fixture(t_len, num_q, num_kv, head_dim);
@@ -91,9 +87,7 @@ fn kv_append_attend_fused_sinks_divert_attention_mass() {
     // zero. Guards against the kernel accepting the binding but never
     // applying it — which the parity test alone could not distinguish
     // if both sides were wrong in the same way.
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5usize, 2usize, 2usize, 8usize);
     let scale = 1.0f32 / (head_dim as f32).sqrt();
     let (q, ck, cv, nk, nv, _, _) = decode_fixture(t_len, num_q, num_kv, head_dim);
@@ -136,9 +130,7 @@ fn kv_append_attend_fused_applies_each_heads_own_sink() {
     // Head 0 gets a negligible sink, head 1 a dominant one. Only head 1
     // should collapse — fails if the kernel indexes `sinks` wrongly or
     // reads a single value for every head.
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5usize, 2usize, 2usize, 8usize);
     let scale = 1.0f32 / (head_dim as f32).sqrt();
     let (q, ck, cv, nk, nv, _, _) = decode_fixture(t_len, num_q, num_kv, head_dim);

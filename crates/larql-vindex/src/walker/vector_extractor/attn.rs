@@ -6,12 +6,14 @@ use super::loader::VectorExtractor;
 use super::types::{ExtractCallbacks, ExtractConfig};
 use super::writer::VectorWriter;
 use crate::error::VindexError;
+use crate::walker::ov_heads::OvHeads;
 use crate::walker::utils::{decode_token, partial_top_k};
 
 impl VectorExtractor {
     /// Extract attention OV circuit vectors for a single layer.
     ///
-    /// For each KV head, computes OV = O_h @ V_h and stores the mean output
+    /// For each query head, computes OV = O_h @ V_h (V from the KV head it
+    /// shares) and stores the mean output
     /// direction (hidden-dim) — the average column of the OV matrix, which
     /// represents the head's typical write direction. Same dimensionality as
     /// FFN vectors, so HNSW indexes work uniformly.
@@ -36,19 +38,15 @@ impl VectorExtractor {
 
         let head_dim = self.weights.arch.head_dim_for_layer(layer);
         let hidden = self.weights.hidden_size;
-        let num_kv_heads = w_v.shape()[0] / head_dim;
-        callbacks.on_layer_start(COMPONENT_ATTN_OV, layer, num_kv_heads);
+        let heads = OvHeads::new(layer, w_v, w_o, head_dim)?;
+        let num_heads = heads.count();
+        callbacks.on_layer_start(COMPONENT_ATTN_OV, layer, num_heads);
 
         let mut count = 0;
 
-        for h in 0..num_kv_heads {
-            callbacks.on_progress(COMPONENT_ATTN_OV, layer, h, num_kv_heads);
-
-            let v_h = w_v.slice(ndarray::s![h * head_dim..(h + 1) * head_dim, ..]);
-            let o_h = w_o.slice(ndarray::s![.., h * head_dim..(h + 1) * head_dim]);
-
-            // OV circuit: O_h @ V_h → (hidden, hidden)
-            let ov = o_h.dot(&v_h);
+        for h in 0..num_heads {
+            callbacks.on_progress(COMPONENT_ATTN_OV, layer, h, num_heads);
+            let ov = heads.ov(h);
 
             // Mean output direction: average column of OV → (hidden,)
             let mut vector = vec![0.0f32; hidden];

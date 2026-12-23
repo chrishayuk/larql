@@ -45,6 +45,8 @@ pub(super) static USE: StatementHelp = StatementHelp {
     operands: &[],
     refusals: &[
         "<path> is not a directory, a published vindex or a known model name.",
+        "USE MODEL ... AUTO_EXTRACT: nothing extracts on first use. Run EXTRACT MODEL.",
+        "A knn_store.bin that cannot be read: the session keeps the binding it had.",
         "The PUBLIC_EXPLORER profile refuses USE: the embedding server binds, then tightens.",
     ],
     related: &["STATS", "SHOW MODELS", "EXTRACT", "BATCH"],
@@ -64,7 +66,6 @@ pub(super) static EXTRACT: StatementHelp = StatementHelp {
         "A VINDEX3 extraction encodes the checkpoint's own bytes into a container.",
         "WITH shapes a VINDEX2 extraction only: none serves browsing, WITH INFERENCE adds what INFER",
         "needs, WITH ALL adds what COMPILE needs.",
-        "COMPONENTS and LAYERS are parsed and ignored.",
     ],
     examples: &[
         "EXTRACT MODEL \"Qwen/Qwen3-0.6B\" INTO \"qwen3-0.6b.vindex3\";",
@@ -81,6 +82,7 @@ pub(super) static EXTRACT: StatementHelp = StatementHelp {
     operands: &[],
     refusals: &[
         "<out> exists and is not an empty directory. Nothing is ever replaced.",
+        "COMPONENTS and LAYERS: no extraction makes a partial vindex.",
         "A GGUF file as the source of a VINDEX3 extraction: use FORMAT VINDEX2.",
         "In a batch, after any earlier statement failed (HELP BATCH;).",
     ],

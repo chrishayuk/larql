@@ -265,6 +265,10 @@ fn prefill_with_demand<B: PlanBackend + ?Sized>(
             "endpoints-only operands require a distributed coordinator".into(),
         ));
     }
+    // The pins the one-shot path holds a run to, held here too, and before
+    // `kv` is touched.
+    ops.ensure_providers_in(ops.registry())?;
+    ops.ensure_lowered_by(backend)?;
     // The FULL geometry, KV and recurrent alike. `plan_kv_geometry` is
     // the KV-only adapter and refuses a hybrid plan outright, which was
     // the right answer while nothing could execute one.

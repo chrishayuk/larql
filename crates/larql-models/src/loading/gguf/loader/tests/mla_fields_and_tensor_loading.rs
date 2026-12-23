@@ -94,7 +94,7 @@ fn load_tensors_filtered_skips_key() {
 }
 
 #[test]
-fn load_tensors_handles_1d_and_higher_dim() {
+fn load_tensors_reads_1d_and_refuses_higher_dim() {
     use std::io::{Seek, Write};
 
     let dir = tempfile::tempdir().unwrap();
@@ -113,7 +113,7 @@ fn load_tensors_handles_1d_and_higher_dim() {
     file.write_all(&crate::quant::ggml::TYPE_F32.to_le_bytes())
         .unwrap();
     file.write_all(&0u64.to_le_bytes()).unwrap();
-    // Tensor 1: 3D tensor (should be skipped)
+    // Tensor 1: 3D tensor
     let n1 = b"blk.0.expert.weight";
     file.write_all(&(n1.len() as u64).to_le_bytes()).unwrap();
     file.write_all(n1).unwrap();
@@ -135,13 +135,16 @@ fn load_tensors_handles_1d_and_higher_dim() {
     file.flush().unwrap();
 
     let gguf = GgufFile::open(&path).unwrap();
-    let (tensors, vectors) = gguf.load_tensors().unwrap();
+    let err = gguf.load_tensors().unwrap_err().to_string();
+    assert!(err.contains("blk.0.expert.weight"), "{err}");
     // 1D → vectors map
+    let (tensors, vectors) = gguf
+        .load_tensors_filtered(&|key| key.contains("expert"))
+        .unwrap();
+    assert!(tensors.is_empty());
     assert_eq!(vectors.len(), 1);
     assert!(vectors.contains_key("layers.0.input_layernorm.weight"));
     assert_eq!(vectors["layers.0.input_layernorm.weight"].len(), 4);
-    // 3D → skipped (not in tensors or vectors)
-    assert!(tensors.is_empty());
 }
 
 #[test]

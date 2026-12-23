@@ -131,15 +131,24 @@ pub fn arg_f64(args: &Value, key: &str) -> Option<f64> {
 pub fn arg_i64(args: &Value, key: &str) -> Option<i64> {
     let v = args.get(key)?;
     v.as_i64()
-        .or_else(|| v.as_f64().map(|x| x as i64))
+        .or_else(|| v.as_f64().and_then(whole))
         .or_else(|| v.as_str()?.parse::<i64>().ok())
 }
 
 pub fn arg_u64(args: &Value, key: &str) -> Option<u64> {
     let v = args.get(key)?;
     v.as_u64()
-        .or_else(|| v.as_f64().map(|x| x as u64))
+        .or_else(|| v.as_f64().and_then(whole)?.try_into().ok())
         .or_else(|| v.as_str()?.parse::<u64>().ok())
+}
+
+/// The integer `x` is, such as 8 for `8.0`. A fraction, or a value too large
+/// for `f64` to hold every integer, is not one: rounding it would answer for
+/// another number.
+fn whole(x: f64) -> Option<i64> {
+    const EXACT_BELOW: f64 = (1u64 << f64::MANTISSA_DIGITS) as f64;
+    let n = x as i64;
+    (n as f64 == x && -EXACT_BELOW < x && x < EXACT_BELOW).then_some(n)
 }
 
 pub fn arg_bool(args: &Value, key: &str) -> Option<bool> {
@@ -238,4 +247,27 @@ macro_rules! expert_exports {
             $crate::write_metadata(&meta)
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_integer_argument_is_never_rounded_or_clamped() {
+        let args = json!({
+            "whole": 8.0, "text": "12", "negative": -12, "negative_float": -3.0,
+            "fraction": 7.9, "huge": 1e300,
+        });
+        assert_eq!(arg_u64(&args, "whole"), Some(8));
+        assert_eq!(arg_u64(&args, "text"), Some(12));
+        assert_eq!(arg_i64(&args, "negative"), Some(-12));
+        assert_eq!(arg_i64(&args, "negative_float"), Some(-3));
+        for key in ["negative", "negative_float", "fraction", "huge", "missing"] {
+            assert_eq!(arg_u64(&args, key), None, "{key}");
+        }
+        for key in ["fraction", "huge"] {
+            assert_eq!(arg_i64(&args, key), None, "{key}");
+        }
+    }
 }

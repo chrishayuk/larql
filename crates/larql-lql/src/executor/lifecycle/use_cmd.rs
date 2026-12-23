@@ -8,6 +8,27 @@ use crate::executor::{Backend, Session};
 use crate::relations::RelationClassifier;
 use larql_vindex::format::filenames::KNN_STORE_BIN;
 
+/// The KNN facts a vindex carries. A store that does not load is an error and
+/// not an empty store: INFER would answer without the facts, and a COMPILE
+/// would write an output that has lost them.
+pub(super) fn load_base_knn(path: &std::path::Path) -> Result<larql_vindex::KnnStore, LqlError> {
+    larql_vindex::KnnStore::load(path).map_err(|e| {
+        LqlError::exec(
+            format!(
+                "failed to load the stored KNN facts in {} (the binding is unchanged; restore \
+                 the file, or move it away to bind without its facts)",
+                path.display()
+            ),
+            e,
+        )
+    })
+}
+
+/// What a bind says when `memit_store.json` does not load.
+pub(super) fn memit_store_warning(error: &impl std::fmt::Display) -> String {
+    format!("warning: failed to load memit_store.json, continuing with no MEMIT facts: {error}")
+}
+
 impl Session {
     pub(crate) fn exec_use(&mut self, target: &UseTarget) -> Result<Vec<String>, LqlError> {
         self.refuse_rebind_over_unsaved_recording("USE")?;
@@ -66,7 +87,7 @@ impl Session {
                     _ => String::new(),
                 };
 
-                let out = vec![format!(
+                let mut out = vec![format!(
                     "Using: {} ({} layers, {} features, model: {}{})",
                     path.display(),
                     config.num_layers,
@@ -81,25 +102,19 @@ impl Session {
                 // Load KNN store if present (Architecture B)
                 let knn_path = path.join(KNN_STORE_BIN);
                 if knn_path.exists() {
-                    match larql_vindex::KnnStore::load(&knn_path) {
-                        Ok(store) => {
-                            patched.bind_base_knn(store);
-                        }
-                        Err(e) => {
-                            eprintln!("warning: failed to load knn_store.bin: {e}");
-                        }
-                    }
+                    patched.bind_base_knn(load_base_knn(&knn_path)?);
                 }
 
                 // Rehydrate the L2 MEMIT store from disk if a previous
                 // session left a snapshot. A corrupt or unreadable
-                // snapshot is logged but does NOT block the USE — the
-                // session falls back to an empty store.
+                // snapshot is reported but does NOT block the USE — the
+                // session falls back to an empty store, which no statement
+                // answers from.
                 let memit_store = match load_memit_store(&path) {
                     Ok(Some(store)) => store,
                     Ok(None) => larql_vindex::MemitStore::new(),
                     Err(e) => {
-                        eprintln!("warning: failed to load memit_store.json: {e}");
+                        out.push(memit_store_warning(&e));
                         larql_vindex::MemitStore::new()
                     }
                 };
@@ -115,10 +130,14 @@ impl Session {
                 self.reset_binding_state();
                 Ok(out)
             }
-            UseTarget::Model {
-                id,
-                auto_extract: _,
-            } => {
+            UseTarget::Model { id, auto_extract } => {
+                if *auto_extract {
+                    return Err(LqlError::Execution(format!(
+                        "USE MODEL ... AUTO_EXTRACT is not supported: no statement extracts on \
+                         first use. Nothing was loaded. Run EXTRACT MODEL \"{id}\" INTO \
+                         \"<name>.vindex\"; it binds what it builds."
+                    )));
+                }
                 let mut out = Vec::new();
                 out.push(format!("Loading model: {id}..."));
 
@@ -204,12 +223,7 @@ impl Session {
         let mut overlay = larql_vindex::format::vindex3::knowledge::KnowledgeOverlay::default();
         let knn_path = path.join(KNN_STORE_BIN);
         if knn_path.exists() {
-            match larql_vindex::KnnStore::load(&knn_path) {
-                Ok(store) => overlay.bind_base_knn(store),
-                Err(e) => {
-                    eprintln!("warning: failed to load knn_store.bin: {e}");
-                }
-            }
+            overlay.bind_base_knn(load_base_knn(&knn_path)?);
         }
         let bos_token = larql_inference::vindex3::declared_prompt_bos(&path);
         self.backend = Backend::Vindex3 {

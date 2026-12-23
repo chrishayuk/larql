@@ -2,6 +2,7 @@
 
 use std::io::{BufWriter, Write};
 
+use crate::config::dtype::write_floats;
 use crate::error::VindexError;
 use crate::extract::stage_labels::*;
 use crate::extract::streaming::context::StreamingContext;
@@ -18,7 +19,7 @@ impl<'a> StreamingContext<'a> {
         }
         self.callbacks.on_stage(STAGE_ROUTER_WEIGHTS);
         let router_path = self.output_dir.join(ROUTER_WEIGHTS_BIN);
-        let mut router_file = BufWriter::new(std::fs::File::create(&router_path)?);
+        let mut router_file = BufWriter::new(crate::fresh_file::create(&router_path)?);
         let prefixes: Vec<&str> = self.prefixes.iter().map(|s| s.as_str()).collect();
 
         for layer in 0..self.num_layers {
@@ -28,20 +29,20 @@ impl<'a> StreamingContext<'a> {
                 .map(|k| normalize_key(&k, &prefixes))
                 .unwrap_or_default();
 
-            if let Some(tensor) = self.tensor_source.get_tensor_f32(&router_key)? {
-                let data = tensor.as_slice().unwrap();
-                let bytes = crate::config::dtype::encode_floats(data, self.dtype);
-                router_file.write_all(&bytes)?;
-            }
+            let Some(tensor) = self.tensor_source.get_tensor_f32(&router_key)? else {
+                continue;
+            };
+            let weights: Vec<f32> = tensor.iter().copied().collect();
+            write_floats(&mut router_file, &weights, self.dtype)?;
 
-            // Also try router bias
+            // `RouterIndex` reads a weight and a bias per layer at fixed
+            // offsets, so a router without a bias stores the bias it has: zero.
             let bias_key = router_key.replace(".weight", ".bias");
-            if let Some(tensor) = self.tensor_source.get_tensor_f32(&bias_key)? {
-                let data = tensor.as_slice().unwrap();
-                let bytes = crate::config::dtype::encode_floats(data, self.dtype);
-                // Write bias after weight for each layer
-                router_file.write_all(&bytes)?;
-            }
+            let bias = self
+                .tensor_source
+                .get_vector_f32(&bias_key)?
+                .unwrap_or_else(|| vec![0.0; tensor.nrows()]);
+            write_floats(&mut router_file, &bias, self.dtype)?;
         }
         router_file.flush()?;
         self.callbacks.on_stage_done(STAGE_ROUTER_WEIGHTS, 0.0);

@@ -175,6 +175,11 @@ impl MarkovResidualCodecEngine {
         }
         if !state.is_complete_under(num_layers, mask) {
             self.kv_handle = None;
+            if drop_stored {
+                // The backend cache held the only copy of the history. An
+                // empty store would let a retry decode as if there were none.
+                self.store = None;
+            }
             return None;
         }
         let mut rs = self.store.take()?;

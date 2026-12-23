@@ -39,6 +39,8 @@ const BF16_DTYPE: &str = "BF16";
 const BF16_BYTES: u64 = 2;
 const WRITER: &str = "larql-vindex weight_patch v1";
 const COPY_BUFFER: usize = 1 << 20;
+/// Ends an intermediate container's directory name, before its number.
+const INTERMEDIATE_SUFFIX: &str = "-step";
 
 /// One element edit: add `delta` to the stored value at `(row, col)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -123,8 +125,8 @@ pub struct PatchReport {
     pub ledger: WeightPatchLedger,
 }
 
-/// Removes its directories on drop unless disarmed, so a failed patch leaves
-/// nothing behind.
+/// Removes its directories on drop, so neither a failed patch nor a finished
+/// one leaves its intermediate containers behind.
 struct Scratch(Vec<PathBuf>);
 
 impl Drop for Scratch {
@@ -189,9 +191,33 @@ pub fn apply_declared_patches(
     }
     // `exists()` follows symlinks and says nothing about where a missing
     // path would land: a dangling link, or a destination inside the
-    // source, gets past it. The shared boundary refuses both before the
-    // stage directories are created.
-    crate::format::fresh_output::check_fresh_destination(src, out)?;
+    // source, gets past it. The shared boundary refuses both, before the
+    // work writes anything, and syncs the result before it is renamed.
+    crate::format::fresh_output::write_fresh_directory_validated(
+        src,
+        out,
+        |assembled| assemble(src, patches, origins, assembled),
+        |assembled, _| {
+            let inspected = inspect_container(assembled, false)?;
+            if inspected.is_coherent() {
+                return Ok(());
+            }
+            Err(WeightPatchError::Incoherent(format!(
+                "{:?}",
+                inspected.defects
+            )))
+        },
+    )
+}
+
+/// Write the patched container into `assembled`, an empty directory that is
+/// this call's alone.
+fn assemble(
+    src: &Path,
+    patches: &[DeclaredPatch],
+    origins: &[String],
+    assembled: &Path,
+) -> Result<PatchReport, WeightPatchError> {
     let CheckedSource {
         raw_index: raw,
         index,
@@ -200,11 +226,6 @@ pub fn apply_declared_patches(
     } = check_source(src, patches)?;
     let at = &edited[0].0;
 
-    let stage_a = sibling(out, "a")?;
-    let stage_b = sibling(out, "b")?;
-    let mut scratch = Scratch(vec![stage_a.clone(), stage_b.clone()]);
-
-    let written = write_stage(src, &index, &edited, &carried, &stage_a)?;
     let derived_encodings: Vec<String> = at
         .derived
         .iter()
@@ -212,17 +233,32 @@ pub fn apply_declared_patches(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    let assembled = rederive(&stage_a, &stage_b, at, &derived_encodings, &index)?;
-    carry_top_level_files(src, &carried, &assembled)?;
+    // One intermediate container per re-derivation; with none, the edited
+    // source is already the result.
+    let stages: Vec<PathBuf> = (0..derived_encodings.len())
+        .map(|n| intermediate(assembled, n))
+        .collect();
+    let mut scratch = Scratch(Vec::new());
+    for stage in &stages {
+        // Exclusive, and recorded only once made: the cleanup may delete
+        // nothing this call did not create.
+        std::fs::create_dir(stage)?;
+        scratch.0.push(stage.clone());
+    }
+    let first = stages.first().map_or(assembled, PathBuf::as_path);
 
-    let mut ledger = build_ledger(&index, &raw, &edited, &written, &assembled);
+    let written = write_stage(src, &index, &edited, &carried, first)?;
+    rederive(&stages, assembled, at, &derived_encodings, &index)?;
+    carry_top_level_files(src, &carried, assembled)?;
+
+    let mut ledger = build_ledger(&index, &raw, &edited, &written, assembled);
     ledger.origins = origins.to_vec();
     std::fs::write(
         assembled.join(WEIGHT_PATCHES_JSON),
         serde_json::to_string_pretty(&ledger)
             .map_err(|e| crate::error::VindexError::Parse(format!("serialise ledger: {e}")))?,
     )?;
-    let mut final_index = read_index(&assembled)?;
+    let mut final_index = read_index(assembled)?;
     final_index.weight_patches = Some(WEIGHT_PATCHES_JSON.to_string());
     // Re-deriving seals the graph. An edit may change nothing in the index but
     // the weights' digests and the ledger pointer, so a source that never
@@ -230,17 +266,7 @@ pub fn apply_declared_patches(
     if index.system_graph_sha256.is_none() {
         final_index.system_graph_sha256 = None;
     }
-    write_index(&assembled, &final_index)?;
-
-    let inspected = inspect_container(&assembled, false)?;
-    if !inspected.is_coherent() {
-        return Err(WeightPatchError::Incoherent(format!(
-            "{:?}",
-            inspected.defects
-        )));
-    }
-    std::fs::rename(&assembled, out)?;
-    scratch.0.retain(|p| p != &assembled);
+    write_index(assembled, &final_index)?;
     Ok(PatchReport {
         elements: ledger.edit_count()
             + ledger
@@ -404,26 +430,13 @@ fn carry_top_level_files(
     Ok(())
 }
 
-/// A scratch path beside `out`, on the same filesystem so the final rename is
-/// atomic.
-fn sibling(out: &Path, tag: &str) -> Result<PathBuf, WeightPatchError> {
-    let name = out.file_name().ok_or_else(|| {
-        crate::error::VindexError::Parse(format!("`{}` has no file name", out.display()))
-    })?;
-    let parent = out
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    Ok(parent.join(format!(
-        ".{}.wsp-{}-{}-{tag}",
-        name.to_string_lossy(),
-        std::process::id(),
-        stamp
-    )))
+/// The `n`th intermediate container's directory: beside `assembled`, whose
+/// name this process already holds exclusively, so nothing else uses the
+/// names derived from it and links stay on one filesystem.
+fn intermediate(assembled: &Path, n: usize) -> PathBuf {
+    let mut name = assembled.as_os_str().to_os_string();
+    name.push(format!("{INTERMEDIATE_SUFFIX}{n}"));
+    PathBuf::from(name)
 }
 
 fn read_index(root: &Path) -> Result<Vindex3Index, WeightPatchError> {
@@ -461,14 +474,8 @@ fn write_stage(
         if rel == at.entry.segment || derived_segments.contains(rel.as_str()) {
             continue;
         }
-        // A segment may be a symlink, as in a Hugging Face cache snapshot, where it is a RELATIVE link into the blob
-        // store. A hard link to the symlink itself would carry that relative target into the new container, where it
-        // dangles; link (or copy) the file it resolves to instead.
-        let from = std::fs::canonicalize(src.join(&rel))?;
         let to = crate::format::vindex3::container_path::prepare_write(stage, &rel)?;
-        if std::fs::hard_link(&from, &to).is_err() {
-            std::fs::copy(&from, &to)?;
-        }
+        crate::format::fresh_output::link_or_copy_new(&src.join(&rel), &to)?;
     }
     let written = write_patched_segment(src, stage, edited)?;
     let mut staged = index.clone();
@@ -549,26 +556,18 @@ fn write_patched_segment(
     )?)
 }
 
-/// Stage B: re-derive each derived encoding from the edited canonical bytes
-/// with the same compiler, one after another. Returns the assembled directory.
+/// Re-derive each of `encodings` from the edited canonical bytes with the same
+/// compiler, one after another: `stages[0]` holds the edited source, each
+/// further stage adds one encoding, and the last lands in `assembled`.
 fn rederive(
-    stage_a: &Path,
-    stage_b: &Path,
+    stages: &[PathBuf],
+    assembled: &Path,
     at: &Located,
     encodings: &[String],
     source_index: &Vindex3Index,
-) -> Result<PathBuf, WeightPatchError> {
-    if encodings.is_empty() {
-        std::fs::rename(stage_a, stage_b)?;
-        return Ok(stage_b.to_path_buf());
-    }
-    let mut current = stage_a.to_path_buf();
-    for (n, encoding) in encodings.iter().enumerate() {
-        let next = if n + 1 == encodings.len() {
-            stage_b.to_path_buf()
-        } else {
-            stage_b.with_extension(format!("step{n}"))
-        };
+) -> Result<(), WeightPatchError> {
+    for (n, (current, encoding)) in stages.iter().zip(encodings).enumerate() {
+        let next = stages.get(n + 1).map_or(assembled, PathBuf::as_path);
         let spec = RepresentSpec {
             encoding: encoding.clone(),
             objects: vec![at.entry.object.clone()],
@@ -576,10 +575,12 @@ fn rederive(
             deployment: false,
             protect: Protections::default(),
         };
-        compile_representation(&current, &next, &spec)?;
-        current = next;
+        compile_representation(current, next, &spec)?;
     }
-    let rebuilt = read_index(&current)?;
+    if encodings.is_empty() {
+        return Ok(());
+    }
+    let rebuilt = read_index(assembled)?;
     let same_map = serde_json::to_value(&source_index.precision_map).ok()
         == serde_json::to_value(&rebuilt.precision_map).ok();
     if !same_map {
@@ -597,7 +598,7 @@ fn rederive(
             )));
         }
     }
-    Ok(current)
+    Ok(())
 }
 
 pub(super) fn hex(bytes: &[u8]) -> String {

@@ -16,10 +16,22 @@ use crate::routes::openai::util::{
     FINISH_REASON_TOOL_CALLS, SSE_CHANNEL_DEPTH, SSE_DONE,
 };
 use crate::state::LoadedModel;
+use crate::stop::StopSignal;
 
 use super::tools::{build_constrained_mask, build_tool_call_message};
 use super::types::{ChatMessage, ToolCall};
 use super::CHAT_COMPLETION_CHUNK_OBJECT;
+
+/// Send `text` as one content delta. False when the client has gone.
+fn send_content(
+    tx: &tokio::sync::mpsc::Sender<String>,
+    chat_id: &str,
+    model_id: &str,
+    text: &str,
+) -> bool {
+    let chunk = build_chat_chunk(chat_id, model_id, None, Some(text), None);
+    tx.blocking_send(chunk).is_ok()
+}
 
 /// SSE stream for `/v1/chat/completions`. First chunk emits
 /// `delta: {role: "assistant"}`; subsequent chunks emit
@@ -41,7 +53,7 @@ pub(super) fn stream_chat_completion(
     let chat_id = format!("chatcmpl-{}", new_id_suffix());
     let call_started = std::time::Instant::now();
 
-    tokio::task::spawn_blocking(move || {
+    crate::work::spawn_blocking(move || {
         let _gen_guard = runtime.clone().enter_generation();
 
         // BitNet (--keep-quant) vindexes take the native-ternary
@@ -114,13 +126,13 @@ pub(super) fn stream_chat_completion(
                 sampling,
                 &eos,
                 move |_id: u32, text: &str, _ms: f64| {
-                    tap_cb.borrow_mut().feed(text, |t| {
-                        let chunk =
-                            build_chat_chunk(&chat_id_cb, &model_id_cb, None, Some(t), None);
-                        tx_cb.blocking_send(chunk).is_ok()
-                    });
+                    tap_cb
+                        .borrow_mut()
+                        .feed(text, |t| send_content(&tx_cb, &chat_id_cb, &model_id_cb, t));
                 },
             );
+            tap.borrow_mut()
+                .finish(|t| send_content(&tx, &chat_id, &model_id, t));
 
             let emitted = result;
             // Record the generation the same way the dense path does,
@@ -152,6 +164,10 @@ pub(super) fn stream_chat_completion(
                 return;
             }
         };
+        // The client may have gone while this waited for the weights.
+        if tx.is_closed() {
+            return;
+        }
         let weights: &mut larql_inference::ModelWeights = &mut weights_guard;
         let template = pick_template(weights);
         let prompt = render(template, &messages);
@@ -176,7 +192,13 @@ pub(super) fn stream_chat_completion(
         }
 
         let patched = model.patched.blocking_read();
-        let index = patched.base();
+        let index = match crate::state::base_only(&patched, "generation") {
+            Ok(index) => index,
+            Err(e) => {
+                let _ = tx.blocking_send(error_chunk(&e.to_string()));
+                return;
+            }
+        };
         let backend = larql_compute::default_backend();
         let cached_layers = larql_inference::CachedLayerGraph::from_residuals(Vec::new());
         let num_layers = weights.num_layers;
@@ -199,11 +221,14 @@ pub(super) fn stream_chat_completion(
         let model_id_cb = model_id.clone();
         let tx_cb = tx.clone();
         let tap_cb = std::rc::Rc::clone(&tap);
+        let stop = StopSignal::default();
+        let stop_cb = stop.clone();
         let on_token = move |_id: u32, text: &str, _prob: f64| {
-            tap_cb.borrow_mut().feed(text, |t| {
-                let chunk = build_chat_chunk(&chat_id_cb, &model_id_cb, None, Some(t), None);
-                tx_cb.blocking_send(chunk).is_ok()
-            });
+            let mut tap = tap_cb.borrow_mut();
+            tap.feed(text, |t| send_content(&tx_cb, &chat_id_cb, &model_id_cb, t));
+            if tap.halted() || tx_cb.is_closed() {
+                stop_cb.stop();
+            }
         };
 
         let result = if let Some(schema) = constrained_schema {
@@ -211,7 +236,7 @@ pub(super) fn stream_chat_completion(
             // selection over the masked logits, falling back to greedy
             // when the request didn't set them.
             let (sampling, eos) = util::build_sampling_eos(sampling_params, &stop_strings);
-            let mask = build_constrained_mask(&model.tokenizer, schema);
+            let mask = util::stoppable(build_constrained_mask(&model.tokenizer, schema), &stop);
             larql_inference::layer_graph::generate_constrained_streaming_sampled(
                 weights,
                 &model.tokenizer,
@@ -243,6 +268,8 @@ pub(super) fn stream_chat_completion(
                 None,
             )
         };
+        tap.borrow_mut()
+            .finish(|t| send_content(&tx, &chat_id, &model_id, t));
 
         let mut tally = crate::runtime_stats::GenerationTally::new();
         tally.add_v2(&result, prompt_ids.len());
@@ -360,4 +387,21 @@ pub(super) fn build_chat_tool_calls_chunk(id: &str, model: &str, calls: &[ToolCa
         }]
     })
     .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_content_delta_carries_its_text_until_the_client_goes() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        assert!(send_content(&tx, "chat", "m", "hello"));
+        let sent = rx.blocking_recv().expect("one chunk");
+        let chunk: serde_json::Value = serde_json::from_str(&sent).expect("json");
+        assert_eq!(chunk["choices"][0]["delta"]["content"], "hello");
+        assert_eq!(chunk["id"], "chat");
+        drop(rx);
+        assert!(!send_content(&tx, "chat", "m", "gone"));
+    }
 }

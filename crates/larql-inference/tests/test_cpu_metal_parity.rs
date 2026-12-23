@@ -21,16 +21,21 @@
 //!   would surface it at L5 (the first global layer) within the cos
 //!   threshold of `tight()`.
 //!
-//! ### Skip semantics
+//! ### Running
 //!
-//! Vindexes can be tens of GB; missing ones print a skip note and
-//! return `Ok` so CI stays green. `LARQL_ARCH_STRICT=1` flips skips
-//! to hard failures (useful locally to confirm the test actually ran).
+//! Vindexes can be tens of GB, so every case is `#[ignore]`d. Name each one
+//! with its variable and pass `--ignored`; a missing vindex is a failure:
+//!
+//! ```sh
+//! LARQL_VINDEX_GEMMA3_4B_Q4K_V2=/path/to/gemma3-4b-q4k-v2.vindex \
+//!   cargo test -p larql-inference --test test_cpu_metal_parity -- --ignored gemma3
+//! ```
 
 #![cfg(all(feature = "gpu", target_os = "macos"))]
 
-use std::path::PathBuf;
+mod common;
 
+use common::named_vindex;
 use larql_inference::residual_diff::{compare_captures, ParityThreshold, ResidualCapture};
 use larql_inference::wrap_chat_prompt;
 use larql_vindex::{
@@ -66,53 +71,8 @@ const CASES: &[ParityCase] = &[
     },
 ];
 
-fn find_vindex(name: &str) -> Option<PathBuf> {
-    let filename = format!("{name}.vindex");
-    if let Ok(env_path) = std::env::var(format!(
-        "LARQL_VINDEX_{}",
-        name.to_uppercase().replace('-', "_")
-    )) {
-        let p = PathBuf::from(env_path);
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-    let chris_models = PathBuf::from("/Users/christopherhay/chris-models").join(&filename);
-    if chris_models.is_dir() {
-        return Some(chris_models);
-    }
-    let home = std::env::var("HOME").ok()?;
-    [
-        PathBuf::from(&home)
-            .join(".cache/larql/local")
-            .join(&filename),
-        PathBuf::from("output").join(&filename),
-    ]
-    .into_iter()
-    .find(|p| p.is_dir())
-}
-
-fn strict_mode() -> bool {
-    matches!(
-        std::env::var("LARQL_ARCH_STRICT").ok().as_deref(),
-        Some("1") | Some("true")
-    )
-}
-
 fn run_case(case: &ParityCase) -> Result<(), String> {
-    let Some(vindex_path) = find_vindex(case.vindex_name) else {
-        if strict_mode() {
-            return Err(format!(
-                "[{}] vindex `{}` not found (LARQL_ARCH_STRICT=1)",
-                case.name, case.vindex_name
-            ));
-        }
-        eprintln!(
-            "[{}] skip: vindex `{}` not found in cache",
-            case.name, case.vindex_name
-        );
-        return Ok(());
-    };
+    let vindex_path = named_vindex(case.vindex_name);
 
     let mut cb = SilentLoadCallbacks;
     let cfg = load_vindex_config(&vindex_path).map_err(|e| format!("load_vindex_config: {e}"))?;
@@ -144,8 +104,8 @@ fn run_case(case: &ParityCase) -> Result<(), String> {
     let token_ids = larql_inference::encode_prompt(&tokenizer, &*w_metal.arch, &wrap.prompt)
         .map_err(|e| format!("encode_prompt: {e}"))?;
 
-    let metal_backend = larql_compute_metal::MetalBackend::new()
-        .ok_or("Metal backend unavailable — rebuild with --features metal")?;
+    let metal_backend =
+        larql_compute_metal::MetalBackend::new().ok_or("Metal backend unavailable")?;
 
     let metal = ResidualCapture::metal_prefill(&mut w_metal, &token_ids, &index, &metal_backend)?;
     let cpu = ResidualCapture::cpu_prefill(&mut w_cpu, &token_ids, &index)?;
@@ -173,21 +133,25 @@ fn run_case(case: &ParityCase) -> Result<(), String> {
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn parity_gemma3_4b_prefill() {
     run_case(&CASES[0]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn parity_gemma4_31b_dense_prefill() {
     run_case(&CASES[1]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn parity_llama2_7b_prefill() {
     run_case(&CASES[2]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn parity_mistral_7b_prefill() {
     run_case(&CASES[3]).unwrap_or_else(|e| panic!("{e}"));
 }

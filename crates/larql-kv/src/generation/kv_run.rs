@@ -59,6 +59,8 @@ pub fn kv_prefill_run(
     if prompt_ids.is_empty() {
         return Err(EngineError::EmptyPrompt);
     }
+    larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+        .map_err(EngineError::Execution)?;
     let num_layers = weights.num_layers;
     let mut cache = match window {
         Some(w) => KvCache::with_window(num_layers, w),

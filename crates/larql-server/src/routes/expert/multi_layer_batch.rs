@@ -74,7 +74,7 @@ pub async fn handle_experts_multi_layer_batch(
     // spawn_blocking: the request body can be multiple MB and the codec is
     // per-MB work the tokio reactor thread must never do.
     let (encoded, n_tasks) =
-        tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, usize), ServerError> {
+        crate::work::spawn_blocking(move || -> Result<(Vec<u8>, usize), ServerError> {
             let tasks = decode_multi_layer_request(&body).ok_or_else(|| {
                 ServerError::BadRequest("multi-layer-batch request truncated".into())
             })?;
@@ -188,7 +188,7 @@ pub async fn handle_experts_multi_layer_batch_q8k(
     // Decode, validation, compute AND response encode all run inside
     // spawn_blocking — see `handle_experts_multi_layer_batch`.
     let (encoded, n_tasks) =
-        tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, usize), ServerError> {
+        crate::work::spawn_blocking(move || -> Result<(Vec<u8>, usize), ServerError> {
             let tasks = decode_multi_layer_request_q8k(&body).ok_or_else(|| {
                 ServerError::BadRequest("multi-layer-batch-q8k request truncated".into())
             })?;

@@ -140,3 +140,14 @@ fn bitnet_declares_its_sub_norms_per_layer() {
     assert!(!keys.is_empty());
     assert!(keys.iter().all(|k| k.contains(".1.")), "{keys:?}");
 }
+
+/// The per-layer accessor the forward pass asks and the position policy both
+/// read the declaration, so they cannot disagree.
+#[test]
+fn a_declared_partial_rotary_factor_is_the_default_rotary_fraction() {
+    assert_eq!(
+        arch(json!({"partial_rotary_factor": 0.25})).rotary_fraction_for_layer(1),
+        0.25
+    );
+    assert_eq!(arch(json!({})).rotary_fraction_for_layer(1), 1.0);
+}

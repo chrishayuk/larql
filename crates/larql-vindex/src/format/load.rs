@@ -371,12 +371,14 @@ fn synthesize_gate_from_q4k(
             )));
         }
         let q_bytes = &iq4_mmap[offset..end];
-        let n = info.num_features * hidden_size;
-        let padded = n.div_ceil(larql_models::quant::ggml::K_QUANT_BLOCK_ELEMS)
-            * larql_models::quant::ggml::K_QUANT_BLOCK_ELEMS;
-        let gate_f32 = (format_info.dequantize)(q_bytes, padded)
-            .map_err(|e| VindexError::Parse(format!("dequantize layer {}: {e}", info.layer)))?;
-        let gate_f16_bytes = larql_models::quant::half::encode_f16(&gate_f32[..n]);
+        let gate_f32 = crate::format::kquant_rows::dequantize_matrix(
+            format_info,
+            q_bytes,
+            info.num_features,
+            hidden_size,
+        )
+        .map_err(|e| VindexError::Parse(format!("dequantize layer {}: {e}", info.layer)))?;
+        let gate_f16_bytes = larql_models::quant::half::encode_f16(&gate_f32);
 
         // Copy into the anon mmap at the right byte offset.
         let slot_byte_offset = gate_slices[info.layer].float_offset * 2;

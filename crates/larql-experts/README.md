@@ -34,9 +34,10 @@ cargo test --manifest-path crates/larql-experts/Cargo.toml --workspace
 
 The first command builds guest artifacts in the nested workspace's target
 directory. The second runs host-target unit tests where supported; host dispatch
-and WASM ABI behavior require their own integration witnesses. The compiled
-module cache, memory/fuel limits and reclamation rules belong to the host loader,
-not to claims about every guest's numerical correctness.
+and WASM ABI behavior require their own integration witnesses. The memory and fuel
+limits and reclamation rules belong to the host loader, not to claims about every
+guest's numerical correctness. The loader compiles each module once per process and
+keeps no compiled copy on disk.
 
 Each member's Cargo manifest and source declare its name and supported operations.
 Keep finite-output/error behavior and deterministic computation explicit when

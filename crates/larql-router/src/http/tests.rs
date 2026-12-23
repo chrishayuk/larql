@@ -55,10 +55,22 @@ fn extract_layers_invalid_json_errors() {
 }
 
 #[test]
-fn extract_layers_json_filters_non_numeric_entries() {
-    let body = br#"{"layers":[0,"oops",2]}"#;
-    let (layers, _) = extract_layers_and_model_id(body, false).unwrap();
-    assert_eq!(layers, vec![0, 2]);
+fn malformed_or_repeated_ids_are_refused_not_dropped() {
+    for (body, names) in [
+        (r#"{"layers":[0,"oops",2]}"#, "layers"),
+        (r#"{"layers":[0,-1]}"#, "layers"),
+        // 2^32 truncates to layer 0.
+        (r#"{"layer":4294967296}"#, "layer"),
+        (r#"{"layer":5,"experts":[1,4294967297]}"#, "experts"),
+        (
+            r#"{"layer_experts":[{"layer":5,"experts":[1.5]}]}"#,
+            "experts",
+        ),
+        (r#"{"layers":[3,1,3]}"#, "layer 3 is listed more than once"),
+    ] {
+        let err = extract_request_spec_and_model_id(body.as_bytes(), false).unwrap_err();
+        assert!(err.contains(names), "{body}: {err}");
+    }
 }
 
 // ── ADR-0018: extract_request_spec_and_model_id ─────────────────────────

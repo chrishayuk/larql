@@ -6,9 +6,11 @@
 use super::*;
 use crate::format::filenames::{INTERLEAVED_KQUANT_BIN, INTERLEAVED_KQUANT_MANIFEST_JSON};
 use larql_compute::cpu::ops::q4_common::quantize_q4_k;
-use larql_models::quant::ggml::K_QUANT_BLOCK_ELEMS;
+use larql_models::quant::ggml::k_quant_padded_cols;
 
 const LAYERS: usize = 2;
+/// Not a whole number of k-quant blocks, so a reader that ignores the row
+/// padding reads every row after the first from the wrong place.
 const HIDDEN: usize = 16;
 const FEATURES: usize = 2;
 /// The format tag the registry resolves for Q4_K.
@@ -27,12 +29,13 @@ fn gate_values(layer: usize) -> Vec<f32> {
         .collect()
 }
 
+/// The store the k-quant writer produces: every row padded to a block.
 fn quantised(values: &[f32]) -> Vec<u8> {
-    let mut padded = values.to_vec();
-    padded.resize(
-        values.len().div_ceil(K_QUANT_BLOCK_ELEMS) * K_QUANT_BLOCK_ELEMS,
-        0.0,
-    );
+    let mut padded = Vec::new();
+    for row in values.chunks(HIDDEN) {
+        padded.extend_from_slice(row);
+        padded.resize(k_quant_padded_cols(padded.len()), 0.0);
+    }
     quantize_q4_k(&padded)
 }
 

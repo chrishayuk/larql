@@ -14,8 +14,13 @@
 
 mod arch;
 mod embeddings;
+mod entry;
 mod f32;
+mod lm_head;
+mod needed;
 mod q4k;
+
+pub use needed::weight_files_needed;
 
 use std::path::Path;
 

@@ -57,21 +57,21 @@ pub fn pagerank(
 
     for _ in 0..max_iterations {
         iterations += 1;
-        let mut new_ranks: HashMap<String, f64> = entities
+        // Every entity receives the same share of what the dangling ones
+        // hold, so it is summed once rather than handed out per node.
+        let dangling: f64 = entities
             .iter()
-            .map(|e| (e.clone(), (1.0 - damping) / n as f64))
-            .collect();
+            .filter(|e| out_degree[e.as_str()] == 0)
+            .map(|e| ranks[e])
+            .sum();
+        let base = (1.0 - damping + damping * dangling) / n as f64;
+        let mut new_ranks: HashMap<String, f64> =
+            entities.iter().map(|e| (e.clone(), base)).collect();
 
         for entity in &entities {
             let rank = ranks[entity];
             let degree = out_degree[entity.as_str()];
-            if degree == 0 {
-                // Dangling node — distribute evenly
-                let share = rank * damping / n as f64;
-                for nr in new_ranks.values_mut() {
-                    *nr += share;
-                }
-            } else {
+            if degree > 0 {
                 let share = rank * damping / degree as f64;
                 for edge in graph.select(entity, None) {
                     *new_ranks.entry(edge.object.clone()).or_insert(0.0) += share;

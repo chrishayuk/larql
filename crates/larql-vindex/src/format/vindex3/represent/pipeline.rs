@@ -10,7 +10,7 @@ use super::super::inspect::inspect_container;
 use super::super::opplan::exec::operands::{OperandSource, OperandStore};
 use super::super::opplan::OperandRef;
 use crate::error::VindexError;
-use crate::format::filenames::INDEX_JSON;
+use crate::format::filenames::{INDEX_JSON, KNN_STORE_BIN};
 use codec::EncoderRegistry;
 use map::PrecisionMap;
 use nvfp4_pack::{CodecIdentity, EncoderRecipe, PackLayout, DTYPE_NVFP4};
@@ -22,7 +22,40 @@ use std::path::Path;
 #[allow(unused_imports)]
 use super::*;
 
+/// Compile `src` into a fresh container at `out`.
+///
+/// `out` must be absent or an empty directory, neither the source nor
+/// nested with it ([`crate::format::fresh_output`]). Untouched segments are
+/// hard links to the source's own files, so writing into a directory that
+/// already holds a container would write into the source.
 pub(super) fn compile_inner(
+    src: &Path,
+    out: &Path,
+    spec: &RepresentSpec,
+    encoders: &EncoderRegistry,
+    weights: Option<&InputWeights>,
+) -> Result<RepresentReport, VindexError> {
+    publish_compiled(src, out, |staging| {
+        compile_into(src, staging, spec, encoders, weights, None)
+    })
+}
+
+/// Run `work` in a staging directory and publish what it wrote once the
+/// result opens. Payloads are not re-hashed: the carried segments are the
+/// source's own files, and the compiled ones were hashed as written.
+pub(super) fn publish_compiled(
+    src: &Path,
+    out: &Path,
+    work: impl FnOnce(&Path) -> Result<RepresentReport, VindexError>,
+) -> Result<RepresentReport, VindexError> {
+    crate::format::fresh_output::write_fresh_directory_validated(src, out, work, |staging, _| {
+        crate::format::vindex3::verify::check_container_structure(staging, false)
+    })
+}
+
+/// The compile itself, writing into a directory that exists and is this
+/// call's alone.
+pub(super) fn compile_into(
     src: &Path,
     out: &Path,
     spec: &RepresentSpec,
@@ -101,8 +134,6 @@ pub(super) fn compile_inner(
     )?;
     let store = OperandStore::open(src, &inspection)?;
     let source = OperandSource::from(&store);
-
-    std::fs::create_dir_all(out)?;
 
     let mut report = RepresentReport {
         compiled_objects: Vec::new(),
@@ -428,14 +459,10 @@ pub(super) fn compile_inner(
         if superseded {
             continue;
         }
-        let from = src.join(&entry.segment);
-        let to = out.join(&entry.segment);
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        if std::fs::hard_link(&from, &to).is_err() {
-            std::fs::copy(&from, &to)?;
-        }
+        crate::format::fresh_output::link_or_copy_new(
+            &src.join(&entry.segment),
+            &crate::format::vindex3::container_path::prepare_write(out, &entry.segment)?,
+        )?;
         report.linked_segments += 1;
         let _ = rep_id;
     }
@@ -522,20 +549,9 @@ pub(super) fn compile_inner(
     // The capability snapshot travels with the representation: a compiled
     // container that kept only tokenizer.json could tokenise and not
     // chat — no eos, no template — which reads as a broken model rather
-    // than a missing file.
-    for aux in [
-        "moe_manifest.json",
-        "tokenizer.json",
-        "tokenizer_config.json",
-        "special_tokens_map.json",
-        "generation_config.json",
-        "chat_template.jinja",
-    ] {
-        let from = src.join(aux);
-        if from.exists() {
-            std::fs::copy(&from, out.join(aux))?;
-        }
-    }
+    // than a missing file. The container's L0 knowledge store and the
+    // tables the index names travel for the same reason.
+    super::super::carry::copy_sidecars(src, out, &index, &[KNN_STORE_BIN])?;
 
     // Index last: a crash mid-compile leaves a directory that is not yet a
     // container, matching the encode writer's ordering contract.

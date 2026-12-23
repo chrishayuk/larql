@@ -361,7 +361,7 @@ pub fn compile_representation_with(
     spec: &RepresentSpec,
     encoders: &EncoderRegistry,
 ) -> Result<RepresentReport, VindexError> {
-    compile_inner(src, out, spec, encoders, None, None)
+    compile_inner(src, out, spec, encoders, None)
 }
 
 /// [`compile_representation_with`], with a registered encoder minimising
@@ -377,5 +377,5 @@ pub fn compile_representation_weighted(
     encoders: &EncoderRegistry,
     weights: &InputWeights,
 ) -> Result<RepresentReport, VindexError> {
-    compile_inner(src, out, spec, encoders, Some(weights), None)
+    compile_inner(src, out, spec, encoders, Some(weights))
 }

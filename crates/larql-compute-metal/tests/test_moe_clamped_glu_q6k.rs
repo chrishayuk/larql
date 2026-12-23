@@ -204,12 +204,14 @@ fn metal_clamped_glu_q6k_block_matches_f32_reference() {
     // Several residuals so more than one expert set is exercised.
     for seed in [21u32, 22, 23] {
         let h: Vec<f32> = fill(HIDDEN, seed).iter().map(|v| v * 2.5).collect();
-        let gpu = metal.moe_block_for_layer(&h, &moe, EPS, &scratch, |ei| {
-            Some((
-                f.experts_gate_up[ei].as_slice(),
-                f.experts_down[ei].as_slice(),
-            ))
-        });
+        let gpu = metal
+            .moe_block_for_layer(&h, &moe, EPS, &scratch, |ei| {
+                Some((
+                    f.experts_gate_up[ei].as_slice(),
+                    f.experts_down[ei].as_slice(),
+                ))
+            })
+            .expect("every expert supplied");
 
         // Tight bound: GPU vs the f32-dequant reference — both read the
         // same Q6_K bytes and f32 activations, so only reduction order
@@ -266,8 +268,12 @@ fn metal_biases_are_load_bearing() {
             f.experts_down[ei].as_slice(),
         ))
     };
-    let with = metal.moe_block_for_layer(&h, &moe, EPS, &scratch, get);
-    let without = metal.moe_block_for_layer(&h, &no_bias, EPS, &scratch, get);
+    let with = metal
+        .moe_block_for_layer(&h, &moe, EPS, &scratch, get)
+        .expect("every expert supplied");
+    let without = metal
+        .moe_block_for_layer(&h, &no_bias, EPS, &scratch, get)
+        .expect("every expert supplied");
     let diff: f32 = with
         .iter()
         .zip(&without)

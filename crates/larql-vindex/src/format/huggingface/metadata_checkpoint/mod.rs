@@ -39,6 +39,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use crate::error::VindexError;
+use crate::format::vindex3::container_path;
 use crate::format::vindex3::encode::source::MAX_HEADER_BYTES;
 
 use super::range::HfRangeClient;
@@ -46,11 +47,11 @@ use super::range::HfRangeClient;
 /// Repo files copied verbatim when present.
 ///
 /// The first group is what the inventory's identity, topology and
-/// interface readers consult; the second is
+/// interface readers consult; the second is every one of
 /// [`crate::format::vindex3::encode::checkpoint::CHECKPOINT_CAPABILITY_FILES`],
 /// staged here so a container compiled from `hf://` binds with full
 /// capability rather than token-ids only.
-pub const STAGED_METADATA_FILES: [&str; 8] = [
+pub const STAGED_METADATA_FILES: [&str; 9] = [
     "config.json",
     "model.safetensors.index.json",
     "preprocessor_config.json",
@@ -59,6 +60,7 @@ pub const STAGED_METADATA_FILES: [&str; 8] = [
     "special_tokens_map.json",
     "generation_config.json",
     "chat_template.jinja",
+    "tokenizer.model",
 ];
 
 /// Filename of the HF shard index.
@@ -81,6 +83,15 @@ const HEADER_CACHE_SUBDIR: &str = "hf-headers";
 /// Separator standing in for `/` in a repo id used as a directory name —
 /// the same spelling the HF hub cache uses.
 const REPO_DIR_SEP: &str = "--";
+
+/// Suffix of a file still being written. The resume checks accept any
+/// file under its final name, so a partial one must never have that name.
+const INCOMPLETE_SUFFIX: &str = ".incomplete";
+
+/// Characters a shard name may not contain. The name is spelled into a URL
+/// unescaped and joined to a local directory as it stands; with one of
+/// these the hub would be asked for one file and another would be written.
+const URL_DELIMITERS: [char; 3] = ['?', '#', '%'];
 
 /// Concurrent shard-header reads. Enough to hide latency on a
 /// hundred-shard repo, low enough not to trip the hub's rate limiter —
@@ -120,10 +131,10 @@ pub fn header_cache_dir(repo: &str, revision: &str) -> Result<PathBuf, VindexErr
             PathBuf::from(home).join(".cache").join("larql")
         }
     };
-    Ok(root
-        .join(HEADER_CACHE_SUBDIR)
-        .join(repo.replace('/', REPO_DIR_SEP))
-        .join(revision))
+    // Both come from the caller's spec (or the hub's reply): neither may
+    // climb out of the cache.
+    let staged = format!("{}/{revision}", repo.replace('/', REPO_DIR_SEP));
+    container_path::resolve(&root.join(HEADER_CACHE_SUBDIR), &staged)
 }
 
 /// What one staging pass produced.
@@ -177,7 +188,7 @@ pub fn stage_metadata_checkpoint(
             continue;
         }
         if let Some(body) = client.fetch(name)? {
-            std::fs::write(&dest, &body)?;
+            write_whole(dir, name, &[&body])?;
             metadata.push(name.to_string());
         }
     }
@@ -239,8 +250,45 @@ fn read_shard_list(dir: &Path) -> Result<(Vec<String>, Option<u64>), VindexError
             "{SAFETENSORS_INDEX_FILE} names no shards"
         )));
     }
+    for shard in &shards {
+        check_shard_name(shard)?;
+    }
     let declared = index["metadata"]["total_size"].as_u64();
     Ok((shards, declared))
+}
+
+/// Refuse a shard name the repo's index should not be able to say.
+///
+/// The index is the repo's word, and each name becomes a file this process
+/// writes: one that climbs out of the staging directory would let any repo
+/// a user plans write outside it.
+fn check_shard_name(name: &str) -> Result<(), VindexError> {
+    container_path::check(name)?;
+    if name.contains(URL_DELIMITERS) {
+        return Err(VindexError::Parse(format!(
+            "{SAFETENSORS_INDEX_FILE} names a shard `{}`: a name holding `?`, `#` or `%` \
+             does not address one repo file, so it is not staged",
+            name.escape_debug()
+        )));
+    }
+    Ok(())
+}
+
+/// Write `parts`, in order, as the file `name` under `dir`.
+///
+/// Through a temporary and a rename: an interrupted write must not leave a
+/// truncated file that the resume check then accepts as complete.
+fn write_whole(dir: &Path, name: &str, parts: &[&[u8]]) -> Result<(), VindexError> {
+    let dest = container_path::prepare_write(dir, name)?;
+    let staging = container_path::prepare_write(dir, &format!("{name}{INCOMPLETE_SUFFIX}"))?;
+    let mut file = std::fs::File::create(&staging)?;
+    for part in parts {
+        file.write_all(part)?;
+    }
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&staging, &dest)?;
+    Ok(())
 }
 
 /// Read every shard's header into `dir`, `HEADER_FETCH_JOBS` at a time.
@@ -249,6 +297,11 @@ fn fetch_shard_headers(
     dir: &Path,
     shards: &[String],
 ) -> Result<(), VindexError> {
+    // Make the parents here, on one thread: two workers racing to create
+    // one shared subdirectory would see each other's as an error.
+    for shard in shards {
+        container_path::prepare_write(dir, shard)?;
+    }
     let next = AtomicUsize::new(0);
     let failures: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let jobs = HEADER_FETCH_JOBS.min(shards.len().max(1));
@@ -304,19 +357,7 @@ fn fetch_shard_header(client: &HfRangeClient, dir: &Path, shard: &str) -> Result
     serde_json::from_slice::<serde_json::Value>(&header)
         .map_err(|e| VindexError::Parse(format!("{shard}: header is not JSON: {e}")))?;
 
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    // Write through a temporary: an interrupted write must not leave a
-    // truncated stub that the resume check then accepts as complete.
-    let staging = dest.with_extension("incomplete");
-    let mut file = std::fs::File::create(&staging)?;
-    file.write_all(&prefix)?;
-    file.write_all(&header)?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&staging, &dest)?;
-    Ok(())
+    write_whole(dir, shard, &[&prefix, &header])
 }
 
 #[cfg(test)]

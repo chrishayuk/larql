@@ -1,16 +1,18 @@
 //! `SELECT * FROM FEATURES` — list features (one row per slot)
 //! optionally filtered by layer / feature id / top token.
 
-use crate::ast::Condition;
+use crate::ast::{Condition, Field};
 use crate::error::LqlError;
 use crate::executor::predicate::{EdgePredicate, PredicateScope};
 use crate::executor::Session;
 
+use super::columns::{Projection, RowView};
 use super::format::{also_display, banner, format_also, FEATURES_DEFAULT_LIMIT};
 
 impl Session {
     pub(crate) fn exec_select_features(
         &self,
+        fields: &[Field],
         conditions: &[Condition],
         limit: Option<u32>,
     ) -> Result<Vec<String>, LqlError> {
@@ -21,6 +23,7 @@ impl Session {
         let layer_filter = predicate.layer;
         let feature_filter = predicate.feature;
         let token_filter = predicate.entity;
+        let projection = Projection::parse(fields, token_filter)?;
 
         // Default LIMIT picking:
         //   - feature_filter set  → show that feature at every layer
@@ -41,12 +44,16 @@ impl Session {
             (0..ctx.num_layers).collect()
         };
 
-        let mut out = Vec::new();
-        out.push(format!(
-            "{:<8} {:<8} {:<16} {:<28} {:<14} {:>8}",
-            "Layer", "Feature", "Token", "Also", "Relation", "Score"
-        ));
-        out.push(banner(86));
+        let mut out = match &projection {
+            Some(projection) => projection.header(),
+            None => vec![
+                format!(
+                    "{:<8} {:<8} {:<16} {:<28} {:<14} {:>8}",
+                    "Layer", "Feature", "Token", "Also", "Relation", "Score"
+                ),
+                banner(86),
+            ],
+        };
 
         let mut count = 0;
         'outer: for layer in &scan_layers {
@@ -66,15 +73,27 @@ impl Session {
                             continue;
                         }
                     }
-                    let also = also_display(&format_also(&meta.top_k));
+                    let also = format_also(&meta.top_k);
                     let rel = classifier
                         .and_then(|rc| rc.label_for_feature(*layer, feat))
                         .unwrap_or("");
+                    count += 1;
+                    if let Some(projection) = &projection {
+                        out.push(projection.row(&RowView {
+                            layer: *layer,
+                            feature: feat,
+                            token: &meta.top_token,
+                            also: &also,
+                            relation: rel,
+                            score: meta.c_score,
+                        }));
+                        continue;
+                    }
+                    let also = also_display(&also);
                     out.push(format!(
                         "L{:<7} F{:<7} {:16} {:28} {:14} {:>8.4}",
                         layer, feat, meta.top_token, also, rel, meta.c_score
                     ));
-                    count += 1;
                 }
             }
         }

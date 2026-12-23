@@ -837,7 +837,7 @@ Ordered actions:
    `load.rs:317` defaults missing manifest `offset`/`length` to 0,
    masking the real error. [larql-vindex]
 5. **Validate Q4K lm_head buffer size** (P1, from the diff review) —
-   `crates/larql-kv/src/generation.rs:657` + `larql-inference
+   `crates/larql-kv/src/generation.rs` + `larql-inference
    forward/predict/dense.rs:189` never check buffer len vs
    `vocab_size × bytes_per_row`; truncated weights panic mid-decode,
    padded ones decode garbage logits. One length check → clean f32
@@ -1128,7 +1128,7 @@ claim on a non-256-aligned model):**
    has zero tests. [larql-inference]
 3. ✅ **Overlay gate cache poisoned by zero-width gate vectors** (DONE 2026-07-30) (P0,
    nondeterministic panic/wrong-scores) — `patch/overlay.rs:176-191`
-   mixed-width guard misses `len==0`; `vindexfile/mod.rs:125` inserts
+   mixed-width guard misses `len==0`; `vindexfile/mod.rs` inserts
    `vec![]` gates on every INSERT, so the trigger is in-tree. Guard the
    zero-width case AND stop inserting empty gate vectors. [larql-vindex]
 4. ✅ **Loader panics on malformed `index.json`** (DONE 2026-07-30) (P0) — `format/load.rs:81`

@@ -141,6 +141,15 @@ pub fn make_synthetic_e2b_like_weights() -> ModelWeights {
         );
         vectors.insert(arch.input_layernorm_key(layer), vec![1.0; hidden]);
         vectors.insert(arch.post_attention_layernorm_key(layer), vec![1.0; hidden]);
+        for key in [
+            arch.pre_feedforward_layernorm_key(layer),
+            arch.post_feedforward_layernorm_key(layer),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            vectors.insert(key, vec![1.0; hidden]);
+        }
         if let Some(k) = arch.per_layer_input_gate_key(layer) {
             tensors.insert(k, rand_mat_seeded(ple_dim, hidden, scale, next_seed()));
         }

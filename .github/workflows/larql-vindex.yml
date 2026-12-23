@@ -139,8 +139,8 @@ jobs:
       # The `gpu` feature pulls in larql-compute-metal, so this can only
       # build on macOS. It is a TYPE-CHECK, not a test run: the gate it
       # guards (`opplan::exec::tests::kimi_moe_metal`) needs a ~245 MiB
-      # fixture that only exists on a developer machine, and skips
-      # everywhere else.
+      # fixture that only exists on a developer machine, so it is
+      # `#[ignore]`d.
       #
       # Why it earns a CI step anyway: Kimi execution now depends on the
       # bf16 Metal API, and nothing else in CI compiles this module. A

@@ -1,7 +1,6 @@
 //! Writing model weights to the f32 vindex layout.
 
 use super::super::capabilities::{ensure_standard_attention_supported, SURFACE_F32_WEIGHT_WRITER};
-use super::super::mla_absorb::{self, MlaGeometry};
 use crate::config::dtype::write_floats;
 use crate::config::{VindexConfig, VindexModelConfig};
 use crate::error::VindexError;
@@ -28,39 +27,17 @@ pub fn write_model_weights_with_opts(
         .unwrap_or(crate::config::dtype::StorageDtype::F32);
 
     let arch = source.arch();
-    // MLA absorption: if the architecture uses MLA and all geometry dims are
-    // present, we absorb Q/K/V in-flight and write standard dense tensors.
-    // Otherwise fall through to the standard guard (which rejects MLA).
-    let mla_geom: Option<MlaGeometry> = if arch.uses_mla() {
-        match (
-            arch.mla_qk_nope_head_dim(),
-            arch.mla_qk_rope_head_dim(),
-            arch.mla_v_head_dim(),
-        ) {
-            (Some(qk_nope), Some(qk_rope), Some(v_hd)) => Some(MlaGeometry {
-                num_q: arch.config().num_q_heads,
-                num_kv: arch.config().num_kv_heads,
-                qk_nope,
-                qk_rope,
-                v_hd,
-                kv_lora: arch.kv_lora_rank(),
-                q_lora: arch.q_lora_rank(),
-            }),
-            _ => None,
-        }
-    } else {
-        None
-    };
-    if mla_geom.is_none() {
-        ensure_standard_attention_supported(arch, SURFACE_F32_WEIGHT_WRITER)?;
-    }
+    ensure_standard_attention_supported(arch, SURFACE_F32_WEIGHT_WRITER)?;
     let num_layers = source.num_layers();
     let mut entries: Vec<WeightEntry> = Vec::new();
 
     // ── Attention weights ── (skipped when level < Attention)
     let write_attn = opts.level.writes_attn() && !opts.skip_attn;
     let write_ffn = opts.level.writes_ffn() && !opts.ffn_compact && !opts.skip_ffn;
-    let write_lm_head = opts.level.writes_lm_head();
+    // Attention ends in a projection, so a head the embeddings cannot stand
+    // in for is written with it.
+    let write_lm_head = opts.level.writes_lm_head()
+        || (opts.level.writes_attn() && !arch.output_head_reuses_embedding());
     // Norms are written whenever the level includes attention, even
     // if the attention *projections* are skipped (`skip_attn`): the
     // BitNet dense-only build skips the I2_S-backed projections but
@@ -70,89 +47,22 @@ pub fn write_model_weights_with_opts(
 
     if write_attn {
         let attn_path = dir.join(ATTN_WEIGHTS_BIN);
-        let mut attn_file = BufWriter::new(std::fs::File::create(&attn_path)?);
+        let mut attn_file = BufWriter::new(crate::fresh_file::create(&attn_path)?);
         let mut attn_offset: u64 = 0;
 
         for layer in 0..num_layers {
             callbacks.on_layer_start(COMP_ATTN_WEIGHTS, layer, num_layers);
 
-            if let Some(ref g) = mla_geom {
-                // MLA absorption path: fetch the four low-rank projections,
-                // absorb into dense Q/K/V, write under the standard key names
-                // so the loader needs no MLA awareness.
-                let hidden = arch.config().hidden_size;
-                let qk_hd = g.qk_nope + g.qk_rope;
-                let kv_a_key = arch.mla_kv_a_key(layer).unwrap_or_default();
-                let kv_b_key = arch.mla_kv_b_key(layer).unwrap_or_default();
-                let q_a_key = arch.mla_q_a_key(layer).unwrap_or_default();
-                let q_b_key = arch.mla_q_b_key(layer).unwrap_or_default();
-
-                let kv_a_raw = source.get_tensor(&kv_a_key);
-                let kv_b_raw = source.get_tensor(&kv_b_key);
-                let q_a_raw = source.get_tensor(&q_a_key);
-                let q_b_raw = source.get_tensor(&q_b_key);
-
-                if let (
-                    Some((kv_a_d, _, _)),
-                    Some((kv_b_d, _, _)),
-                    Some((q_a_d, _, _)),
-                    Some((q_b_d, _, _)),
-                ) = (kv_a_raw, kv_b_raw, q_a_raw, q_b_raw)
-                {
-                    use ndarray::Array2;
-                    let kv_a = Array2::from_shape_vec((g.kv_lora + g.qk_rope, hidden), kv_a_d)
-                        .expect("kv_a shape mismatch");
-                    let kv_b = Array2::from_shape_vec(
-                        (g.num_kv * (g.qk_nope + g.v_hd), g.kv_lora),
-                        kv_b_d,
-                    )
-                    .expect("kv_b shape mismatch");
-                    let q_a = Array2::from_shape_vec((g.q_lora, hidden), q_a_d)
-                        .expect("q_a shape mismatch");
-                    let q_b = Array2::from_shape_vec((g.num_q * qk_hd, g.q_lora), q_b_d)
-                        .expect("q_b shape mismatch");
-
-                    let (w_q, w_k, w_v) = mla_absorb::absorb(&kv_a, &kv_b, &q_a, &q_b, g);
-
-                    for (tensor, key, rows, cols) in [
-                        (
-                            w_q.into_raw_vec_and_offset().0,
-                            arch.attn_q_key(layer),
-                            g.num_q * qk_hd,
-                            hidden,
-                        ),
-                        (
-                            w_k.into_raw_vec_and_offset().0,
-                            arch.attn_k_key(layer),
-                            g.num_kv * qk_hd,
-                            hidden,
-                        ),
-                        (
-                            w_v.into_raw_vec_and_offset().0,
-                            arch.attn_v_key(layer),
-                            g.num_kv * g.v_hd,
-                            hidden,
-                        ),
-                    ] {
-                        let len = write_floats(&mut attn_file, &tensor, dtype)?;
-                        entries.push(WeightEntry {
-                            key,
-                            kind: kind::TENSOR.into(),
-                            shape: vec![rows, cols],
-                            offset: attn_offset,
-                            length: len,
-                            file: ATTN_WEIGHTS_BIN.into(),
-                        });
-                        attn_offset += len;
-                    }
-                }
-
-                // O projection is a standard linear — no absorption needed
-                let o_key = arch.attn_o_key(layer);
-                if let Some((data, rows, cols)) = source.get_tensor(&o_key) {
+            for key in &[
+                arch.attn_q_key(layer),
+                arch.attn_k_key(layer),
+                arch.attn_v_key(layer),
+                arch.attn_o_key(layer),
+            ] {
+                if let Some((data, rows, cols)) = source.get_tensor(key) {
                     let len = write_floats(&mut attn_file, &data, dtype)?;
                     entries.push(WeightEntry {
-                        key: o_key,
+                        key: key.clone(),
                         kind: kind::TENSOR.into(),
                         shape: vec![rows, cols],
                         offset: attn_offset,
@@ -160,27 +70,6 @@ pub fn write_model_weights_with_opts(
                         file: ATTN_WEIGHTS_BIN.into(),
                     });
                     attn_offset += len;
-                }
-            } else {
-                // Standard Q/K/V/O path
-                for key in &[
-                    arch.attn_q_key(layer),
-                    arch.attn_k_key(layer),
-                    arch.attn_v_key(layer),
-                    arch.attn_o_key(layer),
-                ] {
-                    if let Some((data, rows, cols)) = source.get_tensor(key) {
-                        let len = write_floats(&mut attn_file, &data, dtype)?;
-                        entries.push(WeightEntry {
-                            key: key.clone(),
-                            kind: kind::TENSOR.into(),
-                            shape: vec![rows, cols],
-                            offset: attn_offset,
-                            length: len,
-                            file: ATTN_WEIGHTS_BIN.into(),
-                        });
-                        attn_offset += len;
-                    }
                 }
             }
 
@@ -246,11 +135,11 @@ pub fn write_model_weights_with_opts(
 
     if write_ffn {
         let up_path = dir.join(UP_WEIGHTS_BIN);
-        let mut up_file = BufWriter::new(std::fs::File::create(&up_path)?);
+        let mut up_file = BufWriter::new(crate::fresh_file::create(&up_path)?);
         let mut up_offset: u64 = 0;
 
         let down_path = dir.join(DOWN_WEIGHTS_BIN);
-        let mut down_file = BufWriter::new(std::fs::File::create(&down_path)?);
+        let mut down_file = BufWriter::new(crate::fresh_file::create(&down_path)?);
         let mut down_offset: u64 = 0;
 
         for layer in 0..num_layers {
@@ -341,7 +230,7 @@ pub fn write_model_weights_with_opts(
     // independent of `skip_attn`, which only drops projections)
     if write_norms {
         let norms_path = dir.join(NORMS_BIN);
-        let mut norms_file = BufWriter::new(std::fs::File::create(&norms_path)?);
+        let mut norms_file = BufWriter::new(crate::fresh_file::create(&norms_path)?);
         let mut norms_offset: u64 = 0;
 
         // Per-layer norms
@@ -469,7 +358,7 @@ pub fn write_model_weights_with_opts(
     if write_lm_head {
         if let Some((data, rows, cols)) = source.lm_head() {
             let lm_bytes = crate::config::dtype::encode_floats(&data, dtype);
-            std::fs::write(dir.join(LM_HEAD_BIN), &lm_bytes)?;
+            crate::fresh_file::write(&dir.join(LM_HEAD_BIN), &lm_bytes)?;
             entries.push(WeightEntry {
                 key: "lm_head.weight".into(),
                 kind: kind::TENSOR.into(),
@@ -484,7 +373,7 @@ pub fn write_model_weights_with_opts(
     // ── Manifest ──
     let manifest_json =
         serde_json::to_string_pretty(&entries).map_err(|e| VindexError::Parse(e.to_string()))?;
-    std::fs::write(dir.join(WEIGHT_MANIFEST_JSON), manifest_json)?;
+    crate::fresh_file::write(&dir.join(WEIGHT_MANIFEST_JSON), manifest_json)?;
 
     // ── Update index.json ──
     let config_path = dir.join(INDEX_JSON);
@@ -498,7 +387,7 @@ pub fn write_model_weights_with_opts(
 
     let config_json =
         serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-    std::fs::write(&config_path, config_json)?;
+    crate::fresh_file::write(&config_path, config_json)?;
 
     callbacks.on_stage_done(STAGE_MODEL_WEIGHTS, start.elapsed().as_secs_f64() * 1000.0);
     Ok(())

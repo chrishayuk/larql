@@ -8,6 +8,10 @@ use larql_models::{
 use serde_json::json;
 
 const SYNTHETIC_LAYERS: usize = 4;
+/// Four attention, three FFN and two norm tensors.
+const TENSORS_PER_LAYER: usize = 9;
+/// Embedding, final norm and output head.
+const TENSORS_OUTSIDE_LAYERS: usize = 3;
 const SYNTHETIC_HIDDEN: usize = 64;
 const SYNTHETIC_INTERMEDIATE: usize = 128;
 const SYNTHETIC_VOCAB: usize = 256;
@@ -290,7 +294,9 @@ fn bench_synthetic_safetensors_loading(c: &mut Criterion) {
     write_synthetic_model(tempdir.path());
     let mut group = c.benchmark_group("weight_loading");
     group.sample_size(10);
-    group.throughput(Throughput::Elements((SYNTHETIC_LAYERS * 7 + 3) as u64));
+    group.throughput(Throughput::Elements(
+        (SYNTHETIC_LAYERS * TENSORS_PER_LAYER + TENSORS_OUTSIDE_LAYERS) as u64,
+    ));
 
     group.bench_function("load_synthetic_safetensors_validated", |b| {
         b.iter(|| {
@@ -366,6 +372,16 @@ fn write_synthetic_model(dir: &Path) {
             &format!("{prefix}.mlp.down_proj.weight"),
             &[SYNTHETIC_HIDDEN, SYNTHETIC_INTERMEDIATE],
             layer as u32 + 70,
+        ));
+        tensors.push(tensor(
+            &format!("{prefix}.input_layernorm.weight"),
+            &[SYNTHETIC_HIDDEN],
+            layer as u32 + 80,
+        ));
+        tensors.push(tensor(
+            &format!("{prefix}.post_attention_layernorm.weight"),
+            &[SYNTHETIC_HIDDEN],
+            layer as u32 + 90,
         ));
     }
 

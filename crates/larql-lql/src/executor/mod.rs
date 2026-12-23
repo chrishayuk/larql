@@ -6,6 +6,7 @@
 mod attention;
 mod backend;
 mod binding_policy;
+mod clause_refusal;
 pub(crate) mod compact;
 mod extract_hint;
 mod facts;
@@ -36,6 +37,7 @@ use std::path::PathBuf;
 use crate::ast::*;
 use crate::capability::CapabilityProfile;
 use crate::error::LqlError;
+use clause_refusal::{refuse_clauses, ANYWHERE};
 
 pub mod balance_trace;
 pub mod install_fault;
@@ -392,13 +394,14 @@ impl Session {
                 nearest,
                 order,
                 limit,
-            } => match source {
-                SelectSource::Edges => {
-                    self.exec_select(fields, conditions, nearest.as_ref(), order.as_ref(), *limit)
-                }
-                SelectSource::Features => self.exec_select_features(conditions, *limit),
-                SelectSource::Entities => self.exec_select_entities(conditions, *limit),
-            },
+            } => self.exec_select_from(
+                source,
+                fields,
+                conditions,
+                nearest.as_ref(),
+                order.as_ref(),
+                *limit,
+            ),
             Statement::Explain {
                 prompt,
                 mode,
@@ -409,10 +412,30 @@ impl Session {
                 relations_only,
                 with_attention,
             } => match mode {
-                ExplainMode::Walk => self.exec_explain(prompt, layers.as_ref(), *verbose),
-                ExplainMode::Infer => {
-                    self.exec_infer_trace(prompt, *top, *band, *relations_only, *with_attention)
+                ExplainMode::Walk => {
+                    refuse_clauses(
+                        "EXPLAIN WALK",
+                        ANYWHERE,
+                        &[("WITH ATTENTION", *with_attention)],
+                    )?;
+                    self.exec_explain(
+                        prompt,
+                        layers.as_ref(),
+                        *band,
+                        *verbose,
+                        *top,
+                        *relations_only,
+                    )
                 }
+                ExplainMode::Infer => self.exec_infer_trace(
+                    prompt,
+                    *top,
+                    layers.as_ref(),
+                    *band,
+                    *verbose,
+                    *relations_only,
+                    *with_attention,
+                ),
             },
             Statement::ShowRelations {
                 layer,
@@ -555,12 +578,20 @@ impl Session {
                     self.exec_infer(&text, *top, *compare, route.as_ref(), *generate)
                 }
                 // A token prompt alone prints INFER's default top 5.
-                _ => self.exec_infer_stepped(
-                    prompt,
-                    top.or_else(|| analysis.is_empty().then_some(5)),
-                    *generate,
-                    analysis,
-                ),
+                _ => {
+                    refuse_clauses(
+                        "INFER",
+                        "where INFER steps the prompt token by token (PROBE, WATCH, SCORE, WITH, \
+                         a TOKENS prompt, or --json)",
+                        &[("COMPARE", *compare), ("ROUTE VERIFY", route.is_some())],
+                    )?;
+                    self.exec_infer_stepped(
+                        prompt,
+                        top.or_else(|| analysis.is_empty().then_some(5)),
+                        *generate,
+                        analysis,
+                    )
+                }
             },
             // DELETE and UPDATE open the auto-patch themselves, once the
             // WHERE clause is validated and has matched something: a
@@ -699,71 +730,6 @@ impl Session {
                 *positions,
                 save.as_deref(),
             ),
-        }
-    }
-
-    /// Execute a statement against a remote backend.
-    fn execute_remote(&mut self, stmt: &Statement) -> Result<Vec<String>, LqlError> {
-        match stmt {
-            Statement::Use { target } => self.exec_use(target),
-            Statement::Describe { entity, band, mode, .. } => {
-                self.remote_describe(entity, *band, *mode)
-            }
-            Statement::Walk { prompt, top, layers, .. } => {
-                self.remote_walk(prompt, *top, layers.as_ref())
-            }
-            Statement::Infer { prompt, top, compare, route: _, generate, analysis } => {
-                if generate.is_some() {
-                    return Err(LqlError::Execution(
-                        "INFER GENERATE is not supported on a remote backend yet".into(),
-                    ));
-                }
-                match self.prompt_text(prompt)? {
-                    Some(text) if analysis.is_empty() => self.remote_infer(&text, *top, *compare),
-                    _ => Err(LqlError::Execution(
-                        "INFER with PROBE, WATCH, SCORE, WITH or a token prompt is not supported on a remote backend"
-                            .into(),
-                    )),
-                }
-            }
-            Statement::Stats { .. } => self.remote_stats(),
-            Statement::ShowRelations { mode, with_examples, .. } => self.remote_show_relations(*mode, *with_examples),
-            Statement::Insert { entity, relation, target, layer, confidence, alpha: _, mode: _ } => {
-                // Remote backend doesn't forward ALPHA or MODE — the
-                // HTTP protocol doesn't have a schema for them yet.
-                // Local backend honours both via `exec_insert`.
-                self.remote_insert(entity, relation, target, *layer, *confidence)
-            }
-            Statement::Delete { conditions } => self.remote_delete(conditions),
-            Statement::Update { set, conditions } => self.remote_update(set, conditions),
-            Statement::Select { source: _, fields: _, conditions, nearest: _, order: _, limit } => {
-                self.remote_select(conditions, *limit)
-            }
-            Statement::Explain { prompt, mode, layers, band, verbose: _, top, relations_only, with_attention } => {
-                match mode {
-                    ExplainMode::Infer => self.remote_explain_infer(prompt, *top, *band, *relations_only, *with_attention),
-                    ExplainMode::Walk => self.remote_walk(prompt, *top, layers.as_ref()),
-                }
-            }
-            Statement::ApplyPatch { path } => self.remote_apply_patch(path),
-            Statement::ShowPatches => self.remote_show_patches(),
-            Statement::RemovePatch { path } => self.remote_remove_patch(path),
-            Statement::Help { topic } => crate::help::help_lines(topic.as_deref()),
-            // Session names are local: a named text prompt reaches the server as its text.
-            Statement::Let { name, source } => self.exec_let(name, source),
-            Statement::ShowPrompts => self.exec_show_prompts(),
-            Statement::Pipe { left, right } => {
-                let mut out = self.execute(left)?;
-                out.extend(self.execute(right)?);
-                Ok(out)
-            }
-            _ => Err(LqlError::Execution(
-                "this statement is not supported on a remote backend. \
-                 Supported: DESCRIBE, WALK, INFER, EXPLAIN INFER, EXPLAIN WALK, SELECT, STATS, \
-                 SHOW RELATIONS, INSERT, DELETE, UPDATE, APPLY PATCH, SHOW PATCHES, REMOVE PATCH, USE. \
-                 TRACE requires a local vindex (USE \"path.vindex\")."
-                    .into(),
-            )),
         }
     }
 

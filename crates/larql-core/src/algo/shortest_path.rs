@@ -43,9 +43,10 @@ pub struct PathResult {
     pub nodes_explored: usize,
 }
 
-/// Default weight function: weight = 1.0 - confidence.
+/// Default weight function: weight = 1.0 - confidence, with the confidence
+/// held to `[0, 1]` so a caller-built edge cannot cost less than nothing.
 pub fn default_weight(edge: &Edge) -> f64 {
-    1.0 - edge.confidence
+    1.0 - edge.confidence.clamp(0.0, 1.0)
 }
 
 /// Find the shortest path using Dijkstra's algorithm.
@@ -55,6 +56,9 @@ pub fn shortest_path(graph: &Graph, from: &str, to: &str) -> Option<(f64, Vec<Ed
 }
 
 /// Dijkstra with a custom weight function.
+///
+/// An edge whose weight is negative or NaN is not traversed: no shortest path
+/// is defined over a negative cycle, and following one would never end.
 pub fn shortest_path_with_weight(
     graph: &Graph,
     from: &str,
@@ -72,7 +76,8 @@ pub fn shortest_path_with_weight(
 /// A* search with a heuristic function.
 ///
 /// The heuristic should estimate the remaining cost from a node to the target.
-/// For admissible A*, the heuristic must never overestimate.
+/// For admissible A*, the heuristic must never overestimate. Edges with a
+/// negative or NaN weight are not traversed, as in [`shortest_path_with_weight`].
 pub fn astar(
     graph: &Graph,
     from: &str,
@@ -126,6 +131,9 @@ fn search_internal(
 
         for edge in graph.select(&node, None) {
             let weight = weight_fn(edge);
+            if weight.is_nan() || weight < 0.0 {
+                continue;
+            }
             let next_cost = node_dist + weight;
 
             if next_cost < *dist.get(&edge.object).unwrap_or(&f64::INFINITY) {

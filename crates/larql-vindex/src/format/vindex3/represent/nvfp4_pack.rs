@@ -78,8 +78,21 @@ impl PackLayout {
             )));
         }
         let groups = k / NVFP4_GROUP_ELEMS;
-        let packed_len = rows * groups * NVFP4_GROUP_BYTES;
-        let scales_len = rows * groups;
+        // The shape comes from a segment header. `total_len` is the largest
+        // of the three, so its two parts checked is all of them checked.
+        let too_large = || {
+            VindexError::Parse(format!(
+                "tensor `{name}`: {rows}x{k} is larger than this host can address"
+            ))
+        };
+        let scales_len = rows.checked_mul(groups).ok_or_else(too_large)?;
+        let packed_len = scales_len
+            .checked_mul(NVFP4_GROUP_BYTES)
+            .ok_or_else(too_large)?;
+        packed_len
+            .checked_add(scales_len)
+            .and_then(|n| n.checked_add(std::mem::size_of::<f32>()))
+            .ok_or_else(too_large)?;
         Ok(Self {
             rows,
             k,
@@ -470,6 +483,22 @@ impl EncoderRecipe {
 #[cfg(test)]
 mod encoder_recipe_tests {
     use super::EncoderRecipe;
+
+    /// Each shape overflows at a different one of the three sums.
+    #[test]
+    fn a_shape_too_large_to_lay_out_is_refused_not_wrapped() {
+        for shape in [
+            [usize::MAX, 2 * super::NVFP4_GROUP_ELEMS],
+            [usize::MAX / 2, super::NVFP4_GROUP_ELEMS],
+            [
+                usize::MAX / super::NVFP4_GROUP_BYTES,
+                super::NVFP4_GROUP_ELEMS,
+            ],
+        ] {
+            let err = super::PackLayout::derive(&shape, "huge").unwrap_err();
+            assert!(err.to_string().contains("larger than this host"), "{err}");
+        }
+    }
 
     #[test]
     fn gptq_v1_names_and_algorithm_are_distinct_from_nearest() {

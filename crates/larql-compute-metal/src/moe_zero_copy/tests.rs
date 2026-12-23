@@ -299,14 +299,18 @@ fn ragged_and_grouped_zero_copy_agree_on_q6k() {
          reach the ragged arm it exists to cover"
     );
 
-    let grouped = metal.moe_block_for_layer(&h, &moe, 1e-6, &s, |e: usize| {
-        let (g, gl, d, dl) = spans[e];
-        Some((&packed[g..g + gl], &packed[d..d + dl]))
-    });
-    let ragged = metal.moe_block_for_layer(&h, &moe, 1e-6, &s, |e: usize| {
-        let split = gate_up[e].len();
-        Some((&per_expert[e][..split], &per_expert[e][split..]))
-    });
+    let grouped = metal
+        .moe_block_for_layer(&h, &moe, 1e-6, &s, |e: usize| {
+            let (g, gl, d, dl) = spans[e];
+            Some((&packed[g..g + gl], &packed[d..d + dl]))
+        })
+        .expect("every expert supplied");
+    let ragged = metal
+        .moe_block_for_layer(&h, &moe, 1e-6, &s, |e: usize| {
+            let split = gate_up[e].len();
+            Some((&per_expert[e][..split], &per_expert[e][split..]))
+        })
+        .expect("every expert supplied");
 
     assert!(
         grouped.iter().any(|v| v.abs() > 0.0),

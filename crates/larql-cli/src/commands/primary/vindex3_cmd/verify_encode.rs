@@ -58,6 +58,12 @@ pub(super) fn run_verify(args: VerifyArgs) -> Result<(), Box<dyn std::error::Err
                 },
             );
         }
+        if !verification.not_compared.is_empty() {
+            println!("not compared with the source:");
+            for item in &verification.not_compared {
+                println!("  {item}");
+            }
+        }
     }
     if verification.verified {
         eprintln!("verified: Declared ≡ Resolved ≡ Graph ≡ Encoded; payloads byte-equal");

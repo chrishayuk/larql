@@ -28,8 +28,11 @@ use crate::format::filenames::*;
 use crate::format::weights::{
     load_model_weights, write_model_weights_kquant_with_opts, KquantWriteOptions,
 };
+use crate::fresh_file;
 use crate::index::storage::ffn_store::{FFN_COMPONENTS_PER_LAYER, FFN_DOWN};
 use crate::IndexLoadCallbacks;
+
+use super::staged_output::StagedOutput;
 
 #[derive(Debug, Clone, Default)]
 pub struct Q4kConvertConfig {
@@ -77,27 +80,8 @@ pub fn vindex_to_q4k(
 ) -> Result<Q4kConvertReport, VindexError> {
     let t_total = Instant::now();
 
-    if dst.exists() {
-        if !config.force {
-            return Err(VindexError::Parse(format!(
-                "output dir {} exists (use force=true to overwrite)",
-                dst.display()
-            )));
-        }
-        std::fs::remove_dir_all(dst)
-            .map_err(|e| VindexError::Parse(format!("remove existing dst: {e}")))?;
-    }
-
-    let dst_tmp = dst.with_file_name(format!(
-        "{}.tmp",
-        dst.file_name().and_then(|s| s.to_str()).unwrap_or("out")
-    ));
-    if dst_tmp.exists() {
-        std::fs::remove_dir_all(&dst_tmp)
-            .map_err(|e| VindexError::Parse(format!("clean staging dir: {e}")))?;
-    }
-    std::fs::create_dir_all(&dst_tmp)
-        .map_err(|e| VindexError::Parse(format!("create staging dir: {e}")))?;
+    let output = StagedOutput::begin(src, dst, config.force)?;
+    let dst_tmp = output.dir().to_path_buf();
 
     // Parse source config and verify preconditions.
     let src_config: VindexConfig = serde_json::from_str(
@@ -190,30 +174,9 @@ pub fn vindex_to_q4k(
     .copied()
     .collect();
 
-    let mut aux_linked = 0usize;
-    let mut aux_bytes = 0u64;
-    for entry in
-        std::fs::read_dir(src).map_err(|e| VindexError::Parse(format!("read src dir: {e}")))?
-    {
-        let entry = entry.map_err(|e| VindexError::Parse(format!("{e}")))?;
-        let fname = entry.file_name();
-        let fname_str = fname.to_string_lossy();
-        if skip_from_src.contains(fname_str.as_ref())
-            || handled_by_writer.contains(fname_str.as_ref())
-        {
-            continue;
-        }
-        let meta = entry
-            .metadata()
-            .map_err(|e| VindexError::Parse(format!("{e}")))?;
-        if !meta.is_file() {
-            continue;
-        }
-        let dst_path = dst_tmp.join(&fname);
-        link_or_copy(&entry.path(), &dst_path)?;
-        aux_linked += 1;
-        aux_bytes += meta.len();
-    }
+    let (aux_linked, aux_bytes) = output.link_auxiliary(src, |name| {
+        skip_from_src.contains(name) || handled_by_writer.contains(name)
+    })?;
 
     // The Q4K writer rewrote index.json (quant=q4k, has_model_weights=true).
     // Clear stale checksums — the source's checksums no longer apply to the
@@ -230,14 +193,7 @@ pub fn vindex_to_q4k(
     )
     .map_err(|e| VindexError::Parse(format!("write index.json: {e}")))?;
 
-    // Atomic promote.
-    std::fs::rename(&dst_tmp, dst).map_err(|e| {
-        VindexError::Parse(format!(
-            "atomic rename {} → {}: {e}",
-            dst_tmp.display(),
-            dst.display()
-        ))
-    })?;
+    let walk_backend = output.promote()?;
 
     // Size reporting. FFN src = up_weights.bin + down_weights.bin
     // (already dense f32). FFN dst = interleaved_kquant.bin.
@@ -251,9 +207,6 @@ pub fn vindex_to_q4k(
     } else {
         src_ffn_bytes as f64 / dst_ffn_bytes as f64
     };
-
-    let walk_backend =
-        describe_out_backend(dst).unwrap_or_else(|e| format!("<describe failed: {e:?}>"));
 
     Ok(Q4kConvertReport {
         src: src.to_path_buf(),
@@ -271,33 +224,6 @@ pub fn vindex_to_q4k(
 
 fn size_of(path: &Path) -> Option<u64> {
     std::fs::metadata(path).ok().map(|m| m.len())
-}
-
-fn describe_out_backend(dst: &Path) -> Result<String, VindexError> {
-    use crate::{SilentLoadCallbacks, VectorIndex};
-    let mut cb = SilentLoadCallbacks;
-    let index = VectorIndex::load_vindex(dst, &mut cb)?;
-    Ok(index.describe_ffn_backend())
-}
-
-fn link_or_copy(src: &Path, dst: &Path) -> Result<(), VindexError> {
-    if dst.exists() {
-        std::fs::remove_file(dst)
-            .map_err(|e| VindexError::Parse(format!("remove existing {}: {e}", dst.display())))?;
-    }
-    match std::fs::hard_link(src, dst) {
-        Ok(()) => Ok(()),
-        Err(_) => {
-            std::fs::copy(src, dst).map_err(|e| {
-                VindexError::Parse(format!(
-                    "copy fallback {} → {}: {e}",
-                    src.display(),
-                    dst.display()
-                ))
-            })?;
-            Ok(())
-        }
-    }
 }
 
 /// Report from [`add_feature_major_down`].
@@ -370,9 +296,15 @@ pub fn add_feature_major_down(vindex_dir: &Path) -> Result<AddFeatureMajorDownRe
     }
 
     let file = std::fs::File::open(&interleaved_path)?;
+    // SAFETY: read-only, and this function writes only the two sidecar names,
+    // which are unlinked first.
     let mmap = unsafe { memmap2::Mmap::map(&file) }
         .map_err(|e| VindexError::Parse(format!("mmap {INTERLEAVED_KQUANT_BIN}: {e}")))?;
 
+    // One of the pair can be present without the other, and either may be a
+    // hard link shared with another vindex: the writer creates both in place.
+    fresh_file::remove(&dst)?;
+    fresh_file::remove(&dst_manifest)?;
     let mut state = FeatureMajorDownState::new(&dst, num_layers)?;
 
     // Down is the third entry per layer ([gate, up, down] in the writer).
@@ -396,8 +328,18 @@ pub fn add_feature_major_down(vindex_dir: &Path) -> Result<AddFeatureMajorDownRe
             ))
         })?;
         // Source disk layout for down is `[hidden=rows, padded_intermediate=cols]`.
-        let n_padded = rows * cols;
-        let bytes = &mmap[down.offset as usize..(down.offset + down.length) as usize];
+        let (n_padded, bytes) = rows
+            .checked_mul(cols)
+            .zip(entry_bytes(&mmap, down.offset, down.length))
+            .ok_or_else(|| {
+                VindexError::Parse(format!(
+                    "{INTERLEAVED_KQUANT_MANIFEST_JSON} places layer {layer}'s down weights \
+                     ({rows}x{cols}, {} bytes at {}) outside {INTERLEAVED_KQUANT_BIN} ({} bytes)",
+                    down.length,
+                    down.offset,
+                    mmap.len()
+                ))
+            })?;
         let dequant = (info.dequantize)(bytes, n_padded)
             .map_err(|e| VindexError::Parse(format!("dequant down layer {layer}: {e}")))?;
         // FeatureMajorDownState::append_layer expects the full
@@ -418,9 +360,25 @@ pub fn add_feature_major_down(vindex_dir: &Path) -> Result<AddFeatureMajorDownRe
     })
 }
 
+/// The bytes a manifest entry names, or `None` when they are not in the file.
+fn entry_bytes(file: &[u8], offset: u64, length: u64) -> Option<&[u8]> {
+    let start = usize::try_from(offset).ok()?;
+    let end = usize::try_from(offset.checked_add(length)?).ok()?;
+    file.get(start..end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_manifest_entry_outside_the_file_has_no_bytes() {
+        let file = [1u8, 2, 3, 4];
+        assert_eq!(entry_bytes(&file, 1, 2), Some(&file[1..3]));
+        for (offset, length) in [(3, 2), (u64::MAX, 1), (9, 0)] {
+            assert_eq!(entry_bytes(&file, offset, length), None);
+        }
+    }
 
     #[test]
     fn default_config_is_q4k_m_mix() {

@@ -31,8 +31,7 @@ use std::sync::Arc;
 
 use larql_inference::layer_graph::generate::detok::Detokenizer;
 use larql_inference::vindex3::{
-    continue_session, continue_session_masked, LogitsMask, OpenPolicy, PreparedVindex3,
-    Vindex3Runtime,
+    continue_session_masked, LogitsMask, OpenPolicy, PreparedVindex3, Vindex3Runtime,
 };
 use larql_inference::{EosConfig, SamplingConfig};
 use larql_kv::{shipped_continuations, CanonicalFactory};
@@ -52,6 +51,7 @@ use larql_vindex::tokenizers;
 
 use crate::error::ServerError;
 use crate::state::model_id_from_name;
+use crate::stop::StopSignal;
 
 /// Backend requested at V3 bind time. An unavailable device is an error;
 /// explicit Metal selection never silently becomes CPU execution.
@@ -468,34 +468,6 @@ pub fn generate_v3(
         .map(|(generation, _)| generation)
 }
 
-/// [`generate_v3`] under a logits mask (N0.6 — tools / structured
-/// output on the V3 runtime). `mask_fn` is the V2 constrained driver's
-/// contract verbatim — generated-so-far ids plus mutable logits, FSM
-/// state in the closure — so one schema-to-mask pipeline serves both
-/// runtimes. Constrained runs never resume from a KV handoff (the
-/// callers gate that), so this is the fresh-prefill path only.
-pub fn generate_v3_constrained(
-    model: &V3Model,
-    prompt_ids: &[u32],
-    max_tokens: usize,
-    sampling: SamplingConfig,
-    eos: &EosConfig,
-    mask_fn: LogitsMask<'_>,
-    on_token: impl FnMut(u32, &str),
-) -> Result<V3Generation, ServerError> {
-    generate_v3_request(
-        model,
-        prompt_ids,
-        None,
-        max_tokens,
-        sampling,
-        eos,
-        Some(mask_fn),
-        on_token,
-    )
-    .map(|(generation, _)| generation)
-}
-
 /// [`generate_v3`] with KV continuation (N1). When `resume` carries a
 /// prior turn's [`V3KvHandoff`] whose `absorbed_ids` are a strict
 /// prefix of `prompt_ids`, only the unseen suffix is prefilled — the
@@ -524,7 +496,15 @@ pub fn generate_v3_resumable(
     on_token: impl FnMut(u32, &str),
 ) -> Result<(V3Generation, V3KvHandoff), ServerError> {
     generate_v3_request(
-        model, prompt_ids, resume, max_tokens, sampling, eos, None, on_token,
+        model,
+        prompt_ids,
+        resume,
+        max_tokens,
+        sampling,
+        eos,
+        None,
+        &StopSignal::default(),
+        on_token,
     )
 }
 
@@ -574,11 +554,17 @@ fn resume_on(
     })
 }
 
-/// The one V3 generation body behind the free, resumable, and
-/// constrained entry points — and the direct entry for callers that
-/// need BOTH knobs (a chained Responses request under a
-/// `response_format` constraint resumes AND masks; the two are
-/// orthogonal: resume shapes prefill, the mask shapes sampling).
+/// The one V3 generation body, and the entry every route uses: a request can
+/// resume, mask and be stopped, in any combination (a chained Responses
+/// request under a `response_format` constraint resumes AND masks).
+///
+/// `mask_fn` is the V2 constrained driver's contract verbatim —
+/// generated-so-far ids plus mutable logits, FSM state in the closure — so
+/// one schema-to-mask pipeline serves both runtimes.
+///
+/// `stop` is read before every token after the first. Once it is raised the
+/// generation ends and returns what it has, with the continuation state for
+/// exactly those tokens.
 #[allow(clippy::too_many_arguments)]
 pub fn generate_v3_request(
     model: &V3Model,
@@ -588,6 +574,7 @@ pub fn generate_v3_request(
     sampling: SamplingConfig,
     eos: &EosConfig,
     mask_fn: Option<LogitsMask<'_>>,
+    stop: &StopSignal,
     mut on_token: impl FnMut(u32, &str),
 ) -> Result<(V3Generation, V3KvHandoff), ServerError> {
     // Covers this call's entire body, success or failure — see
@@ -660,26 +647,38 @@ pub fn generate_v3_request(
         texts.push(text);
     };
     let decode_start = std::time::Instant::now();
-    let result = match mask_fn {
-        Some(mask_fn) => continue_session_masked(
-            &mut session,
-            prefill_logits,
-            max_tokens,
-            sampling,
-            eos,
-            mask_fn,
-            &mut emit,
-        ),
-        None => continue_session(
-            &mut session,
-            prefill_logits,
-            max_tokens,
-            sampling,
-            eos,
-            &mut emit,
-        ),
-    }
+    // The driver has no stop input, but it treats a mask that admits nothing
+    // after the first token as a finished grammar. Stopping uses that.
+    let budget = if stop.is_stopped() { 0 } else { max_tokens };
+    let mut request_mask = mask_fn;
+    let mut nothing_to_sample = false;
+    let mut stoppable = |generated: &[u32], logits: &mut Vec<f32>| {
+        if let Some(mask) = request_mask.as_deref_mut() {
+            mask(generated, logits);
+        } else if !logits.iter().any(|l| l.is_finite()) {
+            // With no request mask this is broken state, which the driver
+            // reports only when it is given no mask at all.
+            nothing_to_sample = true;
+        }
+        if !generated.is_empty() && stop.is_stopped() {
+            logits.fill(f32::NEG_INFINITY);
+        }
+    };
+    let result = continue_session_masked(
+        &mut session,
+        prefill_logits,
+        budget,
+        sampling,
+        eos,
+        &mut stoppable,
+        &mut emit,
+    )
     .map_err(|e| ServerError::Internal(format!("v3 decode: {e}")))?;
+    if nothing_to_sample {
+        return Err(ServerError::Internal(
+            "v3 decode: sampler produced no token — logits were empty or non-finite".into(),
+        ));
+    }
     let decode_ms_total = crate::state::elapsed_ms(decode_start);
     drop(session);
 

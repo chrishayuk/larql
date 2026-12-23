@@ -166,3 +166,28 @@ fn detect_architecture_validated_propagates_missing_config_error() {
     };
     assert!(matches!(err, ModelError::ConfigMissing(_)));
 }
+
+/// A layer count sizes per-layer tables, so an absurd one is refused before
+/// anything is built from it. GPT-2's spelling and a nested text config count
+/// too.
+#[test]
+fn an_absurd_layer_count_is_refused_from_disk() {
+    let layers = u64::from(u32::MAX);
+    let mut plain = serde_json::json!({
+        "model_type": "llama", "hidden_size": 8, "intermediate_size": 16,
+        "num_attention_heads": 2,
+    });
+    let mut nested = serde_json::json!({ "model_type": "gemma3", "text_config": plain });
+    let mut aliased = serde_json::json!({
+        "model_type": "gpt_neo", "hidden_size": 8, "intermediate_size": 16, "num_heads": 2,
+    });
+    plain["num_hidden_layers"] = serde_json::json!(layers);
+    nested["text_config"]["num_hidden_layers"] = serde_json::json!(layers);
+    aliased["num_layers"] = serde_json::json!(layers);
+    for config in [plain, nested, aliased] {
+        let tmp = tempfile::tempdir().unwrap();
+        write_config_json(tmp.path(), &config);
+        let err = expect_detect_err(tmp.path()).to_string();
+        assert!(err.contains("4294967295 layers"), "{config}: {err}");
+    }
+}

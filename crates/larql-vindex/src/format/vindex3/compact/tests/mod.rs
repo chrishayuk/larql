@@ -101,5 +101,5 @@ fn compact_refuses_a_container_missing_the_ledger_its_index_names() {
     let out = tempfile::tempdir().unwrap();
     let err = compact_container(container.path(), out.path())
         .expect_err("an index naming a ledger the container lacks must refuse");
-    assert!(err.to_string().contains("weight-patch ledger"), "{err}");
+    assert!(err.to_string().contains(LEDGER), "{err}");
 }

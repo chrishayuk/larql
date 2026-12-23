@@ -75,7 +75,12 @@ impl MetalBackend {
         }
         let scratch_ref = scratch_guard.as_ref();
 
+        // The per-layer hook returns a hidden contribution, not a result, so a
+        // refused expert block is recorded here and refuses the whole step.
+        let refused_block: std::cell::RefCell<Option<(usize, ExpertBlockRefusal)>> =
+            std::cell::RefCell::new(None);
         let mut moe_fn = {
+            let refused_block = &refused_block;
             let get_expert_ref = &get_expert;
             move |layer_idx: usize, h_post_attn: &[f32]| -> Vec<f32> {
                 // The served MoE seam carries its own layer coordinate, so
@@ -95,6 +100,12 @@ impl MetalBackend {
                     scratch,
                     &|expert_idx| get_expert_ref(layer_idx, expert_idx),
                 )
+                .unwrap_or_else(|refusal| {
+                    refused_block
+                        .borrow_mut()
+                        .get_or_insert((layer_idx, refusal));
+                    vec![0.0f32; hidden]
+                })
             }
         };
 
@@ -134,6 +145,11 @@ impl MetalBackend {
         if crate::cb_status::non_completed_count() != failures_before {
             return None;
         }
+        // A block missing an expert contributed zeros; the hidden state is wrong.
+        if let Some((layer, refusal)) = refused_block.into_inner() {
+            eprintln!("[metal] layer {layer}: {refusal}; refusing the decode step");
+            return None;
+        }
         // The gather kernel clamps router ids past `num_experts` and
         // counts them; a step that needed the clamp computed with the wrong
         // expert and must not be sampled from either.
@@ -150,7 +166,8 @@ impl MetalBackend {
     /// Public single-layer MoE block entry — the parity/test surface for
     /// [`Self::gpu_moe_dispatch_with_scratch`], which stays `pub(crate)`.
     /// Runs the layer's full expert block (CPU routing + GPU experts +
-    /// CPU combine) exactly as the decode loop does.
+    /// CPU combine) exactly as the decode loop does, and refuses where the
+    /// decode loop would refuse the step.
     pub fn moe_block_for_layer<'w, F>(
         &self,
         h_post_attn: &[f32],
@@ -158,7 +175,7 @@ impl MetalBackend {
         eps: f32,
         scratch: &MoeScratch,
         get_expert_bytes: F,
-    ) -> Vec<f32>
+    ) -> Result<Vec<f32>, ExpertBlockRefusal>
     where
         F: Fn(usize) -> Option<(&'w [u8], &'w [u8])>,
     {

@@ -11,8 +11,10 @@ use larql_models::config::{mrope_axis_table, Activation, NormType};
 
 /// `y[o] = Σ_i w[o*in + i] * x[i]` — weight stored `[out, in]` row-major.
 pub fn matvec(weight: &[f32], out_dim: usize, in_dim: usize, x: &[f32]) -> Vec<f32> {
-    debug_assert_eq!(weight.len(), out_dim * in_dim);
-    debug_assert_eq!(x.len(), in_dim);
+    // In release too: a vector narrower than `in_dim` would otherwise zip
+    // short and return finite, wrong numbers from the oracle itself.
+    assert_eq!(weight.len(), out_dim * in_dim, "matvec weight shape");
+    assert_eq!(x.len(), in_dim, "matvec input width");
     let mut y = vec![0.0f32; out_dim];
     for (o, y_o) in y.iter_mut().enumerate() {
         let row = &weight[o * in_dim..(o + 1) * in_dim];

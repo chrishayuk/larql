@@ -15,12 +15,12 @@
 //! captured weights, and what is new here is the container's operands and
 //! this executor's plumbing around them.
 //!
-//! Env-gated — needs the 51 GB container and an HF capture — and skips
-//! LOUDLY rather than reporting success over a missing subject:
+//! `#[ignore]`d — it needs the 51 GB container and an HF capture — so a run
+//! without them reports it as ignored rather than as a pass:
 //!
 //! ```text
 //! QW36C_CONTAINER=~/chris-models/Qwen3.8-27B.vindex3 \
-//! QW36C_CAPS=/path/to/l0_caps.json cargo test qw36c -- --nocapture
+//! QW36C_CAPS=/path/to/l0_caps.json cargo test qw36c -- --ignored --nocapture
 //! ```
 
 use crate::format::vindex3::inspect::inspect_container;
@@ -29,6 +29,10 @@ use crate::format::vindex3::opplan::exec::cpu::WeightRows;
 use crate::format::vindex3::opplan::exec::gated_delta::{layer_forward, state_geometry, Mutation};
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::{plan_component_ops, LayerAttention};
+
+fn required_env(name: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| panic!("set {name}; see the module docs"))
+}
 
 /// Accumulated in **f64**. The subject is f32, but a 248,320-term dot
 /// summed in f32 loses more precision than the difference being measured:
@@ -58,14 +62,9 @@ fn metrics(mine: &[f32], theirs: &[f32]) -> (f32, f32, f32) {
 }
 
 #[test]
+#[ignore = "needs the real container and an HF capture (QW36C_CONTAINER, QW36C_CAPS)"]
 fn the_first_recurrent_layer_matches_hf_on_the_real_container() {
-    let (Ok(container), Ok(caps)) = (
-        std::env::var("QW36C_CONTAINER"),
-        std::env::var("QW36C_CAPS"),
-    ) else {
-        eprintln!("SKIP qw36c: set QW36C_CONTAINER and QW36C_CAPS");
-        return;
-    };
+    let (container, caps) = (required_env("QW36C_CONTAINER"), required_env("QW36C_CAPS"));
     let root = std::path::Path::new(&container);
     let inspection = inspect_container(root, false).unwrap();
     let plan = plan_component_ops(&inspection, root, "target")
@@ -154,14 +153,9 @@ fn the_first_recurrent_layer_matches_hf_on_the_real_container() {
 /// checked against HF's own capture of it rather than inferred from the
 /// layer's final residual.
 #[test]
+#[ignore = "needs the real container and an HF capture (QW36C_CONTAINER, QW36C_CAPS)"]
 fn every_stage_of_the_first_layer_matches_hf() {
-    let (Ok(container), Ok(caps)) = (
-        std::env::var("QW36C_CONTAINER"),
-        std::env::var("QW36C_CAPS"),
-    ) else {
-        eprintln!("SKIP qw36c stages: set QW36C_CONTAINER and QW36C_CAPS");
-        return;
-    };
+    let (container, caps) = (required_env("QW36C_CONTAINER"), required_env("QW36C_CAPS"));
     let root = std::path::Path::new(&container);
     let inspection = inspect_container(root, false).unwrap();
     let plan = plan_component_ops(&inspection, root, "target")
@@ -272,12 +266,9 @@ fn every_stage_of_the_first_layer_matches_hf() {
 /// one. Reads the planes a `--dump-layers` run wrote, so it scores the
 /// shipped executable path rather than a re-derivation.
 #[test]
+#[ignore = "needs the real container and an HF capture (QW36C_PLANES, QW36C_ORACLE)"]
 fn the_real_checkpoint_reproduces_hf_logits_and_next_token() {
-    let (Ok(planes), Ok(oracle)) = (std::env::var("QW36C_PLANES"), std::env::var("QW36C_ORACLE"))
-    else {
-        eprintln!("SKIP qw36c logits: set QW36C_PLANES and QW36C_ORACLE");
-        return;
-    };
+    let (planes, oracle) = (required_env("QW36C_PLANES"), required_env("QW36C_ORACLE"));
     let hf: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(oracle).unwrap()).unwrap();
     let theirs: Vec<f32> = hf["logits"]

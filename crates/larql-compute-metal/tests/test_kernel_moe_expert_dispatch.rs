@@ -9,6 +9,9 @@ use common::{cos_sim, get_metal, max_diff};
 use larql_compute::prelude::*;
 use larql_compute_metal::MoeScratch;
 
+const GELU: larql_compute::MoeGateRule =
+    larql_compute::MoeGateRule::Gated(larql_compute::Activation::GeluTanh);
+
 fn synth_values(len: usize, seed: f32, scale: f32) -> Vec<f32> {
     (0..len)
         .map(|i| {
@@ -157,13 +160,16 @@ fn assert_preselected_dispatch_matches_cpu(label: &str, hidden: usize, inter: us
     }
 
     let scratch = MoeScratch::new_public(&metal, top_k, hidden, inter);
-    let got = metal.run_experts_preselected_metal(
-        &h_norm,
-        &expert_ids,
-        &expert_weights,
-        &scratch,
-        |eid| Some((gate_up[eid].as_slice(), down[eid].as_slice())),
-    );
+    let got = metal
+        .run_experts_preselected_metal(
+            &h_norm,
+            &expert_ids,
+            &expert_weights,
+            GELU,
+            &scratch,
+            |eid| Some((gate_up[eid].as_slice(), down[eid].as_slice())),
+        )
+        .expect("a served Q4_K layer");
 
     let diff = max_diff(&expected, &got);
     let cos = cos_sim(&expected, &got);
@@ -200,8 +206,8 @@ fn metal_moe_preselected_gemma4_26b_a4b_shape_matches_cpu() {
 // ─────────────────────────────────────────────────────────────────
 // Coverage tests for moe_dispatch.rs paths not exercised by the
 // preselected-vs-CPU parity test above: `run_experts_prestaged_metal`,
-// `run_dense_ffn_q4k`, edge-case early-returns and `continue`/`break`
-// arms inside `run_experts_preselected_metal`.
+// `run_dense_ffn_q4k` and edge-case early-returns. Refusals live beside the
+// code, in `src/moe_dispatch/experts/tests.rs`.
 // ─────────────────────────────────────────────────────────────────
 
 /// `run_experts_prestaged_metal` — the shard-RPC variant that takes
@@ -232,7 +238,9 @@ fn run_experts_prestaged_metal_smoke() {
         .collect();
 
     let scratch = MoeScratch::new_public(&metal, top_k, hidden, inter);
-    let out = metal.run_experts_prestaged_metal(&h_norm, &expert_bufs, &expert_weights, &scratch);
+    let out = metal
+        .run_experts_prestaged_metal(&h_norm, &expert_bufs, &expert_weights, GELU, &scratch)
+        .unwrap();
     assert_eq!(out.len(), hidden);
     assert!(out.iter().all(|v| v.is_finite()));
     assert!(out.iter().any(|&v| v.abs() > 1e-6), "all-zero output");
@@ -247,7 +255,9 @@ fn run_experts_prestaged_metal_empty_experts_returns_zero() {
     let inter = 256;
     let scratch = MoeScratch::new_public(&metal, 2, hidden, inter);
     let h_norm = vec![0.0f32; hidden];
-    let out = metal.run_experts_prestaged_metal(&h_norm, &[], &[], &scratch);
+    let out = metal
+        .run_experts_prestaged_metal(&h_norm, &[], &[], GELU, &scratch)
+        .unwrap();
     assert_eq!(out.len(), hidden);
     assert!(out.iter().all(|&v| v == 0.0));
 }
@@ -312,76 +322,18 @@ fn run_experts_preselected_empty_returns_zero() {
     let inter = 256;
     let scratch = MoeScratch::new_public(&metal, 2, hidden, inter);
     let h_norm = vec![0.0f32; hidden];
-    let out = metal.run_experts_preselected_metal(
-        &h_norm,
-        &[],
-        &[],
-        &scratch,
-        |_| -> Option<(&'static [u8], &'static [u8])> { None },
-    );
+    let out = metal
+        .run_experts_preselected_metal(
+            &h_norm,
+            &[],
+            &[],
+            GELU,
+            &scratch,
+            |_| -> Option<(&'static [u8], &'static [u8])> { None },
+        )
+        .unwrap();
     assert_eq!(out.len(), hidden);
     assert!(out.iter().all(|&v| v == 0.0));
-}
-
-/// `run_experts_preselected_metal` `continue` arms inside the staging
-/// loop: closure returns `None` (line 463), bytes too short (line
-/// 466). Both should skip the expert; downstream output drops to zero
-/// because no valid expert ever lands.
-#[test]
-fn run_experts_preselected_skips_missing_and_truncated_experts() {
-    let metal = get_metal();
-    let hidden = 256;
-    let inter = 256;
-    let scratch = MoeScratch::new_public(&metal, 2, hidden, inter);
-    let h_norm = synth_values(hidden, 0.31, 0.25);
-    let expert_ids = vec![0usize, 1];
-    let expert_weights = vec![0.5f32, 0.5];
-    let short = vec![0u8; 16]; // far too small for `2 * gate_half_bytes`
-    let out = metal.run_experts_preselected_metal(
-        &h_norm,
-        &expert_ids,
-        &expert_weights,
-        &scratch,
-        |eid| {
-            // Expert 0 returns short bytes (truncation continue at L466);
-            // expert 1 returns None (missing continue at L463).
-            if eid == 0 {
-                Some((short.as_slice(), short.as_slice()))
-            } else {
-                None
-            }
-        },
-    );
-    // valid_count = 0 → early-return on line 506.
-    assert_eq!(out.len(), hidden);
-    assert!(out.iter().all(|&v| v == 0.0));
-}
-
-/// `run_experts_preselected_metal` `break` arm when `valid_count >=
-/// scratch.top_k` (line 472-474) — caller passes more experts than
-/// scratch was allocated for, helper truncates to fit.
-#[test]
-fn run_experts_preselected_truncates_to_scratch_top_k() {
-    let metal = get_metal();
-    let hidden = 256;
-    let inter = 256;
-    let scratch_top_k = 1; // scratch sized for 1 expert
-    let scratch = MoeScratch::new_public(&metal, scratch_top_k, hidden, inter);
-    let h_norm = synth_values(hidden, 0.31, 0.25);
-    // Caller passes 2 experts; helper should process the first then
-    // break (line 473).
-    let expert_ids = vec![0usize, 1];
-    let expert_weights = vec![0.5f32, 0.5];
-    let (gate_up, down) = make_q4k_experts(hidden, inter, 2);
-    let out = metal.run_experts_preselected_metal(
-        &h_norm,
-        &expert_ids,
-        &expert_weights,
-        &scratch,
-        |eid| Some((gate_up[eid].as_slice(), down[eid].as_slice())),
-    );
-    assert_eq!(out.len(), hidden);
-    assert!(out.iter().all(|v| v.is_finite()));
 }
 
 /// `decode_token_q4k_moe` with a real MoE layer — drives the
@@ -513,29 +465,42 @@ fn decode_token_q4k_moe_with_real_moe_layer_drives_gpu_dispatch() {
     let _ = metal.create_kv_cache(1, 64, num_kv_heads, head_dim);
     <larql_compute_metal::MetalBackend as DecodeBackend>::reset_kv_cache(&metal);
 
-    let out = metal.decode_token_q4k_moe(
-        &[layer],
-        &x,
-        hidden,
-        inter,
-        q_dim,
-        kv_dim,
-        num_q_heads,
-        num_kv_heads,
-        head_dim,
-        10_000.0,
-        1e-6,
-        |_layer_idx, expert_idx| {
-            Some((
-                expert_gu[expert_idx].as_slice(),
-                expert_down[expert_idx].as_slice(),
-            ))
-        },
-        None, // head — this test asserts on the hidden state, not the top-K
-    );
-    let out = out.expect("decode_token_q4k_moe should return Some when MoE layer present");
+    let layers = [layer];
+    let decode = |held: &dyn Fn(usize) -> bool| {
+        metal.decode_token_q4k_moe(
+            &layers,
+            &x,
+            hidden,
+            inter,
+            q_dim,
+            kv_dim,
+            num_q_heads,
+            num_kv_heads,
+            head_dim,
+            10_000.0,
+            1e-6,
+            |_layer_idx, expert_idx| {
+                held(expert_idx).then(|| {
+                    (
+                        expert_gu[expert_idx].as_slice(),
+                        expert_down[expert_idx].as_slice(),
+                    )
+                })
+            },
+            None, // head — this test asserts on the hidden state, not the top-K
+        )
+    };
+    let out =
+        decode(&|_| true).expect("decode_token_q4k_moe should return Some when MoE layer present");
     assert_eq!(out.len(), hidden);
     assert!(out.iter().all(|v| v.is_finite()));
+
+    // A step whose routed experts are not all held must not be sampled from:
+    // it used to come back as a finite hidden state missing their output.
+    assert!(
+        decode(&|_| false).is_none(),
+        "a decode step with missing experts must be refused"
+    );
 }
 
 /// Zero-copy expert dispatch vs the staged path — bit-level parity.
@@ -623,7 +588,9 @@ fn zero_copy_expert_dispatch_matches_staged_path() {
         metal.bufs().resolve_region(&region[..64]).is_none(),
         "region resolved before registration — staged control arm is not staged"
     );
-    let staged = metal.moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert);
+    let staged = metal
+        .moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert)
+        .unwrap();
 
     // Register, control that resolution now hits → ZERO-COPY arm.
     assert!(metal.bufs().register_region(&region[..]));
@@ -631,7 +598,9 @@ fn zero_copy_expert_dispatch_matches_staged_path() {
         metal.bufs().resolve_region(&region[..64]).is_some(),
         "region did not resolve after registration — zero-copy arm is staged"
     );
-    let zero_copy = metal.moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert);
+    let zero_copy = metal
+        .moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert)
+        .unwrap();
 
     assert_eq!(staged.len(), zero_copy.len());
     for (i, (a, b)) in staged.iter().zip(zero_copy.iter()).enumerate() {
@@ -747,14 +716,18 @@ fn zero_copy_grouped_q6k_dispatch_matches_staged_path() {
         metal.bufs().resolve_region(&region[..64]).is_none(),
         "region resolved before registration — staged control arm is not staged"
     );
-    let staged = metal.moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert);
+    let staged = metal
+        .moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert)
+        .unwrap();
 
     assert!(metal.bufs().register_region(&region[..]));
     assert!(
         metal.bufs().resolve_region(&region[..64]).is_some(),
         "region did not resolve after registration — zero-copy arm is staged"
     );
-    let zero_copy = metal.moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert);
+    let zero_copy = metal
+        .moe_block_for_layer(&h_post_attn, &moe, 1e-6, &scratch, get_expert)
+        .unwrap();
 
     assert_eq!(staged.len(), zero_copy.len());
     for (i, (a, b)) in staged.iter().zip(zero_copy.iter()).enumerate() {

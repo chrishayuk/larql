@@ -57,11 +57,16 @@ pub fn f32_miniature() -> Container {
     }
 }
 
-/// The raw bytes of one tensor of one representation, read straight from its segment.
-pub fn segment_bytes(root: &Path, representation: &str, tensor: &str) -> Vec<u8> {
+/// The file holding one representation's tensors.
+pub fn segment_path(root: &Path, representation: &str) -> PathBuf {
     let index: Vindex3Index =
         serde_json::from_str(&std::fs::read_to_string(root.join("index.json")).unwrap()).unwrap();
-    let path = root.join(&index.representations[representation].segment);
+    root.join(&index.representations[representation].segment)
+}
+
+/// The raw bytes of one tensor of one representation, read straight from its segment.
+pub fn segment_bytes(root: &Path, representation: &str, tensor: &str) -> Vec<u8> {
+    let path = segment_path(root, representation);
     let (header, start) = read_segment_header(&path).unwrap();
     let t = header.tensors.iter().find(|t| t.name == tensor).unwrap();
     let raw = std::fs::read(&path).unwrap();

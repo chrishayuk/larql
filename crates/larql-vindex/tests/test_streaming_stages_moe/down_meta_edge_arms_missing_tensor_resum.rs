@@ -1,13 +1,11 @@
-//! down_meta edge arms (missing-tensor + resume skips)
+//! Missing FFN tensors are refused, and a resumed run reuses down_meta
 
 use super::*;
 
 #[test]
-fn streaming_extract_dense_with_missing_ffn_down_skips_down_projection() {
-    // Dense llama GGUF with no `blk.L.ffn_down.weight` — `down_meta`'s
-    // dense arm must hit its missing-tensor `continue` for every layer
-    // (no down projection), yet the extract still succeeds and writes a
-    // config with the right layer count.
+fn streaming_extract_dense_with_missing_ffn_down_is_refused() {
+    // Dense llama GGUF with no `blk.L.ffn_down.weight`. Skipping the
+    // layers used to produce an index that named no features for them.
     let tmp = tempfile::tempdir().unwrap();
     let model_dir = tmp.path().join("gguf_model");
     std::fs::create_dir_all(&model_dir).unwrap();
@@ -19,7 +17,7 @@ fn streaming_extract_dense_with_missing_ffn_down_skips_down_projection() {
 
     let output_dir = tmp.path().join("vindex");
     let mut cb = SilentBuildCallbacks;
-    build_vindex_streaming(
+    let err = build_vindex_streaming(
         &model_dir,
         &tokenizer,
         "test/llama-gguf-nodown",
@@ -36,19 +34,16 @@ fn streaming_extract_dense_with_missing_ffn_down_skips_down_projection() {
         None,
         &mut cb,
     )
-    .expect("extract should succeed even when ffn_down is absent");
+    .expect_err("a model without its down projections is incomplete");
 
-    let config = larql_vindex::load_vindex_config(&output_dir).unwrap();
-    assert_eq!(config.layers.len(), 2);
+    assert!(err.to_string().contains("layers.0.mlp.down_proj"), "{err}");
+    assert!(!output_dir.join("index.json").exists());
 }
 
 #[test]
 #[serial_test::serial]
-fn streaming_extract_moe_with_missing_expert_down_skips_layer() {
-    // Mixtral fixture with no expert `w2` (down) tensors — `down_meta`'s
-    // MoE arm gathers an empty `down_matrices` and takes the
-    // `is_empty()` skip branch for every layer. The other stages
-    // (gate / router / embeddings) still have what they need.
+fn streaming_extract_moe_with_missing_expert_down_is_refused() {
+    // Mixtral fixture with no expert `w2` (down) tensors.
     let tmp = tempfile::tempdir().unwrap();
     let model_dir = tmp.path().join("model");
     let output_dir = tmp.path().join("vindex");
@@ -57,7 +52,7 @@ fn streaming_extract_moe_with_missing_expert_down_skips_layer() {
     );
 
     let mut cb = SilentBuildCallbacks;
-    build_vindex_streaming(
+    let err = build_vindex_streaming(
         &model_dir,
         &tokenizer,
         "test/mixtral-nodown",
@@ -74,17 +69,16 @@ fn streaming_extract_moe_with_missing_expert_down_skips_layer() {
         None,
         &mut cb,
     )
-    .expect("extract should succeed when expert down tensors are absent");
+    .expect_err("a model without its expert down projections is incomplete");
 
-    // Gate still written; the run completes despite the empty down arm.
-    assert!(output_dir.join("gate_vectors.bin").exists());
-    assert!(larql_vindex::load_vindex_config(&output_dir).is_ok());
+    assert!(err.to_string().contains("experts.0.w2"), "{err}");
+    assert!(!output_dir.join("index.json").exists());
 }
 
 #[test]
 #[serial_test::serial]
 fn streaming_extract_resumes_and_skips_down_meta_when_checkpoint_marks_it() {
-    use larql_vindex::extract::{Checkpoint, ExtractPhase};
+    use larql_vindex::extract::{Checkpoint, ExtractOptions, ExtractPhase};
 
     // Full extract once, then plant a checkpoint that marks the down_meta
     // phase complete and re-run. The second run must take `write_down_meta`'s
@@ -125,7 +119,17 @@ fn streaming_extract_resumes_and_skips_down_meta_when_checkpoint_marks_it() {
     // Plant a checkpoint marking *only* down_meta complete (the gate stage
     // re-runs fresh, so `layer_infos` is rebuilt for index.json — we just
     // want down_meta to be skipped). `mark` persists to disk.
-    let mut cp = Checkpoint::fresh(&model_dir, model_name, num_layers);
+    let options = ExtractOptions::new(
+        ExtractLevel::Browse,
+        StorageDtype::F32,
+        QuantFormat::None,
+        5,
+        0,
+        false,
+        &WriteWeightsOptions::default(),
+        &KquantWriteOptions::default(),
+    );
+    let mut cp = Checkpoint::fresh(&model_dir, model_name, num_layers, options);
     cp.mark(ExtractPhase::DownMeta, &output_dir).unwrap();
     assert!(cp.is_complete(ExtractPhase::DownMeta));
 

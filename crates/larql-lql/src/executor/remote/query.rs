@@ -491,9 +491,17 @@ impl Session {
     pub(crate) fn remote_select(
         &self,
         conditions: &[crate::ast::Condition],
+        order: Option<&crate::ast::OrderBy>,
         limit: Option<u32>,
     ) -> Result<Vec<String>, LqlError> {
         let mut body = serde_json::Map::new();
+        if let Some(by) = order {
+            let key = crate::executor::query::select::OrderKey::parse(by)?;
+            body.insert("order_by".into(), serde_json::json!(key.wire_name()));
+            // Always sent: the server's default direction is descending, LQL's is ascending.
+            let direction = if by.descending { "desc" } else { "asc" };
+            body.insert("order".into(), serde_json::json!(direction));
+        }
         body.insert(
             "limit".into(),
             serde_json::json!(limit.unwrap_or(REMOTE_SELECT_DEFAULT_LIMIT)),

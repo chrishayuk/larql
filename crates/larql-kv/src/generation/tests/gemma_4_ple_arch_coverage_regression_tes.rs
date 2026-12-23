@@ -10,7 +10,7 @@ use super::*;
 /// finiteness + correct hidden-dim shape.
 #[test]
 fn kv_prefill_run_works_on_synthetic_e2b_ple_arch() {
-    let weights = larql_inference::test_utils::make_synthetic_e2b_like_weights();
+    let weights = larql_inference::test_utils::make_synthetic_ple_weights_own_kv();
     let ffn = WeightFfn { weights: &weights };
     let prompt = [0u32, 1, 2];
     let (last_hidden, cache) = kv_prefill_run(
@@ -38,7 +38,7 @@ fn kv_prefill_run_works_on_synthetic_e2b_ple_arch() {
 /// regression.
 #[test]
 fn kv_decode_step_run_works_for_multiple_steps_on_synthetic_e2b_ple_arch() {
-    let weights = larql_inference::test_utils::make_synthetic_e2b_like_weights();
+    let weights = larql_inference::test_utils::make_synthetic_ple_weights_own_kv();
     let ffn = WeightFfn { weights: &weights };
     let prompt = [0u32, 1];
     let (_h_prefill, mut cache) = kv_prefill_run(
@@ -74,7 +74,7 @@ fn kv_decode_step_run_works_for_multiple_steps_on_synthetic_e2b_ple_arch() {
 #[cfg(not(windows))]
 #[test]
 fn generate_cached_constrained_matches_generate_cached_on_ple_arch() {
-    let weights = larql_inference::test_utils::make_synthetic_e2b_like_weights();
+    let weights = larql_inference::test_utils::make_synthetic_ple_weights_own_kv();
     let tokenizer = make_test_tokenizer(weights.vocab_size);
     let ffn = WeightFfn { weights: &weights };
     let prompt = [0u32, 1, 2];

@@ -20,7 +20,7 @@ pub use types::{
 
 pub use raw::{
     forward_from_layer, forward_raw_logits, forward_raw_logits_with_prefix, hidden_to_raw_logits,
-    RawForward,
+    try_forward_from_layer, try_forward_raw_logits, RawForward, UnrunnableLayer,
 };
 
 pub use dense::{

@@ -100,7 +100,7 @@ pub async fn forward(
         timing.decode_ns = started.elapsed().as_nanos() as u64;
     }
     let queued = profiling.then(std::time::Instant::now);
-    let (output, mut timing) = tokio::task::spawn_blocking(move || {
+    let (output, mut timing) = crate::work::spawn_blocking(move || {
         if let Some(queued) = queued {
             timing.queue_ns = queued.elapsed().as_nanos() as u64;
         }
@@ -225,7 +225,7 @@ pub async fn forward_rows(
         timing.decode_ns = started.elapsed().as_nanos() as u64;
     }
     let queued = accounted.then(std::time::Instant::now);
-    let (outputs, accounting, mut timing) = tokio::task::spawn_blocking(move || {
+    let (outputs, accounting, mut timing) = crate::work::spawn_blocking(move || {
         if let Some(queued) = queued {
             timing.queue_ns = queued.elapsed().as_nanos() as u64;
         }

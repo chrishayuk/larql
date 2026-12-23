@@ -11,7 +11,7 @@
 //! time and still halves resident memory.
 //!
 //! ```text
-//! QW_BF16_BENCH=1 cargo test --release bf16_gemv_bench -- --nocapture
+//! cargo test --release bf16_gemv_bench -- --ignored --nocapture
 //! ```
 
 use std::time::Instant;
@@ -271,11 +271,8 @@ fn bench_shape(label: &str, out_dim: usize, in_dim: usize) {
 }
 
 #[test]
+#[ignore = "prints a timing report and asserts nothing; run explicitly"]
 fn bf16_gemv_bench() {
-    if std::env::var("QW_BF16_BENCH").is_err() {
-        eprintln!("SKIP bf16_gemv_bench: set QW_BF16_BENCH=1");
-        return;
-    }
     println!(
         "\n  BF16-resident GEMV candidates — 'GB/s read' is bytes actually\n  \
               streamed from RAM, so f32 and bf16 rows are directly comparable.\n"

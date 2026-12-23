@@ -24,7 +24,7 @@ use super::device::LoopDevice;
 use super::{lcg_values, norm_values, ShardBuilder};
 use crate::format::vindex3::encode::encode_system;
 use crate::format::vindex3::inspect::inspect_container;
-use crate::format::vindex3::opplan::exec::backend::{WeightFormat, WeightFormats};
+use crate::format::vindex3::opplan::exec::backend::{PlanBackend, WeightFormat, WeightFormats};
 use crate::format::vindex3::opplan::exec::decode::DecodeSession;
 use crate::format::vindex3::opplan::exec::device::DevicePlanBackend;
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
@@ -83,7 +83,7 @@ fn bf16_bytes(values: &[f32]) -> Vec<u8> {
 /// The miniature Gemma 4 checkpoint. `perturb` names one layer-relative
 /// operand (on the full layer for attention, every layer otherwise) whose
 /// values are scaled by [`PERTURB_GAIN`].
-pub(super) fn miniature_gemma4(dir: &Path, perturb: Option<&str>) {
+pub(in super::super) fn miniature_gemma4(dir: &Path, perturb: Option<&str>) {
     let layer_types: Vec<&str> = (0..LAYERS)
         .map(|i| {
             if i == FULL_LAYER {
@@ -298,14 +298,14 @@ pub(super) fn miniature_gemma4(dir: &Path, perturb: Option<&str>) {
     shard.write(dir);
 }
 
-pub(super) fn encoded(dir: &Path) -> tempfile::TempDir {
+pub(in super::super) fn encoded(dir: &Path) -> tempfile::TempDir {
     let inventory = larql_models::inventory::build_inventory(dir).unwrap();
     let container = tempfile::tempdir().unwrap();
     encode_system(&[("mini-gemma4".to_string(), inventory)], container.path()).unwrap();
     container
 }
 
-pub(super) fn closure(container: &Path) -> OpPlanOutcome {
+pub(in super::super) fn closure(container: &Path) -> OpPlanOutcome {
     let inspection = inspect_container(container, false).unwrap();
     plan_component_ops(&inspection, container, "target").unwrap()
 }
@@ -473,19 +473,20 @@ fn the_full_layers_key_projection_is_load_bearing() {
 /// The decode session reproduces the batch traversal's final logits at
 /// every position — the hybrid block, the layer scalar and the K≡V cache
 /// all go through the same single place.
-#[test]
-fn the_decode_session_reproduces_the_batch_traversal() {
+fn assert_decode_reproduces_batch<B: PlanBackend>(backend: &B) {
     let dir = tempfile::tempdir().unwrap();
     miniature_gemma4(dir.path(), None);
     let container = encoded(dir.path());
     let inspection = inspect_container(container.path(), false).unwrap();
     let plan = closure(container.path()).plan.unwrap();
+    for layer in &plan.layers {
+        assert!(layer.attention.softmax().unwrap().parameter_free_qk_norm.v);
+    }
     let store = OperandStore::open(container.path(), &inspection).unwrap();
-    let backend = ReferenceBackend::new();
     let mut session = DecodeSession::new(
         &plan,
         &store,
-        &backend,
+        backend,
         Box::new(crate::format::vindex3::opplan::exec::kv::RowKvState::default()),
     )
     .unwrap();
@@ -494,11 +495,33 @@ fn the_decode_session_reproduces_the_batch_traversal() {
         let logits = step.logits.expect("logits per step");
         // The batch traversal over the prefix ending here reports this
         // position's logits as its last.
-        let batch = execute_plan(&plan, &store, &TOKENS[..=position], &backend).unwrap();
+        let batch = execute_plan(&plan, &store, &TOKENS[..=position], backend).unwrap();
         let diff = max_abs_1d(&logits, final_logits(&batch));
         assert!(
             diff < TOLERANCE,
-            "position {position}: decode vs batch {diff}"
+            "{}, position {position}: decode vs batch {diff}",
+            backend.name()
         );
     }
+}
+
+#[test]
+fn the_reference_decode_session_reproduces_the_batch_traversal() {
+    assert_decode_reproduces_batch(&ReferenceBackend::new());
+}
+
+#[test]
+fn the_production_decode_session_reproduces_the_batch_traversal() {
+    assert_decode_reproduces_batch(&ProductionBackend::new());
+}
+
+/// The device backend has its own decode step, so its conditioning of the
+/// new row (this family declares the V norm) is only witnessed here.
+#[test]
+fn the_device_decode_session_reproduces_the_batch_traversal() {
+    assert_decode_reproduces_batch(&DevicePlanBackend::with_formats(
+        LoopDevice,
+        "loop-device-gemma4",
+        WeightFormats::uniform(WeightFormat::F32),
+    ));
 }

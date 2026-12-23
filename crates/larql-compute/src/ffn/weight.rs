@@ -13,6 +13,10 @@ use larql_models::{ModelWeights, WeightsView};
 /// materialising the full f32 weight. Returns `None` for a format without a
 /// kernel so the caller can dequantise + matmul. Shared by the q4k-direct FFN
 /// and the attention Q/K/V/O projections.
+///
+/// # Panics
+/// If the operands do not fit the kernel: a weight slab too short for its
+/// declared shape used to answer zeros.
 pub(crate) fn quant_matmul(
     bytes: &[u8],
     fmt: &str,
@@ -23,7 +27,8 @@ pub(crate) fn quant_matmul(
 ) -> Option<Array2<f32>> {
     let kernel = crate::QuantFormat::from_registry_tag(fmt).and_then(|f| f.route().quant_matmul)?;
     let mut out = vec![0.0f32; seq * rows];
-    kernel(&mut out, x, bytes, rows, cols, seq);
+    // `None` would send the caller to dequantise the same malformed bytes.
+    kernel(&mut out, x, bytes, rows, cols, seq).unwrap_or_else(|e| panic!("{fmt} weight: {e}"));
     Some(Array2::from_shape_vec((seq, rows), out).expect("quant_matmul output shape [seq, rows]"))
 }
 

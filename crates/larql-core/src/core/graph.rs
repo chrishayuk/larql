@@ -275,7 +275,7 @@ impl Graph {
             let edges = self.select(&current, Some(rel));
             let best = edges
                 .iter()
-                .max_by(|a, b| a.confidence.partial_cmp(&b.confidence).unwrap())?;
+                .max_by(|a, b| a.confidence.total_cmp(&b.confidence))?;
             path.push((*best).clone());
             current = best.object.clone();
         }
@@ -285,12 +285,10 @@ impl Graph {
 
     /// Keyword search across entity names and relations.
     pub fn search(&self, query: &str, max_results: usize) -> Vec<&Edge> {
-        let query_lower = query.to_lowercase();
-        let tokens: Vec<&str> = query_lower.split_whitespace().collect();
         let mut scores: HashMap<usize, usize> = HashMap::new();
 
-        for token in &tokens {
-            if let Some(indices) = self.keyword_index.get(*token) {
+        for token in keyword_tokens(query) {
+            if let Some(indices) = self.keyword_index.get(&token) {
                 for &idx in indices {
                     *scores.entry(idx).or_insert(0) += 1;
                 }
@@ -470,20 +468,26 @@ impl Graph {
             .map(Schema::from_json_value)
             .unwrap_or_default();
 
-        let metadata: HashMap<String, serde_json::Value> = v
-            .get(JSON_KEY_METADATA)
-            .and_then(|m| serde_json::from_value(m.clone()).ok())
-            .unwrap_or_default();
+        let metadata: HashMap<String, serde_json::Value> = match v.get(JSON_KEY_METADATA) {
+            Some(m) => serde_json::from_value(m.clone())
+                .map_err(|e| GraphError::Deserialize(format!("graph metadata: {e}")))?,
+            None => HashMap::new(),
+        };
 
         let mut graph = Graph::new().with_schema(schema);
         graph.metadata = metadata;
 
-        if let Some(edges) = v.get(JSON_KEY_EDGES).and_then(|e| e.as_array()) {
-            for edge_val in edges {
-                let compact: CompactEdge = serde_json::from_value(edge_val.clone())
-                    .map_err(|e| GraphError::Deserialize(e.to_string()))?;
-                graph.add_edge(Edge::from(compact));
-            }
+        // A file without the array is some other JSON, not an empty graph.
+        let edges = v
+            .get(JSON_KEY_EDGES)
+            .and_then(|e| e.as_array())
+            .ok_or_else(|| {
+                GraphError::Deserialize(format!("not a graph: no \"{JSON_KEY_EDGES}\" array"))
+            })?;
+        for (i, edge_val) in edges.iter().enumerate() {
+            let compact: CompactEdge = serde_json::from_value(edge_val.clone())
+                .map_err(|e| GraphError::Deserialize(format!("edge {i}: {e}")))?;
+            graph.add_edge(Edge::from(compact));
         }
 
         Ok(graph)
@@ -494,9 +498,7 @@ impl Graph {
     fn index_keywords(&mut self, edge: &Edge, idx: usize) {
         let mut tokens: HashSet<String> = HashSet::new();
         for text in [&edge.subject, &edge.relation, &edge.object] {
-            for token in text.to_lowercase().replace('-', " ").split_whitespace() {
-                tokens.insert(token.to_string());
-            }
+            tokens.extend(keyword_tokens(text));
         }
         for token in tokens {
             self.keyword_index.entry(token).or_default().push(idx);
@@ -622,6 +624,16 @@ impl Graph {
         }
         components
     }
+}
+
+/// The keywords of a name or a query. The index and `search` must agree on
+/// these, or an indexed name cannot be found by its own spelling.
+fn keyword_tokens(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .replace('-', " ")
+        .split_whitespace()
+        .map(str::to_string)
+        .collect()
 }
 
 fn same_edge_payload(a: &Edge, b: &Edge) -> bool {

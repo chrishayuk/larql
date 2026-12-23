@@ -43,9 +43,13 @@ pub(super) fn upload_file_to_hf(
     let decision = preupload_decide(repo_id, token, remote_filename, local_path, size, repo_type)?;
 
     if decision.should_ignore {
-        // HF's preupload told us the server would ignore this path
-        // (matches `.gitignore` / similar). Skip silently.
-        return Ok(());
+        // Going on would report the file as uploaded and leave the repo
+        // without it.
+        return Err(VindexError::Parse(format!(
+            "the Hub ignores `{remote_filename}` (a `.gitignore` rule in {repo_id} matches \
+             it), so the published vindex would lack it. Remove the rule, or the file if it \
+             does not belong in the vindex"
+        )));
     }
 
     match decision.mode.as_str() {
@@ -494,9 +498,8 @@ mod tests {
 
     #[test]
     #[serial]
-    fn upload_file_to_hf_skips_when_should_ignore() {
-        // HF flags the file as ignored — upload short-circuits with
-        // Ok(()) and never hits the commit endpoint.
+    fn upload_file_to_hf_refuses_a_file_the_hub_would_ignore() {
+        // Reporting it as uploaded would leave the repo without it.
         let mut server = mockito::Server::new();
         let _guard = EnvBaseGuard::new(&server.url());
         let (_dir, path) = write_temp_bytes(b"x");
@@ -510,7 +513,9 @@ mod tests {
         // call would fail.
 
         let mut cb = CapturingCallbacks::default();
-        upload_file_to_hf("org/repo", "t", &path, "ignore-me", &mut cb, "model").unwrap();
+        let err = upload_file_to_hf("org/repo", "t", &path, "ignore-me", &mut cb, "model")
+            .expect_err("an ignored file is not a published file");
+        assert!(err.to_string().contains("ignore-me"), "{err}");
         preupload_mock.assert();
     }
 

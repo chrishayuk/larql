@@ -100,6 +100,7 @@ impl LoweredSession<'_> {
         // A look-ahead step may be in flight or prepared for a position
         // this block is about to write.
         self.quiesce();
+        self.sound_routes()?;
         let t0 = self.position;
         if t0 + rows > self.max_positions {
             return Err(VindexError::Parse(format!(
@@ -198,6 +199,7 @@ impl LoweredSession<'_> {
             "crates/larql-cli/src/commands/primary/vindex3_cmd/lowered/verify.rs:verify",
         )
         .map_err(|detail| VindexError::Parse(format!("metal-lowered verify refused: {detail}")))?;
+        self.sound_routes()?;
         self.last_gpu_ms = larql_compute_metal::lowering::profile::gpu_span_ms(&cmd);
         if let (Some(samples), Some(ledger)) = (samples, self.verify_ledger.as_mut()) {
             if let Some(block) = samples.resolve() {
@@ -287,6 +289,9 @@ impl LoweredSession<'_> {
             )));
         }
         self.position = position;
+        // Every refused position lies past the written prefix, so it is
+        // dropped with the rest.
+        self.refused_routes = 0;
         // The device argmax word belongs to a dropped position.
         self.last_device_id = None;
         Ok(())

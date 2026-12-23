@@ -50,11 +50,24 @@ impl Session {
                 if matches!(self.backend, Backend::Vindex3 { .. }) {
                     return match target {
                         CompileTarget::Vindex => {
+                            unexported::refuse_unwritten_format(target, format)?;
+                            let on_conflict = on_conflict.unwrap_or(CompileConflict::LastWins);
                             let weights = matches!(&self.backend, Backend::Vindex3 { overlay, .. } if overlay.has_weight_ops());
                             if weights {
+                                // Weight ops compose in order and carry no slot to collide on,
+                                // so no other strategy means anything here.
+                                if on_conflict != CompileConflict::LastWins {
+                                    return Err(LqlError::Execution(
+                                        "COMPILE ... ON CONFLICT is not supported for stored-weight \
+                                         edits: they apply in order, and conflicts between them are \
+                                         not detected. Nothing was compiled. Drop the clause to \
+                                         compile them in order."
+                                            .into(),
+                                    ));
+                                }
                                 self.exec_compile_weights(output)
                             } else {
-                                self.exec_compile_into_vindex_v3(output)
+                                self.exec_compile_into_vindex_v3(output, on_conflict)
                             }
                         }
                         CompileTarget::Model => Err(crate::executor::vindex3::unsupported(
@@ -120,6 +133,7 @@ pub(crate) struct CollectedMemitFacts {
 fn collect_memit_facts_with_recording(
     patched: &larql_vindex::PatchedVindex,
     vindex_path: &std::path::Path,
+    config: &larql_vindex::VindexConfig,
     recording_ops: &[larql_vindex::PatchOp],
 ) -> Result<CollectedMemitFacts, LqlError> {
     let tokenizer = larql_vindex::load_vindex_tokenizer(vindex_path)
@@ -157,10 +171,10 @@ fn collect_memit_facts_with_recording(
                 return Ok(());
             }
             let prompt = canonical_prompt(rel_str, entity);
-            let encoding = tokenizer
-                .encode(prompt.as_str(), true)
-                .map_err(|e| LqlError::exec("tokenize MEMIT prompt", e))?;
-            let prompt_tokens: Vec<u32> = encoding.get_ids().to_vec();
+            // The tokens INFER runs the same prompt as: the solve edits the
+            // weights at the residuals these positions produce.
+            let prompt_tokens =
+                crate::executor::query::encode_vindex_prompt(config, &tokenizer, &prompt)?;
 
             let spaced = format!(" {target}");
             let target_encoding = tokenizer

@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use tracing::{info, warn};
 
-use crate::shard_archive::{is_sha256_hex, sha256_hex};
+use crate::shard_archive::{is_sha256_hex, sha256_hex, shard_content_sha256};
 
 const SHARD_ENDPOINT: &str = "/v1/shard";
 
@@ -66,11 +66,12 @@ pub struct ShardFetch<'a> {
 /// What a successful load established.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShardLoaded {
-    /// Downloaded and verified against this content hash.
+    /// Verified against this content hash: downloaded, or found on disk.
     Verified(String),
     /// Downloaded without verification (`--allow-unverified-shards`).
     Unverified,
-    /// The destination already existed; nothing was downloaded or checked.
+    /// The destination already existed and there was no hash to check it
+    /// against (`--allow-unverified-shards`); nothing was downloaded.
     AlreadyPresent,
 }
 
@@ -191,10 +192,24 @@ pub async fn download_and_load_shard(
     if tokio::fs::metadata(&tmp_dir).await.is_ok() {
         let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
     }
-    // If the final shard already exists, treat as success (idempotent).
-    if tokio::fs::metadata(&shard_dir).await.is_ok() {
-        info!(dest = %shard_dir.display(), "Mode B: shard already present — skipping download");
-        return Ok(ShardLoaded::AlreadyPresent);
+    let present = tokio::fs::metadata(&shard_dir).await.is_ok();
+    if present {
+        let Some(want) = &expected else {
+            info!(dest = %shard_dir.display(), "Mode B: shard already present — skipping download");
+            return Ok(ShardLoaded::AlreadyPresent);
+        };
+        let dir = shard_dir.clone();
+        let got = tokio::task::spawn_blocking(move || shard_content_sha256(&dir))
+            .await
+            .map_err(|e| format!("hash task join failed: {e}"))??;
+        if got == *want {
+            info!(dest = %shard_dir.display(), "Mode B: shard already present and verified");
+            return Ok(ShardLoaded::Verified(got));
+        }
+        warn!(
+            dest = %shard_dir.display(), expected = %want, %got,
+            "Mode B: the shard on disk has other content — downloading it again"
+        );
     }
 
     let url = format!(
@@ -213,6 +228,15 @@ pub async fn download_and_load_shard(
             return Err(e);
         }
     };
+
+    // The download is verified, so the shard it replaces may go. Files a
+    // process has mapped stay readable to it after this.
+    if present {
+        if let Err(e) = tokio::fs::remove_dir_all(&shard_dir).await {
+            let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
+            return Err(format!("could not replace {}: {e}", shard_dir.display()).into());
+        }
+    }
 
     // Atomic rename onto the final path.
     if let Err(e) = tokio::fs::rename(&tmp_dir, &shard_dir).await {

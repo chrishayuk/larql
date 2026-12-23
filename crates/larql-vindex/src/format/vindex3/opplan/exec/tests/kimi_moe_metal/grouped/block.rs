@@ -117,10 +117,9 @@ fn staged_block(metal: &MetalBackend, fx: &Fixture, banks: &BlockBanks) -> Vec<f
 /// the host's. This reports what that costs rather than assuming it is
 /// nothing.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn the_one_command_buffer_block_matches_the_checkpoints_own_output() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let banks = BlockBanks::build(&fx);
     let (block, _gpu) = metal
         .bf16_moe_ffn_block(banks.refs(&fx), &fx.x)
@@ -157,10 +156,9 @@ fn the_one_command_buffer_block_matches_the_checkpoints_own_output() {
 /// dispatch — the block builds three tables and binds three banks, so it
 /// has three more chances to lose the correspondence.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn rotating_the_tables_rotates_the_blocks_slots() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let banks = BlockBanks::build(&fx);
     let (forward, _) = metal
         .bf16_moe_ffn_block(banks.refs(&fx), &fx.x)
@@ -206,10 +204,9 @@ fn rotating_the_tables_rotates_the_blocks_slots() {
 /// GPU clock ramps within and across runs — a blocked comparison here
 /// would credit the second arm with the clock.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_one_command_buffer_against_three() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let banks = BlockBanks::build(&fx);
     let bytes = banks.bytes();
     let gbs = |ms: f64| bytes / 1e6 / ms;
@@ -334,10 +331,9 @@ fn report_one_command_buffer_against_three() {
 /// Kimi's shapes, where `K` is 2304 rather than 64 and a reassociation
 /// would have 36x more terms to show up in.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn every_lowering_matches_the_checkpoint_at_real_geometry() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let banks = BlockBanks::build(&fx);
 
     let mut reference: Option<Vec<f32>> = None;
@@ -444,10 +440,9 @@ fn intermediate_bytes(l: BlockLowering, slots: usize, inter: usize) -> f64 {
 /// needed 25 warmup passes before it held still, and the effect being
 /// measured is smaller than the drift it would otherwise absorb.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_fused_gate_up_against_separate() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let banks = BlockBanks::build(&fx);
     let weight_bytes = banks.bytes();
     let slots = fx.experts.len();

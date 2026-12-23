@@ -89,11 +89,13 @@ larql serve "hf://chrishayuk/gemma-3-4b-it-vindex" [OPTIONS]
 | `--dir <DIR>` | Serve all .vindex directories in this folder | — |
 | `--model-alias <NAME>` | Another name the served model answers to in a request's `model` field, beside its declared id (exact, case-sensitive). `larql serve <name>` passes the name it was given. Single-model only | — |
 | `--no-infer` | Disable INFER endpoint (browse-only, reduces memory) | false |
-| `--cors` | Enable CORS for browser access | false |
-| `--max-concurrent <N>` | Max concurrent requests | 100 |
-| `--api-key <KEY>` | Require Bearer token auth (health exempt) | — |
+| `--cors` | Enable CORS for browser access, from any origin | false |
+| `--cors-origin <ORIGIN>` | Enable CORS for this origin only, e.g. `https://app.example.com` (repeatable). WebSocket upgrades that name another origin are then refused too. Conflicts with `--cors` | — |
+| `--allow-model-source <SOURCE>` | A source `POST /v1/runtime/model` may load from: a directory and what is in it, `hf://owner`, `hf://owner/repo`, or a registry name (repeatable). Without it any source is accepted | any |
+| `--max-concurrent <N>` | Max concurrent requests, over all routes and gRPC together. A request counts until the work it started has ended, also after a timeout or a disconnect; `/v1/health` is not counted | 100 |
+| `--api-key <KEY>` | Require Bearer token auth (health exempt). An empty key is refused | — |
 | `--insecure-public` | Allow a non-loopback `--host` without `--api-key` | false |
-| `--rate-limit <SPEC>` | Per-IP rate limit (e.g. `100/min`, `10/sec`) | — |
+| `--rate-limit <SPEC>` | Per-IP rate limit (e.g. `100/min`, `10/sec`). A value that is not a rate stops the start | — |
 | `--trust-forwarded-for` | Trust first `X-Forwarded-For` IP for rate limiting. Enable only behind a proxy that removes the header a client sends; a proxy that appends to it leaves the first entry under the client's control. | false |
 | `--client-ip-header <HEADER>` | Rate limit by the address in a header the proxy sets itself, e.g. `Fly-Client-IP`, `CF-Connecting-IP`, `X-Real-IP`. Conflicts with `--trust-forwarded-for`. | — |
 | `--cache-ttl <SECS>` | Cache TTL for DESCRIBE results (0 = disabled) | 0 |
@@ -1461,6 +1463,15 @@ Layer-by-layer streaming for DESCRIBE via `WS /v1/stream`:
 ```
 
 Edges include probe relation labels when available. Error messages: `{"type": "error", "message": "..."}`.
+
+`{"type": "cancel"}` ends a running `generate`:
+
+```
+← {"type": "done", "tokens": 5, "cancelled": true, "compute_stopped": false, "latency_ms": 80.1}
+```
+
+`compute_stopped: false` means no more tokens are sent, but the engine is still working through the
+abandoned generation. It keeps its `--max-concurrent` slot until it ends.
 
 ### 12.2 gRPC (implemented)
 

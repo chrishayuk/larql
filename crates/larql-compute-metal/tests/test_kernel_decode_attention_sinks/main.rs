@@ -28,13 +28,13 @@ const SINKS: [f32; 2] = [2.45, 8.19];
 /// accumulates in f64, so exact equality is not expected.
 const MAX_DIFF: f32 = 1e-4;
 
-fn device_and_lib() -> Option<(metal::Device, metal::Library)> {
-    let device = metal::Device::system_default()?;
+fn device_and_lib() -> (metal::Device, metal::Library) {
+    let device = metal::Device::system_default().expect("a Metal device");
     let src = larql_compute_metal::shaders::all_shaders();
     let lib = device
         .new_library_with_source(&src, &metal::CompileOptions::new())
         .expect("shader library compiles");
-    Some((device, lib))
+    (device, lib)
 }
 
 fn shared_buffer(device: &metal::Device, data: &[f32]) -> metal::Buffer {

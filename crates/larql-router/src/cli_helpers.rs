@@ -1,6 +1,8 @@
 //! Small pure helpers extracted from `main.rs` so the binary entry point
 //! is a thin shim and the supporting logic gets unit-test coverage.
 
+use larql_router_protocol::bearer::BEARER_PREFIX;
+
 /// Accept both `larql-router <args>` and the legacy `larql-router route
 /// <args>` invocation. The `route` subcommand was the binary's original
 /// name when it served exactly one purpose; the alias keeps deployers'
@@ -28,8 +30,25 @@ pub fn validate_daemon_inputs(shards: Option<&str>, grid_port: Option<u16>) -> R
 /// Build the reqwest client used to talk to backend shards. Lives here
 /// (vs main.rs) so the connection-pool / timeout defaults are testable
 /// without standing up a daemon.
-pub fn build_shard_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
+///
+/// `shard_key` is sent to every shard as a bearer token, unless a request
+/// carries its own `Authorization`. Redirects are not followed: a shard
+/// that answers one would otherwise choose where residuals and credentials
+/// go next.
+pub fn build_shard_client(
+    timeout_secs: u64,
+    shard_key: Option<&str>,
+) -> Result<reqwest::Client, String> {
+    let mut headers = reqwest::header::HeaderMap::new();
+    if let Some(key) = shard_key {
+        let mut value = reqwest::header::HeaderValue::from_str(&format!("{BEARER_PREFIX}{key}"))
+            .map_err(|e| format!("shard key is not a valid header value: {e}"))?;
+        value.set_sensitive(true);
+        headers.insert(reqwest::header::AUTHORIZATION, value);
+    }
     reqwest::Client::builder()
+        .default_headers(headers)
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(timeout_secs))
         .tcp_keepalive(std::time::Duration::from_secs(30))
         .pool_idle_timeout(std::time::Duration::from_secs(90))
@@ -101,16 +120,22 @@ mod tests {
 
     #[test]
     fn build_shard_client_returns_a_client() {
-        let client = build_shard_client(30).expect("reqwest builder must succeed");
+        let client = build_shard_client(30, None).expect("reqwest builder must succeed");
         // The defaults all build; we don't assert specific timeouts because
         // reqwest::Client doesn't expose them post-construction.
         drop(client);
     }
 
     #[test]
+    fn build_shard_client_rejects_a_key_that_cannot_be_a_header() {
+        let err = build_shard_client(30, Some("line\nbreak")).unwrap_err();
+        assert!(err.contains("shard key"), "{err}");
+    }
+
+    #[test]
     fn build_shard_client_accepts_zero_timeout() {
         // 0 seconds is technically allowed by reqwest (no timeout).
-        let client = build_shard_client(0).expect("reqwest builder must succeed");
+        let client = build_shard_client(0, None).expect("reqwest builder must succeed");
         drop(client);
     }
 }

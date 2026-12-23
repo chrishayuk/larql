@@ -21,12 +21,13 @@
 
 use super::super::backend::{PlanBackend, WeightFormat, WeightFormats};
 use super::super::device::DevicePlanBackend;
+use super::super::kv::{KvState, RowKvState};
 use super::super::lowering::{LoweringIdentity, LoweringRegistry};
 use super::super::prepared::{ExecutionSlice, PreparedOperands};
 use super::super::production::ProductionBackend;
 use super::super::realization::PinnedAuthorities;
 use super::super::reference::ReferenceBackend;
-use super::super::{execute_prepared_streaming, PlaneEvent};
+use super::super::{execute_prepared_streaming, prefill_prepared, PlaneEvent};
 use super::accounting::ProviderStub;
 use super::device::LoopDevice;
 use super::lowering_identity::Relabelled;
@@ -291,6 +292,34 @@ fn a_pin_is_executed_by_the_provider_that_decided_it_or_not_at_all() {
         "{err}"
     );
     assert!(err.contains("re-prepare"), "{err}");
+}
+
+/// The prefill that writes a session's K/V state is an execution too: it is
+/// held to the same pin, before it writes anything.
+#[test]
+fn a_prefill_by_another_provider_is_refused_with_its_state_untouched() {
+    let f = dense();
+    let ops = PreparedOperands::load(
+        &f.plan,
+        &f.store,
+        &ProductionBackend::new(),
+        ExecutionSlice::Full,
+    )
+    .unwrap();
+    let mut kv = RowKvState::default();
+    let err = prefill_prepared(&f.plan, &ops, &TOKENS, &ReferenceBackend::new(), &mut kv)
+        .expect_err("another provider may not run another's pins")
+        .to_string();
+    assert!(
+        err.contains("pinned by lowering provider") && err.contains("reference/v1"),
+        "{err}"
+    );
+    assert_eq!(kv.position(), 0);
+    assert!(kv.invalidated().is_none());
+
+    prefill_prepared(&f.plan, &ops, &TOKENS, &ProductionBackend::new(), &mut kv)
+        .expect("the provider that pinned the image prefills it");
+    assert_eq!(kv.position(), TOKENS.len());
 }
 
 // ── the device-instance question L1 left open ────────────────────────

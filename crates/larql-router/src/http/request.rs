@@ -35,6 +35,30 @@ impl RequestSpec {
     }
 }
 
+/// Read a JSON array of ids that must each fit `u32`. An entry that does
+/// not is an error: dropped or truncated, it would answer for a layer or
+/// expert the client did not ask for.
+fn ids(field: &str, values: &[Value]) -> Result<Vec<u32>, String> {
+    values.iter().map(|v| id(field, v)).collect()
+}
+
+fn id(field: &str, value: &Value) -> Result<u32, String> {
+    value
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .ok_or_else(|| format!("'{field}' needs non-negative 32-bit integers, got {value}"))
+}
+
+/// Refuse a repeated layer: the fan-out keys sub-requests by layer, so the
+/// repeat would come back missing.
+fn refuse_repeats(layers: &[usize]) -> Result<(), String> {
+    let mut seen = std::collections::HashSet::with_capacity(layers.len());
+    match layers.iter().find(|l| !seen.insert(**l)) {
+        Some(layer) => Err(format!("layer {layer} is listed more than once")),
+        None => Ok(()),
+    }
+}
+
 /// Pull layer IDs and optional `model_id` out of a request body. For
 /// binary bodies the header is peeked; for JSON bodies we look for a
 /// `layers` array or a `layer` scalar plus an optional `model_id` field.
@@ -76,6 +100,7 @@ pub fn extract_request_spec_and_model_id(
         // format with expert IDs is tracked under ADR-0009.
         let layers =
             peek_binary(body).ok_or_else(|| "binary: truncated or malformed header".to_string())?;
+        refuse_repeats(&layers)?;
         return Ok((RequestSpec::Dense(layers), None));
     }
 
@@ -92,17 +117,13 @@ pub fn extract_request_spec_and_model_id(
         for item in arr {
             let layer = item
                 .get("layer")
-                .and_then(|v| v.as_u64())
-                .ok_or_else(|| "layer_experts: each entry needs a 'layer' field".to_string())?
-                as usize;
+                .ok_or_else(|| "layer_experts: each entry needs a 'layer' field".to_string())
+                .and_then(|v| id("layer", v))? as usize;
             let experts_arr = item
                 .get("experts")
                 .and_then(|v| v.as_array())
                 .ok_or_else(|| "layer_experts: each entry needs an 'experts' array".to_string())?;
-            let experts: Vec<u32> = experts_arr
-                .iter()
-                .filter_map(|e| e.as_u64().map(|n| n as u32))
-                .collect();
+            let experts = ids("experts", experts_arr)?;
             if experts.is_empty() {
                 return Err(format!(
                     "layer_experts: empty 'experts' array for layer {layer}"
@@ -117,13 +138,9 @@ pub fn extract_request_spec_and_model_id(
     if let Some(arr) = peek.get("experts").and_then(|v| v.as_array()) {
         let layer = peek
             .get("layer")
-            .and_then(|v| v.as_u64())
-            .ok_or_else(|| "moe: 'experts' requires a 'layer' scalar".to_string())?
-            as usize;
-        let experts: Vec<u32> = arr
-            .iter()
-            .filter_map(|e| e.as_u64().map(|n| n as u32))
-            .collect();
+            .ok_or_else(|| "moe: 'experts' requires a 'layer' scalar".to_string())
+            .and_then(|v| id("layer", v))? as usize;
+        let experts = ids("experts", arr)?;
         if experts.is_empty() {
             return Err("moe: 'experts' array is empty".into());
         }
@@ -132,13 +149,15 @@ pub fn extract_request_spec_and_model_id(
 
     // Dense fallback.
     let layers: Vec<usize> = if let Some(arr) = peek.get("layers").and_then(|v| v.as_array()) {
-        arr.iter()
-            .filter_map(|v| v.as_u64().map(|n| n as usize))
+        ids("layers", arr)?
+            .into_iter()
+            .map(|l| l as usize)
             .collect()
-    } else if let Some(n) = peek.get("layer").and_then(|v| v.as_u64()) {
-        vec![n as usize]
+    } else if let Some(n) = peek.get("layer").filter(|v| !v.is_null()) {
+        vec![id("layer", n)? as usize]
     } else {
         return Err("must provide 'layer' or 'layers'".into());
     };
+    refuse_repeats(&layers)?;
     Ok((RequestSpec::Dense(layers), model_id))
 }

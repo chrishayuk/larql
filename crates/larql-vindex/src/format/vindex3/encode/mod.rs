@@ -120,18 +120,56 @@ pub fn encode_system_from_sources(
     out: &Path,
     capability: Option<crate::format::vindex3::plan::capability::Capability>,
 ) -> Result<EncodeOutcome, VindexError> {
+    encode_system_finished(named, sources, out, capability, |_| Ok(())).map(|(outcome, ())| outcome)
+}
+
+/// [`encode_system_from_sources`], with `finish` run against the encoded
+/// container before it is published at `out`: the capability snapshot
+/// belongs to the container, so a failure copying it must not leave one
+/// that binds with less than it should.
+pub(crate) fn encode_system_finished<T>(
+    named: &[(String, ArchitectureInventory)],
+    sources: Option<&BTreeMap<&str, &dyn TensorSource>>,
+    out: &Path,
+    capability: Option<crate::format::vindex3::plan::capability::Capability>,
+    finish: impl FnOnce(&Path) -> Result<T, VindexError>,
+) -> Result<(EncodeOutcome, T), VindexError> {
     let plan = plan_system(named);
     super::plan::admission::admit(&plan, capability)?;
-    let outcome = match sources {
-        Some(sources) => encode_graph_with_sources(&plan.graph, named, sources, out)?,
-        None => encode_graph(&plan.graph, named, out)?,
-    };
-    // Closure at encode holds on THIS path too (drill F4): a container
-    // whose operands do not close is removed, never written — the
-    // single-checkpoint path has enforced this since schema 6, and the
-    // 2.7B hybrid witness caught this sibling path not enforcing it.
-    checkpoint::enforce_closure_at_encode(out)?;
-    Ok(outcome)
+    publish_encode(
+        out,
+        |staging| {
+            let outcome = match sources {
+                Some(sources) => write_graph(&plan.graph, named, sources, staging)?,
+                None => write_graph_from_inventories(&plan.graph, named, staging)?,
+            };
+            Ok((outcome, finish(staging)?))
+        },
+        // Closure at encode holds on EVERY production path (drill F4): a
+        // container whose operands do not close is never published. The
+        // 2.7B hybrid witness caught this path not enforcing it.
+        checkpoint::enforce_closure_at_encode,
+    )
+}
+
+/// Run `write` in a staging directory beside `out` and move the result
+/// into place once `check` accepts it.
+///
+/// The output must be absent or an empty directory. An encode used to
+/// write into whatever `out` held and delete all of it on a refusal, and
+/// rewriting an existing container in place writes through segments that
+/// other containers hard-link.
+fn publish_encode<T>(
+    out: &Path,
+    write: impl FnOnce(&Path) -> Result<(EncodeOutcome, T), VindexError>,
+    check: impl FnOnce(&Path) -> Result<(), VindexError>,
+) -> Result<(EncodeOutcome, T), VindexError> {
+    let (mut outcome, extra) =
+        crate::format::fresh_output::write_new_directory_validated(out, write, |staging, _| {
+            check(staging)
+        })?;
+    outcome.container = out.to_path_buf();
+    Ok((outcome, extra))
 }
 
 /// `encode_system` WITHOUT the closure-at-encode gate — the
@@ -180,11 +218,24 @@ pub fn encode_graph(
 ) -> Result<EncodeOutcome, VindexError> {
     // Validation before I/O: a defective graph must report the defect,
     // not a failure to open the checkpoint it would never have read.
-    // `encode_graph_with_sources` validates again — it is a public entry
-    // and cannot assume it — and validating an in-memory graph twice
+    // `write_graph` validates again, since its other caller has not, and
+    // validating an in-memory graph twice
     // costs nothing.
     validate_graph(graph)?;
+    publish_encode(
+        out,
+        |staging| Ok((write_graph_from_inventories(graph, named, staging)?, ())),
+        |_| Ok(()),
+    )
+    .map(|(outcome, ())| outcome)
+}
 
+/// [`write_graph`] over the directory each inventory records.
+fn write_graph_from_inventories(
+    graph: &SystemGraph,
+    named: &[(String, ArchitectureInventory)],
+    out: &Path,
+) -> Result<EncodeOutcome, VindexError> {
     // Sources by artifact name, opened once, from the directory each
     // inventory records.
     let opened: Vec<(&str, ArtifactSource)> = named
@@ -197,16 +248,17 @@ pub fn encode_graph(
         .iter()
         .map(|(name, source)| (*name, source as &dyn TensorSource))
         .collect();
-    encode_graph_with_sources(graph, named, &sources, out)
+    write_graph(graph, named, &sources, out)
 }
 
-/// [`encode_graph`] over payload sources the caller supplies, keyed by
-/// artifact name.
+/// Write the container for `graph` into `out`, a directory that exists,
+/// is empty and is this call's alone, reading payloads from `sources`
+/// (keyed by artifact name).
 ///
 /// This is where the container's bytes are actually written, and it is
 /// the only place that reads a payload. Everything above it — plan,
 /// admission, capability closure — runs on headers alone.
-pub fn encode_graph_with_sources(
+fn write_graph(
     graph: &SystemGraph,
     named: &[(String, ArchitectureInventory)],
     sources: &BTreeMap<&str, &dyn TensorSource>,
@@ -227,7 +279,6 @@ pub fn encode_graph_with_sources(
     // declared span it claims to equal before anything is written.
     masks::check_excluded_buffers(graph, named, sources)?;
 
-    std::fs::create_dir_all(out)?;
     let mut directory: BTreeMap<String, RepresentationEntry> = BTreeMap::new();
     let mut segment_keys: BTreeMap<String, u32> = BTreeMap::new();
     let mut total_payload_bytes = 0u64;
@@ -465,6 +516,7 @@ pub(crate) fn plan_object_tensors(
             .collect::<Vec<_>>(),
     );
     let mut planned = Vec::new();
+    let mut planned_from: BTreeMap<&str, &str> = BTreeMap::new();
     for binding in &object.source_bindings {
         let inventory = inventories.get(binding.artifact.as_str()).ok_or_else(|| {
             VindexError::Parse(format!(
@@ -474,8 +526,24 @@ pub(crate) fn plan_object_tensors(
         })?;
         for tensor in inventory.tensors.tensors.iter().filter(|t| {
             binding.covers(&t.name)
-                && most_specific_owner(all_objects, &t.name).is_none_or(|o| o.id == object.id)
+                && most_specific_owner(all_objects, &binding.artifact, &t.name)
+                    .is_none_or(|o| o.id == object.id)
         }) {
+            // The payload is fetched by name, so for one name in two
+            // artifacts one's bytes would be stored for both. Overlapping
+            // bindings into ONE artifact reach a tensor twice and store the
+            // same bytes twice: wasteful and harmless, and dropping the
+            // repeat would change the hash of every container that has one.
+            match planned_from.insert(&tensor.name, &binding.artifact) {
+                Some(first) if first != binding.artifact => {
+                    return Err(VindexError::Parse(format!(
+                        "object `{}` binds `{}` in both `{first}` and `{}`; one object \
+                         cannot hold two tensors of one name",
+                        object.id, tensor.name, binding.artifact
+                    )))
+                }
+                _ => {}
+            }
             let relative_name = tensor
                 .name
                 .strip_prefix(&strip)

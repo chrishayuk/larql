@@ -23,6 +23,7 @@ mod summary;
 use std::io::{BufWriter, Write};
 
 use crate::error::VindexError;
+use crate::extract::layer_ffn::{FfnRole, LayerFfn};
 use crate::extract::stage_labels::*;
 use crate::extract::streaming::context::StreamingContext;
 use crate::extract::streaming::tensor_io::GateSink;
@@ -70,7 +71,7 @@ impl StreamingContext<'_> {
         let mut gate_file: GateSink = if resumed_gate || self.drop_gate_vectors {
             GateSink::Discard(std::io::sink())
         } else {
-            GateSink::File(BufWriter::new(std::fs::File::create(&gate_path)?))
+            GateSink::File(BufWriter::new(crate::fresh_file::create(&gate_path)?))
         };
         let mut offset: u64 = 0;
         // Owned clone: the per-layer dispatch takes `&mut self`, so the
@@ -119,19 +120,23 @@ impl StreamingContext<'_> {
         offset: u64,
         prefixes: &[&str],
     ) -> Result<u64, VindexError> {
-        use larql_models::ExpertFormat;
-
-        if self.expert_format == ExpertFormat::PackedMxfp4 {
-            self.gate_rows_packed_mxfp4(layer, gate_file, offset)
-        } else if self.expert_format == ExpertFormat::PackedBF16 && self.is_moe {
-            // Hybrid MoE: experts are stored separately and walk routing
-            // consults the dense gate, so this is the dense path — see
-            // `dense_gate` for why the two cases share an implementation.
-            self.gate_rows_dense(layer, gate_file, offset, prefixes)
-        } else if self.is_moe && self.n_experts > 0 {
-            self.gate_rows_standard_moe(layer, gate_file, offset, prefixes)
-        } else {
-            self.gate_rows_dense(layer, gate_file, offset, prefixes)
+        match self.layer_ffn(layer, FfnRole::Input)? {
+            LayerFfn::PackedMxfp4 { blocks, scales } => {
+                self.gate_rows_packed_mxfp4(layer, gate_file, offset, &blocks, &scales)
+            }
+            LayerFfn::Experts(keys) => {
+                self.gate_rows_standard_moe(layer, gate_file, offset, prefixes, &keys)
+            }
+            LayerFfn::Dense(key) => self.gate_rows_dense(layer, gate_file, offset, prefixes, &key),
+            LayerFfn::PackedOnly(key) => {
+                if layer == 0 {
+                    eprintln!(
+                        "  note: experts are stacked in {key} with no dense gate beside them; \
+                         the index carries no per-feature gate rows for such layers"
+                    );
+                }
+                Ok(0)
+            }
         }
     }
 }

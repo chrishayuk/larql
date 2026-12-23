@@ -14,28 +14,37 @@ use ndarray::Array2;
 /// architecture. Looks up the weight (and bias for LayerNorm) by key
 /// in `weights.vectors`; passes through to the env-aware `*_for_arch`
 /// wrappers in [`crate::residual`].
+///
+/// # Panics
+///
+/// If `weight_key` is absent. The architecture named it, so running the norm
+/// without its weight would compute a different model and say nothing. This is
+/// the backstop: `ModelWeights::require_declared_norms` reports the same fault
+/// as an error at load.
 pub fn apply_norm(
     weights: &ModelWeights,
     x: &Array2<f32>,
     weight_key: &str,
     norm_offset: f32,
 ) -> Array2<f32> {
+    let weight = weights.vectors.get(weight_key).unwrap_or_else(|| {
+        panic!(
+            "norm weight `{weight_key}` is missing: the {} architecture names it but the loaded \
+             weights do not contain it",
+            weights.arch.family()
+        )
+    });
     match weights.arch.norm_type() {
         NormType::LayerNorm => {
             let bias_key = weight_key.replace(".weight", ".bias");
             layer_norm_for_arch(
                 x,
-                weights.vectors.get(weight_key),
+                Some(weight),
                 weights.vectors.get(&bias_key),
                 &*weights.arch,
             )
         }
-        _ => rms_norm_for_arch(
-            x,
-            weights.vectors.get(weight_key),
-            norm_offset,
-            &*weights.arch,
-        ),
+        _ => rms_norm_for_arch(x, Some(weight), norm_offset, &*weights.arch),
     }
 }
 
@@ -59,12 +68,22 @@ pub fn softmax(logits: &[f32]) -> Vec<f32> {
 }
 
 /// Add a 1D bias vector to each row of a 2D matrix.
+///
+/// # Panics
+/// If the bias is not one value per column. Adding the part that fits would
+/// bias some outputs and not others, with nothing to show for it.
 pub fn add_bias(x: &mut Array2<f32>, bias: &[f32]) {
     let cols = x.shape()[1];
-    let n = cols.min(bias.len());
+    assert_eq!(
+        bias.len(),
+        cols,
+        "bias has {} values for {cols} output columns; the checkpoint's bias tensor does not \
+         match its weight",
+        bias.len()
+    );
     for mut row in x.rows_mut() {
-        for j in 0..n {
-            row[j] += bias[j];
+        for (out, b) in row.iter_mut().zip(bias) {
+            *out += b;
         }
     }
 }
@@ -109,6 +128,16 @@ mod tests {
             out0, out1,
             "different offsets should produce different norms"
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "is missing")]
+    fn apply_norm_refuses_a_named_norm_that_is_not_loaded() {
+        let mut weights = make_test_weights();
+        let x = Array2::from_elem((1, weights.hidden_size), 1.0f32);
+        let norm_key = weights.arch.input_layernorm_key(0);
+        weights.vectors.remove(&norm_key);
+        apply_norm(&weights, &x, &norm_key, 0.0);
     }
 
     // ── dot_proj ──────────────────────────────────────────────────────────────
@@ -208,16 +237,15 @@ mod tests {
         }
     }
 
+    /// A bias of the wrong length is refused both ways round. Until 2026-12 the
+    /// part that fitted was added and the rest ignored.
     #[test]
-    fn add_bias_shorter_bias_does_not_overflow() {
-        let mut x = Array2::from_elem((2, 4), 0.0f32);
-        let bias = vec![1.0f32, 2.0]; // shorter than cols
-        add_bias(&mut x, &bias);
-        for row in x.rows() {
-            assert!((row[0] - 1.0).abs() < 1e-6);
-            assert!((row[1] - 2.0).abs() < 1e-6);
-            assert!(row[2].abs() < 1e-6, "col 2 should be unmodified");
-            assert!(row[3].abs() < 1e-6, "col 3 should be unmodified");
+    fn add_bias_refuses_a_bias_of_the_wrong_length() {
+        for len in [2, 5] {
+            let outcome = std::panic::catch_unwind(|| {
+                add_bias(&mut Array2::from_elem((2, 4), 0.0f32), &vec![1.0; len]);
+            });
+            assert!(outcome.is_err(), "{len} bias values for 4 columns");
         }
     }
 

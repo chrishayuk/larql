@@ -53,7 +53,11 @@ async fn v3_dense_ffn_workers_over_http_preserve_local_continuation() {
         assert!(census.ffn.total() > 0);
         let state = v3_state(container.path());
         state.model_set.write().unwrap().v3_models = vec![Arc::new(*model)];
-        let app = larql_server::routes::single_model_router(state);
+        // As the server is wired: each frame draws on the work limit.
+        let limit = larql_server::work::WorkLimit::new(1);
+        let app = larql_server::routes::single_model_router(state).layer(
+            axum::middleware::from_fn_with_state(limit, larql_server::work::limit_middleware),
+        );
         let denied = common::post_json(
             app.clone(),
             "/v1/completions",
@@ -213,6 +217,24 @@ async fn v3_dense_ffn_workers_over_http_preserve_local_continuation() {
     tokio::task::spawn_blocking(move || {
         use tungstenite::{client::IntoClientRequest, Message};
         let opened: binary::Opened = reqwest::blocking::Client::new().post(format!("{}{}", urls[0], binary::OPEN_PATH)).json(&binding).send().unwrap().json().unwrap();
+        // Each opening is refused before any frame is computed.
+        let oversize = format!(r#"{{"profile":false,"pad":"{}"}}"#, "x".repeat(binary::CONTROL_LIMIT));
+        for opening in [
+            vec![Message::Binary(vec![0].into())],
+            vec![Message::Text(oversize.into())],
+            vec![Message::Text(r#"{"profile":false}"#.into()), Message::Text("no frame".into())],
+        ] {
+            let address = urls[0].strip_prefix("http://").unwrap();
+            let tcp = std::net::TcpStream::connect(address).unwrap();
+            tcp.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+            let mut request = format!("ws://{address}{}", binary::STREAM_PATH).into_client_request().unwrap();
+            request.headers_mut().insert("Sec-WebSocket-Protocol", binary::STREAM_PROTOCOL.parse().unwrap());
+            let (mut socket, _) = tungstenite::client(request, tcp).unwrap();
+            for message in opening {
+                socket.send(message).unwrap();
+            }
+            assert!(!matches!(socket.read(), Ok(Message::Binary(_))));
+        }
         for fault in 0..7 {
             let address = urls[0].strip_prefix("http://").unwrap();
             let tcp = std::net::TcpStream::connect(address).unwrap();

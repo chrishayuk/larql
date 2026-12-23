@@ -23,8 +23,27 @@ pub struct DescribeKey {
     verbose: bool,
 }
 
+/// Most DESCRIBE answers kept at once.
+const MAX_DESCRIBE_ENTRIES: usize = 10_000;
+
+/// A full cache drops this fraction of its entries at once, so that finding
+/// the oldest is not paid on every insert.
+const EVICTED_FRACTION: usize = 10;
+
+/// Drop the oldest entries of a cache that is still full.
+fn make_room(entries: &mut HashMap<DescribeKey, CacheEntry>, capacity: usize) {
+    if entries.len() < capacity {
+        return;
+    }
+    let mut ages: Vec<Instant> = entries.values().map(|e| e.inserted_at).collect();
+    let dropped = (capacity / EVICTED_FRACTION).clamp(1, ages.len());
+    let (_, &mut newest_dropped, _) = ages.select_nth_unstable(dropped - 1);
+    entries.retain(|_, e| e.inserted_at > newest_dropped);
+}
+
 /// Simple in-memory TTL cache for DESCRIBE responses.
 pub struct DescribeCache {
+    capacity: usize,
     entries: RwLock<HashMap<DescribeKey, CacheEntry>>,
     edits: AtomicU64,
     ttl: Duration,
@@ -33,6 +52,7 @@ pub struct DescribeCache {
 impl DescribeCache {
     pub fn new(ttl_secs: u64) -> Self {
         Self {
+            capacity: MAX_DESCRIBE_ENTRIES,
             entries: RwLock::new(HashMap::new()),
             edits: AtomicU64::new(0),
             ttl: Duration::from_secs(ttl_secs),
@@ -90,10 +110,10 @@ impl DescribeCache {
     /// Insert a value into the cache.
     pub fn put(&self, key: DescribeKey, value: serde_json::Value) {
         if let Ok(mut entries) = self.entries.write() {
-            // Evict expired entries if the cache is getting large.
-            if entries.len() > 10000 {
+            if entries.len() >= self.capacity && !entries.contains_key(&key) {
                 let now = Instant::now();
                 entries.retain(|_, e| now.duration_since(e.inserted_at) < self.ttl);
+                make_room(&mut entries, self.capacity);
             }
             entries.insert(
                 key,
@@ -136,6 +156,23 @@ mod tests {
         assert_eq!(cache.get(&key(&cache)), None);
         cache.put(key(&cache), value.clone());
         assert_eq!(cache.get(&key(&cache)), Some(value));
+    }
+
+    #[test]
+    fn a_full_cache_drops_its_oldest_answers() {
+        let mut cache = DescribeCache::new(60);
+        cache.capacity = 3;
+        let key_of = |cache: &DescribeCache, entity: &str| {
+            cache.key(KEY.0, entity, KEY.2, KEY.3, KEY.4, KEY.5)
+        };
+        for entity in ["a", "b", "c", "d"] {
+            cache.put(key_of(&cache, entity), serde_json::json!(entity));
+            // Entries are dropped by age, so give each its own instant.
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(cache.entries.read().unwrap().len(), 3);
+        assert_eq!(cache.get(&key_of(&cache, "a")), None);
+        assert!(cache.get(&key_of(&cache, "d")).is_some());
     }
 
     #[test]

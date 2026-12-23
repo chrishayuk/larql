@@ -44,6 +44,8 @@ pub(crate) fn decode_request(
         top_k: d.top_k,
         full_output: d.full_output,
         moe_layer: false,
+        experts: None,
+        layer_experts: None,
     })
 }
 

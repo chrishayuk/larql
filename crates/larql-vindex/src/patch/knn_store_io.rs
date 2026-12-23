@@ -26,15 +26,6 @@ const VERSION: u32 = 1;
 const U32_BYTES: usize = std::mem::size_of::<u32>();
 const F16_BYTES: usize = std::mem::size_of::<u16>();
 
-/// Cap a `Vec::with_capacity` request from an untrusted header count by
-/// the number of items the remaining input bytes could possibly encode.
-/// The subsequent reads still consume exactly `declared` items — this
-/// only stops a corrupt count from pre-allocating gigabytes before the
-/// first `read_exact` fails.
-fn bounded_capacity(declared: usize, remaining_bytes: usize, min_bytes_per_item: usize) -> usize {
-    declared.min(remaining_bytes / min_bytes_per_item.max(1))
-}
-
 impl KnnStore {
     /// Save to binary format with f16 keys.
     pub fn save(&self, path: &Path) -> Result<(), String> {
@@ -90,7 +81,7 @@ impl KnnStore {
             }
         }
 
-        std::fs::write(path, &buf).map_err(|e| format!("write knn_store: {e}"))
+        crate::fresh_file::write(path, &buf).map_err(|e| format!("write knn_store: {e}"))
     }
 
     /// Load from binary format.
@@ -119,9 +110,9 @@ impl KnnStore {
             let layer = read_u32(&mut cursor)? as usize;
             let num_entries = read_u32(&mut cursor)? as usize;
 
-            // Header counts are untrusted — cap every capacity hint by
-            // what the remaining bytes could actually hold, so a corrupt
-            // header yields a read error instead of a multi-GB
+            // Header counts are untrusted — refuse one the remaining bytes
+            // could not hold before allocating or looping by it, so a
+            // corrupt header yields a read error instead of a multi-GB
             // allocation. Each entry needs at least dim×2 (f16 key)
             // + 4 (target id) + 4 (meta len) bytes.
             let min_entry_bytes = dim
@@ -129,13 +120,25 @@ impl KnnStore {
                 .and_then(|n| n.checked_add(U32_BYTES + U32_BYTES))
                 .ok_or_else(|| "knn_store entry size overflow".to_string())?;
             let remaining = data.len().saturating_sub(cursor.position() as usize);
-            let entry_cap = bounded_capacity(num_entries, remaining, min_entry_bytes);
-            let key_cap = bounded_capacity(dim, remaining, F16_BYTES);
+            // A zero-width key reads no bytes, so nothing below would stop
+            // the loop; and it can never match a query.
+            if dim == 0 && num_entries > 0 {
+                return Err(format!(
+                    "read knn_store: layer {layer} declares {num_entries} entries with \
+                     zero-width keys"
+                ));
+            }
+            if num_entries > remaining / min_entry_bytes {
+                return Err(format!(
+                    "read knn_store: layer {layer} declares {num_entries} entries of at least \
+                     {min_entry_bytes} bytes, {remaining} remain"
+                ));
+            }
 
             // Keys (f16 → f32)
-            let mut keys = Vec::with_capacity(entry_cap);
+            let mut keys = Vec::with_capacity(num_entries);
             for _ in 0..num_entries {
-                let mut key = Vec::with_capacity(key_cap);
+                let mut key = Vec::with_capacity(dim);
                 for _ in 0..dim {
                     let bits = read_u16(&mut cursor)?;
                     key.push(larql_models::quant::half::f16_to_f32(bits));
@@ -144,13 +147,13 @@ impl KnnStore {
             }
 
             // Target IDs
-            let mut target_ids = Vec::with_capacity(entry_cap);
+            let mut target_ids = Vec::with_capacity(num_entries);
             for _ in 0..num_entries {
                 target_ids.push(read_u32(&mut cursor)?);
             }
 
             // Metadata JSON blobs
-            let mut layer_entries = Vec::with_capacity(entry_cap);
+            let mut layer_entries = Vec::with_capacity(num_entries);
             for i in 0..num_entries {
                 let meta_len = read_u32(&mut cursor)? as usize;
                 let remaining = data.len().saturating_sub(cursor.position() as usize);
@@ -177,7 +180,9 @@ impl KnnStore {
                 });
             }
 
-            entries.insert(layer, layer_entries);
+            if entries.insert(layer, layer_entries).is_some() {
+                return Err(format!("read knn_store: layer {layer} appears twice"));
+            }
         }
 
         Ok(KnnStore::from_entries(entries))
@@ -264,6 +269,28 @@ mod tests {
         bytes.extend_from_slice(&1u32.to_le_bytes()); // n_entries
         let err = load_bytes(&bytes).unwrap_err();
         assert!(err.contains("read"), "{err}");
+    }
+
+    /// With `dim == 0` a key reads no bytes, so before the check a header of
+    /// a few bytes kept the loader pushing `u32::MAX` empty keys.
+    #[test]
+    fn load_rejects_entries_with_zero_width_keys() {
+        let mut bytes = header(0, ONE_LAYER);
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // layer id
+        bytes.extend_from_slice(&u32::MAX.to_le_bytes()); // n_entries
+        let err = load_bytes(&bytes).unwrap_err();
+        assert!(err.contains("zero-width"), "{err}");
+    }
+
+    #[test]
+    fn load_rejects_a_repeated_layer() {
+        let mut bytes = header(TEST_DIM, 2);
+        for _ in 0..2 {
+            bytes.extend_from_slice(&7u32.to_le_bytes()); // layer id
+            bytes.extend_from_slice(&0u32.to_le_bytes()); // n_entries
+        }
+        let err = load_bytes(&bytes).unwrap_err();
+        assert!(err.contains("layer 7 appears twice"), "{err}");
     }
 
     /// A meta blob declaring more bytes than remain in the file is

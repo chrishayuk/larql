@@ -242,6 +242,7 @@ impl PatchedVindex {
                     // snapshot even when the gate entry was absent —
                     // the per-layer feature set shrunk either way.
                     self.overrides_gate.remove(key.0, key.1);
+                    self.drop_ffn_overrides(key.0, key.1);
                 }
                 PatchOp::InsertKnn { .. }
                 | PatchOp::DeleteKnn { .. }

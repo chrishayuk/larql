@@ -63,7 +63,7 @@ impl<'a> BuildContext<'a> {
         // Preliminary write — `write_model_weights` reads the index.
         let config_json =
             serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-        std::fs::write(self.output_dir.join(INDEX_JSON), config_json)?;
+        crate::fresh_file::write(&self.output_dir.join(INDEX_JSON), config_json)?;
 
         if extract_level != crate::ExtractLevel::Browse {
             let opts = crate::format::weights::WriteWeightsOptions {
@@ -101,7 +101,7 @@ impl<'a> BuildContext<'a> {
 
         let config_json =
             serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-        std::fs::write(self.output_dir.join(INDEX_JSON), config_json)?;
+        crate::fresh_file::write(&self.output_dir.join(INDEX_JSON), config_json)?;
         Ok(())
     }
 }

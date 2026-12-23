@@ -96,6 +96,8 @@ larql-server output/gemma3-4b-q4k.vindex \
 | `--shards <SPEC>` | — | Static shard map: `"START-END=URL[,...]"`. Optional when `--grid-port` is set. |
 | `--grid-port <PORT>` | — | Enable self-assembling grid gRPC server on this port. |
 | `--grid-key <SECRET>` | — | Shared secret. Servers must present the same key. Also read from `LARQL_GRID_KEY` env var. If not set, the grid is open, so the router refuses a non-loopback `--host` unless `--insecure-public` is given. |
+| `--http-key <SECRET>` | — | Require `Authorization: Bearer <SECRET>` on every HTTP route but `/v1/health`. Also read from `LARQL_ROUTER_HTTP_KEY`. Without it the router answers anyone who can reach it, and warns at startup on a non-loopback `--host`. |
+| `--shard-key <SECRET>` | — | The key the router presents to its shards (their `--api-key`). Also read from `LARQL_ROUTER_SHARD_KEY`. |
 | `--port <PORT>` | 9090 | HTTP listen port. |
 | `--host <ADDR>` | 127.0.0.1 | Bind address for every listener (HTTP, grid gRPC, QUIC). A non-loopback address with `--grid-port` needs `--grid-key`; otherwise the router refuses to start unless `--insecure-public` is given. |
 | `--insecure-public` | off | Accept a non-loopback `--host` without a grid key (or, with no `--grid-port`, at all). |
@@ -151,7 +153,8 @@ merged and sorted by layer. Wall-clock latency = `max(shard latencies)`.
 ```
 
 **Optional `model_id` field** — selects routing table for multi-model grids.
-Omit for single-model deployments.
+Omit for single-model deployments. A grid that serves several models refuses a
+request without it, and the binary format cannot carry one.
 
 ```json
 {"layer": 5, "model_id": "gemma3-4b-q4k", "residual": [...]}
@@ -165,7 +168,9 @@ Omit for single-model deployments.
 ```
 
 The router fans out per `(layer, expert_id)` pair to the owning
-expert-shard, then merges the responses. Requires a grid
+expert-shard, then merges the responses. `larql-server` itself does not run
+expert selections on this route and answers 400; its expert route is
+`POST /v1/experts/layer-batch`. Requires a grid
 (`--grid-port`); static `--shards` mode 503s on MoE bodies.
 
 **MoE expert routing — multi-layer + experts:**
@@ -191,7 +196,9 @@ takes priority). `layer` / `layers` (dense) and `experts` /
 | Neither `layer` nor `layers` nor MoE shape | 400 | `{"error": "must provide 'layer' or 'layers'"}` |
 | `experts` array without `layer` | 400 | `{"error": "moe: 'experts' requires a 'layer' scalar"}` |
 | Empty `layers` / `experts` / `layer_experts` | 400 | `{"error": "empty layer list"}` |
-| Shard unreachable | 502 | `{"error": "shard http://...: ..."}` |
+| Several models in the grid and no `model_id` | 400 | `{"error": "this grid serves N models (...) and the request names none: ..."}` |
+| Shard unreachable, refuses the router's key, redirects, or leaves out a requested layer | 502 | `{"error": "shard http://...: ..."}` |
+| Shard answers with another error | the shard's status | the shard's message |
 | Shard returns error | forwarded | Shard status + body passed through |
 
 ### GET /v1/health

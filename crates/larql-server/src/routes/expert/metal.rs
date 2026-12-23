@@ -14,18 +14,67 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use larql_compute_metal::{MetalBackend, MoeScratch};
+use larql_compute::{MoeGateRule, QuantFormat};
+use larql_compute_metal::{admit_preselected_experts, MetalBackend, MoeScratch};
 
 use crate::env_flags;
 use crate::error::ServerError;
-use crate::state::AppState;
+use crate::state::{AppState, MoeScratchKey};
 
 use super::cpu::run_experts_cpu_batch;
 
+/// The layer's expert format and stored gate/up row width, or why Metal
+/// cannot run the layer.
+///
+/// `format_tag` is the store header's own tag; `None` is a vindex from before
+/// the tag was recorded, which only ever held Q4_K. `gate_up_bytes` is the
+/// length of any one expert's gate/up slice, `None` if none is held here.
+fn metal_expert_layout(
+    format_tag: Option<&str>,
+    gate_rule: MoeGateRule,
+    gate_up_bytes: Option<usize>,
+    inter: usize,
+    hidden: usize,
+) -> Result<(QuantFormat, usize), String> {
+    let format = match format_tag {
+        None => QuantFormat::Q4_K,
+        Some(tag) => QuantFormat::from_registry_tag(tag)
+            .ok_or_else(|| format!("its expert store declares an unknown format {tag:?}"))?,
+    };
+    admit_preselected_experts(format, gate_rule).map_err(|refusal| refusal.to_string())?;
+    let (block, _) = format
+        .packed_block_layout()
+        .ok_or_else(|| format!("{format:?} experts are not stored in blocks"))?;
+    let weight_cols = match gate_up_bytes {
+        Some(bytes) => larql_compute::stored_gate_up_cols(bytes, inter, format, hidden),
+        None => hidden.next_multiple_of(block),
+    };
+    if !weight_cols.is_multiple_of(block) {
+        return Err(format!(
+            "its expert rows hold {weight_cols} values, not a whole number of {block}-value blocks"
+        ));
+    }
+    Ok((format, weight_cols))
+}
+
+/// Say once per process that experts asked for on Metal are running on the
+/// CPU. This is reached per layer per token.
+fn warn_cpu_experts(layer: usize, reason: &str) {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    WARNED.call_once(|| {
+        tracing::warn!(
+            "LARQL_USE_METAL_EXPERTS: running experts on the CPU instead (first at layer \
+             {layer}): {reason}"
+        );
+    });
+}
+
 /// Run a layer's pre-selected experts on the Metal GPU and return the weighted
 /// sum of their outputs.  Returns `Ok(None)` when Metal is unavailable, the
-/// model is not hybrid-MoE, or per-layer Q4_K weights are missing — caller
-/// should fall back to the per-expert CPU path.
+/// model is not MoE, it has no per-layer expert store, or no Metal kernel
+/// computes its expert format or combine — caller should fall back to the
+/// per-expert CPU path. An expert this shard does not hold is an error, as it
+/// is on that path: a partial sum must never be returned.
 ///
 /// `h_post_attn` is the residual the streaming RPC carries (pre-norm not yet
 /// applied).  `expert_ids` and `expert_weights` are already client-routed (no
@@ -84,6 +133,25 @@ pub fn run_experts_metal_batch(
     let inter = arch.moe_intermediate_size();
     let top_k = arch.num_experts_per_token();
 
+    let gate_rule = MoeGateRule::from_arch(arch.expert_gate_policy(), arch.activation());
+    let layout = metal_expert_layout(
+        weights.per_layer_ffn_format_tag(layer),
+        gate_rule,
+        expert_ids
+            .iter()
+            .find_map(|&eid| weights.get_layer_entry_bytes(layer, eid))
+            .map(|(gate_up, _)| gate_up.len()),
+        inter,
+        hidden,
+    );
+    let (format, weight_cols) = match layout {
+        Ok(layout) => layout,
+        Err(reason) => {
+            warn_cpu_experts(layer, &reason);
+            return Ok(None);
+        }
+    };
+
     let t_pre = Instant::now();
     // Apply pre_experts_norm on CPU (cheap; matches the per-expert CPU path's
     // behaviour in `run_single_expert_with_norm`).
@@ -131,11 +199,24 @@ pub fn run_experts_metal_batch(
 
     // Look up (or create + cache) the MoE scratch for this layer's shape.
     let t_scratch_start = Instant::now();
-    let scratch_key = (top_k, hidden, inter);
+    let scratch_key = MoeScratchKey {
+        top_k,
+        hidden,
+        inter,
+        format,
+        weight_cols,
+    };
     let mut scratch_cache = model.moe_scratches.lock().expect("moe_scratches poisoned");
-    let scratch = scratch_cache
-        .entry(scratch_key)
-        .or_insert_with(|| Arc::new(MoeScratch::new_public(backend, top_k, hidden, inter)));
+    let scratch = scratch_cache.entry(scratch_key).or_insert_with(|| {
+        Arc::new(MoeScratch::new_public_with_format(
+            backend,
+            top_k,
+            hidden,
+            inter,
+            format,
+            weight_cols,
+        ))
+    });
     let t_scratch = t_scratch_start.elapsed();
 
     let t_gpu_start = Instant::now();
@@ -146,13 +227,23 @@ pub fn run_experts_metal_batch(
     // numerically wrong expert outputs (cos≈0.7 vs CPU reference, |metal|
     // consistently ~70% of |cpu|).
     let _ = (&expert_bufs, &filtered_weights);
-    let result = backend.run_experts_preselected_metal(
+    let result = match backend.run_experts_preselected_metal(
         &h_norm,
         expert_ids,
         expert_weights,
+        gate_rule,
         scratch.as_ref(),
         get_expert_bytes,
-    );
+    ) {
+        Ok(sum) => sum,
+        Err(refusal) if refusal.is_unresolvable_request() => {
+            return Err(ServerError::BadRequest(format!("layer {layer}: {refusal}")));
+        }
+        Err(refusal) => {
+            warn_cpu_experts(layer, &refusal.to_string());
+            return Ok(None);
+        }
+    };
     let t_gpu = t_gpu_start.elapsed();
 
     // LARQL_METAL_VS_CPU_DEBUG=1 — recompute via CPU and print element-wise
@@ -204,4 +295,57 @@ pub fn run_experts_metal_batch(
     }
 
     Ok(Some(result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use larql_compute::Activation;
+
+    const HIDDEN: usize = 2880;
+    const PADDED: usize = 3072;
+    const INTER: usize = 704;
+    const SILU: MoeGateRule = MoeGateRule::Gated(Activation::Silu);
+
+    /// The store's own tag and row width size the scratch. Both were assumed:
+    /// Q4_K, at `hidden` columns.
+    #[test]
+    fn the_layout_comes_from_the_expert_store() {
+        for (tag, format) in [
+            (None, QuantFormat::Q4_K),
+            (Some("Q4_K"), QuantFormat::Q4_K),
+            (Some("Q6_K"), QuantFormat::Q6_K),
+        ] {
+            let (block, block_bytes) = format.packed_block_layout().expect("block format");
+            let stored = 2 * INTER * (PADDED / block) * block_bytes;
+            for bytes in [Some(stored), None] {
+                assert_eq!(
+                    metal_expert_layout(tag, SILU, bytes, INTER, HIDDEN),
+                    Ok((format, PADDED)),
+                    "{tag:?} {bytes:?}"
+                );
+            }
+        }
+    }
+
+    /// What Metal cannot compute goes to the CPU with a reason, before a
+    /// scratch is built.
+    #[test]
+    fn a_layer_metal_cannot_compute_is_named() {
+        let clamped = MoeGateRule::ClampedGlu {
+            limit: 7.0,
+            alpha: 1.702,
+        };
+        for (tag, rule, bytes, want) in [
+            ("Q5_K", SILU, None, "Q5_K"),
+            ("Q9_Z", SILU, None, "Q9_Z"),
+            ("Q4_K", clamped, None, "ClampedGlu"),
+            // Rows with no padding: no whole number of blocks each.
+            ("Q4_K", SILU, Some(2 * INTER * 1620), "blocks"),
+        ] {
+            let reason = metal_expert_layout(Some(tag), rule, bytes, INTER, HIDDEN)
+                .expect_err("Metal has no kernel for this layer");
+            assert!(reason.contains(want), "{reason:?} does not mention {want}");
+        }
+    }
 }

@@ -1,10 +1,11 @@
 use larql_vindex::format::filenames::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::Args;
 use indicatif::{ProgressBar, ProgressStyle};
 use larql_inference::InferenceModel;
+use larql_vindex::extract::check_extract_destination;
 use larql_vindex::IndexBuildCallbacks;
 
 #[derive(Args)]
@@ -123,7 +124,9 @@ pub struct ExtractIndexArgs {
     #[arg(long)]
     feature_major_down: bool,
 
-    /// Skip stages that already have output files (resume interrupted builds).
+    /// Accepted for compatibility. An interrupted extraction always resumes
+    /// from the checkpoint it left in the output directory, provided every
+    /// option matches; a finished output is refused, never reused.
     #[arg(long)]
     resume: bool,
 
@@ -307,7 +310,9 @@ fn run_v3(args: &ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
         .model
         .as_deref()
         .ok_or("a model path or HF id is required for a VINDEX3 extraction")?;
+    check_extract_destination(std::path::Path::new(model), &args.output)?;
     let model_path = larql_models::resolve_model_path(model)?;
+    check_extract_destination(&model_path, &args.output)?;
     if model_path.is_file() {
         return Err(format!(
             "{} is a GGUF file; the VINDEX3 encoder consumes HF checkpoint artifacts \
@@ -382,6 +387,7 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
 
     if let Some(ref vectors_dir) = args.from_vectors {
         // Build from existing NDJSON files
+        check_extract_destination(vectors_dir, &args.output)?;
         eprintln!("Building vindex from vectors: {}", vectors_dir.display());
         eprintln!("Output: {}", args.output.display());
 
@@ -416,7 +422,11 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
             .as_deref()
             .ok_or("Either provide a model name or use --from-vectors")?;
 
+        // Judged before the model is resolved, so a refusal costs no
+        // download, and again against the directory it resolved to.
+        check_extract_destination(Path::new(model_name), &args.output)?;
         let model_path = larql_models::resolve_model_path(model_name)?;
+        check_extract_destination(&model_path, &args.output)?;
 
         let level_str = match level {
             larql_vindex::ExtractLevel::Browse => "browse",
@@ -699,6 +709,9 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 mod level_resolution_tests {

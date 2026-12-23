@@ -164,6 +164,10 @@ fn packed_bank(
                     raw.bytes.len()
                 )));
             }
+            // The kernels read MXFP4 and this bank is stored as BF16, so what
+            // binds is manufactured here: counted, and refused under a source
+            // that forbids it, as the dense loader's quantisation is.
+            store.note_runtime_quantisation(&projection.weights.tensor)?;
             let mut packed = Vec::new();
             let mut scales = Vec::new();
             for e in 0..experts {

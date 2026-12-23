@@ -5,41 +5,30 @@ pub(super) const SURFACE_F32_WEIGHT_WRITER: &str = "f32 weight writer";
 pub(super) const SURFACE_Q4K_WEIGHT_WRITER: &str = "q4k weight writer";
 pub(crate) const SURFACE_EXTRACT_PIPELINE: &str = "extract pipeline";
 
-const FEATURE_MLA: &str = "multi-head latent attention (MLA)";
+/// Names the way out as well: the VINDEX3 container keeps the low-rank
+/// factors and runs them as declared.
+const FEATURE_MLA: &str = "multi-head latent attention (MLA), which needs a VINDEX3 container \
+                           (`larql vindex3 encode`),";
 
 /// Ensure the current vindex weight layout can represent this architecture's
 /// attention tensors.
 ///
-/// The existing f32 and Q4K manifests store standard decoder attention as
-/// Q/K/V/O tensors. Architectures such as DeepSeek MLA expose a different
-/// tensor contract (`mla_*`) and must be implemented explicitly before the
-/// writer accepts them.
-///
-/// As of #96, the f32 writer absorbs MLA Q_a/Q_b/KV_a/KV_b into standard
-/// dense Q/K/V tensors at write time when full MLA geometry is known
-/// (`qk_nope_head_dim` / `qk_rope_head_dim` / `v_head_dim` all present).
-/// In that case MLA is accepted because the absorbed output is a standard
-/// Q/K/V/O manifest. MLA architectures without complete geometry still
-/// fail here — there's no defensible default split for `qk_head_dim`.
+/// Both manifests store decoder attention as dense Q/K/V/O tensors. MLA
+/// stores low-rank factors with an RMSNorm between each pair, and no dense
+/// matrix equals `b · norm(a · x)`: the norm depends on the input. The f32
+/// writer used to multiply the factors together and drop the norms, which
+/// produced a vindex that loaded and answered wrongly. So MLA is refused
+/// whatever geometry the checkpoint declares.
 pub(super) fn ensure_standard_attention_supported(
     arch: &dyn larql_models::ModelArchitecture,
     surface: &'static str,
 ) -> Result<(), VindexError> {
     if arch.uses_mla() {
-        // MLA absorption (#96) needs all three head-dim fields to recover
-        // the pre-absorption split. When any is missing we cannot run
-        // absorption safely, so the standard writer still has no way to
-        // represent the attention block — reject up front.
-        let has_geom = arch.mla_qk_nope_head_dim().is_some()
-            && arch.mla_qk_rope_head_dim().is_some()
-            && arch.mla_v_head_dim().is_some();
-        if !has_geom {
-            return Err(VindexError::UnsupportedArchitecture {
-                family: arch.family().to_string(),
-                feature: FEATURE_MLA.into(),
-                surface: surface.into(),
-            });
-        }
+        return Err(VindexError::UnsupportedArchitecture {
+            family: arch.family().to_string(),
+            feature: FEATURE_MLA.into(),
+            surface: surface.into(),
+        });
     }
 
     Ok(())
@@ -120,8 +109,6 @@ mod tests {
         assert!(msg.contains(TEST_Q4K_SURFACE), "{msg}");
     }
 
-    /// MLA arch without the qk_nope/qk_rope/v_head_dim fields — absorption
-    /// cannot run, so the standard writer must still reject it.
     fn mla_arch() -> Box<dyn larql_models::ModelArchitecture> {
         larql_models::detect_from_json(&serde_json::json!({
             "model_type": MODEL_TYPE_DEEPSEEK_V2,
@@ -136,9 +123,8 @@ mod tests {
         }))
     }
 
-    /// MLA arch with the full pre-absorption geometry exposed — `write_f32`
-    /// can absorb into a standard Q/K/V/O manifest, so the gate must
-    /// accept it.
+    /// MLA with every head dimension declared, the case the f32 writer used
+    /// to flatten into dense Q/K/V.
     fn mla_arch_with_geometry() -> Box<dyn larql_models::ModelArchitecture> {
         larql_models::detect_from_json(&serde_json::json!({
             "model_type": MODEL_TYPE_DEEPSEEK_V2,
@@ -209,35 +195,19 @@ mod tests {
     }
 
     #[test]
-    fn mla_with_full_geometry_is_accepted_so_absorption_can_run() {
-        assert!(
-            ensure_standard_attention_supported(&*mla_arch_with_geometry(), TEST_SURFACE).is_ok(),
-            "MLA with full geometry must be accepted (post-#96 absorption path)"
-        );
-    }
-
-    #[test]
-    fn shared_gate_passes_mla_with_geometry_for_q4k_surface() {
-        assert!(
-            ensure_standard_attention_supported(&*mla_arch_with_geometry(), TEST_Q4K_SURFACE)
-                .is_ok(),
-            "shared gate accepts MLA-with-geometry; the Q4K writer has a separate uses_mla() guard"
-        );
-    }
-
-    #[test]
-    fn extract_level_inference_accepts_mla_with_full_geometry() {
-        // End-to-end: DS-V2/V3/Kimi K2 GGUFs that expose qk_nope/qk_rope/v_head
-        // (PR #135 wired this through from `attention.key_length[_mla]` etc.)
-        // must extract to inference level via the absorption path.
-        assert!(
-            ensure_extract_level_supported(&*mla_arch_with_geometry(), ExtractLevel::Inference)
-                .is_ok(),
-            "Inference extract should accept MLA when geometry is complete"
-        );
-        assert!(
-            ensure_extract_level_supported(&*mla_arch_with_geometry(), ExtractLevel::All).is_ok(),
-            "All-level extract should also accept MLA when geometry is complete"
-        );
+    fn mla_with_full_geometry_is_refused_by_every_surface_that_stores_attention() {
+        let arch = mla_arch_with_geometry();
+        for surface in [SURFACE_F32_WEIGHT_WRITER, SURFACE_Q4K_WEIGHT_WRITER] {
+            let err = ensure_standard_attention_supported(&*arch, surface).unwrap_err();
+            assert!(err.to_string().contains("larql vindex3 encode"), "{err}");
+        }
+        for level in [
+            ExtractLevel::Attention,
+            ExtractLevel::Inference,
+            ExtractLevel::All,
+        ] {
+            assert!(ensure_extract_level_supported(&*arch, level).is_err());
+        }
+        assert!(ensure_extract_level_supported(&*arch, ExtractLevel::Browse).is_ok());
     }
 }

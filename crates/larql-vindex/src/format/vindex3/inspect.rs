@@ -11,15 +11,19 @@ use std::path::Path;
 use larql_models::config::PositionPolicy;
 use serde::Serialize;
 
+use super::auxiliary_references::AuxiliaryReferences;
 use super::encode::segment::read_segment_header;
 use super::graph::policy::AttentionSpan;
 use super::graph::{SystemGraph, GRAPH_SCHEMA};
 use super::graph_seal::read_graph;
 use super::index::Vindex3Index;
+use super::representation_attestations::RepresentationAttestations;
 use super::shape::ContainerShape;
 use crate::error::VindexError;
 use crate::format::filenames::INDEX_JSON;
 use crate::format::generation::{detect_generation, ContainerGeneration};
+
+mod segment_table;
 
 /// A structural problem found while inspecting a container.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -190,12 +194,26 @@ pub fn inspect_container(
                 let file_len = std::fs::metadata(root.join(&entry.segment))
                     .map(|m| m.len())
                     .unwrap_or(0);
-                if file_len != payload_start + entry.payload_bytes {
+                if payload_start.checked_add(entry.payload_bytes) != Some(file_len) {
                     defects.push(InspectionDefect::SegmentIncoherent(format!(
                         "`{}` is {file_len} bytes, expected {} header + {} payload",
                         entry.segment, payload_start, entry.payload_bytes
                     )));
                 }
+                let payload_bytes = file_len.saturating_sub(payload_start);
+                let mut segment = std::fs::File::open(root.join(&entry.segment))?;
+                defects.extend(
+                    segment_table::defects(
+                        &mut segment,
+                        payload_start,
+                        &header.tensors,
+                        payload_bytes,
+                    )?
+                    .into_iter()
+                    .map(|why| {
+                        InspectionDefect::SegmentIncoherent(format!("`{}`: {why}", entry.segment))
+                    }),
+                );
                 if verify_payloads {
                     verify_segment_hash(root, entry, &mut defects)?;
                 }
@@ -204,6 +222,26 @@ pub fn inspect_container(
                 "`{}`: {e}",
                 entry.segment
             ))),
+        }
+    }
+
+    // The other tables the index names. Opening for execution reads both, so
+    // a container missing one is not a container that opens.
+    let tables = [
+        index
+            .auxiliary_references
+            .as_deref()
+            .map(|name| (name, AuxiliaryReferences::read(root, name).err())),
+        index
+            .representation_attestations
+            .as_deref()
+            .map(|name| (name, RepresentationAttestations::read(root, name).err())),
+    ];
+    for (name, error) in tables.into_iter().flatten() {
+        if let Some(e) = error {
+            defects.push(InspectionDefect::DirectoryIncoherent(format!(
+                "`{name}`: {e}"
+            )));
         }
     }
 

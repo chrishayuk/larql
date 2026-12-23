@@ -29,6 +29,7 @@
 //! rows would not be contiguous per head), and values derived from keys
 //! (the key rows could not be skipped).
 
+use larql_models::config::QkNormScope;
 use sha2::{Digest, Sha256};
 
 use super::super::ComponentOpPlan;
@@ -302,6 +303,18 @@ impl FixedEdgePlan {
                 return Err(VindexError::Parse(format!(
                     "{at} is on a layer whose gate is fused into the query projection, where a \
                      head's query rows are not contiguous"
+                )));
+            }
+            // The norm's statistic runs over every head's rows at once, so
+            // the rows an edge skips would rescale the heads it leaves alone.
+            if op
+                .qk_norm
+                .as_ref()
+                .is_some_and(|n| n.scope == QkNormScope::FullProjection)
+            {
+                return Err(VindexError::Parse(format!(
+                    "{at} is on a layer whose Q/K norm spans all heads, so skipping one head's \
+                     rows would change the others; replace the head's output instead of its edge"
                 )));
             }
             if op.v_from_k {

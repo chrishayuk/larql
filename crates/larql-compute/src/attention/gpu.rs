@@ -3,8 +3,8 @@
 //! Falls back to CPU BLAS when backend is None.
 //! Also includes Q4 quantized attention projection and KV-capture attention.
 
-use super::gqa::gqa_attention_with_weights;
-use super::rope::{apply_rope_partial, apply_rope_partial_at_full};
+use super::gqa::{gqa_attention_capture, gqa_attention_windowed};
+use super::layer_spec::AttentionLayerSpec;
 use super::AttentionWeights;
 use ndarray::Array2;
 
@@ -19,25 +19,20 @@ pub fn run_attention_block_gpu(
 ) -> Option<(Array2<f32>, Array2<f32>, Option<AttentionWeights>)> {
     use crate::dot_proj_gpu;
     use crate::forward::add_bias;
-    use crate::residual::{rms_norm_heads_no_weight, rms_norm_qk_for_arch};
+    use crate::residual::rms_norm_heads_no_weight;
 
     let arch = &*weights.arch;
-    let head_dim = arch.head_dim_for_layer(layer);
-    let num_q = arch.num_q_heads_for_layer(layer);
-    let num_kv = arch.num_kv_heads_for_layer(layer);
-    let reps = num_q / num_kv;
-    let scale = if arch.attention_multiplier() != 1.0 {
-        arch.attention_multiplier() as f64
-    } else {
-        arch.attention_scale_for_layer(layer)
-    };
+    let spec = AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?;
+    let (head_dim, num_q, num_kv) = (spec.head_dim, spec.num_q, spec.num_kv);
     let seq_len = h.shape()[0];
     let norm_offset = arch.norm_weight_offset();
 
+    // Before the norm: a layer that is not there is `None`, while a present
+    // layer without its norm is a broken load.
+    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
     let h_norm =
         crate::forward::apply_norm(&weights, h, &arch.input_layernorm_key(layer), norm_offset);
 
-    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
     let w_k = weights.tensor(&arch.attn_k_key(layer)).unwrap();
     let v_from_k = !weights.has_tensor(&arch.attn_v_key(layer));
     let w_v = if v_from_k {
@@ -74,45 +69,38 @@ pub fn run_attention_block_gpu(
         v_full = rms_norm_heads_no_weight(&v_full, num_kv, head_dim);
     }
 
-    let qk_offset = weights.arch.qk_norm_weight_offset();
-    let qk_norm_off = if qk_offset != 0.0 {
-        qk_offset
-    } else {
-        norm_offset
-    };
-    let q_normed = match arch
-        .attn_q_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_qk_for_arch(&q_full, norm_w, num_q, head_dim, qk_norm_off, arch),
-        None => q_full,
-    };
-    let k_normed = match arch
-        .attn_k_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_qk_for_arch(&k_full, norm_w, num_kv, head_dim, qk_norm_off, arch),
-        None => k_full,
-    };
+    let q_normed = spec.qk_norm(
+        arch,
+        arch.attn_q_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        q_full,
+        spec.num_q,
+    );
+    let k_normed = spec.qk_norm(
+        arch,
+        arch.attn_k_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        k_full,
+        spec.num_kv,
+    );
 
-    let layer_rope_base = arch.rope_base_for_layer(layer);
-    let rotary_frac = arch.rotary_fraction_for_layer(layer);
-    let q_rope = apply_rope_partial(&q_normed, num_q, head_dim, layer_rope_base, rotary_frac);
-    let k_rope = apply_rope_partial(&k_normed, num_kv, head_dim, layer_rope_base, rotary_frac);
+    let q_rope = spec.rotate(&q_normed, num_q, 0);
+    let k_rope = spec.rotate(&k_normed, num_kv, 0);
 
-    let softcap = arch.attn_logit_softcapping();
-    let (attn_out, attn_weights) = gqa_attention_with_weights(
+    let (attn_out, attn_weights, _) = gqa_attention_capture(
         &q_rope,
         &k_rope,
         &v_full,
         num_q,
         head_dim,
-        reps,
-        scale,
+        spec.reps,
+        spec.scale,
         seq_len,
         capture_attention,
-        softcap,
-        None,
+        false,
+        spec.softcap,
+        spec.sinks,
+        spec.window,
     );
 
     let mut attn_projected = dot_proj_gpu(&attn_out, w_o, backend);
@@ -173,18 +161,11 @@ pub fn run_attention_with_kv_backend(
     index: Option<&dyn crate::KvIndex>,
 ) -> Option<(Array2<f32>, Array2<f32>, Array2<f32>)> {
     use crate::forward::{add_bias, apply_norm};
-    use crate::residual::{rms_norm_heads_no_weight, rms_norm_qk_for_arch};
+    use crate::residual::rms_norm_heads_no_weight;
 
     let arch = &*weights.arch;
-    let hd = arch.head_dim_for_layer(layer);
-    let nq = arch.num_q_heads_for_layer(layer);
-    let nkv = arch.num_kv_heads_for_layer(layer);
-    let reps = nq / nkv;
-    let scale = if arch.attention_multiplier() != 1.0 {
-        arch.attention_multiplier() as f64
-    } else {
-        arch.attention_scale_for_layer(layer)
-    };
+    let spec = AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?;
+    let (hd, nq, nkv) = (spec.head_dim, spec.num_q, spec.num_kv);
     let seq_len = h.shape()[0];
     let norm_off = arch.norm_weight_offset();
 
@@ -242,57 +223,41 @@ pub fn run_attention_with_kv_backend(
         v = rms_norm_heads_no_weight(&v, nkv, hd);
     }
 
-    let qk_off = if arch.qk_norm_weight_offset() != 0.0 {
-        arch.qk_norm_weight_offset()
-    } else {
-        norm_off
-    };
-    let q = match arch
-        .attn_q_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(w) => rms_norm_qk_for_arch(&q, w, nq, hd, qk_off, arch),
-        None => q,
-    };
-    let k = match arch
-        .attn_k_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(w) => rms_norm_qk_for_arch(&k, w, nkv, hd, qk_off, arch),
-        None => k,
-    };
+    let q = spec.qk_norm(
+        arch,
+        arch.attn_q_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        q,
+        nq,
+    );
+    let k = spec.qk_norm(
+        arch,
+        arch.attn_k_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        k,
+        nkv,
+    );
 
     crate::phase_timing::finish(phase, "attn.qk_v_norms");
 
-    // RoPE must match the full-recompute path (block.rs core) and the
-    // decode-step path (decode.rs): use the forward-override-effective base,
-    // the per-layer-type position divisor, and llama3 scaling. The old
-    // `apply_rope_partial` hardcoded position_divisor=1.0 / llama3=None, which
-    // silently dropped Gemma 4's scaled global-layer RoPE — garbling decode
-    // through the KvEngine prefill path while the decode-step path was correct.
     let phase = crate::phase_timing::start();
-    let rb = crate::forward_overrides::effective_rope_base_for_layer(arch, layer);
-    let rf = arch.rotary_fraction_for_layer(layer);
-    let pos_divisor =
-        crate::forward_overrides::effective_rope_position_divisor_for_layer(arch, layer);
-    let rope_scaling = crate::forward_overrides::effective_rope_freq_scaling(arch);
-    let q_r = apply_rope_partial_at_full(&q, nq, hd, rb, rf, 0, pos_divisor, rope_scaling);
-    let k_r = apply_rope_partial_at_full(&k, nkv, hd, rb, rf, 0, pos_divisor, rope_scaling);
+    let q_r = spec.rotate(&q, nq, 0);
+    let k_r = spec.rotate(&k, nkv, 0);
     crate::phase_timing::finish(phase, "attn.rope");
 
     let phase = crate::phase_timing::start();
-    let (attn_out, _) = gqa_attention_with_weights(
+    let attn_out = gqa_attention_windowed(
         &q_r,
         &k_r,
         &v,
         nq,
         hd,
-        reps,
-        scale,
+        spec.reps,
+        spec.scale,
         seq_len,
-        false,
-        arch.attn_logit_softcapping(),
-        None,
+        spec.softcap,
+        spec.sinks,
+        spec.window,
     );
     crate::phase_timing::finish(phase, "attn.core");
 

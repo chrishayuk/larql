@@ -4,12 +4,66 @@ use ndarray::Array2;
 
 use crate::error::VindexError;
 use crate::extract::constants::FEATURE_PROJECTION_BATCH;
+use crate::extract::layer_ffn::{FfnRole, LayerFfn};
 use crate::extract::stage_labels::*;
 use crate::extract::streaming::context::StreamingContext;
 use crate::extract::streaming::tensor_io::normalize_key;
 use crate::format::filenames::*;
+use crate::score_order::descending;
+
+/// Elements sharing one MXFP4 scale.
+const MXFP4_GROUP_ELEMS: usize = 32;
 
 impl<'a> StreamingContext<'a> {
+    /// One layer's down matrices: one for a dense FFN, one per routed expert
+    /// otherwise. Empty only where experts are stacked with no dense matrix
+    /// beside them, which leaves no per-feature column to describe.
+    fn down_matrices(
+        &self,
+        layer: usize,
+        prefixes: &[&str],
+    ) -> Result<Vec<Array2<f32>>, VindexError> {
+        let read = |key: &String| {
+            self.tensor_source
+                .require_tensor_f32(&normalize_key(key, prefixes))
+        };
+        match self.layer_ffn(layer, FfnRole::Output)? {
+            LayerFfn::Dense(key) => Ok(vec![read(&key)?]),
+            LayerFfn::Experts(keys) => keys.iter().map(read).collect(),
+            LayerFfn::PackedOnly(_) => Ok(Vec::new()),
+            LayerFfn::PackedMxfp4 { blocks, scales } => self.mxfp4_down_matrices(&blocks, &scales),
+        }
+    }
+
+    fn mxfp4_down_matrices(
+        &self,
+        blocks_key: &str,
+        scales_key: &str,
+    ) -> Result<Vec<Array2<f32>>, VindexError> {
+        let blocks = self.tensor_source.require_raw(blocks_key)?;
+        let scales = self.tensor_source.require_raw(scales_key)?;
+        let &[num_experts, out_features, groups, ..] = blocks.shape() else {
+            return Err(VindexError::Parse(format!(
+                "{blocks_key}: expected [experts, out_features, groups, bytes], got shape {:?}",
+                blocks.shape()
+            )));
+        };
+        let in_features = groups * MXFP4_GROUP_ELEMS;
+        crate::format::quant::mxfp4::dequantize_all_experts(
+            blocks.data(),
+            scales.data(),
+            num_experts,
+            out_features,
+            groups,
+        )?
+        .into_iter()
+        .map(|data| {
+            Array2::from_shape_vec((out_features, in_features), data)
+                .map_err(|e| VindexError::Parse(format!("{blocks_key}: {e}")))
+        })
+        .collect()
+    }
+
     /// Stage 3 — down meta (streaming).
     ///
     /// Auto-resume: skip the entire down-meta phase if the prior run
@@ -57,90 +111,7 @@ impl<'a> StreamingContext<'a> {
                 .on_layer_start(COMP_DOWN, layer, self.num_layers);
             let start = std::time::Instant::now();
 
-            // Get down matrices for this layer
-            let down_matrices: Vec<Array2<f32>> = if self.expert_format
-                == larql_models::ExpertFormat::PackedMxfp4
-            {
-                // MXFP4: dequantize down_proj_blocks. Safetensors-only —
-                // GGUF has no equivalent packed-MXFP4 format.
-                let (shard_mmaps, tensor_index) = match self.tensor_source.safetensors_view() {
-                    Some(v) => v,
-                    None => {
-                        self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
-                        continue;
-                    }
-                };
-                let blocks_key = self.arch.packed_down_blocks_key(layer).unwrap_or_default();
-                let scales_key = self.arch.packed_down_scales_key(layer).unwrap_or_default();
-                if let (Some(bi), Some(si)) =
-                    (tensor_index.get(&blocks_key), tensor_index.get(&scales_key))
-                {
-                    let bst = safetensors::SafeTensors::deserialize(&shard_mmaps[bi.0].mmap)
-                        .map_err(|e| VindexError::Parse(e.to_string()))?;
-                    let sst = safetensors::SafeTensors::deserialize(&shard_mmaps[si.0].mmap)
-                        .map_err(|e| VindexError::Parse(e.to_string()))?;
-                    let bv = bst
-                        .tensor(&bi.1)
-                        .map_err(|e| VindexError::Parse(e.to_string()))?;
-                    let sv = sst
-                        .tensor(&si.1)
-                        .map_err(|e| VindexError::Parse(e.to_string()))?;
-                    let shape = bv.shape();
-                    let n_exp = shape[0];
-                    let out_features = shape[1];
-                    let groups = shape[2];
-                    let in_features = groups * 32;
-                    let experts = crate::format::quant::mxfp4::dequantize_all_experts(
-                        bv.data(),
-                        sv.data(),
-                        n_exp,
-                        out_features,
-                        groups,
-                    )?;
-                    experts
-                        .into_iter()
-                        .map(|data| {
-                            Array2::from_shape_vec((out_features, in_features), data).unwrap()
-                        })
-                        .collect()
-                } else {
-                    self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
-                    continue;
-                }
-            } else if self.expert_format == larql_models::ExpertFormat::PackedBF16 && self.is_moe {
-                // Hybrid MoE (Gemma 4 26B A4B): use dense FFN down for down_meta.
-                // Expert down matrices live per-layer at `layers/layer_{L:02}.weights`
-                // (Q4_K), written by the q4k weight writer.
-                let down_key = normalize_key(&self.arch.ffn_down_key(layer), &prefixes);
-                match self.tensor_source.get_tensor_f32(&down_key)? {
-                    Some(t) => vec![t],
-                    None => {
-                        self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
-                        continue;
-                    }
-                }
-            } else if self.is_moe && self.n_experts > 0 {
-                let mut mats = Vec::new();
-                for expert in 0..self.n_experts {
-                    if let Some(key) = self.arch.expert_ffn_down_key(layer, expert) {
-                        let nk = normalize_key(&key, &prefixes);
-                        if let Some(t) = self.tensor_source.get_tensor_f32(&nk)? {
-                            mats.push(t);
-                        }
-                    }
-                }
-                mats
-            } else {
-                let down_key = normalize_key(&self.arch.ffn_down_key(layer), &prefixes);
-                match self.tensor_source.get_tensor_f32(&down_key)? {
-                    Some(t) => vec![t],
-                    None => {
-                        self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
-                        continue;
-                    }
-                }
-            };
-
+            let down_matrices = self.down_matrices(layer, &prefixes)?;
             if down_matrices.is_empty() {
                 self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
                 continue;
@@ -190,10 +161,10 @@ impl<'a> StreamingContext<'a> {
                             col.iter().copied().enumerate().collect();
                         let k = self.down_top_k.min(scores.len());
                         if k > 0 && k < scores.len() {
-                            scores.select_nth_unstable_by(k, |a, b| b.1.partial_cmp(&a.1).unwrap());
+                            scores.select_nth_unstable_by(k, |a, b| descending(a.1, b.1));
                         }
                         scores.truncate(k);
-                        scores.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+                        scores.sort_unstable_by(|a, b| descending(a.1, b.1));
 
                         let top_k_entries: Vec<larql_models::TopKEntry> = scores
                             .into_iter()

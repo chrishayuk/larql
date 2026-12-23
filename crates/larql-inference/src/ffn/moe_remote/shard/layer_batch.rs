@@ -11,12 +11,46 @@ use super::super::error::RemoteMoeError;
 use super::super::metrics;
 use super::super::wire::{
     decode_layer_batch_response, decode_layer_batch_response_f16, encode_layer_batch_request,
-    encode_layer_batch_request_f16, ExpertCallItem, LAYER_BATCH_CONTENT_TYPE,
+    encode_layer_batch_request_f16, ExpertCallItem, ExpertResultItem, LAYER_BATCH_CONTENT_TYPE,
     LAYER_BATCH_F16_CONTENT_TYPE, LAYER_BATCH_F16_PATH, LAYER_BATCH_PATH,
 };
 #[cfg(unix)]
 use super::uds_call;
 use super::{Shard, ShardTransport};
+
+/// The router-weighted sum of `results`, which must answer `expert_ids` in the
+/// order they were asked: a missing or misplaced expert would otherwise vanish
+/// from the layer, or take another expert's weight.
+fn weighted_expert_sum(
+    layer: usize,
+    hidden: usize,
+    expert_ids: &[u32],
+    expert_weights: &[f32],
+    results: &[ExpertResultItem],
+) -> Result<Vec<f32>, RemoteMoeError> {
+    if results.len() != expert_ids.len() {
+        return Err(RemoteMoeError::BadResponse(format!(
+            "layer {layer}: asked for {} expert(s), got {}",
+            expert_ids.len(),
+            results.len()
+        )));
+    }
+    let mut out = vec![0.0f32; hidden];
+    for ((item, &expert), &weight) in results.iter().zip(expert_ids).zip(expert_weights) {
+        if item.expert_id != expert as usize || item.output.len() != hidden {
+            return Err(RemoteMoeError::BadResponse(format!(
+                "layer {layer}: asked for expert {expert} with {hidden} floats, got expert {} \
+                 with {}",
+                item.expert_id,
+                item.output.len()
+            )));
+        }
+        for (a, &v) in out.iter_mut().zip(&item.output) {
+            *a += weight * v;
+        }
+    }
+    Ok(out)
+}
 
 impl Shard {
     /// Send a layer-batch request: ONE residual + K (expert_id, weight) pairs.
@@ -47,15 +81,7 @@ impl Shard {
                 let results = self.call_batch(&items)?;
                 // Apply weights and sum on the client (mirrors the server's
                 // run_experts_cpu_batch behaviour for the http path).
-                let hidden = residual.len();
-                let mut out = vec![0.0f32; hidden];
-                for (i, item) in results.iter().enumerate() {
-                    let w = expert_weights[i];
-                    for (a, &v) in out.iter_mut().zip(item.output.iter()) {
-                        *a += w * v;
-                    }
-                }
-                Ok(out)
+                weighted_expert_sum(layer, residual.len(), expert_ids, expert_weights, &results)
             }
             ShardTransport::Http(client) => {
                 // Per-stage client-side timing + wire-format selection.
@@ -214,5 +240,40 @@ impl Shard {
                 out
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(expert_id: usize, output: &[f32]) -> ExpertResultItem {
+        ExpertResultItem {
+            layer: 0,
+            expert_id,
+            output: output.to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_complete_reply_is_summed_with_its_weights() {
+        let results = [item(3, &[1.0, 2.0]), item(7, &[10.0, 20.0])];
+        let sum = weighted_expert_sum(0, 2, &[3, 7], &[0.5, 0.25], &results).unwrap();
+        assert_eq!(sum, vec![3.0, 6.0]);
+    }
+
+    #[test]
+    fn a_short_long_misplaced_or_narrow_reply_is_refused() {
+        let ask = |results: &[ExpertResultItem]| {
+            weighted_expert_sum(4, 2, &[3, 7], &[0.5, 0.25], results)
+                .unwrap_err()
+                .to_string()
+        };
+        let third = || item(3, &[1.0, 2.0]);
+        let seventh = || item(7, &[10.0, 20.0]);
+        assert!(ask(&[third()]).contains("got 1"));
+        assert!(ask(&[third(), seventh(), seventh()]).contains("got 3"));
+        assert!(ask(&[seventh(), third()]).contains("got expert 7"));
+        assert!(ask(&[third(), item(7, &[1.0])]).contains("with 1"));
     }
 }

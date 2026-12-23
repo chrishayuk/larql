@@ -17,6 +17,14 @@ use crate::index::{
 
 use super::overlay::PatchedVindex;
 
+impl PatchedVindex {
+    /// Whether the overlay could change which features win at `layer`: a
+    /// gate override re-scores one, a tombstone removes one.
+    fn gate_ranking_changed_at(&self, layer: usize) -> bool {
+        self.overrides_gate.has_layer(layer) || self.deleted.iter().any(|&(l, _)| l == layer)
+    }
+}
+
 impl GateLookup for PatchedVindex {
     fn gate_knn(&self, layer: usize, residual: &Array1<f32>, top_k: usize) -> Vec<(usize, f32)> {
         self.gate_knn(layer, residual, top_k)
@@ -60,9 +68,7 @@ impl GateLookup for PatchedVindex {
         // patched layer, decline so the caller falls through to
         // `gate_knn`, which this type overrides with the overlay-aware
         // merge (2026-07-30 review, item #13).
-        let layer_is_patched =
-            self.overrides_gate.has_layer(layer) || self.deleted.iter().any(|&(l, _)| l == layer);
-        if layer_is_patched {
+        if self.gate_ranking_changed_at(layer) {
             return None;
         }
         self.base.gate_walk(layer, residual, top_k)
@@ -76,8 +82,9 @@ impl GateLookup for PatchedVindex {
         // path, which `PatchedVindex::gate_knn` overrides correctly.
         // Returns the union of selected feature indices across all
         // rows, deduplicated.
-        if !self.overrides_gate.has_layer(layer) {
-            // No overrides at this layer — base path is correct.
+        // A tombstone needs the same treatment: the base would still
+        // select the deleted feature.
+        if !self.gate_ranking_changed_at(layer) {
             return self.base.gate_knn_batch(layer, x, top_k);
         }
         let mut selected = std::collections::BTreeSet::<usize>::new();
@@ -109,7 +116,7 @@ impl PatchOverrides for PatchedVindex {
     }
 
     fn has_overrides_at(&self, layer: usize) -> bool {
-        self.overrides_gate.has_layer(layer) || self.base.has_overrides_at(layer)
+        self.gate_ranking_changed_at(layer) || self.base.has_overrides_at(layer)
     }
 
     /// Union of the base's up/down override slots, the overlay's gate

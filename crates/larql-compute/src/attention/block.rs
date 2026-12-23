@@ -4,6 +4,7 @@
 //! Supports KV sharing (reuse K/V from a source layer).
 
 use super::gqa::gqa_reduced_qk_all_weights;
+use super::layer_spec::AttentionLayerSpec;
 use super::{AttentionAllWeights, AttentionWeights, SharedKV};
 use ndarray::{s, Array2};
 
@@ -311,18 +312,17 @@ fn run_attention_block_core(
     Option<AttentionAllWeights>,
 )> {
     use crate::forward::{add_bias, dot_proj};
-    use crate::residual::{rms_norm_heads_no_weight, rms_norm_qk_for_arch};
+    use crate::residual::rms_norm_heads_no_weight;
 
     let arch = &*weights.arch;
-    let head_dim = arch.head_dim_for_layer(layer);
-    let num_q = arch.num_q_heads_for_layer(layer);
-    let num_kv = arch.num_kv_heads_for_layer(layer);
-    let reps = num_q / num_kv;
-    let scale = if arch.attention_multiplier() != 1.0 {
-        arch.attention_multiplier() as f64
+    let spec = if shared_kv.is_some() {
+        AttentionLayerSpec::resolve(arch, &weights.vectors, layer)?
     } else {
-        arch.attention_scale_for_layer(layer)
+        AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?
     };
+    let (head_dim, num_q, num_kv) = (spec.head_dim, spec.num_q, spec.num_kv);
+    let reps = spec.reps;
+    let scale = spec.scale;
     let seq_len = h.shape()[0];
     let norm_offset = arch.norm_weight_offset();
 
@@ -340,13 +340,16 @@ fn run_attention_block_core(
         }
     };
 
+    // Before the norm: a layer that is not there is `None`, while a present
+    // layer without its norm is a broken load.
+    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
+
     // Input norm
     let h_norm =
         crate::forward::apply_norm(&weights, h, &arch.input_layernorm_key(layer), norm_offset);
     dump_f32("norm_out", &h_norm);
 
     // Q projection (always from current hidden state)
-    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
     let w_o = weights.tensor(&arch.attn_o_key(layer)).unwrap();
     let mut q_full = dot_proj(&h_norm, w_q);
     if let Some(bias) = arch
@@ -358,39 +361,16 @@ fn run_attention_block_core(
     dump_f32("q_out_raw", &q_full);
 
     // QK norm on Q
-    let qk_offset = weights.arch.qk_norm_weight_offset();
-    let qk_norm_off = if qk_offset != 0.0 {
-        qk_offset
-    } else {
-        norm_offset
-    };
-    let q_normed = match arch
-        .attn_q_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_qk_for_arch(&q_full, norm_w, num_q, head_dim, qk_norm_off, arch),
-        None => q_full,
-    };
+    let q_normed = spec.qk_norm(
+        arch,
+        arch.attn_q_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        q_full,
+        spec.num_q,
+    );
     dump_f32("q_out_after_qk_norm", &q_normed);
 
-    // RoPE on Q
-    let layer_rope_base = crate::forward_overrides::effective_rope_base_for_layer(arch, layer);
-    let rotary_frac = arch.rotary_fraction_for_layer(layer);
-    let pos_divisor =
-        crate::forward_overrides::effective_rope_position_divisor_for_layer(arch, layer);
-    // M1: honour every scaling family (llama3 / YaRN / linear), not just
-    // llama3 — the same resolver the Metal pipeline spec reads.
-    let rope_scaling = crate::forward_overrides::effective_rope_freq_scaling(arch);
-    let q_rope = crate::attention::rope::apply_rope_partial_at_full(
-        &q_normed,
-        num_q,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        0,
-        pos_divisor,
-        rope_scaling,
-    );
+    let q_rope = spec.rotate(&q_normed, num_q, 0);
 
     // K/V: either from shared cache or computed fresh
     let (k_rope, v_final) = if let Some((cached_k, cached_v)) = shared_kv {
@@ -406,15 +386,13 @@ fn run_attention_block_core(
             add_bias(&mut k_full, bias);
         }
 
-        let k_normed = match arch
-            .attn_k_norm_key(layer)
-            .and_then(|k| weights.vectors.get(&k))
-        {
-            Some(norm_w) => {
-                rms_norm_qk_for_arch(&k_full, norm_w, num_kv, head_dim, qk_norm_off, arch)
-            }
-            None => k_full.clone(),
-        };
+        let k_normed = spec.qk_norm(
+            arch,
+            arch.attn_k_norm_key(layer)
+                .and_then(|k| weights.vectors.get(&k)),
+            k_full.clone(),
+            spec.num_kv,
+        );
 
         // V projection. Always go through the stored W_v tensor when it
         // exists — including on `attention_k_eq_v` (Gemma 4 global) layers
@@ -448,16 +426,7 @@ fn run_attention_block_core(
             k_full.clone()
         };
 
-        let k_r = crate::attention::rope::apply_rope_partial_at_full(
-            &k_normed,
-            num_kv,
-            head_dim,
-            layer_rope_base,
-            rotary_frac,
-            0,
-            pos_divisor,
-            rope_scaling,
-        );
+        let k_r = spec.rotate(&k_normed, num_kv, 0);
         (k_r, v_full)
     };
 
@@ -466,21 +435,19 @@ fn run_attention_block_core(
     dump_f32("v_out", &v_final);
 
     // GQA attention
-    let softcap = arch.attn_logit_softcapping();
+    let softcap = spec.softcap;
     // Attention sinks: one learned logit per query head, competing in the
     // softmax and then discarded (GPT-OSS). Absent for every other
     // architecture, in which case the softmax is the ordinary one.
-    let sinks = super::sinks::resolve(arch.attn_sinks_key(layer), &weights.vectors, num_q, layer);
+    let sinks = spec.sinks;
     let reduced_qk_weights = reduced_qk_rank.map(|rank| {
         gqa_reduced_qk_all_weights(
             &q_rope, &k_rope, num_q, head_dim, reps, scale, seq_len, softcap, sinks, rank,
         )
     });
-    // Sliding window for THIS layer, from the shared rule the Metal
-    // pipeline spec also uses. `None` on a full-attention layer (or an
-    // architecture without windows) leaves the maths bit-identical to
-    // the unwindowed path.
-    let window = crate::forward_overrides::effective_attention_window_for_layer(arch, layer);
+    // `None` on a full-attention layer leaves the maths bit-identical to the
+    // unwindowed path.
+    let window = spec.window;
     let (mut attn_out, attn_weights, full_all_attn_weights) = {
         let (out, last, all) = super::gqa::gqa_attention_capture(
             &q_rope,

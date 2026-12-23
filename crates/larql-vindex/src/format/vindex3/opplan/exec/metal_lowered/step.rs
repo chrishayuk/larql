@@ -112,7 +112,9 @@ impl LoweredSession<'_> {
     /// before reading session state (`last_logits`) that an in-flight
     /// step would still be writing. Returns the in-flight step's argmax
     /// id, if it ran to a head — the id belonging to the logits
-    /// `last_logits` will now read.
+    /// `last_logits` will now read. A look-ahead whose routing was refused
+    /// yields `None` and does not advance the position; the next call that
+    /// can return an error says why.
     pub fn quiesce(&mut self) -> Option<u32> {
         let p = self.prepared.take()?;
         let mut id = None;
@@ -123,9 +125,15 @@ impl LoweredSession<'_> {
             );
             if let (Some(am), true) = (&self.argmax, p.has_logits) {
                 id = read_u32(&am[2 + p.position % 2]).ok();
-                self.last_device_id = id;
             }
-            self.position += 1;
+            // A step that ran a substituted expert, or ran after one that
+            // did, is not a result: its position is not taken.
+            if self.sound_routes().is_ok() {
+                self.last_device_id = id;
+                self.position += 1;
+            } else {
+                id = None;
+            }
         }
         self.discard(p);
         id
@@ -146,11 +154,37 @@ impl LoweredSession<'_> {
         self.position = 0;
         self.last_device_id = None;
         self.decode_chain = false;
+        self.refused_routes = 0;
+    }
+
+    /// Refuse output computed with a substituted expert.
+    ///
+    /// The gather kernel clamps an out-of-range expert id to expert 0 and
+    /// counts it. The count is the only trace: the command buffer completes
+    /// and the logits look like any others. Call it once the buffers being
+    /// judged have completed. A look-ahead still running may be counted one
+    /// step early, which refuses sooner and never later.
+    pub(super) fn sound_routes(&mut self) -> Result<(), VindexError> {
+        let new = self.gpu.route_guard.take_new_refusals();
+        self.refused_routes = self.refused_routes.saturating_add(new);
+        if self.refused_routes == 0 {
+            return Ok(());
+        }
+        Err(VindexError::Parse(format!(
+            "the GPU router named {} expert(s) past the end of the expert table and expert 0 ran \
+             in their place, so output from position {} on is refused; `truncate` or `reset` the \
+             session before stepping it again",
+            self.refused_routes, self.position
+        )))
     }
 
     /// The logits of the most recent completed step, read from the
-    /// device. Valid until the next step commits; `None` without a head.
+    /// device. Valid until the next step commits; `None` without a head, or
+    /// while a refused routing stands (see [`Self::sound_routes`]).
     pub fn last_logits(&self) -> Option<Vec<f32>> {
+        if self.refused_routes > 0 {
+            return None;
+        }
         self.head.as_ref()?;
         self.gpu
             .lowering_readback(&self.scratch[HEAD_LOGITS_SLOT], self.vocab)
@@ -232,6 +266,9 @@ impl LoweredSession<'_> {
         capture: Option<(&mut Vec<f32>, &mut Vec<Vec<f32>>)>,
     ) -> Result<Option<u32>, VindexError> {
         self.admit(&[token])?;
+        if self.refused_routes > 0 {
+            return self.sound_routes().map(|()| None);
+        }
         let t = self.position;
         // A prepared buffer is for exactly one position; a gather-mode
         // buffer is only valid if the caller's token IS the id the device
@@ -246,7 +283,13 @@ impl LoweredSession<'_> {
                 p
             }
             Some(stale) => {
+                let ran = stale.committed;
                 self.discard(stale);
+                if ran {
+                    // Its output is dropped, so what its router did is not
+                    // this step's to answer for.
+                    self.gpu.route_guard.take_new_refusals();
+                }
                 self.prepare(t, capture.is_some(), false)?
             }
             None => self.prepare(t, capture.is_some(), false)?,
@@ -296,6 +339,7 @@ impl LoweredSession<'_> {
             "crates/larql-cli/src/commands/primary/vindex3_cmd/lowered/step.rs:step",
         )
         .map_err(|detail| VindexError::Parse(format!("metal-lowered step refused: {detail}")))?;
+        self.sound_routes()?;
         self.last_gpu_ms = gpu_span_ms(&prepared.cmd);
         if let (Some(samples), Some(ledger)) = (&prepared.samples, self.ledger.as_mut()) {
             if let Some(token) = samples.resolve() {

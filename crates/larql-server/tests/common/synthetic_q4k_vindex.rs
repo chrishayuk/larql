@@ -47,6 +47,7 @@ fn write_synthetic_llama_model(
     intermediate: usize,
     num_layers: usize,
     vocab: usize,
+    hidden_act: &str,
 ) -> larql_vindex::tokenizers::Tokenizer {
     std::fs::create_dir_all(model_dir).unwrap();
     let config = serde_json::json!({
@@ -59,6 +60,7 @@ fn write_synthetic_llama_model(
         "head_dim": hidden,
         "rope_theta": 10000.0,
         "vocab_size": vocab,
+        "hidden_act": hidden_act,
     });
     std::fs::write(
         model_dir.join("config.json"),
@@ -146,8 +148,17 @@ pub fn build() -> SyntheticQ4kVindex {
     // Tiny dims that pad to exactly one 256-element Q4_K super-block
     // per row (hidden=8, intermediate=4) — same shapes the gold-
     // standard test uses.
-    let hidden = 8usize;
-    let intermediate = 4usize;
+    build_with(8, 4, "silu", larql_vindex::KquantWriteOptions::default())
+}
+
+/// [`build`] at a chosen FFN shape, activation and quantisation mix. The Q8K
+/// wire needs `hidden` to be a multiple of 256.
+pub fn build_with(
+    hidden: usize,
+    intermediate: usize,
+    hidden_act: &str,
+    kquant: larql_vindex::KquantWriteOptions,
+) -> SyntheticQ4kVindex {
     let num_layers = 2usize;
     let vocab = 16usize;
 
@@ -155,8 +166,14 @@ pub fn build() -> SyntheticQ4kVindex {
     let model_dir = tmp.path().join("model");
     let vindex_dir = tmp.path().join("vindex");
 
-    let _tokenizer_unused =
-        write_synthetic_llama_model(&model_dir, hidden, intermediate, num_layers, vocab);
+    let _tokenizer_unused = write_synthetic_llama_model(
+        &model_dir,
+        hidden,
+        intermediate,
+        num_layers,
+        vocab,
+        hidden_act,
+    );
 
     // Override the empty BPE tokenizer the helper wrote with a real
     // WordLevel tokenizer (12 entries) so prompts encode to non-zero
@@ -179,7 +196,7 @@ pub fn build() -> SyntheticQ4kVindex {
         larql_vindex::StorageDtype::F32,
         larql_vindex::QuantFormat::Q4K,
         larql_vindex::WriteWeightsOptions::default(),
-        larql_vindex::KquantWriteOptions::default(),
+        kquant,
         false, // drop_gate_vectors — keep them so Vector KNN works too
         larql_vindex::ExtractionRequest::Legacy, // expert_banks — dense fixture, no banks
         None,  // expert_banks_out

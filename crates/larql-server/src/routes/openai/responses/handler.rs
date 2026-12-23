@@ -98,8 +98,11 @@ pub async fn handle_responses(
     );
     let resume = take_kv_resume(&state, &plan);
     let started = std::time::Instant::now();
-    let _gen_guard = Arc::clone(&state.runtime).enter_generation();
-    let handle = tokio::task::spawn_blocking(move || -> Result<GenerationOutcome, ServerError> {
+    let gen_guard = Arc::clone(&state.runtime).enter_generation();
+    let stop = crate::stop::StopSignal::default();
+    let _stop_when_gone = stop.stop_on_drop();
+    let handle = crate::work::spawn_blocking(move || -> Result<GenerationOutcome, ServerError> {
+        let _gen_guard = gen_guard;
         super::engine::generate(
             &engine,
             &messages,
@@ -108,6 +111,7 @@ pub async fn handle_responses(
             &stops,
             schema,
             resume,
+            &stop,
             &mut |_text| true,
         )
     });

@@ -170,7 +170,9 @@ pub fn predict_honest(
                                 Some(backend),
                                 None,
                             )
-                            .unwrap();
+                            .unwrap_or_else(|| {
+                                crate::layer_graph::attention_unavailable(abs_layer)
+                            });
 
                         if backend.has_kv_cache() {
                             let k_flat_rows = crate::row_major::row_major(&k_rope);
@@ -230,7 +232,7 @@ pub fn predict_honest(
                 false,
                 None,
             )
-            .unwrap();
+            .unwrap_or_else(|| crate::layer_graph::attention_unavailable(layer));
             let (h_out, _) =
                 crate::forward::run_ffn(weights, &h_post_attn, layer, &walk_ffn, false);
             h = h_out;

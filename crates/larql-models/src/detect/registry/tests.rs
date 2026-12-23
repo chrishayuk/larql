@@ -113,21 +113,26 @@ fn unaliased_gguf_architecture_is_its_own_model_type() {
     assert!(find_gguf_architecture("totally-unknown-arch").is_none());
 }
 
-/// Gemma 1 is served by the Gemma 2 architecture but must not inherit the
-/// Gemma 2+ GGUF key layout.
+/// Gemma 1 has two norms per block, so it is neither the Gemma 2 architecture
+/// nor on the Gemma 2+ GGUF key layout.
 #[test]
-fn gemma1_shares_the_architecture_but_not_the_gguf_key_layout() {
+fn gemma1_is_its_own_two_norm_architecture() {
     let gemma1 = find_gguf_architecture("gemma").unwrap();
     let gemma2 = find_gguf_architecture("gemma2").unwrap();
     assert!(gemma1.gguf.key_replacements.is_empty());
     assert!(!gemma2.gguf.key_replacements.is_empty());
 
-    let family = |model_type: &str| {
-        detect_from_json(&serde_json::json!({ "model_type": model_type }))
-            .family()
-            .to_string()
+    let detect = |model_type: &str| {
+        detect_from_json(&serde_json::json!({ "model_type": model_type, "hidden_size": 2048 }))
     };
-    assert_eq!(family("gemma"), family("gemma2"));
+    let (gemma1, gemma2) = (detect("gemma"), detect("gemma2"));
+    assert_eq!(gemma1.family(), "gemma");
+    assert!(!gemma1.has_post_norms() && gemma2.has_post_norms());
+    assert!(gemma1.pre_feedforward_layernorm_key(0).is_none());
+    assert!(gemma1.post_feedforward_layernorm_key(0).is_none());
+    assert_eq!(gemma1.norm_weight_offset(), 1.0);
+    assert_eq!(gemma1.embed_scale(), Some(2048f32.sqrt()));
+    assert_eq!(gemma1.activation(), gemma2.activation());
 }
 
 /// Every declared band split partitions its stack in order, and sits on

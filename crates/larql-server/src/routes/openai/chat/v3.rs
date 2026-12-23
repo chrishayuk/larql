@@ -39,7 +39,8 @@ use crate::routes::openai::util::{
 };
 use crate::routes::openai::v3_prompt::encode_v3_conversation;
 use crate::routes::openai::OpenAIError;
-use crate::vindex3::{generate_v3, generate_v3_constrained, V3Generation, V3Model};
+use crate::stop::StopSignal;
+use crate::vindex3::{generate_v3_request, V3Generation, V3Model};
 
 use super::handler::build_chat_logprobs;
 use super::stream::{build_chat_chunk, build_chat_tool_calls_chunk};
@@ -83,8 +84,11 @@ pub(super) async fn respond(
     }
 
     let started = std::time::Instant::now();
-    let _gen_guard = Arc::clone(&runtime).enter_generation();
-    let handle = tokio::task::spawn_blocking(move || -> Result<_, ServerError> {
+    let gen_guard = Arc::clone(&runtime).enter_generation();
+    let stop = StopSignal::default();
+    let _stop_when_gone = stop.stop_on_drop();
+    let handle = crate::work::spawn_blocking(move || -> Result<_, ServerError> {
+        let _gen_guard = gen_guard;
         let mut tally = crate::runtime_stats::GenerationTally::new();
         let out = run_v3_chat(
             &model,
@@ -93,6 +97,7 @@ pub(super) async fn respond(
             sampling_params,
             &stop_strings,
             constrained_schema,
+            &stop,
             &mut tally,
         )?;
         Ok((out, tally))
@@ -152,6 +157,7 @@ type BufferedChat = (String, Vec<(String, f64)>, &'static str, usize);
 /// prompt_tokens)` — the same tail shape the V2 loop produces, with
 /// the per-token probability fixed at 1.0 (the V3 session does not
 /// surface per-token softmax yet, matching `v3_completions`).
+#[allow(clippy::too_many_arguments)]
 fn run_v3_chat(
     model: &V3Model,
     messages: &[ChatMessage],
@@ -159,10 +165,12 @@ fn run_v3_chat(
     sampling_params: SamplingParams,
     stop_strings: &[String],
     constrained_schema: Option<Schema>,
+    stop: &StopSignal,
     tally: &mut crate::runtime_stats::GenerationTally,
 ) -> Result<BufferedChat, ServerError> {
     let prompt_ids = encode_v3_conversation(model, messages)?;
     let (sampling, eos) = build_sampling_eos_from(model.eos.clone(), sampling_params, stop_strings);
+    let mut tap = TokenTap::buffering_only(stop_strings);
     let generation = generate_maybe_masked(
         model,
         &prompt_ids,
@@ -170,7 +178,13 @@ fn run_v3_chat(
         sampling,
         &eos,
         constrained_schema,
-        |_, _| {},
+        stop,
+        |_, text| {
+            tap.feed(text, |_| true);
+            if tap.halted() {
+                stop.stop();
+            }
+        },
     )?;
     tally.add_v3(
         generation.prompt_tokens,
@@ -213,6 +227,7 @@ pub(super) fn count_tokens_covering(tokens: &[(String, f64)], byte_len: usize) -
 /// Run one V3 generation, masked when a constraint schema is present.
 /// The mask pipeline (`build_constrained_mask`) is the V2 one, so the
 /// grammar semantics cannot differ between runtimes.
+#[allow(clippy::too_many_arguments)]
 fn generate_maybe_masked(
     model: &V3Model,
     prompt_ids: &[u32],
@@ -220,17 +235,18 @@ fn generate_maybe_masked(
     sampling: larql_inference::SamplingConfig,
     eos: &larql_inference::EosConfig,
     constrained_schema: Option<Schema>,
+    stop: &StopSignal,
     on_token: impl FnMut(u32, &str),
 ) -> Result<V3Generation, ServerError> {
-    match constrained_schema {
-        Some(schema) => {
-            let mut mask = build_constrained_mask(&model.tokenizer, schema);
-            generate_v3_constrained(
-                model, prompt_ids, max_tokens, sampling, eos, &mut mask, on_token,
-            )
-        }
-        None => generate_v3(model, prompt_ids, max_tokens, sampling, eos, on_token),
-    }
+    let mut mask = constrained_schema.map(|s| build_constrained_mask(&model.tokenizer, s));
+    let mask: Option<larql_inference::vindex3::LogitsMask<'_>> = match mask.as_mut() {
+        Some(mask) => Some(mask),
+        None => None,
+    };
+    generate_v3_request(
+        model, prompt_ids, None, max_tokens, sampling, eos, mask, stop, on_token,
+    )
+    .map(|(generation, _)| generation)
 }
 
 /// SSE streaming over the V3 stack — chunk shape, role-first contract,
@@ -252,7 +268,7 @@ fn stream_v3_chat(
     let chat_id = format!("chatcmpl-{}", new_id_suffix());
     let call_started = std::time::Instant::now();
 
-    tokio::task::spawn_blocking(move || {
+    crate::work::spawn_blocking(move || {
         let _gen_guard = runtime.clone().enter_generation();
         let prompt_ids = match encode_v3_conversation(&model, &messages) {
             Ok(ids) => ids,
@@ -277,6 +293,11 @@ fn stream_v3_chat(
         } else {
             TokenTap::new(&stop_strings, EmitFailure::Halt)
         };
+        let send_text = |t: &str| {
+            let chunk = build_chat_chunk(&chat_id, &model_id, None, Some(t), None);
+            tx.blocking_send(chunk).is_ok()
+        };
+        let stop = StopSignal::default();
         let result = generate_maybe_masked(
             &model,
             &prompt_ids,
@@ -284,13 +305,15 @@ fn stream_v3_chat(
             sampling,
             &eos,
             constrained_schema,
+            &stop,
             |_id, text| {
-                tap.feed(text, |t| {
-                    let chunk = build_chat_chunk(&chat_id, &model_id, None, Some(t), None);
-                    tx.blocking_send(chunk).is_ok()
-                });
+                tap.feed(text, send_text);
+                if tap.halted() || tx.is_closed() {
+                    stop.stop();
+                }
             },
         );
+        tap.finish(send_text);
         let finish_reason: &'static str = match &result {
             Ok(_) if tools_active => super::super::util::FINISH_REASON_TOOL_CALLS,
             Ok(generation)

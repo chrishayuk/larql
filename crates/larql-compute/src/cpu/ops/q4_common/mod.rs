@@ -52,6 +52,7 @@ pub use dual::q4k_dual_matvec_into;
 pub use f16::f16_to_f32;
 pub(crate) use f16::f32_to_f16;
 pub use matmul::{q4k_matmul_into, q6k_matmul_into};
+pub(crate) use matmul::{try_q4k_matmul_into, try_q6k_matmul_into};
 pub use matvec_f32::q4k_matvec_into;
 pub use quantize::{
     q4k_to_q4kf, quantize_q4_0, quantize_q4_k, quantize_q4_kf, quantize_q6_k, quantize_to_q8,

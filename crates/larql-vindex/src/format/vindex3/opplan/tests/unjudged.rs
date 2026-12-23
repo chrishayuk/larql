@@ -10,7 +10,10 @@
 
 use larql_models::inventory::ArchitectureInventory;
 
-use crate::format::vindex3::encode::encode_system_unenforced as encode_system;
+use crate::format::vindex3::encode::{
+    encode_system_unenforced as encode_system, SYSTEM_GRAPH_JSON,
+};
+use crate::format::vindex3::fixtures::replace_graph;
 use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::{plan_component_ops, ClosureDefect, OpPlanOutcome};
 use crate::format::vindex3::plan::tests_support::{drafter_shaped, glimmer_shaped_target_with};
@@ -155,4 +158,75 @@ fn the_unjudged_refusal_renders_its_cause() {
     assert!(rendered.contains("post-norm epsilon"), "{rendered}");
     assert!(rendered.contains("not judged"), "{rendered}");
     assert!(rendered.contains("four-norm placement"), "{rendered}");
+}
+
+/// Plan the intact target after setting every sliding layer's window in the
+/// container's own graph. Encode refuses a config that loses its window, so
+/// the graph is where a windowless sliding layer can still come from.
+fn plan_with_sliding_window(window: Option<usize>) -> OpPlanOutcome {
+    let fixture = super::encoded_fixture();
+    let path = fixture.root.join(SYSTEM_GRAPH_JSON);
+    let mut graph: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let target = graph["components"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|c| c["id"] == "target")
+        .unwrap();
+    let mut sliding = 0;
+    for layer in target["attention"].as_array_mut().unwrap() {
+        if layer["span"] == "sliding" {
+            layer["window"] = serde_json::json!(window);
+            sliding += 1;
+        }
+    }
+    assert!(sliding > 0, "the fixture interleaves sliding layers");
+    replace_graph(&path, graph.to_string());
+    let inspection = inspect_container(&fixture.root, false).unwrap();
+    plan_component_ops(&inspection, &fixture.root, "target").unwrap()
+}
+
+/// Sliding attention with no window is refused by name. The executors would
+/// otherwise attend the whole prefix, which is what a full layer declares
+/// and this one does not.
+#[test]
+fn a_sliding_layer_without_a_window_is_refused() {
+    let outcome = plan_with_sliding_window(None);
+    assert!(outcome.plan.is_none(), "a windowless sliding layer planned");
+    let requires = |layer: &str| {
+        outcome.defects.iter().any(|d| {
+            matches!(
+                d,
+                ClosureDefect::UnjudgedSemantic { fact, required_by, .. }
+                    if fact.contains("sliding_window") && required_by.contains(layer)
+            )
+        })
+    };
+    assert!(requires("layer 0"), "{:?}", outcome.defects);
+    // The full layers of the interleave need no window.
+    assert!(!requires("layer 3"), "{:?}", outcome.defects);
+}
+
+/// A window of zero positions scores nothing, which is not attention.
+#[test]
+fn a_sliding_window_of_zero_is_a_contradiction() {
+    let outcome = plan_with_sliding_window(Some(0));
+    assert!(outcome.plan.is_none(), "a zero-wide window planned");
+    assert!(
+        outcome.defects.iter().any(|d| matches!(
+            d,
+            ClosureDefect::ContradictoryDeclaration { detail, .. }
+                if detail.contains("window of 0 positions")
+        )),
+        "{:?}",
+        outcome.defects
+    );
+}
+
+/// The control: the same edit with a real window plans.
+#[test]
+fn a_sliding_layer_with_a_window_plans() {
+    let outcome = plan_with_sliding_window(Some(16));
+    assert!(outcome.closed(), "{:?}", outcome.defects);
 }

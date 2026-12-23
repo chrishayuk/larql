@@ -1,6 +1,7 @@
 //! Shared utilities for walker modules.
 
 use super::weight_walker::ThresholdCounts;
+use crate::score_order::descending;
 
 /// Decode a single token ID to a trimmed string.
 pub fn decode_token(tokenizer: &tokenizers::Tokenizer, id: u32) -> Option<String> {
@@ -121,12 +122,12 @@ pub fn partial_top_k(data: &[f32], k: usize) -> Vec<(usize, f32)> {
         return vec![];
     }
     if k >= indexed.len() {
-        indexed.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        indexed.sort_unstable_by(|a, b| descending(a.1, b.1));
         return indexed;
     }
-    indexed.select_nth_unstable_by(k, |a, b| b.1.partial_cmp(&a.1).unwrap());
+    indexed.select_nth_unstable_by(k, |a, b| descending(a.1, b.1));
     indexed.truncate(k);
-    indexed.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    indexed.sort_unstable_by(|a, b| descending(a.1, b.1));
     indexed
 }
 
@@ -147,12 +148,12 @@ pub fn partial_top_k_column(
         return vec![];
     }
     if k >= indexed.len() {
-        indexed.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        indexed.sort_unstable_by(|a, b| descending(a.1, b.1));
         return indexed;
     }
-    indexed.select_nth_unstable_by(k, |a, b| b.1.partial_cmp(&a.1).unwrap());
+    indexed.select_nth_unstable_by(k, |a, b| descending(a.1, b.1));
     indexed.truncate(k);
-    indexed.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    indexed.sort_unstable_by(|a, b| descending(a.1, b.1));
     indexed
 }
 

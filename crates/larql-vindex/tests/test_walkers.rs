@@ -152,6 +152,38 @@ fn attention_walker_loads() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// With grouped-query attention there are more query heads than KV heads; the
+/// walk used to cover only as many heads as `v_proj` has blocks.
+#[test]
+fn attention_walker_covers_every_query_head_of_a_grouped_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let dims = larql_vindex::walker::test_fixture::ModelDims {
+        num_q_heads: 4,
+        num_kv_heads: 2,
+        ..Default::default()
+    };
+    larql_vindex::walker::test_fixture::create_with_dims(dir.path(), &dims);
+    let walker =
+        larql_vindex::walker::attention_walker::AttentionWalker::load(dir.path().to_str().unwrap())
+            .unwrap();
+    let config = larql_vindex::walker::weight_walker::WalkConfig {
+        top_k: 2,
+        min_score: 0.0,
+    };
+    let mut graph = larql_core::Graph::new();
+    let mut callbacks = larql_vindex::walker::weight_walker::SilentWalkCallbacks;
+    let result = walker
+        .walk_layer(0, &config, &mut graph, &mut callbacks)
+        .unwrap();
+    assert_eq!(result.heads_walked, dims.num_q_heads);
+    let heads: std::collections::BTreeSet<u64> = graph
+        .edges()
+        .iter()
+        .filter_map(|e| e.metadata.as_ref()?.get("head")?.as_u64())
+        .collect();
+    assert_eq!(heads.into_iter().collect::<Vec<_>>(), [0, 1, 2, 3]);
+}
+
 #[test]
 fn attention_walker_extracts_edges() {
     let dir = std::env::temp_dir().join("larql_test_attn_edges");

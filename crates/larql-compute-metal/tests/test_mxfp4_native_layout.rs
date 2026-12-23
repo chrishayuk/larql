@@ -295,7 +295,9 @@ fn run(
         let r = ranges.get(e)?;
         Some((slice(region, r.gate_up), slice(region, r.down)))
     };
-    metal.moe_block_for_layer(h, &moe, EPS, &scratch, get_expert)
+    metal
+        .moe_block_for_layer(h, &moe, EPS, &scratch, get_expert)
+        .expect("every expert supplied")
 }
 
 /// Largest elementwise difference, relative to the reference's own scale.

@@ -16,6 +16,7 @@ use larql_core::core::enums::SourceType;
 use larql_core::core::graph::Graph;
 use larql_models::{load_model_dir_validated, resolve_model_path, ModelWeights};
 
+use super::ov_heads::OvHeads;
 use super::utils::{count_threshold, decode_token, partial_top_k, top_entities};
 use super::weight_walker::{LayerResult, LayerStats, WalkCallbacks, WalkConfig};
 use crate::error::VindexError;
@@ -92,21 +93,18 @@ impl AttentionWalker {
             .ok_or_else(|| VindexError::MissingTensor(format!("{prefix}o_proj.weight")))?;
 
         let hd = self.weights.arch.head_dim_for_layer(layer);
-        let num_kv_heads = w_v.shape()[0] / hd;
-        callbacks.on_layer_start(layer, num_kv_heads);
+        let heads = OvHeads::new(layer, w_v, w_o, hd)?;
+        let num_heads = heads.count();
+        callbacks.on_layer_start(layer, num_heads);
 
         let k_inputs = (config.top_k * 10).min(self.weights.vocab_size);
 
         // Phase 1: collect raw edges with c_in / c_out
         let mut raw_edges: Vec<RawEdge> = Vec::new();
 
-        for h in 0..num_kv_heads {
-            callbacks.on_progress(layer, h, num_kv_heads);
-            let v_h = w_v.slice(ndarray::s![h * hd..(h + 1) * hd, ..]);
-            let o_h = w_o.slice(ndarray::s![.., h * hd..(h + 1) * hd]);
-
-            // OV circuit: O_h @ V_h -> (hidden, hidden)
-            let ov = o_h.dot(&v_h);
+        for h in 0..num_heads {
+            callbacks.on_progress(layer, h, num_heads);
+            let ov = heads.ov(h);
 
             // transformed = embed @ OV.T -> (vocab, hidden)
             let transformed = self.weights.embed.dot(&ov.t());
@@ -274,7 +272,7 @@ impl AttentionWalker {
 
         callbacks.on_layer_done(&LayerResult {
             layer,
-            features_scanned: num_kv_heads,
+            features_scanned: num_heads,
             edges_found: n,
             elapsed_ms: elapsed,
             stats: stats.clone(),
@@ -283,7 +281,7 @@ impl AttentionWalker {
 
         Ok(AttentionLayerResult {
             layer,
-            heads_walked: num_kv_heads,
+            heads_walked: num_heads,
             edges_found: n,
             elapsed_ms: elapsed,
             stats,

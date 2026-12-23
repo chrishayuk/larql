@@ -96,7 +96,10 @@ pub fn fold_experts_cpu(
     let t_norm = t_norm_start.elapsed();
 
     let format = if per_layer_ffn {
-        QuantFormat::Q4_K
+        match per_layer_format(weights, layer) {
+            Some(format) => format,
+            None => return (vec![0.0f32; hidden], 0),
+        }
     } else {
         QuantFormat::BF16
     };
@@ -178,6 +181,14 @@ pub fn fold_experts_q8k_prenormed(
     if hidden == 0 {
         return (Vec::new(), 0);
     }
+    // This wire carries activations for the Q4_K kernel and no other.
+    if per_layer_format(weights, layer) != Some(QuantFormat::Q4_K) {
+        eprintln!(
+            "[experts] layer {layer} does not store Q4_K experts, which the Q8K wire needs; set \
+             LARQL_DISABLE_Q8K_WIRE=1 on the client"
+        );
+        return (vec![0.0f32; hidden], 0);
+    }
     let arch = &*weights.arch;
     let inter = arch.moe_intermediate_size();
     let mlp = ExpertMlp::gated(crate::activation_from_arch(arch));
@@ -191,6 +202,20 @@ pub fn fold_experts_q8k_prenormed(
             run_single_expert_q4k_q8k_into(scratch, q8k, gu_bytes, dn_bytes, inter, mlp)
         },
     )
+}
+
+/// The block format `layer`'s expert store declares. A store loaded without a
+/// tag predates them and is Q4_K. `None` for a format there is no decoder for:
+/// no expert can run, which the caller sees as a shortfall.
+fn per_layer_format(weights: &ModelWeights, layer: usize) -> Option<QuantFormat> {
+    let Some(tag) = weights.per_layer_ffn_format_tag(layer) else {
+        return Some(QuantFormat::Q4_K);
+    };
+    let format = QuantFormat::from_registry_tag(tag);
+    if format.is_none() {
+        eprintln!("[experts] layer {layer} stores its experts as {tag:?}, which has no decoder");
+    }
+    format
 }
 
 /// Number of experts a request actually asked to run: zero-weight pairs are

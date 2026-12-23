@@ -280,7 +280,9 @@ pub(super) static SELECT: StatementHelp = StatementHelp {
     ],
     does: &[
         "Lists edges, features or entities. Over EDGES it is the preview of a mutation: DELETE and",
-        "UPDATE with the same WHERE clause target exactly the slots it lists.",
+        "UPDATE with the same WHERE clause target exactly the slots it lists. Fields: layer, feature,",
+        "target, also, relation, score, and entity (the one the statement names: a slot stores none).",
+        "ORDER BY sorts EDGES by score or layer.",
         WHERE_EDGES,
     ],
     examples: &[
@@ -294,6 +296,7 @@ pub(super) static SELECT: StatementHelp = StatementHelp {
         "The container carries no tokenizer.json.",
         "A WHERE clause with any condition outside the grammar: the whole statement is refused.",
         "WHERE together with NEAREST TO.",
+        "A field or ORDER BY key not listed above; ORDER BY with NEAREST TO, FEATURES or ENTITIES.",
     ],
     related: &["DESCRIBE", "DELETE", "UPDATE"],
 };
@@ -308,7 +311,8 @@ pub(super) static DIFF: StatementHelp = StatementHelp {
     does: &[
         "Compares two vindexes or containers. The default report is logical: knowledge edges and",
         "feature slots that differ. PHYSICAL (VINDEX3) lists the segments whose hash differs.",
-        "INTO PATCH writes the difference as a .vlp patch (VINDEX2 sides only).",
+        "INTO PATCH writes the difference as a .vlp patch (VINDEX2 sides only): slot records, the",
+        "vectors a session inserted, and KNN facts.",
     ],
     examples: &[
         "DIFF \"base.vindex3\" \"edited.vindex3\";",
@@ -326,6 +330,9 @@ pub(super) static DIFF: StatementHelp = StatementHelp {
     operands: &[],
     refusals: &[
         "INTO PATCH on a VINDEX3 container.",
+        "INTO PATCH when no patch could reproduce the difference: two models, stored weights that",
+        "differ, or a first side that is CURRENT with inserted vectors.",
+        "RELATION between VINDEX2 sides when neither carries relation labels.",
         "PHYSICAL with a VINDEX2 side.",
         "INTO PATCH in a batch after any earlier statement failed (HELP BATCH;).",
     ],

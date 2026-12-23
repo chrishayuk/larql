@@ -46,7 +46,7 @@ impl VectorIndex {
             2 => (hidden, intermediate),
             _ => return None,
         };
-        if x.len() != x_rows * w_cols {
+        if x_rows.checked_mul(w_cols) != Some(x.len()) {
             return None;
         }
         if w_cols % 256 != 0 {
@@ -65,6 +65,14 @@ impl VectorIndex {
         let info = crate::quant::registry::lookup(format)?;
         let row_dot = info.row_dot?;
         let bytes_per_w_row = info.bytes_per_row(w_cols)?;
+        // The manifest's length and the layer's shape come from different
+        // files; a short slice is unavailable data, not a panic in a worker.
+        if w_rows.checked_mul(bytes_per_w_row)? > bytes.len() {
+            return None;
+        }
+        if x_rows == 0 {
+            return Some(Vec::new());
+        }
 
         // CPU fallback: rayon over W rows, NEON per-row dot.
         let mut y_t = vec![0.0f32; w_rows * x_rows];
@@ -415,5 +423,54 @@ mod tests {
         let index = VectorIndex::empty(1, 256);
         let mut out = vec![0.0_f32; 256];
         assert!(!index.kquant_ffn_row_into(0, 0, 0, &mut out));
+    }
+
+    // ── slices shorter than the shape they are read at ────────────────
+
+    const HIDDEN: usize = 256;
+    const FEATURES: usize = 256;
+
+    /// One Q4_K layer whose down matrix is `missing_down_bytes` short.
+    fn index_with_short_down(missing_down_bytes: usize) -> VectorIndex {
+        let format = "Q4_K";
+        let row = crate::quant::registry::lookup(format)
+            .unwrap()
+            .bytes_per_row(HIDDEN)
+            .unwrap();
+        let gate = FEATURES * row;
+        let down = HIDDEN * row - missing_down_bytes;
+        let payload = memmap2::MmapMut::map_anon(2 * gate + down).unwrap();
+        let mut index = VectorIndex::empty(1, HIDDEN);
+        std::sync::Arc::make_mut(&mut index.storage).set_interleaved_kquant(
+            std::sync::Arc::new(payload.make_read_only().unwrap()),
+            Some(vec![
+                (0, gate, format.into()),
+                (gate, gate, format.into()),
+                (2 * gate, down, format.into()),
+            ]),
+        );
+        index
+    }
+
+    #[test]
+    fn q4k_matmul_transb_reads_a_whole_slice_and_refuses_a_short_one() {
+        const DOWN: usize = 2;
+        let x = vec![0.0_f32; FEATURES];
+        let whole = index_with_short_down(0);
+        assert_eq!(
+            whole.kquant_matmul_transb(0, DOWN, &x, 1, None),
+            Some(vec![0.0; HIDDEN])
+        );
+        let short = index_with_short_down(1);
+        assert!(short.kquant_matmul_transb(0, DOWN, &x, 1, None).is_none());
+    }
+
+    #[test]
+    fn q4k_matmul_transb_of_no_rows_is_empty() {
+        let index = index_with_short_down(0);
+        assert_eq!(
+            index.kquant_matmul_transb(0, 0, &[], 0, None),
+            Some(Vec::new())
+        );
     }
 }

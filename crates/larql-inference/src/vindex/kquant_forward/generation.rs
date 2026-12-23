@@ -38,6 +38,7 @@ pub fn generate_kquant_cpu(
     max_tokens: usize,
     index: &VectorIndex,
 ) -> Vec<(String, u32)> {
+    let eos = crate::layer_graph::generate::EosConfig::builtin();
     let mut ids = prompt_ids.to_vec();
     let mut out: Vec<(String, u32)> =
         Vec::with_capacity(crate::generation_capacity::generation_capacity(max_tokens));
@@ -52,7 +53,7 @@ pub fn generate_kquant_cpu(
             .first()
             .map(|p| p.0.clone())
             .unwrap_or_default();
-        let stop = is_end_of_turn(&tok);
+        let stop = eos.is_eos_with_tokenizer(next_id, &tok, tokenizer);
         out.push((tok, next_id));
         ids.push(next_id);
         if stop {
@@ -102,6 +103,7 @@ pub fn generate_kquant_cpu_routed(
     index: &VectorIndex,
     backend: &dyn crate::ffn::MoeExpertBackend,
 ) -> Result<Vec<(String, u32)>, crate::ffn::MoeBackendError> {
+    let eos = crate::layer_graph::generate::EosConfig::builtin();
     let mut ids = prompt_ids.to_vec();
     let mut out: Vec<(String, u32)> =
         Vec::with_capacity(crate::generation_capacity::generation_capacity(max_tokens));
@@ -122,9 +124,9 @@ pub fn generate_kquant_cpu_routed(
             .filter(|(_, v)| v.is_finite())
             .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
             .map(|(i, _)| i as u32)
-            .unwrap_or(0);
+            .ok_or(crate::ffn::MoeBackendError::NoFiniteLogit)?;
         let tok = tokenizer.decode(&[next_id], true).unwrap_or_default();
-        let stop = is_end_of_turn(&tok);
+        let stop = eos.is_eos_with_tokenizer(next_id, &tok, tokenizer);
         out.push((tok, next_id));
         ids.push(next_id);
         if stop {
@@ -550,6 +552,46 @@ mod tests {
                 crate::ffn::MoeBackendError::Remote(_) | crate::ffn::MoeBackendError::Container(_)
             ),
             "the refusal must name the unreachable operand, got: {err}"
+        );
+    }
+
+    /// A terminator flagged special decodes to "" and used to be missed, so the
+    /// loop ran on to `max_tokens`.
+    #[test]
+    fn a_special_flagged_terminator_stops_the_loop() {
+        let mut weights = make_test_q4k_weights();
+        let index = make_test_q4k_vindex(&weights);
+        let plain = make_test_tokenizer(weights.vocab_size);
+        let first = generate_kquant_cpu(&mut weights, &plain, &[0u32, 1], 1, &index)[0].1;
+
+        let vocab = serde_json::json!({ "[UNK]": u32::MAX, "<end_of_turn>": first });
+        let tokenizer = serde_json::json!({
+            "version": "1.0",
+            "added_tokens": [
+                { "id": first, "content": "<end_of_turn>", "single_word": false,
+                  "lstrip": false, "rstrip": false, "normalized": false, "special": true }
+            ],
+            "model": { "type": "WordLevel", "vocab": vocab, "unk_token": "[UNK]" },
+        });
+        let tokenizer = Tokenizer::from_bytes(serde_json::to_vec(&tokenizer).unwrap()).unwrap();
+        let out = generate_kquant_cpu(&mut weights, &tokenizer, &[0u32, 1], 4, &index);
+        assert_eq!(out.len(), 1, "{out:?}");
+    }
+
+    /// With every logit non-finite the routed loop used to emit token 0.
+    #[test]
+    fn a_routed_step_with_no_finite_logit_is_an_error() {
+        let mut weights = make_test_q4k_weights();
+        let index = make_test_q4k_vindex(&weights);
+        let tokenizer = make_test_tokenizer(weights.vocab_size);
+        weights.lm_head.fill(f32::NAN);
+        let remote = crate::ffn::RemoteMoeBackend::new_disconnected();
+        let error =
+            generate_kquant_cpu_routed(&mut weights, &tokenizer, &[0u32, 1], 2, &index, &remote)
+                .expect_err("no token can be picked");
+        assert!(
+            matches!(error, crate::ffn::MoeBackendError::NoFiniteLogit),
+            "{error}"
         );
     }
 

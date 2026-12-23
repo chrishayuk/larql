@@ -329,3 +329,5 @@ fn resolve_block_dim_rejects_non_power_of_two() {
         "expected InvariantViolation naming the power-of-two constraint, got {err:?}"
     );
 }
+
+mod rewind;

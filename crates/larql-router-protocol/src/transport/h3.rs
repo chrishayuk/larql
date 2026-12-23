@@ -129,6 +129,8 @@ fn build_h3_server_config(tls: &quic::SelfSignedTls) -> Result<quinn::ServerConf
 #[derive(Clone)]
 pub struct H3Client {
     endpoint: Endpoint,
+    /// Key presented to the server as `Authorization: Bearer <key>`.
+    bearer: Option<String>,
 }
 
 /// Response from a successful `H3Client::post_json` call.
@@ -145,13 +147,23 @@ impl H3Client {
     pub fn new(bind_addr: SocketAddr, cert_fingerprint: Option<String>) -> Result<Self, H3Error> {
         Ok(Self {
             endpoint: client_endpoint(bind_addr, cert_fingerprint)?,
+            bearer: None,
         })
     }
 
     /// Build a client around an existing endpoint. Useful when the
     /// caller has already configured cert pinning + bind options.
     pub fn from_endpoint(endpoint: Endpoint) -> Self {
-        Self { endpoint }
+        Self {
+            endpoint,
+            bearer: None,
+        }
+    }
+
+    /// Present `key` as a bearer token on every request.
+    pub fn with_bearer(mut self, key: Option<String>) -> Self {
+        self.bearer = key;
+        self
     }
 
     /// `POST {server_name}{path}` with a JSON body. Returns the
@@ -192,11 +204,18 @@ impl H3Client {
 
         // Build the request — fingers crossed on the URI / authority.
         let uri = format!("https://{server_name}{path}");
-        let req = http::Request::builder()
+        let mut builder = http::Request::builder()
             .method(http::Method::POST)
             .uri(uri)
             .header(http::header::CONTENT_TYPE, "application/json")
-            .header(http::header::CONTENT_LENGTH, body.len())
+            .header(http::header::CONTENT_LENGTH, body.len());
+        if let Some(key) = &self.bearer {
+            builder = builder.header(
+                http::header::AUTHORIZATION,
+                format!("{}{key}", crate::bearer::BEARER_PREFIX),
+            );
+        }
+        let req = builder
             .body(())
             .map_err(|e| H3Error::Request(format!("build request: {e}")))?;
 

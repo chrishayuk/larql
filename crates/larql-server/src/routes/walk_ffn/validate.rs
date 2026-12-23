@@ -11,7 +11,15 @@ use super::types::WalkFfnRequest;
 /// `layers` array takes precedence over the scalar `layer`; absence
 /// of both is a 400.
 pub(crate) fn collect_scan_layers(req: &WalkFfnRequest) -> Result<Vec<usize>, ServerError> {
+    if req.experts.is_some() || req.layer_experts.is_some() {
+        return Err(ServerError::BadRequest(
+            "walk-ffn does not run selected experts: send 'experts' / 'layer_experts' \
+             requests to POST /v1/experts/layer-batch"
+                .into(),
+        ));
+    }
     if let Some(ref layers) = req.layers {
+        refuse_repeated_layers(layers).map_err(ServerError::BadRequest)?;
         Ok(layers.clone())
     } else if let Some(layer) = req.layer {
         Ok(vec![layer])
@@ -19,6 +27,16 @@ pub(crate) fn collect_scan_layers(req: &WalkFfnRequest) -> Result<Vec<usize>, Se
         Err(ServerError::BadRequest(
             "must provide 'layer' or 'layers'".into(),
         ))
+    }
+}
+
+/// A layer is computed from one residual, so naming it twice only multiplies
+/// the work and the size of the reply.
+pub(crate) fn refuse_repeated_layers(layers: &[usize]) -> Result<(), String> {
+    let mut seen = std::collections::HashSet::with_capacity(layers.len());
+    match layers.iter().find(|layer| !seen.insert(**layer)) {
+        Some(layer) => Err(format!("layer {layer} is named more than once")),
+        None => Ok(()),
     }
 }
 
@@ -89,6 +107,27 @@ mod tests {
             top_k: 8,
             full_output,
             moe_layer: false,
+            experts: None,
+            layer_experts: None,
+        }
+    }
+
+    #[test]
+    fn a_repeated_layer_is_refused() {
+        let req = make_req(None, Some(vec![1, 2, 1]), vec![0.0; 4], 1, true);
+        let refusal = collect_scan_layers(&req).unwrap_err();
+        assert!(refusal.message().contains("layer 1"), "{refusal}");
+    }
+
+    #[test]
+    fn an_expert_selection_is_refused_not_ignored() {
+        for body in [
+            r#"{"layer": 0, "residual": [], "experts": [1]}"#,
+            r#"{"residual": [], "layer_experts": [{"layer": 0, "expert": 1}]}"#,
+        ] {
+            let req: WalkFfnRequest = serde_json::from_str(body).unwrap();
+            let refusal = collect_scan_layers(&req).unwrap_err();
+            assert!(refusal.message().contains("layer-batch"), "{refusal}");
         }
     }
 

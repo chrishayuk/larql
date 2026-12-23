@@ -6,6 +6,7 @@ use crate::architectures::bitnet::BitnetArch;
 use crate::architectures::deepseek::DeepSeekArch;
 use crate::architectures::deepseek_v4::DeepSeekV4Arch;
 use crate::architectures::exaone4::Exaone4Arch;
+use crate::architectures::gemma1::Gemma1Arch;
 use crate::architectures::gemma2::{Gemma2Arch, GEMMA2_LAYER_BANDS};
 use crate::architectures::gemma3::{Gemma3Arch, GEMMA3_LAYER_BANDS};
 use crate::architectures::gemma4::{Gemma4Arch, GEMMA4_LAYER_BANDS};
@@ -15,7 +16,7 @@ use crate::architectures::glm5_next::Glm5NextArch;
 use crate::architectures::gpt2::{Gpt2Arch, GPT2_LAYER_BANDS};
 use crate::architectures::gpt_neo::GptNeoArch;
 use crate::architectures::gpt_oss::GptOssArch;
-use crate::architectures::granite::GraniteArch;
+use crate::architectures::granite::{granite_gguf_config, GraniteArch};
 use crate::architectures::kimi::KimiLinearArch;
 use crate::architectures::kimi_k3::KimiK3Arch;
 use crate::architectures::lfm2::Lfm2Arch;
@@ -117,8 +118,7 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
         layer_bands: GEMMA3_LAYER_BANDS,
         chat_format: Some(ChatFormat::GemmaTurns),
     },
-    // Gemma 1 is served by the Gemma 2 architecture but keeps the llama
-    // two-norm layout in GGUF, so it is its own row: same constructor, none
+    // Gemma 1 has the llama two-norm layout, in GGUF too, so it takes none
     // of the Gemma 2+ GGUF key rewrites.
     ArchitectureEntry {
         model_type: "gemma",
@@ -126,7 +126,7 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
         attention_kind: AttentionKind::Standard,
         quant_formats: STANDARD_QUANT_FORMATS,
         components: &[],
-        construct: |c, _| Box::new(Gemma2Arch::from_config(c)),
+        construct: |c, _| Box::new(Gemma1Arch::from_config(c)),
         config_defaults: GEMMA1_CONFIG_DEFAULTS,
         gguf: GgufTranslation::NONE,
         layer_bands: &[],
@@ -173,7 +173,7 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
         components: &[],
         construct: |c, _| Box::new(Olmo2Arch::from_config(c)),
         config_defaults: ConfigDefaults::STANDARD,
-        gguf: GgufTranslation::NONE,
+        gguf: GgufTranslation::POST_NORM,
         layer_bands: &[],
         chat_format: None,
     },
@@ -204,7 +204,7 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
         components: &[],
         construct: |c, _| Box::new(Exaone4Arch::from_config(c)),
         config_defaults: ConfigDefaults::STANDARD,
-        gguf: GgufTranslation::NONE,
+        gguf: GgufTranslation::POST_NORM,
         layer_bands: &[],
         chat_format: None,
     },
@@ -501,7 +501,10 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
         components: &[],
         construct: |c, _| Box::new(GraniteArch::from_config(c)),
         config_defaults: ConfigDefaults::STANDARD,
-        gguf: GgufTranslation::NONE,
+        gguf: GgufTranslation {
+            config: Some(granite_gguf_config),
+            ..GgufTranslation::NONE
+        },
         layer_bands: &[],
         chat_format: None,
     },

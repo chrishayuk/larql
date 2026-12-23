@@ -25,7 +25,7 @@ expert_exports!(
 fn dispatch(op: &str, args: &Value) -> Option<Value> {
     match op {
         "lookup" => {
-            let code = arg_u64(args, "code")? as u16;
+            let code = u16::try_from(arg_u64(args, "code")?).ok()?;
             let reason = reason(code)?;
             Some(json!({
                 "code": code,
@@ -113,5 +113,16 @@ fn category(code: u16) -> &'static str {
         400..=499 => "4xx",
         500..=599 => "5xx",
         _ => "unknown",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_code_is_not_wrapped() {
+        assert!(dispatch("lookup", &json!({"code": 200})).is_some());
+        assert_eq!(dispatch("lookup", &json!({"code": 65_536 + 200})), None);
     }
 }
