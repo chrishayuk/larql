@@ -32,14 +32,17 @@ pub mod engine;
 pub mod error;
 pub mod extract;
 pub mod format;
+mod fresh_file;
 pub mod index;
 pub mod kv_index_impl;
+mod output_overlap;
 pub mod patch;
 pub mod quant;
 /// The VINDEX3-only registry/resolver (the `vindex3-registry` initiative).
 /// See the module docs for scope and what is deliberately not wired yet.
 pub mod registry;
 pub mod runtime;
+mod score_order;
 pub mod trie;
 pub mod walker;
 // Back-compat alias — the top-level lifecycle dir was renamed
@@ -48,6 +51,7 @@ pub mod walker;
 // data substores. Drop this alias once external callers migrate.
 pub use engine as storage;
 pub mod mmap_util;
+mod ndjson_record;
 pub mod vindexfile;
 
 // ── Re-export dependencies ──
@@ -147,5 +151,6 @@ pub use engine::{
 
 // Vindexfile
 pub use vindexfile::{
-    build_from_vindexfile, parse_vindexfile, Vindexfile, VindexfileDirective, VindexfileStage,
+    parse_vindexfile, plan_vindexfile_build, Vindexfile, VindexfileDirective, VindexfilePlan,
+    VindexfileStage, VindexfileStep,
 };

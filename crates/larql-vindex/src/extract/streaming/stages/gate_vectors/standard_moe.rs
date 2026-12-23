@@ -12,30 +12,25 @@ use super::summary::{expert_seed, summarise_expert_gate};
 impl StreamingContext<'_> {
     /// Write one layer's gate rows from per-expert gate tensors.
     ///
-    /// Returns the byte count appended to `gate_file` (zero when no
-    /// expert tensor for this layer resolves).
+    /// `gate_keys` holds one key per expert, in expert order. Returns the
+    /// byte count appended to `gate_file`.
     pub(super) fn gate_rows_standard_moe(
         &mut self,
         layer: usize,
         gate_file: &mut GateSink,
         offset: u64,
         prefixes: &[&str],
+        gate_keys: &[String],
     ) -> Result<u64, VindexError> {
         let summary_k = self.summary_features_per_expert;
         let mut total_features = 0usize;
         let mut layer_bytes = 0u64;
         let mut features_per_expert = 0usize;
 
-        for expert in 0..self.n_experts {
-            let Some(key) = self.arch.expert_ffn_gate_key(layer, expert) else {
-                continue;
-            };
-            let Some(tensor) = self
+        for (expert, key) in gate_keys.iter().enumerate() {
+            let tensor = self
                 .tensor_source
-                .get_tensor_f32(&normalize_key(&key, prefixes))?
-            else {
-                continue;
-            };
+                .require_tensor_f32(&normalize_key(key, prefixes))?;
 
             let (data, n_feat) =
                 summarise_expert_gate(tensor.view(), summary_k, expert_seed(layer, expert));
@@ -43,10 +38,6 @@ impl StreamingContext<'_> {
             layer_bytes += write_floats(gate_file, &data, self.dtype)?;
             features_per_expert = n_feat;
             total_features += n_feat;
-        }
-
-        if total_features == 0 {
-            return Ok(0);
         }
 
         self.layer_infos.push(VindexLayerInfo {

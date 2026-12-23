@@ -1,6 +1,22 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::Args;
+use larql_lql::ast::{
+    CompareOp, CompileTarget, Condition, InsertMode, Statement, UseTarget, Value, VindexRef,
+};
+use larql_lql::Session;
+use larql_vindex::format::fresh_output::check_fresh_destination;
+use larql_vindex::{plan_vindexfile_build, VindexfileStep};
+
+#[cfg(test)]
+mod tests;
+
+/// The file a build reads from its directory.
+const VINDEXFILE: &str = "Vindexfile";
+/// Where a build goes without `--output`, under the Vindexfile's directory.
+const DEFAULT_OUTPUT: [&str; 2] = ["build", "vindex"];
+/// Name of the temporary patch that carries a `DELETE` into the session.
+const DELETE_PATCH: &str = "delete.vlp";
 
 #[derive(Args)]
 pub struct BuildArgs {
@@ -13,100 +29,141 @@ pub struct BuildArgs {
     stage: Option<String>,
 
     /// Output directory for the built vindex (defaults to ./build/vindex/).
+    /// Must be absent or empty: a build never writes over a vindex.
     #[arg(short, long)]
     output: Option<PathBuf>,
 
-    /// Compile the built vindex to a model format after building.
+    /// Not supported: refused before anything is built. Export the built
+    /// vindex with LQL `COMPILE CURRENT INTO MODEL` instead.
     #[arg(long)]
     compile: Option<String>,
 }
 
+/// Build a vindex from a Vindexfile: open its base, apply its edits in
+/// order, and store base and edits together as a new vindex.
+///
+/// Every edit goes through the LQL session, so it is checked, applied and
+/// stored exactly as the same `APPLY PATCH`, `INSERT` or `DELETE` would be,
+/// and one that cannot be stored refuses the build.
 pub fn run(args: BuildArgs) -> Result<(), Box<dyn std::error::Error>> {
-    let vindexfile_path = args.dir.join("Vindexfile");
+    if let Some(format) = &args.compile {
+        return Err(format!(
+            "--compile {format} is not supported by `larql build`. Build without it, then run \
+             `COMPILE CURRENT INTO MODEL` in `larql repl` on the built vindex"
+        )
+        .into());
+    }
+    let vindexfile_path = args.dir.join(VINDEXFILE);
     if !vindexfile_path.exists() {
         return Err(format!("Vindexfile not found: {}", vindexfile_path.display()).into());
     }
 
     eprintln!("Parsing Vindexfile: {}", vindexfile_path.display());
-
     let vf = larql_vindex::parse_vindexfile(&vindexfile_path)?;
-
-    // Summary
-    let stage_str = args.stage.as_deref().unwrap_or("(default)");
-    let num_patches = vf
-        .directives
-        .iter()
-        .filter(|d| matches!(d, larql_vindex::VindexfileDirective::Patch(_)))
-        .count();
-    let num_inserts = vf
-        .directives
-        .iter()
-        .filter(|d| matches!(d, larql_vindex::VindexfileDirective::Insert { .. }))
-        .count();
-    let num_deletes = vf
-        .directives
-        .iter()
-        .filter(|d| matches!(d, larql_vindex::VindexfileDirective::Delete { .. }))
-        .count();
-    eprintln!(
-        "  Stage: {}, {} patches, {} inserts, {} deletes, {} stages defined",
-        stage_str,
-        num_patches,
-        num_inserts,
-        num_deletes,
-        vf.stages.len(),
-    );
-
-    // Build
-    eprintln!("\nBuilding...");
-    let result = larql_vindex::build_from_vindexfile(&vf, args.stage.as_deref(), &args.dir)?;
-
-    // Print build history
-    eprintln!("\nBuild history:");
-    for (i, layer) in result.layers.iter().enumerate() {
-        let mod_str = if layer.features_modified > 0 {
-            format!(" ({} features)", layer.features_modified)
-        } else {
-            String::new()
-        };
-        eprintln!("  Layer {}: {}{}", i, layer.directive, mod_str);
-    }
-
-    // Save to output directory
-    let output_dir = args
+    let plan = plan_vindexfile_build(&vf, args.stage.as_deref(), &args.dir)?;
+    let output = args
         .output
-        .unwrap_or_else(|| args.dir.join("build").join("vindex"));
-    std::fs::create_dir_all(&output_dir)?;
+        .unwrap_or_else(|| args.dir.join(DEFAULT_OUTPUT.iter().collect::<PathBuf>()));
+    // COMPILE checks this too; asked here, a refusal costs no model load.
+    check_fresh_destination(&plan.base, &output)?;
 
-    eprintln!("\nSaving to {}...", output_dir.display());
-
-    let layer_infos = result
-        .index
-        .save_gate_vectors_with_config(&output_dir, &result.config)?;
-    let dm_count = result.index.save_down_meta(&output_dir)?;
-
-    let mut config = result.config;
-    config.layers = layer_infos;
-    config.checksums = larql_vindex::format::checksums::compute_checksums(&output_dir).ok();
-    larql_vindex::VectorIndex::save_config(&config, &output_dir)?;
-
-    eprintln!("  Features: {}", dm_count);
-
-    // Total overrides
-    let total_modified: usize = result.layers.iter().map(|l| l.features_modified).sum();
-    eprintln!("  Total: {} features modified from base", total_modified);
-
-    if let Some(format) = args.compile {
-        eprintln!("\nCompiling to {} format...", format);
-        eprintln!(
-            "  (compile not yet implemented — built vindex saved at {})",
-            output_dir.display()
-        );
+    eprintln!("  Stage: {}", args.stage.as_deref().unwrap_or("(default)"));
+    eprintln!("  FROM {}", plan.base.display());
+    let mut session = Session::new();
+    execute(
+        &mut session,
+        &Statement::Use {
+            target: UseTarget::Vindex(path_text(&plan.base)?),
+        },
+    )?;
+    for step in &plan.steps {
+        apply(&mut session, step)?;
     }
+
+    eprintln!("\nWriting {}...", output.display());
+    execute(
+        &mut session,
+        &Statement::Compile {
+            vindex: VindexRef::Current,
+            output: path_text(&output)?,
+            format: None,
+            target: CompileTarget::Vindex,
+            on_conflict: None,
+        },
+    )?;
 
     eprintln!("\nDone. Usage:");
     eprintln!("  larql repl");
-    eprintln!("  larql> USE \"{}\";", output_dir.display());
-
+    eprintln!("  larql> USE \"{}\";", output.display());
     Ok(())
+}
+
+/// Apply one step of the plan to the session.
+fn apply(session: &mut Session, step: &VindexfileStep) -> Result<(), Box<dyn std::error::Error>> {
+    match step {
+        VindexfileStep::ApplyPatch { reference, path } => {
+            eprintln!("  PATCH {reference}");
+            session
+                .apply_patch(&path_text(path)?)
+                .map_err(|e| format!("PATCH {reference}: {e}"))?;
+            Ok(())
+        }
+        VindexfileStep::Insert {
+            entity,
+            relation,
+            target,
+        } => {
+            eprintln!("  INSERT (\"{entity}\", \"{relation}\", \"{target}\")");
+            execute(
+                session,
+                &Statement::Insert {
+                    entity: entity.clone(),
+                    relation: relation.clone(),
+                    target: target.clone(),
+                    layer: None,
+                    confidence: None,
+                    alpha: None,
+                    mode: InsertMode::Knn,
+                },
+            )
+        }
+        VindexfileStep::DeleteSlots(patch) => {
+            eprintln!("  DELETE {} slot(s) a PATCH installed", patch.len());
+            let dir = tempfile::tempdir()?;
+            let path = dir.path().join(DELETE_PATCH);
+            patch.save(&path)?;
+            session.apply_patch(&path_text(&path)?)?;
+            Ok(())
+        }
+        VindexfileStep::DeleteFact { entity, relation } => {
+            eprintln!("  DELETE (\"{entity}\", \"{relation}\")");
+            let equals = |field: &str, value: &str| Condition {
+                field: field.into(),
+                op: CompareOp::Eq,
+                value: Value::String(value.into()),
+            };
+            execute(
+                session,
+                &Statement::Delete {
+                    conditions: vec![equals("entity", entity), equals("relation", relation)],
+                },
+            )
+        }
+    }
+}
+
+/// Run one statement, showing what it reports.
+fn execute(session: &mut Session, statement: &Statement) -> Result<(), Box<dyn std::error::Error>> {
+    for line in session.execute(statement)? {
+        eprintln!("    {line}");
+    }
+    Ok(())
+}
+
+/// The session addresses files by text, so a path that is not text is
+/// refused rather than altered.
+fn path_text(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    path.to_str()
+        .map(str::to_string)
+        .ok_or_else(|| format!("path is not valid UTF-8: {}", path.display()).into())
 }

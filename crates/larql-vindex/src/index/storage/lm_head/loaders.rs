@@ -149,7 +149,19 @@ impl VectorIndex {
         let file = std::fs::File::open(&path)?;
         let mmap = unsafe { mmap_optimized(&file)? };
         // Detect vocab size from file size: vocab = file_bytes / (hidden_size * 4)
-        let vocab = mmap.len() / (self.hidden_size * 4);
+        let row_bytes = self
+            .hidden_size
+            .checked_mul(std::mem::size_of::<f32>())
+            .filter(|&row| row > 0 && mmap.len().is_multiple_of(row))
+            .ok_or_else(|| {
+                VindexError::Parse(format!(
+                    "lm_head.bin is {} bytes, which is not a whole number of f32 rows of \
+                     hidden_size {}",
+                    mmap.len(),
+                    self.hidden_size
+                ))
+            })?;
+        let vocab = mmap.len() / row_bytes;
         self.vocab_size = vocab;
         Arc::make_mut(&mut self.storage).set_lm_head_f32(Arc::new(mmap));
         Ok(())

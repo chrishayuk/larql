@@ -26,7 +26,7 @@ use crate::extract::stage_labels::*;
 use std::io::BufWriter;
 use std::path::Path;
 
-use larql_models::{FfnType, ModelWeights};
+use larql_models::{ModelWeights, WeightArray};
 
 use crate::config::dtype::{write_floats, StorageDtype};
 use crate::config::VindexLayerInfo;
@@ -34,6 +34,7 @@ use crate::error::VindexError;
 use crate::format::filenames::*;
 
 use super::build_helpers::{run_clustering_pipeline, ClusterData};
+use super::layer_ffn::{self, FfnRole, LayerFfn};
 
 pub use crate::extract::callbacks::IndexBuildCallbacks;
 
@@ -125,7 +126,7 @@ impl<'a> BuildContext<'a> {
     fn write_gate_vectors(&mut self) -> Result<(), VindexError> {
         self.callbacks.on_stage(STAGE_GATE_VECTORS);
         let gate_path = self.output_dir.join(GATE_VECTORS_BIN);
-        let mut gate_file = BufWriter::new(std::fs::File::create(&gate_path)?);
+        let mut gate_file = BufWriter::new(crate::fresh_file::create(&gate_path)?);
         let mut offset: u64 = 0;
 
         for layer in 0..self.num_layers {
@@ -133,70 +134,22 @@ impl<'a> BuildContext<'a> {
                 .on_layer_start(COMP_GATE, layer, self.num_layers);
             let start = std::time::Instant::now();
 
-            if self.is_moe && self.n_experts > 0 {
-                // MoE: write each expert's gate matrix contiguously
-                let mut total_features = 0usize;
-                let mut layer_bytes = 0u64;
-                let mut features_per_expert = 0usize;
-
-                for expert in 0..self.n_experts {
-                    let gate_key = match self.weights.arch.expert_ffn_gate_key(layer, expert) {
-                        Some(k) => k,
-                        None => continue,
-                    };
-                    let w_gate = match self.weights.tensors.get(&gate_key) {
-                        Some(w) => w,
-                        None => continue,
-                    };
-                    features_per_expert = w_gate.shape()[0];
-                    total_features += features_per_expert;
-                    let data = w_gate.as_slice().unwrap();
-                    layer_bytes += write_floats(&mut gate_file, data, self.dtype)?;
+            let (matrices, num_experts) = self.layer_matrices(layer, FfnRole::Input)?;
+            // Dense: one feature-input-direction matrix. MoE: every routed
+            // expert's, then the shared expert's, contiguously.
+            let num_features: usize = matrices.iter().map(|w| w.nrows()).sum();
+            if num_features > 0 {
+                let mut length = 0u64;
+                for w in &matrices {
+                    length += write_floats(&mut gate_file, &contiguous(w), self.dtype)?;
                 }
-
-                // Also include shared expert if present
-                if let Some(shared_key) = self.weights.arch.shared_expert_gate_key(layer) {
-                    if let Some(w_gate) = self.weights.tensors.get(&shared_key) {
-                        let n = w_gate.shape()[0];
-                        total_features += n;
-                        let data = w_gate.as_slice().unwrap();
-                        layer_bytes += write_floats(&mut gate_file, data, self.dtype)?;
-                    }
-                }
-
-                if total_features > 0 {
-                    self.layer_infos.push(VindexLayerInfo {
-                        layer,
-                        num_features: total_features,
-                        offset,
-                        length: layer_bytes,
-                        num_experts: Some(self.n_experts),
-                        num_features_per_expert: Some(features_per_expert),
-                    });
-                    offset += layer_bytes;
-                }
-            } else {
-                // Dense: single feature-input-direction matrix per layer.
-                // Gated FFN routes through `ffn_gate`; non-gated FFN (GPT-2,
-                // StarCoder2) reuses `ffn_up` for the same role.
-                let gate_key = match self.weights.arch.ffn_type() {
-                    FfnType::Gated => self.weights.arch.ffn_gate_key(layer),
-                    FfnType::Standard => self.weights.arch.ffn_up_key(layer),
-                };
-                let w_gate = match self.weights.tensors.get(&gate_key) {
-                    Some(w) => w,
-                    None => continue,
-                };
-                let num_features = w_gate.shape()[0];
-                let data = w_gate.as_slice().unwrap();
-                let length = write_floats(&mut gate_file, data, self.dtype)?;
                 self.layer_infos.push(VindexLayerInfo {
                     layer,
                     num_features,
                     offset,
                     length,
-                    num_experts: None,
-                    num_features_per_expert: None,
+                    num_experts,
+                    num_features_per_expert: num_experts.map(|_| matrices[0].nrows()),
                 });
                 offset += length;
             }
@@ -208,13 +161,46 @@ impl<'a> BuildContext<'a> {
         Ok(())
     }
 
+    /// One layer's FFN matrices for `role`, with the routed-expert count when
+    /// the layer has routed experts (their matrices come first, in expert
+    /// order, then the shared expert's). Empty only for a layer whose experts
+    /// are stacked with no dense matrix beside them.
+    pub(super) fn layer_matrices(
+        &self,
+        layer: usize,
+        role: FfnRole,
+    ) -> Result<(Vec<&'a WeightArray>, Option<usize>), VindexError> {
+        let weights = self.weights;
+        let arch = &*weights.arch;
+        let has = |key: &str| holds_tensor(weights, key);
+        let get = |key: &String| {
+            weights
+                .tensors
+                .get(key)
+                .ok_or_else(|| VindexError::MissingTensor(key.clone()))
+        };
+        match layer_ffn::resolve(arch, layer, role, &has)? {
+            LayerFfn::Dense(key) => Ok((vec![get(&key)?], None)),
+            LayerFfn::Experts(keys) => {
+                let mut matrices = keys.iter().map(get).collect::<Result<Vec<_>, _>>()?;
+                if let Some(key) = layer_ffn::shared_expert(arch, layer, role, &has)? {
+                    matrices.push(get(&key)?);
+                }
+                Ok((matrices, Some(keys.len())))
+            }
+            LayerFfn::PackedOnly(_) => Ok((Vec::new(), None)),
+            // The loader unpacks MXFP4 experts into per-expert tensors.
+            LayerFfn::PackedMxfp4 { blocks, .. } => Err(VindexError::MissingTensor(blocks)),
+        }
+    }
+
     /// Stage 2 — write `embeddings.bin`.
     fn write_embeddings(&mut self) -> Result<(), VindexError> {
         self.callbacks.on_stage(STAGE_EMBEDDINGS);
         let embed_path = self.output_dir.join(EMBEDDINGS_BIN);
-        let embed_data = self.weights.embed.as_slice().unwrap();
-        let embed_bytes = crate::config::dtype::encode_floats(embed_data, self.dtype);
-        std::fs::write(&embed_path, &embed_bytes)?;
+        let embed_data = contiguous(&self.weights.embed);
+        let embed_bytes = crate::config::dtype::encode_floats(&embed_data, self.dtype);
+        crate::fresh_file::write(&embed_path, &embed_bytes)?;
         self.callbacks.on_stage_done(STAGE_EMBEDDINGS, 0.0);
         Ok(())
     }
@@ -245,9 +231,23 @@ impl<'a> BuildContext<'a> {
             .tokenizer
             .to_string(true)
             .map_err(|e| VindexError::Parse(format!("tokenizer serialize: {e}")))?;
-        std::fs::write(self.output_dir.join(TOKENIZER_JSON), tokenizer_json)?;
+        crate::fresh_file::write(&self.output_dir.join(TOKENIZER_JSON), tokenizer_json)?;
         self.callbacks.on_stage_done(STAGE_TOKENIZER, 0.0);
         Ok(())
+    }
+}
+
+/// Whether the loaded model holds a tensor, decoded or still packed.
+fn holds_tensor(weights: &ModelWeights, key: &str) -> bool {
+    weights.tensors.contains_key(key) || weights.get_packed_bytes(key).is_some()
+}
+
+/// The matrix's elements in row-major order, copied only when a loader left
+/// it transposed or sliced.
+fn contiguous(matrix: &WeightArray) -> std::borrow::Cow<'_, [f32]> {
+    match matrix.as_slice() {
+        Some(slice) => slice.into(),
+        None => matrix.iter().copied().collect::<Vec<f32>>().into(),
     }
 }
 
@@ -276,6 +276,12 @@ pub fn build_vindex(
     // (e.g. MLA on the standard Q/K/V/O manifests). A late failure
     // inside the writer leaves a half-written vindex on disk.
     crate::format::weights::ensure_extract_level_supported(&*weights.arch, extract_level)?;
+    layer_ffn::require_all(
+        &*weights.arch,
+        weights.num_layers,
+        extract_level.writes_ffn(),
+        &|key| holds_tensor(weights, key),
+    )?;
 
     std::fs::create_dir_all(output_dir)?;
     let mut ctx = BuildContext::new(weights, tokenizer, output_dir, callbacks, dtype, down_top_k);

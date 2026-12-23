@@ -481,5 +481,6 @@ mod save_load_round_trip;
 mod source_provenance;
 mod streaming_extract_with_quantformat_q4k;
 mod streaming_extraction_test;
+mod streaming_ffn_layouts;
 mod variable_per_layer_intermediate_size_gem;
 mod vindexfile_parse_build_test;

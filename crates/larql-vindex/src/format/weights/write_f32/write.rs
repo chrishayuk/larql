@@ -47,7 +47,7 @@ pub fn write_model_weights_with_opts(
 
     if write_attn {
         let attn_path = dir.join(ATTN_WEIGHTS_BIN);
-        let mut attn_file = BufWriter::new(std::fs::File::create(&attn_path)?);
+        let mut attn_file = BufWriter::new(crate::fresh_file::create(&attn_path)?);
         let mut attn_offset: u64 = 0;
 
         for layer in 0..num_layers {
@@ -135,11 +135,11 @@ pub fn write_model_weights_with_opts(
 
     if write_ffn {
         let up_path = dir.join(UP_WEIGHTS_BIN);
-        let mut up_file = BufWriter::new(std::fs::File::create(&up_path)?);
+        let mut up_file = BufWriter::new(crate::fresh_file::create(&up_path)?);
         let mut up_offset: u64 = 0;
 
         let down_path = dir.join(DOWN_WEIGHTS_BIN);
-        let mut down_file = BufWriter::new(std::fs::File::create(&down_path)?);
+        let mut down_file = BufWriter::new(crate::fresh_file::create(&down_path)?);
         let mut down_offset: u64 = 0;
 
         for layer in 0..num_layers {
@@ -230,7 +230,7 @@ pub fn write_model_weights_with_opts(
     // independent of `skip_attn`, which only drops projections)
     if write_norms {
         let norms_path = dir.join(NORMS_BIN);
-        let mut norms_file = BufWriter::new(std::fs::File::create(&norms_path)?);
+        let mut norms_file = BufWriter::new(crate::fresh_file::create(&norms_path)?);
         let mut norms_offset: u64 = 0;
 
         // Per-layer norms
@@ -358,7 +358,7 @@ pub fn write_model_weights_with_opts(
     if write_lm_head {
         if let Some((data, rows, cols)) = source.lm_head() {
             let lm_bytes = crate::config::dtype::encode_floats(&data, dtype);
-            std::fs::write(dir.join(LM_HEAD_BIN), &lm_bytes)?;
+            crate::fresh_file::write(&dir.join(LM_HEAD_BIN), &lm_bytes)?;
             entries.push(WeightEntry {
                 key: "lm_head.weight".into(),
                 kind: kind::TENSOR.into(),
@@ -373,7 +373,7 @@ pub fn write_model_weights_with_opts(
     // ── Manifest ──
     let manifest_json =
         serde_json::to_string_pretty(&entries).map_err(|e| VindexError::Parse(e.to_string()))?;
-    std::fs::write(dir.join(WEIGHT_MANIFEST_JSON), manifest_json)?;
+    crate::fresh_file::write(&dir.join(WEIGHT_MANIFEST_JSON), manifest_json)?;
 
     // ── Update index.json ──
     let config_path = dir.join(INDEX_JSON);
@@ -387,7 +387,7 @@ pub fn write_model_weights_with_opts(
 
     let config_json =
         serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-    std::fs::write(&config_path, config_json)?;
+    crate::fresh_file::write(&config_path, config_json)?;
 
     callbacks.on_stage_done(STAGE_MODEL_WEIGHTS, start.elapsed().as_secs_f64() * 1000.0);
     Ok(())

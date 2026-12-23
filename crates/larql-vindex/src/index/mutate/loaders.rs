@@ -15,6 +15,7 @@ use crate::error::VindexError;
 
 use crate::index::core::VectorIndex;
 use crate::index::types::*;
+use crate::ndjson_record::{check_width, f32_vector, index_field, zeroed, MAX_LAYERS, MAX_SLOTS};
 
 impl VectorIndex {
     pub fn load_gates(
@@ -50,19 +51,14 @@ impl VectorIndex {
                 continue;
             }
 
-            let layer = obj["layer"].as_u64().unwrap() as usize;
-            let feature = obj["feature"].as_u64().unwrap() as usize;
-
-            let vector: Vec<f32> = obj["vector"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|v| v.as_f64().unwrap() as f32)
-                .collect();
+            let layer = index_field(&obj, "layer", MAX_LAYERS)?;
+            let feature = index_field(&obj, "feature", MAX_SLOTS)?;
+            let vector = f32_vector(&obj, "vector")?;
 
             if hidden_size == 0 {
                 hidden_size = vector.len();
             }
+            check_width("gate feature", feature, &vector, hidden_size)?;
 
             let top_token = obj["top_token"].as_str().unwrap_or("").to_string();
             let top_token_id = obj["top_token_id"].as_u64().unwrap_or(0) as u32;
@@ -118,7 +114,11 @@ impl VectorIndex {
 
         // Pre-allocate
         for (&layer, &num_features) in &layer_sizes {
-            gate_vectors[layer] = Some(Array2::zeros((num_features, hidden_size)));
+            let zeros = zeroed(num_features, hidden_size)?;
+            gate_vectors[layer] = Some(
+                Array2::from_shape_vec((num_features, hidden_size), zeros)
+                    .map_err(|e| VindexError::Parse(e.to_string()))?,
+            );
             gate_meta[layer] = Some(vec![None; num_features]);
         }
 
@@ -174,8 +174,8 @@ impl VectorIndex {
                 continue;
             }
 
-            let layer = obj["layer"].as_u64().unwrap() as usize;
-            let feature = obj["feature"].as_u64().unwrap() as usize;
+            let layer = index_field(&obj, "layer", MAX_LAYERS)?;
+            let feature = index_field(&obj, "feature", MAX_SLOTS)?;
 
             let top_token = obj["top_token"].as_str().unwrap_or("").to_string();
             let top_token_id = obj["top_token_id"].as_u64().unwrap_or(0) as u32;
@@ -378,7 +378,41 @@ mod tests {
         assert!(meta.top_k.is_empty());
     }
 
+    #[test]
+    fn load_gates_refuses_malformed_records_instead_of_panicking() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut absurd = gate_record(0, 0, &[1.0, 2.0], "x");
+        absurd["feature"] = serde_json::json!(u64::MAX);
+        let cases = [
+            (serde_json::json!({"feature": 0, "vector": [1.0]}), "layer"),
+            (serde_json::json!({"layer": 0, "vector": [1.0]}), "feature"),
+            (serde_json::json!({"layer": 0, "feature": 0}), "vector"),
+            (gate_record(0, 0, &[1.0, 2.0, 3.0], "x"), "dimension is 2"),
+            (gate_record(0, 0, &[1.0], "x"), "dimension is 2"),
+            (absurd, "feature"),
+        ];
+        for (record, expected) in cases {
+            let path = write_ndjson(tmp.path(), "bad.jsonl", &[header(2), record]);
+            let err = VectorIndex::load_gates(&path, &mut SilentLoadCallbacks)
+                .err()
+                .expect("a malformed record must be an error");
+            assert!(err.to_string().contains(expected), "{expected}: {err}");
+        }
+    }
+
     // ── load_down_meta ──
+
+    #[test]
+    fn load_down_meta_refuses_malformed_records_instead_of_panicking() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut absurd = down_record(0, 0, "x", 0.5);
+        absurd["feature"] = serde_json::json!(u64::MAX);
+        for record in [serde_json::json!({"feature": 0}), absurd] {
+            let path = write_ndjson(tmp.path(), "bad.jsonl", &[record]);
+            let mut v = VectorIndex::empty(1, 2);
+            assert!(v.load_down_meta(&path, &mut SilentLoadCallbacks).is_err());
+        }
+    }
 
     #[test]
     fn load_down_meta_errors_when_file_missing() {

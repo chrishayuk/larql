@@ -8,6 +8,7 @@
 //! widening the argmax fast path) lands in one place.
 
 use crate::index::core::VectorIndex;
+use crate::score_order::descending;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stride32Mode {
@@ -428,10 +429,10 @@ impl VectorIndex {
             .collect();
         let k = top_k.min(indexed.len());
         if k > 0 && k < indexed.len() {
-            indexed.select_nth_unstable_by(k, |a, b| b.1.partial_cmp(&a.1).unwrap());
+            indexed.select_nth_unstable_by(k, |a, b| descending(a.1, b.1));
             indexed.truncate(k);
         }
-        indexed.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        indexed.sort_unstable_by(|a, b| descending(a.1, b.1));
         indexed
     }
 }

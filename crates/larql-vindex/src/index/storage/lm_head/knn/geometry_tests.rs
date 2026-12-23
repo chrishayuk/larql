@@ -107,3 +107,27 @@ fn agrees_with_the_cpu_row_query_on_the_same_store() {
         "the fused head and the unfused path would walk different strides"
     );
 }
+
+/// The f32 loader derives the vocabulary from the file size, so a size that
+/// is not whole rows, or a zero row width, has no right answer.
+#[test]
+fn the_f32_loader_refuses_a_file_that_is_not_whole_rows() {
+    const HIDDEN: usize = 4;
+    const ROWS: usize = 3;
+    let row_bytes = HIDDEN * std::mem::size_of::<f32>();
+    let load = |hidden: usize, bytes: usize| {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join(crate::format::filenames::LM_HEAD_BIN),
+            vec![0u8; bytes],
+        )
+        .unwrap();
+        let mut v = VectorIndex::empty(1, hidden);
+        v.load_lm_head(tmp.path()).map(|()| v.vocab_size)
+    };
+    assert_eq!(load(HIDDEN, ROWS * row_bytes).unwrap(), ROWS);
+    for (hidden, bytes) in [(HIDDEN, ROWS * row_bytes - 1), (0, row_bytes)] {
+        let err = load(hidden, bytes).unwrap_err().to_string();
+        assert!(err.contains("whole number"), "{hidden}/{bytes}: {err}");
+    }
+}

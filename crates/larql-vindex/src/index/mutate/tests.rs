@@ -405,3 +405,17 @@ fn save_gate_vectors_errors_on_missing_directory() {
     let missing = Path::new("/nonexistent-larql-test-dir/deeper");
     assert!(idx.save_gate_vectors(missing).is_err());
 }
+
+/// A layer whose rows lie outside the file used to be left out of the saved
+/// copy, which then loaded as a smaller model.
+#[test]
+fn save_gate_vectors_refuses_a_layer_it_cannot_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut idx, _) = saved_and_reloaded(dir.path());
+    let storage = std::sync::Arc::make_mut(&mut idx.storage);
+    storage.gate_slices[1].float_offset = usize::MAX;
+    let out = tempfile::tempdir().unwrap();
+    let err = idx.save_gate_vectors(out.path()).unwrap_err().to_string();
+    assert!(err.contains("layer 1"), "{err}");
+    assert!(!out.path().join(GATE_VECTORS_BIN).exists());
+}
