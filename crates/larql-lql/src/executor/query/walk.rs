@@ -2,6 +2,8 @@
 
 use crate::ast::{Range, WalkMode};
 use crate::error::LqlError;
+use crate::executor::clause_refusal::{refuse_clauses, ANYWHERE};
+use crate::executor::helpers::{layers_in, token_query};
 use crate::executor::Session;
 
 impl Session {
@@ -13,6 +15,15 @@ impl Session {
         mode: Option<WalkMode>,
         compare: bool,
     ) -> Result<Vec<String>, LqlError> {
+        // One walk exists: gate KNN over the stored features.
+        refuse_clauses(
+            "WALK",
+            ANYWHERE,
+            &[
+                ("MODE HYBRID", mode == Some(WalkMode::Hybrid)),
+                ("MODE DENSE", mode == Some(WalkMode::Dense)),
+            ],
+        )?;
         let ctx = self.browse()?;
         let top_k = top.unwrap_or(10) as usize;
 
@@ -31,35 +42,20 @@ impl Session {
             .decode(&[last_tok], true)
             .unwrap_or_else(|_| format!("T{last_tok}"));
 
-        let embed_row = embed.row(last_tok as usize);
-        let query: larql_vindex::ndarray::Array1<f32> = embed_row.mapv(|v| v * embed_scale);
+        let query = token_query(&embed, embed_scale, last_tok)?;
 
-        let all_layers = ctx.source.loaded_layers();
-        let walk_layers: Vec<usize> = if let Some(range) = layers {
-            (range.start as usize..=range.end as usize)
-                .filter(|l| all_layers.contains(l))
-                .collect()
-        } else {
-            all_layers
-        };
+        let walk_layers = layers_in(ctx.source.loaded_layers(), layers);
 
         let start = std::time::Instant::now();
         let trace = ctx.source.walk(&query, &walk_layers, top_k);
         let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
 
-        let mode_str = match mode {
-            Some(WalkMode::Pure) => "pure (sparse KNN only)",
-            Some(WalkMode::Dense) => "dense (full matmul)",
-            Some(WalkMode::Hybrid) | None => "hybrid (default)",
-        };
-
         let mut out = Vec::new();
         out.push(format!(
-            "Feature scan for {:?} (token {:?}, {} layers, mode={})",
+            "Feature scan for {:?} (token {:?}, {} layers, mode=pure (sparse KNN only))",
             prompt,
             token_str.trim(),
             walk_layers.len(),
-            mode_str,
         ));
         out.push(String::new());
 

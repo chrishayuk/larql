@@ -42,6 +42,41 @@ pub(crate) fn target_prefix(s: &str, n: usize) -> &str {
     }
 }
 
+/// The scaled embedding row of one prompt token, refused when the tokenizer
+/// gives an id the embedding table has no row for.
+pub(crate) fn token_query(
+    embed: &larql_inference::ndarray::Array2<f32>,
+    embed_scale: f32,
+    token: u32,
+) -> Result<Array1<f32>, crate::error::LqlError> {
+    let vocab = embed.shape()[0];
+    if token as usize >= vocab {
+        return Err(crate::error::LqlError::Execution(format!(
+            "token id {token} is outside the embedding table's {vocab} rows: the vindex's \
+             tokenizer.json does not belong to its embeddings"
+        )));
+    }
+    Ok(embed.row(token as usize).mapv(|v| v * embed_scale))
+}
+
+/// The layers of `loaded` a `LAYERS` clause selects; all of them without one.
+/// Filtering what is loaded, and never counting the range out, keeps a range
+/// as wide as `0-4294967295` as cheap as any other.
+pub(crate) fn layers_in(loaded: Vec<usize>, range: Option<&crate::ast::Range>) -> Vec<usize> {
+    match range {
+        Some(range) => loaded
+            .into_iter()
+            .filter(|&layer| in_range(range, layer))
+            .collect(),
+        None => loaded,
+    }
+}
+
+/// Whether `layer` is in the inclusive `range`.
+pub(crate) fn in_range(range: &crate::ast::Range, layer: usize) -> bool {
+    (range.start as usize..=range.end as usize).contains(&layer)
+}
+
 /// Average a sequence of embedding rows, applying `embed_scale`. The
 /// pure half of [`entity_query_vec`]: extracted so unit tests can
 /// exercise the math without a tokenizer fixture.
@@ -382,6 +417,23 @@ mod tests {
     // `entity_query_vec`; the tokenizer wrapper is exercised by the
     // executor integration tests. We unit-test `average_embed_rows`
     // directly so we don't have to bake a tokenizer fixture.
+
+    #[test]
+    fn token_query_refuses_a_token_the_table_has_no_row_for() {
+        let embed = larql_inference::ndarray::Array2::<f32>::ones((3, 2));
+        assert_eq!(token_query(&embed, 2.0, 2).unwrap().to_vec(), [2.0, 2.0]);
+        let error = token_query(&embed, 1.0, 3).unwrap_err().to_string();
+        assert!(error.contains("token id 3"), "{error}");
+    }
+
+    #[test]
+    fn a_layer_range_selects_loaded_layers_however_wide_it_is() {
+        let range = |start, end| crate::ast::Range { start, end };
+        let loaded = vec![0, 2, 5];
+        assert_eq!(layers_in(loaded.clone(), None), loaded);
+        assert_eq!(layers_in(loaded.clone(), Some(&range(1, 5))), [2, 5]);
+        assert_eq!(layers_in(loaded.clone(), Some(&range(0, u32::MAX))), loaded);
+    }
 
     #[test]
     fn average_embed_rows_averages_token_embeddings() {

@@ -466,19 +466,18 @@ fn update_with_target_renders_target_clause() {
 }
 
 #[test]
-fn update_without_target_omits_target_clause() {
+fn update_with_half_a_label_is_refused_before_sending() {
     let (mut server, mut session) = connect();
-    server
-        .mock("POST", "/v1/patches/apply")
-        .with_status(200)
-        .with_body(serde_json::json!({"applied": 1}).to_string())
-        .create();
-    let joined = ok_joined(
-        &mut session,
-        "UPDATE EDGES SET confidence = 0.5 WHERE layer = 0 AND feature = 0;",
-    );
-    assert!(!joined.contains("target="));
-    assert!(joined.contains("L0 F0"));
+    let apply = server.mock("POST", "/v1/patches/apply").expect(0).create();
+    for set in ["confidence = 0.5", r#"target = "Madrid""#] {
+        let err = run(
+            &mut session,
+            &format!("UPDATE EDGES SET {set} WHERE layer = 0 AND feature = 0;"),
+        )
+        .unwrap_err();
+        assert!(err.contains("both target and confidence"), "got: {err}");
+    }
+    apply.assert();
 }
 
 #[test]

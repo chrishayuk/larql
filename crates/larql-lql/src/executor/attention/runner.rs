@@ -58,6 +58,8 @@ pub(super) struct RunSpec {
     pub(super) carriers: InterventionPlan,
     /// How many tokens to continue greedily after the prompt.
     pub(super) generate: usize,
+    /// Tokens the continuation stops before.
+    pub(super) stops: std::collections::HashSet<u32>,
     /// Keep the log-probability of each prompt position's actual next token.
     pub(super) next_token_logprobs: bool,
     /// `SCORE`: keep the log-probability of `score_targets[d]` at prompt position `d`.
@@ -388,6 +390,9 @@ impl Bound<'_> {
         let mut generated = Vec::with_capacity(spec.generate);
         for n in 0..spec.generate {
             let next = argmax(&logits);
+            if spec.stops.contains(&next) {
+                break;
+            }
             generated.push(next);
             if n + 1 < spec.generate {
                 logits = step(

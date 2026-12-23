@@ -92,36 +92,26 @@ impl Session {
 
                 // Layer band breakdown
                 let layers = index.loaded_layers();
-                let syntax_features: usize = layers
-                    .iter()
-                    .filter(|l| **l <= 13)
-                    .map(|l| index.num_features(*l))
-                    .sum();
-                let knowledge_features: usize = layers
-                    .iter()
-                    .filter(|l| **l >= 14 && **l <= 27)
-                    .map(|l| index.num_features(*l))
-                    .sum();
-                let output_features: usize = layers
-                    .iter()
-                    .filter(|l| **l >= 28)
-                    .map(|l| index.num_features(*l))
-                    .sum();
+                let bands = crate::executor::query::resolve_bands(config);
 
                 out.push(String::new());
                 out.push("  By layer band:".into());
-                out.push(format!(
-                    "    Syntax (L0-13):     {} features",
-                    format_number(syntax_features),
-                ));
-                out.push(format!(
-                    "    Knowledge (L14-27): {} features",
-                    format_number(knowledge_features),
-                ));
-                out.push(format!(
-                    "    Output (L28-33):    {} features",
-                    format_number(output_features),
-                ));
+                for (name, (first, last)) in [
+                    ("Syntax", bands.syntax),
+                    ("Knowledge", bands.knowledge),
+                    ("Output", bands.output),
+                ] {
+                    let features: usize = layers
+                        .iter()
+                        .filter(|layer| (first..=last).contains(*layer))
+                        .map(|layer| index.num_features(*layer))
+                        .sum();
+                    out.push(format!(
+                        "    {:<19} {} features",
+                        format!("{name} (L{first}-{last}):"),
+                        format_number(features),
+                    ));
+                }
 
                 // Coverage summary
                 if let Some(rc) = relation_classifier {

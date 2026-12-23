@@ -29,7 +29,8 @@ use super::bake::{
 };
 use super::collect_memit_facts_with_recording;
 use super::source_files::{
-    carry_source_files, manifest_weight_files, missing_required_file, refuse_unbakeable_layout,
+    carry_file, carry_source_files, manifest_weight_files, missing_required_file,
+    refuse_unbakeable_layout,
 };
 
 /// How many metadata edits a refusal or a label note lists by slot.
@@ -76,6 +77,60 @@ pub(super) fn collect_compile_collisions(
     }
     counts.retain(|_, n| *n > 1);
     counts
+}
+
+/// How many colliding slots an `ON CONFLICT FAIL` refusal lists.
+const COLLISION_PREVIEW: usize = 5;
+
+/// The colliding slots of `patches`, or the refusal `ON CONFLICT FAIL` asks
+/// for. Shared by both generations' bakes: the overlay each one bakes is
+/// already collapsed under last-wins, so the ordered patch list is the only
+/// place a collision still shows.
+///
+/// Down vectors are baked at INSERT time and stored collapsed, so
+/// HIGHEST_CONFIDENCE cannot re-resolve them: it is accepted, behaves like
+/// LAST_WINS, and [`collisions_line`] says so.
+pub(super) fn judge_collisions(
+    patches: &[larql_vindex::VindexPatch],
+    on_conflict: CompileConflict,
+) -> Result<HashMap<(usize, usize), usize>, LqlError> {
+    let collisions = collect_compile_collisions(patches);
+    if matches!(on_conflict, CompileConflict::Fail) && !collisions.is_empty() {
+        let mut slots: Vec<_> = collisions.iter().collect();
+        slots.sort_unstable();
+        let preview = slots
+            .iter()
+            .take(COLLISION_PREVIEW)
+            .map(|((l, f), n)| format!("L{l}/F{f} ({n} writes)"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(LqlError::Execution(format!(
+            "COMPILE INTO VINDEX ON CONFLICT FAIL: {} colliding slot(s): {}",
+            collisions.len(),
+            preview
+        )));
+    }
+    Ok(collisions)
+}
+
+/// What the output says about collisions it resolved.
+pub(super) fn collisions_line(
+    collisions: &HashMap<(usize, usize), usize>,
+    on_conflict: CompileConflict,
+) -> Option<String> {
+    let strategy = match on_conflict {
+        CompileConflict::LastWins => "LAST_WINS",
+        CompileConflict::HighestConfidence => {
+            "HIGHEST_CONFIDENCE (resolves like LAST_WINS for down vectors — see docs)"
+        }
+        CompileConflict::Fail => "FAIL",
+    };
+    (!collisions.is_empty()).then(|| {
+        format!(
+            "Conflicts: {} slot(s) touched by multiple patches — strategy: {strategy}",
+            collisions.len(),
+        )
+    })
 }
 
 impl Session {
@@ -139,34 +194,7 @@ impl Session {
         // last-wins semantics. To honour ON CONFLICT we re-scan the
         // ordered patch history and detect (layer, feature) slots that
         // are written by more than one patch.
-        let collisions = collect_compile_collisions(&patched.patches);
-        match on_conflict {
-            CompileConflict::LastWins => {}
-            CompileConflict::Fail => {
-                if !collisions.is_empty() {
-                    let preview = collisions
-                        .iter()
-                        .take(5)
-                        .map(|((l, f), n)| format!("L{l}/F{f} ({n} writes)"))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    return Err(LqlError::Execution(format!(
-                        "COMPILE INTO VINDEX ON CONFLICT FAIL: {} colliding slot(s): {}",
-                        collisions.len(),
-                        preview
-                    )));
-                }
-            }
-            CompileConflict::HighestConfidence => {
-                // Down vectors are baked at INSERT time and stored on the
-                // base vindex collapsed under last-wins, so re-resolving
-                // them from raw patches would require regenerating the
-                // synthesised vectors. We do not currently do that — the
-                // strategy is accepted for forward compatibility but
-                // behaves like LAST_WINS today. This is reported in the
-                // output below so callers know.
-            }
-        }
+        let collisions = judge_collisions(&patched.patches, on_conflict)?;
 
         // ── Step 0: MEMIT pass over compose-mode inserts ──
         //
@@ -187,7 +215,7 @@ impl Session {
             .as_ref()
             .map(|r| r.operations.clone())
             .unwrap_or_default();
-        let collected = collect_memit_facts_with_recording(patched, path, &recording_ops)?;
+        let collected = collect_memit_facts_with_recording(patched, path, config, &recording_ops)?;
         let memit_facts = collected.facts;
         let memit_warnings = collected.warnings;
         // Only run MEMIT when model weights are present. Without weights
@@ -376,14 +404,13 @@ impl Session {
             let src = path.join(DOWN_WEIGHTS_BIN);
             let dst = output_dir.join(DOWN_WEIGHTS_BIN);
             if src.exists() {
-                let _ = std::fs::remove_file(&dst);
                 // Copy (not hard-link) when MEMIT will edit bytes.
                 if memit_results.is_some() {
+                    let _ = std::fs::remove_file(&dst);
                     std::fs::copy(&src, &dst)
                         .map_err(|e| LqlError::exec("copy down_weights for MEMIT", e))?;
-                } else if std::fs::hard_link(&src, &dst).is_err() {
-                    std::fs::copy(&src, &dst)
-                        .map_err(|e| LqlError::exec("copy down_weights", e))?;
+                } else {
+                    carry_file(path, output_dir, DOWN_WEIGHTS_BIN)?;
                 }
             } else if manifest_files.contains(DOWN_WEIGHTS_BIN) {
                 return Err(missing_required_file(DOWN_WEIGHTS_BIN));
@@ -500,20 +527,7 @@ impl Session {
             ));
         }
         out.extend(memit_warnings);
-        if !collisions.is_empty() {
-            let strategy = match on_conflict {
-                CompileConflict::LastWins => "LAST_WINS",
-                CompileConflict::HighestConfidence => {
-                    "HIGHEST_CONFIDENCE (resolves like LAST_WINS for down vectors — see docs)"
-                }
-                CompileConflict::Fail => "FAIL",
-            };
-            out.push(format!(
-                "Conflicts: {} slot(s) touched by multiple patches — strategy: {}",
-                collisions.len(),
-                strategy,
-            ));
-        }
+        out.extend(collisions_line(&collisions, on_conflict));
         if overrides_applied > 0 {
             out.push(format!(
                 "Down overrides baked: {} ({} layers touched)",

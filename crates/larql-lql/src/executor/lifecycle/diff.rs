@@ -1,11 +1,14 @@
 //! `DIFF a b [INTO PATCH p]` — two-way vindex diff with optional
 //! extraction as a `.vlp` patch file.
 
-use std::path::PathBuf;
-
 use crate::ast::VindexRef;
 use crate::error::LqlError;
 use crate::executor::{Backend, Session};
+
+use side::DiffSide;
+
+mod patch;
+mod side;
 
 impl Session {
     #[allow(clippy::too_many_arguments)]
@@ -14,7 +17,7 @@ impl Session {
         a: &VindexRef,
         b: &VindexRef,
         layer_filter: Option<u32>,
-        _relation: Option<&str>,
+        relation: Option<&str>,
         limit: Option<u32>,
         into_patch: Option<&str>,
         physical: bool,
@@ -33,15 +36,7 @@ impl Session {
         };
         match (is_v3(a), is_v3(b)) {
             (true, true) => {
-                return self.exec_diff_v3(
-                    a,
-                    b,
-                    layer_filter,
-                    _relation,
-                    limit,
-                    into_patch,
-                    physical,
-                )
+                return self.exec_diff_v3(a, b, layer_filter, relation, limit, into_patch, physical)
             }
             (false, false) => {}
             _ => {
@@ -59,178 +54,62 @@ impl Session {
                     .into(),
             ));
         }
-        let (path_a, model_a, index_a) = self.diff_side(a)?;
-        let (path_b, model_b, index_b) = self.diff_side(b)?;
-
-        let limit = limit.unwrap_or(20) as usize;
-
-        let mut out = Vec::new();
-        out.push(format!(
-            "Diff: {} vs {}",
-            path_a.display(),
-            path_b.display()
-        ));
-        out.push(format!(
-            "{:<8} {:<8} {:<20} {:<20} {:>10}",
-            "Layer", "Feature", "A (token)", "B (token)", "Status"
-        ));
-        out.push("-".repeat(70));
-
-        // Every layer either side has: a layer only B holds is all "added".
-        let mut layers_a = index_a.loaded_layers();
-        layers_a.extend(index_b.loaded_layers());
-        layers_a.sort_unstable();
-        layers_a.dedup();
-        let mut diff_count = 0;
-
-        for layer in &layers_a {
-            if let Some(l) = layer_filter {
-                if *layer != l as usize {
-                    continue;
-                }
-            }
-            if diff_count >= limit {
-                break;
-            }
-
-            // `feature_meta` covers both heap (mutation overrides) and
-            // mmap (the production read path). The earlier `down_meta_at`
-            // version was heap-only, which made DIFF a no-op on the
-            // standard load_vindex output where down_meta lives in the
-            // mmap'd `down_meta.bin`.
-            let len_a = index_a.num_features(*layer);
-            let len_b = index_b.num_features(*layer);
-            let max_features = len_a.max(len_b);
-
-            for feat in 0..max_features {
-                if diff_count >= limit {
-                    break;
-                }
-
-                let meta_a = index_a.feature_meta(*layer, feat);
-                let meta_b = index_b.feature_meta(*layer, feat);
-
-                let status = match (&meta_a, &meta_b) {
-                    (Some(a), Some(b)) => {
-                        if a.top_token != b.top_token || (a.c_score - b.c_score).abs() > 0.01 {
-                            "modified"
-                        } else {
-                            continue;
-                        }
-                    }
-                    (Some(_), None) => "removed",
-                    (None, Some(_)) => "added",
-                    (None, None) => continue,
-                };
-
-                let tok_a = meta_a.as_ref().map(|m| m.top_token.as_str()).unwrap_or("-");
-                let tok_b = meta_b.as_ref().map(|m| m.top_token.as_str()).unwrap_or("-");
-
-                out.push(format!(
-                    "L{:<7} F{:<7} {:<20} {:<20} {:>10}",
-                    layer, feat, tok_a, tok_b, status
-                ));
-                diff_count += 1;
-            }
-        }
-
-        if diff_count == 0 {
-            out.push("  (no differences found)".into());
-        } else {
-            out.push(format!(
-                "\n{} differences shown (limit {})",
-                diff_count, limit
+        let filter = DiffFilter {
+            layer: layer_filter.map(|l| l as usize),
+            relation,
+        };
+        let (a, b) = (self.diff_side(a)?, self.diff_side(b)?);
+        if relation.is_some() && !a.has_relations() && !b.has_relations() {
+            return Err(LqlError::Execution(
+                "DIFF ... RELATION needs relation labels, and neither side has any. Drop the \
+                 clause, or diff vindexes that carry relation labels"
+                    .into(),
             ));
         }
+        let limit = limit.unwrap_or(DEFAULT_LIMIT) as usize;
+        let changes = slot_changes(&a, &b, &filter);
+        let facts = fact_changes(&a, &b, &filter);
 
-        // If INTO PATCH specified, extract diff as a .vlp file
+        let mut out = vec![
+            format!("Diff: {} vs {}", a.path.display(), b.path.display()),
+            format!(
+                "{:<8} {:<8} {:<20} {:<20} {:>10}",
+                "Layer", "Feature", "A (token)", "B (token)", "Status"
+            ),
+            "-".repeat(70),
+        ];
+        let rows: Vec<String> = changes
+            .iter()
+            .map(SlotChange::row)
+            .chain(facts)
+            .take(limit)
+            .collect();
+        if rows.is_empty() && changes.is_empty() {
+            out.push("  (no differences found)".into());
+        } else {
+            let shown = rows.len();
+            out.extend(rows);
+            out.push(format!("\n{shown} differences shown (limit {limit})"));
+        }
+        if a.path != b.path {
+            out.push(
+                "note: slot records, session vectors and KNN facts are compared; the weights \
+                 stored in the two directories are not"
+                    .into(),
+            );
+        }
+
         if let Some(patch_path) = into_patch {
-            // The patch turns A into B, so A's model is the one it applies
-            // to. APPLY PATCH refuses a patch whose model is not the bound
-            // one, so a patch across two models, or from an index that
-            // names none, could never be applied as what it claims to be.
-            if model_a.is_empty() || model_a != model_b {
-                return Err(LqlError::Execution(format!(
-                    "DIFF INTO PATCH refused: {} was built from `{model_a}` and {} from \
-                     `{model_b}`. A patch is applied to the one model it names, so both \
-                     sides must be that model. No patch was written.",
-                    path_a.display(),
-                    path_b.display()
-                )));
-            }
-            let mut operations = Vec::new();
-
-            // Re-scan without limit for the full diff
-            for layer in &layers_a {
-                if let Some(l) = layer_filter {
-                    if *layer != l as usize {
-                        continue;
-                    }
-                }
-                let len_a = index_a.num_features(*layer);
-                let len_b = index_b.num_features(*layer);
-
-                for feat in 0..len_a.max(len_b) {
-                    let ma = index_a.feature_meta(*layer, feat);
-                    let mb = index_b.feature_meta(*layer, feat);
-
-                    match (&ma, &mb) {
-                        (Some(a_meta), Some(b))
-                            if a_meta.top_token != b.top_token
-                                || (a_meta.c_score - b.c_score).abs() > 0.01 =>
-                        {
-                            operations.push(larql_vindex::PatchOp::Update {
-                                layer: *layer,
-                                feature: feat,
-                                gate_vector_b64: None,
-                                up_vector_b64: None,
-                                down_vector_b64: None,
-                                down_meta: Some(larql_vindex::patch::core::PatchDownMeta {
-                                    top_token: b.top_token.clone(),
-                                    top_token_id: b.top_token_id,
-                                    c_score: b.c_score,
-                                }),
-                            });
-                        }
-                        (Some(_), None) => {
-                            operations.push(larql_vindex::PatchOp::Delete {
-                                layer: *layer,
-                                feature: feat,
-                                reason: Some("removed in target".into()),
-                            });
-                        }
-                        (None, Some(b)) => {
-                            operations.push(larql_vindex::PatchOp::Insert {
-                                layer: *layer,
-                                feature: feat,
-                                relation: None,
-                                entity: String::new(),
-                                target: b.top_token.clone(),
-                                confidence: Some(b.c_score),
-                                gate_vector_b64: None,
-                                up_vector_b64: None,
-                                down_vector_b64: None,
-                                down_meta: Some(larql_vindex::patch::core::PatchDownMeta {
-                                    top_token: b.top_token.clone(),
-                                    top_token_id: b.top_token_id,
-                                    c_score: b.c_score,
-                                }),
-                            });
-                        }
-                        _ => {}
-                    }
-                }
-            }
-
+            let operations = patch::operations(&a, &b, &changes, &filter)?;
             let patch = larql_vindex::VindexPatch {
                 version: 1,
-                base_model: model_a,
+                base_model: a.model.clone(),
                 base_checksum: None,
                 created_at: String::new(),
                 description: Some(format!(
                     "Diff: {} vs {}",
-                    path_a.display(),
-                    path_b.display()
+                    a.path.display(),
+                    b.path.display()
                 )),
                 author: None,
                 tags: vec![],
@@ -253,94 +132,138 @@ impl Session {
 
         Ok(out)
     }
+}
 
-    /// One side of a VINDEX2 DIFF: where it is, the model it was built
-    /// from, and its feature records.
-    ///
-    /// `CURRENT` is the session: the bound vindex with its patch overlay,
-    /// which is what the user has in front of them. Loading the bound path
-    /// from disk instead showed the base files, so `DIFF "base" CURRENT`
-    /// after any number of edits reported no differences.
-    fn diff_side(&self, side: &VindexRef) -> Result<(PathBuf, String, DiffSide<'_>), LqlError> {
-        if let (
-            VindexRef::Current,
-            Backend::Vindex {
-                path,
-                config,
-                patched,
-                ..
-            },
-        ) = (side, &self.backend)
-        {
-            return Ok((
-                path.clone(),
-                config.model.clone(),
-                DiffSide::Session(patched),
-            ));
-        }
-        let path = self.resolve_vindex_ref(side)?;
-        let config = larql_vindex::load_vindex_config(&path)
-            .map_err(|e| LqlError::exec(format!("failed to load {}", path.display()), e))?;
-        let mut cb = larql_vindex::SilentLoadCallbacks;
-        let index = larql_vindex::VectorIndex::load_vindex(&path, &mut cb)
-            .map_err(|e| LqlError::exec(format!("failed to load {}", path.display()), e))?;
-        Ok((path, config.model, DiffSide::Loaded(Box::new(index))))
+/// Rows listed without `LIMIT`.
+const DEFAULT_LIMIT: u32 = 20;
+
+/// The part of the difference `LAYER` and `RELATION` ask for.
+struct DiffFilter<'a> {
+    layer: Option<usize>,
+    relation: Option<&'a str>,
+}
+
+impl DiffFilter<'_> {
+    fn is_set(&self) -> bool {
+        self.layer.is_some() || self.relation.is_some()
     }
 
-    /// Resolve a VindexRef to a concrete path.
-    fn resolve_vindex_ref(&self, vref: &VindexRef) -> Result<PathBuf, LqlError> {
-        match vref {
-            VindexRef::Current => match &self.backend {
-                Backend::Vindex { path, .. } => Ok(path.clone()),
-                Backend::Weight { model_id, .. } => Err(LqlError::Execution(
-                    crate::executor::extract_hint::extract_first(
-                        "CURRENT refers to a live model, not a vindex",
-                        model_id,
-                    ),
-                )),
-                _ => Err(LqlError::NoBackend),
-            },
-            VindexRef::Path(p) => {
-                let path = PathBuf::from(p);
-                if !path.exists() {
-                    return Err(LqlError::Execution(format!(
-                        "vindex not found: {}",
-                        path.display()
-                    )));
-                }
-                Ok(path)
+    fn wants_layer(&self, layer: usize) -> bool {
+        self.layer.is_none_or(|wanted| wanted == layer)
+    }
+}
+
+/// One slot the two sides disagree on.
+struct SlotChange {
+    layer: usize,
+    feature: usize,
+    a: Option<larql_vindex::FeatureMeta>,
+    b: Option<larql_vindex::FeatureMeta>,
+    /// Side B dropped the slot's record: it is deleted there, or holds none.
+    gone: bool,
+}
+
+impl SlotChange {
+    fn row(&self) -> String {
+        let token = |meta: &Option<larql_vindex::FeatureMeta>| {
+            meta.as_ref()
+                .map_or_else(|| "-".to_string(), |m| m.top_token.clone())
+        };
+        let status = match (&self.a, &self.b) {
+            _ if self.gone => "removed",
+            (None, Some(_)) => "added",
+            (Some(a), Some(b)) if !same_record(a, b) => "modified",
+            _ => "vectors",
+        };
+        format!(
+            "L{:<7} F{:<7} {:<20} {:<20} {:>10}",
+            self.layer,
+            self.feature,
+            token(&self.a),
+            token(&self.b),
+            status
+        )
+    }
+}
+
+fn same_record(a: &larql_vindex::FeatureMeta, b: &larql_vindex::FeatureMeta) -> bool {
+    a.top_token == b.top_token && a.top_token_id == b.top_token_id && a.c_score == b.c_score
+}
+
+/// Every slot whose record, vectors or deletion differ, layer by layer. A
+/// layer only one side has is all "added" or all "removed".
+fn slot_changes(a: &DiffSide<'_>, b: &DiffSide<'_>, filter: &DiffFilter<'_>) -> Vec<SlotChange> {
+    let mut layers = a.loaded_layers();
+    layers.extend(b.loaded_layers());
+    layers.sort_unstable();
+    layers.dedup();
+    let mut changes = Vec::new();
+    for layer in layers.into_iter().filter(|l| filter.wants_layer(*l)) {
+        for feature in 0..a.num_features(layer).max(b.num_features(layer)) {
+            // `feature_meta` covers both heap (mutation overrides) and mmap
+            // (the production read path).
+            let (meta_a, meta_b) = (
+                a.feature_meta(layer, feature),
+                b.feature_meta(layer, feature),
+            );
+            // A deletion differs from a slot that never held a record, but not
+            // the other way round: with no record on side B there is nothing
+            // to put back.
+            let deleted = b.is_deleted(layer, feature) && !a.is_deleted(layer, feature);
+            let same = match (&meta_a, &meta_b) {
+                (Some(x), Some(y)) => same_record(x, y),
+                (None, None) => true,
+                _ => false,
+            } && a.vectors(layer, feature) == b.vectors(layer, feature)
+                && !deleted;
+            let wanted = |relation: &str| {
+                a.is_relation(layer, feature, relation) || b.is_relation(layer, feature, relation)
+            };
+            if same || !filter.relation.is_none_or(wanted) {
+                continue;
             }
+            changes.push(SlotChange {
+                layer,
+                feature,
+                gone: deleted || (meta_a.is_some() && meta_b.is_none()),
+                a: meta_a,
+                b: meta_b,
+            });
         }
     }
+    changes
 }
 
-/// The feature records of one side of a VINDEX2 DIFF.
-enum DiffSide<'a> {
-    /// A vindex loaded from disk.
-    Loaded(Box<larql_vindex::VectorIndex>),
-    /// The session's bound vindex, read through its patch overlay.
-    Session(&'a larql_vindex::PatchedVindex),
+/// One row for each KNN fact only one side holds.
+fn fact_changes(a: &DiffSide<'_>, b: &DiffSide<'_>, filter: &DiffFilter<'_>) -> Vec<String> {
+    let only_in = |here: &DiffSide<'_>, there: &DiffSide<'_>, status: &str| -> Vec<String> {
+        let others = there.knn.ordered_entries();
+        here.knn
+            .ordered_entries()
+            .into_iter()
+            .filter(|(layer, _)| filter.wants_layer(*layer))
+            .filter(|(_, entry)| {
+                filter
+                    .relation
+                    .is_none_or(|relation| entry.relation.eq_ignore_ascii_case(relation))
+            })
+            .filter(|(layer, entry)| {
+                !others
+                    .iter()
+                    .any(|(l, other)| l == layer && patch::same_entry(entry, other))
+            })
+            .map(|(layer, entry)| {
+                format!(
+                    "L{layer:<7} {:<8} {} —[{}]→ {} {status:>10}",
+                    "KNN", entry.entity, entry.relation, entry.target_token
+                )
+            })
+            .collect()
+    };
+    let mut rows = only_in(a, b, "removed");
+    rows.extend(only_in(b, a, "added"));
+    rows
 }
 
-impl DiffSide<'_> {
-    fn loaded_layers(&self) -> Vec<usize> {
-        match self {
-            Self::Loaded(index) => index.loaded_layers(),
-            Self::Session(patched) => patched.loaded_layers(),
-        }
-    }
-
-    fn num_features(&self, layer: usize) -> usize {
-        match self {
-            Self::Loaded(index) => index.num_features(layer),
-            Self::Session(patched) => patched.num_features(layer),
-        }
-    }
-
-    fn feature_meta(&self, layer: usize, feature: usize) -> Option<larql_vindex::FeatureMeta> {
-        match self {
-            Self::Loaded(index) => index.feature_meta(layer, feature),
-            Self::Session(patched) => patched.feature_meta(layer, feature),
-        }
-    }
-}
+#[cfg(test)]
+mod tests;

@@ -208,7 +208,7 @@ fn update_is_per_session_and_declares_the_served_model() {
         .create();
     ok_joined(
         &mut session,
-        r#"UPDATE EDGES SET target = "Madrid" WHERE layer = 26 AND feature = 0;"#,
+        r#"UPDATE EDGES SET target = "Madrid", confidence = 0.9 WHERE layer = 26 AND feature = 0;"#,
     );
     m.assert();
 }
@@ -238,10 +238,11 @@ fn delete_and_update_are_refused_when_the_server_names_no_model() {
     assert!(err.contains("named no model"), "got: {err}");
     let err = run(
         &mut session,
-        "UPDATE EDGES SET confidence = 0.5 WHERE layer = 0 AND feature = 0;",
+        r#"UPDATE EDGES SET target = "x", confidence = 0.5 WHERE layer = 0 AND feature = 0;"#,
     )
     .unwrap_err();
     assert!(err.contains("remote UPDATE refused"), "got: {err}");
+    assert!(err.contains("named no model"), "got: {err}");
     apply.assert();
 }
 

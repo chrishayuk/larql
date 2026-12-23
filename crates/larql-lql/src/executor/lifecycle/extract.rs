@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::ast::{Component, ExtractFormat, ExtractLevel, Range};
 use crate::error::LqlError;
+use crate::executor::clause_refusal::{refuse_clauses, ANYWHERE};
 use crate::executor::helpers::format_number;
 use crate::executor::memit_persist::load_memit_store;
 use crate::executor::{Backend, Session};
@@ -44,14 +45,25 @@ impl Session {
         &mut self,
         model: &str,
         output: &str,
-        _components: Option<&[Component]>,
-        _layers: Option<&Range>,
+        components: Option<&[Component]>,
+        layers: Option<&Range>,
         _extract_level: ExtractLevel,
         format: Option<ExtractFormat>,
     ) -> Result<Vec<String>, LqlError> {
         // EXTRACT binds what it builds, so it refuses up front, before any
         // bytes move, when that bind would discard unsaved operations.
         self.refuse_rebind_over_unsaved_recording("EXTRACT")?;
+        refuse_clauses(
+            "EXTRACT",
+            ANYWHERE,
+            &[
+                (
+                    "COMPONENTS (the level clause, WITH INFERENCE or WITH ALL, picks what is written)",
+                    components.is_some(),
+                ),
+                ("LAYERS (every layer is written)", layers.is_some()),
+            ],
+        )?;
         // Resolve the generation FIRST — the request must be admitted or
         // refused before any model bytes move. `None` is "no preference",
         // resolved by the vindex crate's single policy site (the
@@ -130,11 +142,9 @@ impl Session {
         // Load KNN store if present (Architecture B)
         let knn_path = output_dir.join(KNN_STORE_BIN);
         if knn_path.exists() {
-            if let Ok(store) = larql_vindex::KnnStore::load(&knn_path) {
-                // The vindex's own entries, as USE binds them: REMOVE PATCH
-                // rebuilds from these.
-                patched.bind_base_knn(store);
-            }
+            // The vindex's own entries, as USE binds them: REMOVE PATCH
+            // rebuilds from these.
+            patched.bind_base_knn(super::use_cmd::load_base_knn(&knn_path)?);
         }
 
         // Rehydrate the L2 MEMIT store if the build left a snapshot at
@@ -145,7 +155,7 @@ impl Session {
             Ok(Some(store)) => store,
             Ok(None) => larql_vindex::MemitStore::new(),
             Err(e) => {
-                eprintln!("warning: failed to load memit_store.json: {e}");
+                out.push(super::use_cmd::memit_store_warning(&e));
                 larql_vindex::MemitStore::new()
             }
         };

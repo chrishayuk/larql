@@ -62,7 +62,8 @@ impl Session {
             .map(|r| r.operations.clone())
             .unwrap_or_default();
         let (_, _, patched) = self.require_vindex()?;
-        let collected = collect_memit_facts_with_recording(patched, vindex_path, &recording_ops)?;
+        let collected =
+            collect_memit_facts_with_recording(patched, vindex_path, config, &recording_ops)?;
         let memit_facts = collected.facts;
 
         // Refused before the weights are read or a file is written.

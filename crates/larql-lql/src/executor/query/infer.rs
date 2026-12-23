@@ -1,8 +1,28 @@
 //! `INFER` — full forward pass with attention. Requires model weights.
 
 use crate::error::LqlError;
+use crate::executor::clause_refusal::{refuse_clauses, ON_VINDEX3, ON_WEIGHTS};
 use crate::executor::helpers::format_knn_override_summary;
 use crate::executor::{Backend, Session};
+
+/// The KnnStore router: an explicit `ROUTE VERIFY [FALLBACK] [TOPK n]` clause
+/// wins; otherwise the `LARQL_KNN_*` environment default, so an unclaused
+/// INFER stays byte-identical to the Python binding (ADR 0001).
+fn route_mode(route: Option<&crate::ast::InferRoute>) -> larql_inference::KnnRouteMode {
+    use larql_inference::KnnRouteMode;
+    let Some(route) = route else {
+        return KnnRouteMode::from_env();
+    };
+    let k = route
+        .topk
+        .map_or(larql_inference::forward::KNN_VERIFY_TOPK, |k| k as usize);
+    let threshold = larql_inference::forward::KNN_COSINE_THRESHOLD;
+    if route.fallback {
+        KnnRouteMode::TwoTier { k, threshold }
+    } else {
+        KnnRouteMode::Verified { k, threshold }
+    }
+}
 
 impl Session {
     pub(crate) fn exec_infer(
@@ -15,10 +35,23 @@ impl Session {
     ) -> Result<Vec<String>, LqlError> {
         let top_k = top.unwrap_or(5) as usize;
 
+        let route_mode = route_mode(route);
         // VINDEX3 binding: the runtime seam serves INFER (and the
         // GENERATE continuation); no other backend supports GENERATE.
         if matches!(self.backend, Backend::Vindex3 { .. }) {
-            return self.exec_v3_infer(prompt, top_k, generate);
+            refuse_clauses(
+                "INFER",
+                ON_VINDEX3,
+                &[
+                    ("COMPARE", compare),
+                    ("ROUTE VERIFY ... EXIT", route.is_some_and(|r| r.exit)),
+                    (
+                        "ROUTE VERIFY with GENERATE",
+                        route.is_some() && generate.is_some(),
+                    ),
+                ],
+            )?;
+            return self.exec_v3_infer(prompt, top_k, generate, &route_mode);
         }
         if generate.is_some() {
             return Err(LqlError::Execution(
@@ -27,25 +60,6 @@ impl Session {
                     .into(),
             ));
         }
-        // Resolve the KnnStore router: an explicit `ROUTE VERIFY [FALLBACK]
-        // [TOPK n]` clause wins; otherwise inherit the `LARQL_KNN_*` env default
-        // (so unclaused INFER stays byte-identical to the Python binding —
-        // ADR 0001).
-        let route_mode = match route {
-            Some(r) => {
-                let k = r
-                    .topk
-                    .map(|k| k as usize)
-                    .unwrap_or(larql_inference::forward::KNN_VERIFY_TOPK);
-                let thr = larql_inference::forward::KNN_COSINE_THRESHOLD;
-                if r.fallback {
-                    larql_inference::KnnRouteMode::TwoTier { k, threshold: thr }
-                } else {
-                    larql_inference::KnnRouteMode::Verified { k, threshold: thr }
-                }
-            }
-            None => larql_inference::KnnRouteMode::from_env(),
-        };
 
         // Retrieval-augmented early exit (FR): opt-in via `ROUTE VERIFY … EXIT`
         // or `LARQL_KNN_EARLY_EXIT`. Verified-only — the FR2 fallback needs the
@@ -61,6 +75,8 @@ impl Session {
             weights, tokenizer, ..
         } = &self.backend
         {
+            // There is no KNN store to route.
+            refuse_clauses("INFER", ON_WEIGHTS, &[("ROUTE VERIFY", route.is_some())])?;
             let token_ids = super::encode_dense_prompt(weights, tokenizer, prompt)?;
 
             let start = std::time::Instant::now();
