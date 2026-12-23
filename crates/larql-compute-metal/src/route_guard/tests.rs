@@ -3,9 +3,7 @@ use super::*;
 #[cfg(target_os = "macos")]
 #[test]
 fn a_fresh_guard_reads_zero_and_deltas_are_relative_to_the_last_read() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let g = RouteGuard::new(&device);
     assert_eq!(g.total(), 0);
     assert_eq!(g.take_new_refusals(), 0);

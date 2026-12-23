@@ -20,7 +20,52 @@ use axum::extract::State;
 use axum::http::{header, StatusCode};
 use axum::response::Response;
 use larql_compute::cpu::ops::q4k_q8k_dot::Q8KActivation;
+use larql_compute::QuantFormat;
+#[cfg(any(test, all(feature = "metal-experts", target_os = "macos")))]
+use larql_compute::{Activation, MoeGateRule};
 use larql_vindex::QuantizedFfnAccess;
+
+/// Whether a component's registry tag names plain Q4_K, the only layout the
+/// Q4K×Q8K kernels and the Metal dense-FFN path read.
+fn is_q4k(tag: &str) -> bool {
+    QuantFormat::from_registry_tag(tag) == Some(QuantFormat::Q4_K)
+}
+
+/// Why `run_dense_ffn_q4k` cannot serve this model, or `None` if it can.
+///
+/// That dispatch is fixed: Q4_K gate, up and down at one intermediate width,
+/// combined under tanh-GELU. The default extract stores down as Q6_K, and most
+/// families gate with SiLU, so both must be read from the model.
+///
+/// `layers` yields each layer's `[gate, up, down]` format tags and its FFN
+/// width.
+#[cfg(any(test, all(feature = "metal-experts", target_os = "macos")))]
+fn metal_dense_ffn_refusal<'a>(
+    gate_rule: MoeGateRule,
+    intermediate: usize,
+    layers: impl IntoIterator<Item = ([&'a str; 3], usize)>,
+) -> Option<String> {
+    // Exact GELU is served by the tanh kernel on the CPU path too.
+    if !matches!(
+        gate_rule,
+        MoeGateRule::Gated(Activation::GeluTanh | Activation::GeluExact)
+    ) {
+        return Some(format!("its FFN combine is {gate_rule:?}, not GELU"));
+    }
+    for (layer, (tags, width)) in layers.into_iter().enumerate() {
+        if !tags.into_iter().all(is_q4k) {
+            return Some(format!(
+                "layer {layer} stores gate/up/down as {tags:?}, not all Q4_K"
+            ));
+        }
+        if width != intermediate {
+            return Some(format!(
+                "layer {layer} is {width} wide, not the model's {intermediate}"
+            ));
+        }
+    }
+    None
+}
 
 /// Dequantise a Q8_K-quantised activation back to f32:
 /// `h[b*256 + i] = d[b] * qs[b*256 + i]`. Shared by the Metal per-entry
@@ -148,9 +193,41 @@ pub async fn handle_walk_ffn_q8k(
                 .metal_backend
                 .get_or_init(larql_compute_metal::MetalBackend::new);
             if let Some(backend) = backend_opt.as_ref() {
+                // The combine rule comes from the architecture, which only the
+                // loaded weights carry. Resolved once, with the buffers.
+                let gate_rule = match model.metal_ffn_layer_bufs.get() {
+                    Some(_) => None,
+                    None => {
+                        let weights = model
+                            .get_or_load_weights()
+                            .map_err(crate::error::ServerError::InferenceUnavailable)?;
+                        Some(MoeGateRule::from_arch(
+                            weights.arch.expert_gate_policy(),
+                            weights.arch.activation(),
+                        ))
+                    }
+                };
                 // Lazily build per-layer [gate, up, down] Metal buffers from
                 // the interleaved Q4K mmap (zero-copy for page-aligned mmap data).
+                // Left empty, which selects the CPU path below, for a model the
+                // Metal dispatch would compute wrongly.
                 let layer_bufs = model.metal_ffn_layer_bufs.get_or_init(|| {
+                    let gate_rule =
+                        gate_rule.expect("resolved above whenever the buffers are unset");
+                    let base = patched.base();
+                    let layers = (0..model.config.num_layers).filter_map(|l| {
+                        let data = base.interleaved_kquant_layer_data(l)?;
+                        Some((data.map(|(_, tag)| tag), base.num_features(l)))
+                    });
+                    if let Some(reason) =
+                        metal_dense_ffn_refusal(gate_rule, model.config.intermediate_size, layers)
+                    {
+                        tracing::warn!(
+                            "walk-ffn-q8k: serving {} on the CPU, not Metal: {reason}",
+                            model.id
+                        );
+                        return Vec::new();
+                    }
                     (0..model.config.num_layers)
                         .filter_map(|l| {
                             let data = patched.base().interleaved_kquant_layer_data(l)?;
@@ -266,7 +343,9 @@ pub async fn handle_walk_ffn_q8k(
         // all rows, same as the f32/f16/i8 arm); a singleton group keeps the
         // existing single-row Q4K×Q8K kernel (no batching to fix, and it
         // avoids dequantising gate/up for the common single-token decode
-        // case). Different layers still parallelise across groups.
+        // case). That kernel reads gate and up as Q4_K whatever they are, so a
+        // layer stored otherwise takes the format-aware path at any group size.
+        // Different layers still parallelise across groups.
         let mut by_layer: std::collections::BTreeMap<usize, Vec<usize>> =
             std::collections::BTreeMap::new();
         for (i, entry) in entries.iter().enumerate() {
@@ -279,7 +358,11 @@ pub async fn handle_walk_ffn_q8k(
             .into_par_iter()
             .map(|(layer, idxs)| {
                 let t_layer = std::time::Instant::now();
-                let result = if idxs.len() == 1 {
+                let gate_up_q4k = patched
+                    .base()
+                    .interleaved_kquant_layer_data(layer)
+                    .is_some_and(|[gate, up, _]| is_q4k(gate.1) && is_q4k(up.1));
+                let result = if idxs.len() == 1 && gate_up_q4k {
                     let out = kquant_ffn_forward_layer_q8k(
                         arch,
                         patched.base(),
@@ -347,4 +430,36 @@ pub async fn handle_walk_ffn_q8k(
         .header(header::CONTENT_TYPE, Q8K_BATCH_CT)
         .body(axum::body::Body::from(result))
         .unwrap())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WIDTH: usize = 2048;
+    const GELU: MoeGateRule = MoeGateRule::Gated(Activation::GeluTanh);
+
+    /// The one shape the Metal dispatch computes is admitted; each fact it
+    /// assumes, when false, keeps the model on the CPU and is named.
+    #[test]
+    fn metal_serves_only_the_dense_ffn_it_computes() {
+        let q4k = (["Q4_K"; 3], WIDTH);
+        assert_eq!(metal_dense_ffn_refusal(GELU, WIDTH, [q4k, q4k]), None);
+
+        // The default extract's mix, on the second layer only.
+        let mixed = (["Q4_K", "Q4_K", "Q6_K"], WIDTH);
+        let reason = metal_dense_ffn_refusal(GELU, WIDTH, [q4k, mixed]).expect("Q6_K down");
+        assert!(
+            reason.contains("layer 1") && reason.contains("Q6_K"),
+            "{reason}"
+        );
+
+        let silu = MoeGateRule::Gated(Activation::Silu);
+        let reason = metal_dense_ffn_refusal(silu, WIDTH, [q4k]).expect("SiLU gating");
+        assert!(reason.contains("Silu"), "{reason}");
+
+        let wide = (["Q4_K"; 3], 2 * WIDTH);
+        let reason = metal_dense_ffn_refusal(GELU, WIDTH, [q4k, wide]).expect("wider layer");
+        assert!(reason.contains("4096"), "{reason}");
+    }
 }

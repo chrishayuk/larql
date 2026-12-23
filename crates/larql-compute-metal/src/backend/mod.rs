@@ -27,6 +27,9 @@ use crate::options::DecodeFlags;
 use crate::shaders;
 use crate::{decode, moe_dispatch};
 
+mod construction;
+pub use construction::MetalInitError;
+
 /// Metal GPU compute backend.
 ///
 /// ## Pipeline field convention
@@ -255,60 +258,10 @@ impl MetalBackend {
         crate::cb_status::wait_or_abort(cmd, "crates/larql-compute-metal/src/backend/mod.rs:206");
     }
 
-    /// Create a Metal backend with default options derived from the
-    /// process environment. Returns `None` if no Metal device is
-    /// available.
-    ///
-    /// The historical env-driven defaults (`LARQL_Q4K_MATVEC_8SG`,
-    /// `LARQL_Q6K_8SG`, `LARQL_FUSED_*`, etc.) keep working through
-    /// [`BackendOptions::from_env`]. Callers that want explicit,
-    /// shell-independent control should use
-    /// [`with_options`](Self::with_options) instead.
-    pub fn new() -> Option<Self> {
-        Self::with_options(BackendOptions::from_env())
-    }
-
-    /// Create a Metal backend with explicit options. Returns `None` if
-    /// no Metal device is available.
-    pub fn with_options(backend_options: BackendOptions) -> Option<Self> {
-        // Backend construction is serialised process-wide.
-        //
-        // Building a backend compiles the entire shader library from source
-        // (`new_library_with_source`) and then creates several dozen pipeline
-        // state objects, all against the shared `system_default()` device.
-        // Doing that from several threads at once intermittently yields a
-        // backend whose pipelines compute garbage: `full_pipeline_q4` returned
-        // an all-**NaN** hidden state in roughly one run in ten of
-        // `test_metal_shaders`, which constructs 54 backends concurrently.
-        // Serialising construction fixed it — 0 failures in 55 runs, against a
-        // ~10 % per-run rate before (P(fluke) ≈ 0.003).
-        //
-        // Two hypotheses were tested and refuted first, so this is not a
-        // guess at a symptom: zeroing every scratch buffer on hand-out did
-        // **not** help (so it is not an uninitialised-memory read), and the
-        // failure never reproduces under `--test-threads=1` (so it is not
-        // input- or dimension-dependent).
-        //
-        // The cost is nil where it matters: production builds one backend per
-        // process, and this is a cold path — the lock is uncontended outside
-        // test binaries. It is deliberately held across the whole function
-        // rather than just the library compile, because pipeline creation
-        // shares the same device and narrowing it would be re-guessing at
-        // which half is unsafe.
-        static BUILD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _build_guard = BUILD_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-
-        let device = Device::system_default()?;
+    /// Create every pipeline over a compiled `library`. `None` when one is
+    /// missing or fails; see [`construction`] for the entry points.
+    fn build(backend_options: BackendOptions, device: Device, library: Library) -> Option<Self> {
         let queue = device.new_command_queue();
-
-        let opts = CompileOptions::new();
-        let all_src = shaders::all_shaders();
-        let library = device
-            .new_library_with_source(&all_src, &opts)
-            .map_err(|e| eprintln!("[metal] shader compile error: {e}"))
-            .ok()?;
 
         use crate::kernels::get_shader_pipeline;
 
@@ -667,6 +620,24 @@ mod tests {
         // Below the floor: setter clamps up.
         m.set_flop_threshold(0);
         assert_eq!(m.flop_threshold(), calibration::MIN_FLOP_FLOOR);
+    }
+
+    #[test]
+    fn calibration_keeps_the_threshold_at_or_above_its_floor() {
+        let m = backend();
+        m.calibrate();
+        assert!(m.flop_threshold() >= calibration::MIN_FLOP_FLOOR);
+    }
+
+    /// The round-trip probes abort on a failed buffer, so returning is the
+    /// result; the queue must still take work afterwards.
+    #[test]
+    fn the_empty_roundtrip_probes_complete() {
+        let m = backend();
+        m.empty_roundtrip();
+        m.empty_encoder_roundtrip();
+        m.empty_roundtrip();
+        assert!(!m.device_ref().name().is_empty());
     }
 
     #[test]

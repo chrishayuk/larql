@@ -212,21 +212,18 @@ mod tests {
         dot / (na * nb)
     }
 
-    fn run(packed: &[u8], scales: &[u8], x: &[f32], m: usize, k: usize) -> Option<Vec<f32>> {
-        let be = MetalBackend::new()?;
-        Some(
-            be.mxfp4_matmul_small_block(packed, scales, x, m, k, 1, Mxfp4Layout::SeparateTensors)
-                .expect("dispatch"),
-        )
+    fn run(packed: &[u8], scales: &[u8], x: &[f32], m: usize, k: usize) -> Vec<f32> {
+        MetalBackend::new()
+            .expect("Metal backend must build: the shader library failed to compile or no device exists")
+            .mxfp4_matmul_small_block(packed, scales, x, m, k, 1, Mxfp4Layout::SeparateTensors)
+            .expect("dispatch")
     }
 
     #[test]
     fn matches_the_bulk_dequant_reference() {
         let (p, s) = synth(M, K, 1);
         let x: Vec<f32> = (0..K).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
-        let Some(got) = run(&p, &s, &x, M, K) else {
-            return;
-        };
+        let got = run(&p, &s, &x, M, K);
         let want = reference(&p, &s, &x, M, K);
 
         assert!(
@@ -246,9 +243,7 @@ mod tests {
         // must not drop rows or write past the output.
         let (p, s) = synth(M, K, 2);
         let x: Vec<f32> = (0..K).map(|i| ((i % 97) as f32 - 48.0) * 0.02).collect();
-        let Some(got) = run(&p, &s, &x, M, K) else {
-            return;
-        };
+        let got = run(&p, &s, &x, M, K);
         assert_eq!(got.len(), M);
         let want = reference(&p, &s, &x, M, K);
         assert!(cosine(&got, &want) > 0.999_999);
@@ -261,9 +256,7 @@ mod tests {
         let (p, mut s) = synth(M, K, 3);
         s[..groups].fill(0); // whole first row zeroed
         let x: Vec<f32> = (0..K).map(|i| ((i % 31) as f32 - 15.0) * 0.1).collect();
-        let Some(got) = run(&p, &s, &x, M, K) else {
-            return;
-        };
+        let got = run(&p, &s, &x, M, K);
         assert_eq!(got[0], 0.0, "row with all-zero scales must be exactly 0");
         let want = reference(&p, &s, &x, M, K);
         assert!(cosine(&got[1..], &want[1..]) > 0.999_999);
@@ -277,9 +270,7 @@ mod tests {
         let (p, mut s) = synth(M, K, 4);
         s[0] = 255;
         let x: Vec<f32> = (0..K).map(|i| ((i % 17) as f32 - 8.0) * 0.05).collect();
-        let Some(got) = run(&p, &s, &x, M, K) else {
-            return;
-        };
+        let got = run(&p, &s, &x, M, K);
         assert!(
             got[0].is_nan(),
             "255 scale must propagate NaN, got {}",
@@ -302,9 +293,7 @@ mod tests {
         }
         let s: Vec<u8> = (0..M * groups).map(|i| (125 + (i % 5)) as u8).collect();
         let x: Vec<f32> = (0..K).map(|i| ((i % 13) as f32 - 6.0) * 0.3).collect();
-        let Some(got) = run(&p, &s, &x, M, K) else {
-            return;
-        };
+        let got = run(&p, &s, &x, M, K);
         let want = reference(&p, &s, &x, M, K);
         assert!(
             cosine(&got, &want) > 0.999_99,
@@ -317,11 +306,9 @@ mod tests {
     fn is_deterministic_across_repeats() {
         let (p, s) = synth(M, K, 5);
         let x: Vec<f32> = (0..K).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
-        let Some(first) = run(&p, &s, &x, M, K) else {
-            return;
-        };
+        let first = run(&p, &s, &x, M, K);
         for _ in 0..4 {
-            assert_eq!(run(&p, &s, &x, M, K).unwrap(), first);
+            assert_eq!(run(&p, &s, &x, M, K), first);
         }
     }
 

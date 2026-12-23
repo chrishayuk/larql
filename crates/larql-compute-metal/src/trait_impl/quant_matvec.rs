@@ -4,8 +4,10 @@
 //! dispatcher in `metal::ops` or to a per-format dispatcher built
 //! around the appropriate shader pipeline.
 
+use super::operand_shape::{is_batch_of, is_q8_vector, weights_cover};
 use crate::MetalBackend;
 use larql_compute::backend::QuantMatVec;
+use larql_compute::QuantFormat;
 
 impl QuantMatVec for MetalBackend {
     fn q4_matvec(
@@ -16,6 +18,11 @@ impl QuantMatVec for MetalBackend {
         num_rows: usize,
         hidden: usize,
     ) -> Option<Vec<f32>> {
+        if !weights_cover(QuantFormat::Q4_0, q4_data, num_rows, hidden)
+            || !is_q8_vector(q8_x, q8_scales, hidden)
+        {
+            return None;
+        }
         Some(self.q4_matvec_direct(q4_data, q8_x, q8_scales, num_rows, hidden))
     }
 
@@ -31,7 +38,10 @@ impl QuantMatVec for MetalBackend {
         num_rows: usize,
         hidden: usize,
     ) -> Option<(u32, f32)> {
-        if num_rows == 0 || q8_x.len() != hidden {
+        if num_rows == 0
+            || !weights_cover(QuantFormat::Q4_0, q4_data, num_rows, hidden)
+            || !is_q8_vector(q8_x, q8_scales, hidden)
+        {
             return None;
         }
         let buf_q4 = self.bufs.get_bytes(q4_data);
@@ -78,7 +88,10 @@ impl QuantMatVec for MetalBackend {
         if top_k == 0 || top_k > crate::shaders::f32_gemv::K_TOPK {
             return None;
         }
-        if num_rows == 0 || q8_x.len() != hidden {
+        if num_rows == 0
+            || !weights_cover(QuantFormat::Q4_0, q4_data, num_rows, hidden)
+            || !is_q8_vector(q8_x, q8_scales, hidden)
+        {
             return None;
         }
         let buf_q4 = self.bufs.get_bytes(q4_data);
@@ -122,6 +135,11 @@ impl QuantMatVec for MetalBackend {
         intermediate: usize,
         hidden: usize,
     ) -> Option<Vec<f32>> {
+        if !weights_cover(QuantFormat::Q4_0, q4_data, intermediate, hidden)
+            || activation.len() != intermediate
+        {
+            return None;
+        }
         Some(self.q4_vecmat_direct(activation, q4_data, intermediate, hidden))
     }
 
@@ -134,6 +152,12 @@ impl QuantMatVec for MetalBackend {
         num_rows: usize,
         hidden: usize,
     ) -> Option<(Vec<Vec<f32>>, Vec<Vec<f32>>)> {
+        if !weights_cover(QuantFormat::Q4_0, gate_q4, num_rows, hidden)
+            || !weights_cover(QuantFormat::Q4_0, up_q4, num_rows, hidden)
+            || !is_batch_of(x_matrix, seq_len, hidden)
+        {
+            return None;
+        }
         Some(self.q4_matvec_pair_batch_direct(gate_q4, up_q4, x_matrix, seq_len, num_rows, hidden))
     }
 
@@ -154,6 +178,11 @@ impl QuantMatVec for MetalBackend {
         num_rows: usize,
         hidden: usize,
     ) -> Option<Vec<f32>> {
+        if !weights_cover(QuantFormat::Q4_K, q4k_data, num_rows, hidden)
+            || !is_batch_of(x, 1, hidden)
+        {
+            return None;
+        }
         // Pull dispatch geometry from the actually-bound pipeline rather
         // than from `shaders::q4k_matvec`'s hard-coded constants. The
         // `q4k_matvec_pipeline` field is bound at startup to either
@@ -210,7 +239,10 @@ impl QuantMatVec for MetalBackend {
         if top_k == 0 || top_k > crate::shaders::f32_gemv::K_TOPK {
             return None;
         }
-        if num_rows == 0 || x.len() != hidden {
+        if num_rows == 0
+            || !weights_cover(QuantFormat::Q4_K, q4k_data, num_rows, hidden)
+            || !is_batch_of(x, 1, hidden)
+        {
             return None;
         }
         let buf_w = self.bufs.get_bytes(q4k_data);
@@ -276,6 +308,11 @@ impl QuantMatVec for MetalBackend {
         if seq_len == 0 || num_rows == 0 || hidden == 0 {
             return Some(Vec::new());
         }
+        if !weights_cover(QuantFormat::Q4_K, q4k_data, num_rows, hidden)
+            || !is_batch_of(x, seq_len, hidden)
+        {
+            return None;
+        }
         let buf_w = self.bufs.get_bytes(q4k_data);
         let buf_x = self.bufs.transient_from_f32(x);
         let buf_out = self.bufs.output((seq_len * num_rows * 4) as u64);
@@ -318,6 +355,11 @@ impl QuantMatVec for MetalBackend {
         num_rows: usize,
         hidden: usize,
     ) -> Option<Vec<f32>> {
+        if !weights_cover(QuantFormat::Q6_K, q6k_data, num_rows, hidden)
+            || !is_batch_of(x, 1, hidden)
+        {
+            return None;
+        }
         // Geometry from the bound `KernelHandle`, never from a shader
         // module's constants: `q6k_matvec_pipeline` resolves to the 8sg
         // variant (8 rows/TG, 256 threads) under `LARQL_Q6K_8SG=1`, and
@@ -356,8 +398,7 @@ impl QuantMatVec for MetalBackend {
         Some(crate::buffers::read_buffer_f32(&buf_out, num_rows))
     }
 
-    fn supports_quant(&self, format: larql_compute::QuantFormat) -> bool {
-        use larql_compute::QuantFormat;
+    fn supports_quant(&self, format: QuantFormat) -> bool {
         matches!(
             format,
             QuantFormat::Q4_0

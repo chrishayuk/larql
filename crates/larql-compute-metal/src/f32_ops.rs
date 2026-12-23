@@ -10,6 +10,15 @@ use std::ffi::c_void;
 use super::buffers::BufferCache;
 
 /// Dispatch parameters for f32 matmul.
+///
+/// # Operand lifetimes
+///
+/// `A` is an activation: its allocation is short-lived and its address is
+/// reused with different contents, so it is copied into a fresh buffer on every
+/// call and never enters the address-keyed [`BufferCache`]. `B` is a weight.
+/// [`Self::matmul`] and [`Self::matmul_transb`] cache it by address when it is
+/// contiguous, so a contiguous `B` must outlive the backend and never change
+/// (the [`BufferCache::get_f32`] contract).
 pub struct F32Ops {
     pub sgemm_pipeline: ComputePipelineState,
     pub transb_pipeline: ComputePipelineState,
@@ -23,18 +32,17 @@ impl F32Ops {
         queue: &CommandQueue,
         bufs: &BufferCache,
         a_data: &[f32],
-        b_data: &[f32],
+        buf_b: &Buffer,
         m: usize,
         n: usize,
         k: usize,
     ) -> Vec<f32> {
-        let buf_a = bufs.get_f32(a_data);
-        let buf_b = bufs.get_f32(b_data);
+        let buf_a = bufs.transient_from_f32(a_data);
         let buf_c = bufs.output((m * n * 4) as u64);
 
         let cmd = queue.new_command_buffer();
         let enc = cmd.new_compute_command_encoder();
-        Self::encode_static(&self.sgemm_pipeline, enc, &buf_a, &buf_b, &buf_c, m, n, k);
+        Self::encode_static(&self.sgemm_pipeline, enc, &buf_a, buf_b, &buf_c, m, n, k);
         enc.end_encoding();
         cmd.commit();
         crate::cb_status::wait_or_abort(cmd, "crates/larql-compute-metal/src/f32_ops.rs:40");
@@ -49,18 +57,17 @@ impl F32Ops {
         queue: &CommandQueue,
         bufs: &BufferCache,
         a_data: &[f32],
-        b_data: &[f32],
+        buf_b: &Buffer,
         m: usize,
         n: usize,
         k: usize,
     ) -> Vec<f32> {
-        let buf_a = bufs.get_f32(a_data);
-        let buf_b = bufs.get_f32(b_data);
+        let buf_a = bufs.transient_from_f32(a_data);
         let buf_c = bufs.output((m * n * 4) as u64);
 
         let cmd = queue.new_command_buffer();
         let enc = cmd.new_compute_command_encoder();
-        Self::encode_static(&self.transb_pipeline, enc, &buf_a, &buf_b, &buf_c, m, n, k);
+        Self::encode_static(&self.transb_pipeline, enc, &buf_a, buf_b, &buf_c, m, n, k);
         enc.end_encoding();
         cmd.commit();
         crate::cb_status::wait_or_abort(cmd, "crates/larql-compute-metal/src/f32_ops.rs:66");
@@ -112,24 +119,11 @@ impl F32Ops {
             return a.dot(&b);
         }
 
-        let a_owned;
-        let a_data: &[f32] = match a.as_slice() {
-            Some(s) => s,
-            None => {
-                a_owned = a.as_standard_layout().into_owned();
-                a_owned.as_slice().unwrap()
-            }
-        };
-        let b_owned;
-        let b_data: &[f32] = match b.as_slice() {
-            Some(s) => s,
-            None => {
-                b_owned = b.as_standard_layout().into_owned();
-                b_owned.as_slice().unwrap()
-            }
-        };
+        let a = a.as_standard_layout();
+        let a_data = a.as_slice().expect("standard layout is contiguous");
+        let buf_b = weight_buffer(bufs, b);
 
-        let c = self.dispatch_notrans(queue, bufs, a_data, b_data, m, n, k);
+        let c = self.dispatch_notrans(queue, bufs, a_data, &buf_b, m, n, k);
         Array2::from_shape_vec((m, n), c).unwrap()
     }
 
@@ -148,25 +142,25 @@ impl F32Ops {
             return a.dot(&b.t());
         }
 
-        let a_owned;
-        let a_data: &[f32] = match a.as_slice() {
-            Some(s) => s,
-            None => {
-                a_owned = a.as_standard_layout().into_owned();
-                a_owned.as_slice().unwrap()
-            }
-        };
-        let b_owned;
-        let b_data: &[f32] = match b.as_slice() {
-            Some(s) => s,
-            None => {
-                b_owned = b.as_standard_layout().into_owned();
-                b_owned.as_slice().unwrap()
-            }
-        };
+        let a = a.as_standard_layout();
+        let a_data = a.as_slice().expect("standard layout is contiguous");
+        let buf_b = weight_buffer(bufs, b);
 
-        let c = self.dispatch_transb(queue, bufs, a_data, b_data, m, n, k);
+        let c = self.dispatch_transb(queue, bufs, a_data, &buf_b, m, n, k);
         Array2::from_shape_vec((m, n), c).unwrap()
+    }
+}
+
+/// GPU buffer for the weight operand. Only the caller's own contiguous
+/// allocation may be cached by address: a layout-converted copy dies when this
+/// function returns, and the cache (or a no-copy buffer) would outlive it.
+fn weight_buffer(bufs: &BufferCache, b: ArrayView2<f32>) -> Buffer {
+    match b.as_slice() {
+        Some(weights) => bufs.get_f32(weights),
+        None => {
+            let copy = b.as_standard_layout();
+            bufs.transient_from_f32(copy.as_slice().expect("standard layout is contiguous"))
+        }
     }
 }
 
@@ -190,9 +184,10 @@ mod tests {
         let kr = 32usize;
         let a = vec![0.5f32; mr * kr];
         let b = vec![0.25f32; kr * nr];
+        let buf_b = m.bufs.transient_from_f32(&b);
         let out = m
             .f32_ops
-            .dispatch_notrans(&m.queue, &m.bufs, &a, &b, mr, nr, kr);
+            .dispatch_notrans(&m.queue, &m.bufs, &a, &buf_b, mr, nr, kr);
         assert_eq!(out.len(), mr * nr);
         assert!(out.iter().all(|v| v.is_finite()));
     }
@@ -206,9 +201,10 @@ mod tests {
         let kr = 32usize;
         let a = vec![0.5f32; mr * kr];
         let b_t = vec![0.25f32; nr * kr];
+        let buf_b = m.bufs.transient_from_f32(&b_t);
         let out = m
             .f32_ops
-            .dispatch_transb(&m.queue, &m.bufs, &a, &b_t, mr, nr, kr);
+            .dispatch_transb(&m.queue, &m.bufs, &a, &buf_b, mr, nr, kr);
         assert_eq!(out.len(), mr * nr);
         assert!(out.iter().all(|v| v.is_finite()));
     }
@@ -275,5 +271,92 @@ mod tests {
             .f32_ops
             .matmul(&m.queue, &m.bufs, a.view(), b.view(), usize::MAX);
         assert_eq!(out.shape(), &[2, 2]);
+    }
+
+    /// Dimensions whose activation is exactly one page, so the page-aligned
+    /// (no-copy) buffer path is a candidate for it.
+    const ROWS: usize = 8;
+    const INNER: usize = crate::buffers::PAGE_SIZE / std::mem::size_of::<f32>() / ROWS;
+    const COLS: usize = 16;
+
+    fn ramp(rows: usize, cols: usize, scale: f32) -> Array2<f32> {
+        Array2::from_shape_fn((rows, cols), |(r, c)| {
+            ((r * 31 + c * 7) % 13) as f32 * scale - 1.0
+        })
+    }
+
+    fn assert_close(got: &Array2<f32>, want: &Array2<f32>, what: &str) {
+        for (g, w) in got.iter().zip(want.iter()) {
+            assert!(
+                (g - w).abs() <= 1e-2 * w.abs().max(1.0),
+                "{what}: {g} vs {w}"
+            );
+        }
+    }
+
+    /// An activation buffer is reused in place between calls, so the second
+    /// product must see the second contents. With `A` cached by address the
+    /// GPU multiplied the first call's activation again.
+    #[test]
+    fn a_reused_activation_address_is_not_served_from_the_cache() {
+        let m = backend();
+        let b = ramp(INNER, COLS, 0.5);
+        let b_t = b.t().as_standard_layout().into_owned();
+        // One row more than a page, so the activation takes the COPYING path:
+        // a no-copy buffer would happen to track the new contents.
+        let rows = ROWS + 1;
+        let mut a = ramp(rows, INNER, 0.25);
+        let first = m.f32_ops.matmul(&m.queue, &m.bufs, a.view(), b.view(), 1);
+        assert_close(&first, &a.dot(&b), "matmul, first contents");
+        m.f32_ops
+            .matmul_transb(&m.queue, &m.bufs, a.view(), b_t.view(), 1);
+
+        a.assign(&ramp(rows, INNER, -2.0));
+        let want = a.dot(&b);
+        let got = m.f32_ops.matmul(&m.queue, &m.bufs, a.view(), b.view(), 1);
+        assert_close(&got, &want, "matmul, second contents");
+        let got = m
+            .f32_ops
+            .matmul_transb(&m.queue, &m.bufs, a.view(), b_t.view(), 1);
+        assert_close(&got, &want, "matmul_transb, second contents");
+    }
+
+    /// Same requirement for a page-aligned activation, where the cache would
+    /// have kept a no-copy buffer over memory the caller frees.
+    #[test]
+    fn a_page_aligned_activation_never_enters_the_cache() {
+        let m = backend();
+        let mut page = memmap2::MmapMut::map_anon(crate::buffers::PAGE_SIZE).expect("anon mmap");
+        let a = ramp(ROWS, INNER, 0.25);
+        for (dst, v) in page.as_chunks_mut::<4>().0.iter_mut().zip(a.iter()) {
+            dst.copy_from_slice(&v.to_ne_bytes());
+        }
+        // SAFETY: the mapping is page-aligned, exactly ROWS * INNER f32s long,
+        // and outlives the view.
+        let view =
+            unsafe { ArrayView2::from_shape_ptr((ROWS, INNER), page.as_ptr() as *const f32) };
+        let b = ramp(INNER, COLS, 0.5);
+        let before = m.bufs.len();
+        let got = m.f32_ops.matmul(&m.queue, &m.bufs, view, b.view(), 1);
+        assert_close(&got, &a.dot(&b), "page-aligned activation");
+        assert_eq!(m.bufs.len(), before + 1, "only the weight may be cached");
+    }
+
+    /// Layout-converted copies of either operand are temporaries: nothing may
+    /// be cached for them.
+    #[test]
+    fn layout_converted_operands_never_enter_the_cache() {
+        let m = backend();
+        let a_t = ramp(INNER, ROWS, 0.25);
+        let b_t = ramp(COLS, INNER, 0.5);
+        let before = m.bufs.len();
+        let got = m.f32_ops.matmul(&m.queue, &m.bufs, a_t.t(), b_t.t(), 1);
+        assert_close(&got, &a_t.t().dot(&b_t.t()), "matmul");
+        let b = b_t.t().as_standard_layout().into_owned();
+        let got = m
+            .f32_ops
+            .matmul_transb(&m.queue, &m.bufs, a_t.t(), b.t(), 1);
+        assert_close(&got, &a_t.t().dot(&b), "matmul_transb");
+        assert_eq!(m.bufs.len(), before, "a temporary copy was cached");
     }
 }

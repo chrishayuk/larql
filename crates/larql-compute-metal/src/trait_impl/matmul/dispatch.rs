@@ -1,6 +1,8 @@
 //! Inherent MetalBackend matmul dispatch helpers behind the `MatMul` impl.
 
+use crate::trait_impl::operand_shape::{is_batch_of, weights_cover};
 use crate::MetalBackend;
+use larql_compute::QuantFormat;
 use ndarray::ArrayView2;
 
 #[allow(unused_imports)]
@@ -386,7 +388,10 @@ impl MetalBackend {
         num_rows: usize,
         hidden: usize,
     ) -> Option<Vec<f32>> {
-        if hidden == 0 || !hidden.is_multiple_of(256) {
+        if hidden == 0
+            || !weights_cover(QuantFormat::Q4_K, q4k_data, num_rows, hidden)
+            || !is_batch_of(x, 1, hidden)
+        {
             return None;
         }
         let kh = &self.quant.q4k_matvec_stride32_pipeline;

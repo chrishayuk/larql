@@ -105,13 +105,37 @@ pub fn cpu_engine_backend() -> Box<dyn EngineBackend> {
     Box::new(larql_compute::CpuBackend)
 }
 
+/// The Metal backend for the `default_*` factories, which use the CPU when
+/// there is none. A host without a GPU is the expected reason and is quiet;
+/// a Metal that failed to build is reported, so results from the CPU are not
+/// taken for the GPU's. A caller that was asked for Metal by name should use
+/// `MetalBackend::try_new` and fail instead.
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+fn detect_metal() -> Option<larql_compute_metal::MetalBackend> {
+    larql_compute_metal::MetalBackend::try_new()
+        .map_err(|error| {
+            if let Some(notice) = cpu_fallback_notice(&error) {
+                eprintln!("{notice}");
+            }
+        })
+        .ok()
+}
+
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+fn cpu_fallback_notice(error: &larql_compute_metal::MetalInitError) -> Option<String> {
+    match error {
+        larql_compute_metal::MetalInitError::NoDevice => None,
+        fault => Some(format!("[metal] {fault}; using the CPU backend instead")),
+    }
+}
+
 /// Default backend as `Box<dyn EngineBackend>` — Metal on macOS when
 /// the `gpu` feature is enabled, CPU otherwise. Parallel to
 /// `default_backend()` but returns the wider trait object.
 pub fn default_engine_backend() -> Box<dyn EngineBackend> {
     #[cfg(all(feature = "gpu", target_os = "macos"))]
     {
-        if let Some(metal) = larql_compute_metal::MetalBackend::new() {
+        if let Some(metal) = detect_metal() {
             return Box::new(metal);
         }
     }
@@ -138,7 +162,7 @@ pub fn cpu_async_engine_backend() -> Box<dyn AsyncComputeBackend> {
 pub fn default_async_engine_backend() -> Box<dyn AsyncComputeBackend> {
     #[cfg(all(feature = "gpu", target_os = "macos"))]
     {
-        if let Some(metal) = larql_compute_metal::MetalBackend::new() {
+        if let Some(metal) = detect_metal() {
             return Box::new(metal);
         }
     }
@@ -159,7 +183,7 @@ pub fn default_async_engine_backend() -> Box<dyn AsyncComputeBackend> {
 pub fn default_compute_backend() -> Box<dyn larql_compute::ComputeBackend> {
     #[cfg(all(feature = "gpu", target_os = "macos"))]
     {
-        if let Some(metal) = larql_compute_metal::MetalBackend::new() {
+        if let Some(metal) = detect_metal() {
             return Box::new(metal);
         }
     }
@@ -413,6 +437,22 @@ mod factory_tests {
     fn default_compute_backend_constructs() {
         let backend = default_compute_backend();
         assert!(!backend.name().is_empty());
+    }
+
+    /// Falling back is quiet only where there is no GPU to use.
+    #[cfg(all(feature = "gpu", target_os = "macos"))]
+    #[test]
+    fn a_metal_that_failed_to_build_is_reported_before_the_cpu_is_used() {
+        use larql_compute_metal::MetalInitError;
+        assert_eq!(cpu_fallback_notice(&MetalInitError::NoDevice), None);
+        for fault in [
+            MetalInitError::ShaderCompile("bad source".into()),
+            MetalInitError::Pipeline,
+        ] {
+            let notice = cpu_fallback_notice(&fault).expect("a build fault is reported");
+            assert!(notice.contains(&fault.to_string()), "{notice}");
+            assert!(notice.contains("CPU"), "{notice}");
+        }
     }
 
     #[test]
