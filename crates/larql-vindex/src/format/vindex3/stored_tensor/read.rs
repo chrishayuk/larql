@@ -204,8 +204,8 @@ impl StoredTensor {
         sink: &mut dyn FnMut(&[u8]) -> std::io::Result<()>,
     ) -> Result<(), StoredTensorError> {
         let file = File::open(&self.segment)?;
+        let total = self.element_count() * self.dtype.width_bytes();
         if selection.rows.is_none() && selection.columns.is_none() {
-            let total = self.element_count() * self.dtype.width_bytes();
             let mut buffer = vec![0u8; READ_CHUNK_BYTES.min(total)];
             let mut done = 0usize;
             while done < total {
@@ -215,6 +215,19 @@ impl StoredTensor {
                 done += take;
             }
             return Ok(());
+        }
+        // One row is held whole, and the header decides how long it is, so
+        // the file is asked first whether the tensor is there.
+        let held = file.metadata()?.len();
+        if self.start + total as u64 > held {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                format!(
+                    "`{}` ends past byte {held}, where the segment was cut short",
+                    self.tensor
+                ),
+            )
+            .into());
         }
         let row_bytes = self.row_bytes();
         let all_rows: Vec<usize>;

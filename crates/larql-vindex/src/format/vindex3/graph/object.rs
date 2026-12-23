@@ -154,14 +154,18 @@ impl SourceBinding {
     }
 }
 
-/// The object owning `source_name`: among every binding of every object
-/// that covers the name, the one with the **longest** prefix wins. This is
+/// The object owning `source_name` of `artifact`: among every binding of
+/// every object into that artifact that covers the name, the one with the
+/// **longest** prefix wins. The artifact is part of the question because two
+/// checkpoints in one system routinely spell the same tensor name, and a
+/// deeper binding into one says nothing about the other's bytes. This is
 /// the single membership rule of the graph — it lets an expert bank bound
 /// at `model.layers.3.mlp.experts` carve its tensors out of a stack bound
 /// at `model.layers` with no exclusion lists, and it is what encode, verify
 /// and the operand tables all consult so none can disagree.
 pub fn most_specific_owner<'a>(
     objects: impl IntoIterator<Item = &'a LogicalObject>,
+    artifact: &str,
     source_name: &str,
 ) -> Option<&'a LogicalObject> {
     objects
@@ -170,7 +174,7 @@ pub fn most_specific_owner<'a>(
             object
                 .source_bindings
                 .iter()
-                .filter(|b| b.covers(source_name))
+                .filter(|b| b.artifact == artifact && b.covers(source_name))
                 .map(|b| b.tensor_prefix.len())
                 .max()
                 .map(|depth| (depth, object))

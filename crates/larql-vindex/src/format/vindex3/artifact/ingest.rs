@@ -8,7 +8,7 @@ use larql_models::inventory::ArchitectureInventory;
 use super::resolve::{ArtifactPayloads, ResolvedArtifact};
 use crate::error::VindexError;
 use crate::format::vindex3::encode::checkpoint::snapshot_checkpoint_capabilities;
-use crate::format::vindex3::encode::encode_system_from_sources;
+use crate::format::vindex3::encode::encode_system_finished;
 use crate::format::vindex3::encode::source::TensorSource;
 use crate::format::vindex3::plan::capability::Capability;
 
@@ -58,7 +58,7 @@ pub struct IngestOutcome {
 ///
 /// Opening a source reads no payload: the local one reads shard headers,
 /// the remote one indexes headers already staged. The admission gate then
-/// runs inside [`encode_system_from_sources`], before the first
+/// runs inside the encode, before the first
 /// `stream_payload`, so an inadmissible repo costs its headers and not one
 /// tensor byte.
 pub fn encode_from_specs(
@@ -82,7 +82,10 @@ pub fn encode_from_specs(
         .map(|(name, opened)| (name.as_str(), opened.as_source()))
         .collect();
 
-    let outcome = encode_system_from_sources(&named, Some(&sources), output, capability)?;
+    let (outcome, capabilities) =
+        encode_system_finished(&named, Some(&sources), output, capability, |staging| {
+            snapshot_capabilities(&named, staging)
+        })?;
 
     let transfers = payloads
         .iter()
@@ -101,7 +104,7 @@ pub fn encode_from_specs(
         container: outcome.container,
         representations: outcome.representations,
         total_payload_bytes: outcome.total_payload_bytes,
-        capabilities: snapshot_capabilities(&named, output)?,
+        capabilities,
         transfers,
     })
 }

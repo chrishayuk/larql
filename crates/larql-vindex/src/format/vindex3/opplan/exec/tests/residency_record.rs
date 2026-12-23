@@ -157,7 +157,10 @@ fn the_stored_bytes_digest_is_of_the_tensor_not_of_its_page_padding() {
     .unwrap();
     let stored = store.load_raw(&small).unwrap();
     assert!(
-        stored.bytes.len() % crate::format::vindex3::opplan::exec::weights::DEVICE_PAGE_ALIGN != 0,
+        !stored
+            .bytes
+            .len()
+            .is_multiple_of(crate::format::vindex3::opplan::exec::weights::DEVICE_PAGE_ALIGN),
         "the case needs a tensor that does not fill a page: {} bytes",
         stored.bytes.len()
     );

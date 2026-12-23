@@ -303,7 +303,7 @@ fn classified(inventory: ArchitectureInventory) -> Vec<(String, Option<OperandRo
     names
         .iter()
         .map(|name| {
-            let Some(object) = most_specific_owner(&built.graph.objects, name) else {
+            let Some(object) = most_specific_owner(&built.graph.objects, "k3", name) else {
                 return (name.clone(), None);
             };
             let prefix = object

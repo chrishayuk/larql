@@ -64,7 +64,15 @@ pub fn check_container_structure(dir: &Path, verify_payloads: bool) -> Result<()
     let index: Vindex3Index = serde_json::from_str(&index_text)
         .map_err(|e| VindexError::Parse(format!("parse {INDEX_JSON}: {e}")))?;
     if index.moe_manifest.is_some() {
-        Vindex3Container::open(dir)?;
+        // Opening maps the segments; only `verify` reads their tables.
+        let defects = Vindex3Container::open(dir)?.verify();
+        if let Some(first) = defects.first() {
+            return Err(VindexError::Parse(format!(
+                "container {} cannot be bound: {} defect(s), first: {first}",
+                dir.display(),
+                defects.len(),
+            )));
+        }
     } else {
         let inspection = super::inspect::inspect_container(dir, verify_payloads)?;
         if let Some(first) = inspection.defects.first() {
@@ -175,11 +183,16 @@ impl Vindex3Container {
                 }
             };
 
-            let Some(bank) = segment.banks().first().copied() else {
+            // Exactly one: the runtime binds bank 0 of a segment, so a second
+            // bank is bytes nothing would read and nothing here would check.
+            let &[bank] = segment.banks() else {
                 defects.push(ContainerDefect::Storage {
                     layer: layer.layer,
                     key: bank_ref.storage.clone(),
-                    why: "segment declares no bank".into(),
+                    why: format!(
+                        "segment declares {} banks; a routed segment holds exactly one",
+                        segment.banks().len()
+                    ),
                 });
                 continue;
             };
@@ -257,6 +270,29 @@ mod validate_downloaded_container_tests {
         );
         validate_downloaded_container(container.path())
             .expect("a well-formed system-graph container validates");
+    }
+
+    /// Opening maps the segments and reads none of them.
+    #[test]
+    fn a_routed_moe_container_that_opens_but_cannot_bind_fails_validation() {
+        use crate::format::vindex3::test_support::{
+            gate_only_segment_bytes, spec_with_segment_bytes, two_bank_segment_bytes,
+        };
+        for (segment, why) in [
+            (vec![0xAB; 512], "routed/layer_000"),
+            (gate_only_segment_bytes(), "Down"),
+            (two_bank_segment_bytes(), "declares 2 banks"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            write_container(dir.path(), &spec_with_segment_bytes(segment)).expect("write");
+            let err = validate_downloaded_container(dir.path())
+                .expect_err(why)
+                .to_string();
+            assert!(
+                err.contains("cannot be bound") && err.contains(why),
+                "{err}"
+            );
+        }
     }
 
     #[test]

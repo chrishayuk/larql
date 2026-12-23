@@ -199,3 +199,53 @@ fn walk(root: &std::path::Path) -> Vec<std::path::PathBuf> {
     }
     out
 }
+
+/// `weight_map` names the files to read, and it is the checkpoint
+/// author's. Without the check the encode copies any file the process can
+/// read into the container.
+#[test]
+fn a_shard_index_naming_a_file_outside_the_checkpoint_is_refused() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let checkpoint = sandbox.path().join("checkpoint");
+    std::fs::create_dir(&checkpoint).unwrap();
+    let outside = sandbox.path().join("outside.safetensors");
+    write_shard(
+        &outside,
+        r#"{"t":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}"#,
+        &[0u8; 4],
+    );
+    for name in ["../outside.safetensors", outside.to_str().unwrap()] {
+        std::fs::write(
+            checkpoint.join("model.safetensors.index.json"),
+            serde_json::json!({"weight_map": {"t": name}}).to_string(),
+        )
+        .unwrap();
+        let err = open_err(&checkpoint);
+        assert!(err.contains("which is refused"), "{name}: {err}");
+    }
+}
+
+#[test]
+fn a_tensor_two_shards_both_claim_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let header = r#"{"t":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}"#;
+    write_shard(&dir.path().join("a.safetensors"), header, &[1u8; 4]);
+    write_shard(&dir.path().join("b.safetensors"), header, &[2u8; 4]);
+    let err = open_err(dir.path());
+    assert!(
+        err.contains("a.safetensors") && err.contains("b.safetensors"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_shard_offset_past_any_file_is_refused_not_wrapped() {
+    let dir = tempfile::tempdir().unwrap();
+    let header = format!(
+        r#"{{"t":{{"dtype":"F32","shape":[1],"data_offsets":[{},{}]}}}}"#,
+        u64::MAX - 4,
+        u64::MAX
+    );
+    write_shard(&dir.path().join("a.safetensors"), &header, &[]);
+    assert!(open_err(dir.path()).contains("past any file"));
+}

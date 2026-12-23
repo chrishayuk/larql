@@ -21,6 +21,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// Where completed packs wait, inside the output being built.
+const RECIPE_WORK_DIR: &str = ".represent-recipe-work";
+
 pub type TensorId = (String, String);
 /// Nearest preserves legacy identity and has no calibration requirement.
 pub enum Nvfp4Recipe<'a> {
@@ -59,20 +62,21 @@ pub fn compile_representation_recipe(
             if out.exists() {
                 return Err(refused("calibrated output must be a fresh directory"));
             }
-            let completed = prepare(src, out, spec, request)?;
-            let result = super::compile_inner(
-                src,
-                out,
-                spec,
-                &super::EncoderRegistry::new(),
-                None,
-                Some(&completed),
-            );
-            if result.is_ok() {
+            super::publish_compiled(src, out, |staging| {
+                let completed = prepare(src, staging, spec, request)?;
+                let report = super::compile_into(
+                    src,
+                    staging,
+                    spec,
+                    &super::EncoderRegistry::new(),
+                    None,
+                    Some(&completed),
+                )?;
+                // Unmap the packs before removing the files behind them.
                 drop(completed);
-                std::fs::remove_dir_all(out.join(".represent-recipe-work"))?;
-            }
-            result
+                std::fs::remove_dir_all(staging.join(RECIPE_WORK_DIR))?;
+                Ok(report)
+            })
         }
     }
 }
@@ -245,8 +249,7 @@ fn prepare(
             )));
         }
     }
-    std::fs::create_dir(out)?;
-    let scratch = out.join(".represent-recipe-work");
+    let scratch = out.join(RECIPE_WORK_DIR);
     std::fs::create_dir(&scratch)?;
     let mut overrides = OperandOverrides::new();
     let mut tensors = BTreeMap::new();

@@ -153,6 +153,13 @@ pub fn parse_spec(spec: &str) -> Result<HfSpec, VindexError> {
     })
 }
 
+/// First and last byte a `Content-Range: bytes 0-7/1234` header names.
+fn content_range_span(value: &str) -> Option<(u64, u64)> {
+    let (span, _total) = value.trim().strip_prefix("bytes ")?.split_once('/')?;
+    let (first, last) = span.split_once('-')?;
+    Some((first.trim().parse().ok()?, last.trim().parse().ok()?))
+}
+
 impl HfRangeClient {
     /// Open a client for one repo at one revision.
     pub fn new(repo: &str, revision: &str) -> Result<Self, VindexError> {
@@ -225,20 +232,34 @@ impl HfRangeClient {
     /// The commit `self.revision` currently resolves to.
     ///
     /// Read from the hub's own `X-Repo-Commit` on a one-byte read of
-    /// `probe`, so it costs a request and not a download. A hub that does
-    /// not send the header is not an error here — the caller records
-    /// "unresolved" provenance rather than inventing a sha.
+    /// `probe`, so it costs a request and not a download. A hub that
+    /// answers without the header is not an error here — the caller records
+    /// "unresolved" provenance rather than inventing a sha. A hub that did
+    /// not answer (a rate limit, a refused token, a server fault) is one:
+    /// "unresolved" would then be a guess about a repo nobody read.
     pub fn resolve_commit(&self, probe: &str) -> Result<Option<String>, VindexError> {
         let response = self
             .get(probe)
             .header(reqwest::header::RANGE, "bytes=0-0")
             .send()
             .map_err(|e| VindexError::Parse(format!("resolve {}: {e}", self.url(probe))))?;
-        Ok(response
+        let commit = response
             .headers()
             .get(COMMIT_HEADER)
             .and_then(|v| v.to_str().ok())
-            .map(str::to_string))
+            .map(str::to_string);
+        // The header outranks the status: the hub names the commit on a 404
+        // for a file that commit does not carry, too. And a bare 404 is an
+        // answer; the caller knows what the missing file means.
+        let status = response.status();
+        let answered = status.is_success() || status == reqwest::StatusCode::NOT_FOUND;
+        if commit.is_none() && !answered {
+            return Err(VindexError::Parse(format!(
+                "resolve {}: HTTP {status}, and no commit named",
+                self.url(probe)
+            )));
+        }
+        Ok(commit)
     }
 
     /// Whole contents of one small repo-relative file.
@@ -400,6 +421,18 @@ impl HfRangeClient {
             return Err(format!(
                 "expected 206 Partial Content, got HTTP {status} \
                  (the host did not honour the range)"
+            ));
+        }
+        // The right number of bytes from the wrong place looks like a
+        // success to every check below, so the host must say which it sent.
+        let declared = response
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .and_then(|v| v.to_str().ok());
+        if declared.and_then(content_range_span) != Some((start, end)) {
+            return Err(format!(
+                "asked for bytes {start}-{end}, the host answered Content-Range {}",
+                declared.unwrap_or("(none)")
             ));
         }
         let mut reader = response;

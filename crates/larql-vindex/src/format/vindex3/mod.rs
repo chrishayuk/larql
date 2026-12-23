@@ -39,6 +39,7 @@
 pub mod artifact;
 pub mod auxiliary_references;
 pub mod build;
+mod carry;
 pub mod compact;
 pub mod compile;
 pub mod container_path;

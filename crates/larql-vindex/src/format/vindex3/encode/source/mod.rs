@@ -212,7 +212,12 @@ fn discover_shards(dir: &Path) -> Result<Vec<PathBuf>, VindexError> {
             .unwrap_or_default();
         files.sort();
         files.dedup();
-        return Ok(files.into_iter().map(|f| dir.join(f)).collect());
+        // The index is the checkpoint's word: a name may not lead the encode
+        // to read a file outside the directory it was given.
+        return files
+            .iter()
+            .map(|f| crate::format::vindex3::container_path::resolve(dir, f))
+            .collect();
     }
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
         .filter_map(|entry| entry.ok())
@@ -277,14 +282,29 @@ fn index_shard_header(
                 shard.display()
             )));
         };
-        out.insert(
-            name.clone(),
-            PayloadLocation {
-                shard: shard.to_path_buf(),
-                offset: payload_base + start,
-                len: end - start,
-            },
-        );
+        let offset = payload_base
+            .checked_add(start)
+            .filter(|_| payload_base.checked_add(end).is_some())
+            .ok_or_else(|| {
+                VindexError::Parse(format!(
+                    "{}: tensor `{name}` claims bytes {start}..{end}, past any file",
+                    shard.display()
+                ))
+            })?;
+        let location = PayloadLocation {
+            shard: shard.to_path_buf(),
+            offset,
+            len: end - start,
+        };
+        // Two shards naming one tensor leave which bytes it means to the
+        // order the shards were read in.
+        if let Some(first) = out.insert(name.clone(), location) {
+            return Err(VindexError::Parse(format!(
+                "tensor `{name}` is in both {} and {}",
+                first.shard.display(),
+                shard.display()
+            )));
+        }
     }
     Ok(())
 }

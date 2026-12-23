@@ -332,3 +332,48 @@ fn a_shard_in_a_subdirectory_is_staged_under_the_same_relative_path() {
     );
     assert_eq!(out.declared_total_size, Some(16));
 }
+
+/// Dense GGUF export needs the sentencepiece model, and by the time it asks
+/// the repo is long gone.
+#[test]
+#[serial]
+fn the_sentencepiece_model_is_staged_with_the_other_tokenizer_files() {
+    let served = tempfile::tempdir().unwrap();
+    served_repo(served.path(), &["model-00001-of-00001.safetensors"]);
+    std::fs::write(served.path().join("tokenizer.model"), b"spm").unwrap();
+    let _repo = MockRepo::serve(served.path(), RangeBehaviour::Honour);
+    let stub = tempfile::tempdir().unwrap();
+    stage_metadata_checkpoint(&client(), stub.path()).unwrap();
+    assert_eq!(
+        std::fs::read(stub.path().join("tokenizer.model")).unwrap(),
+        b"spm"
+    );
+    // Nothing half-written is left for a resume to take as staged.
+    for entry in std::fs::read_dir(stub.path()).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        assert!(!name.contains("incomplete"), "{name}");
+    }
+}
+
+/// The shard index comes from the repo, and a shard's name becomes a local
+/// path.
+#[test]
+#[serial]
+fn a_shard_name_that_leaves_the_stub_directory_is_refused() {
+    // The second names one file to the hub and another to the disk.
+    for name in ["../../escaped.safetensors", "escaped.safetensors?raw"] {
+        let served = tempfile::tempdir().unwrap();
+        served_repo(served.path(), &["model-00001-of-00001.safetensors"]);
+        std::fs::write(
+            served.path().join(SAFETENSORS_INDEX_FILE),
+            serde_json::json!({"weight_map": {"w": name}}).to_string(),
+        )
+        .unwrap();
+        let _repo = MockRepo::serve(served.path(), RangeBehaviour::Honour);
+        let stub = tempfile::tempdir().unwrap();
+        let err = stage_metadata_checkpoint(&client(), stub.path())
+            .expect_err(name)
+            .to_string();
+        assert!(err.contains(name), "{err}");
+    }
+}

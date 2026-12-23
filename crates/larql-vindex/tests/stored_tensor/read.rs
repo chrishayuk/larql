@@ -1,5 +1,6 @@
 //! `StoredTensor::select` and `read`: the stored bytes exactly, whole or selected, and the exact f32 widening.
 
+use larql_vindex::format::vindex3::encode::segment::read_segment_header;
 use larql_vindex::format::vindex3::stored_tensor::{locate_stored_tensor, StoredTensorError};
 use larql_vindex::format::vindex3::weight_patch::qualified;
 
@@ -135,4 +136,31 @@ fn a_sink_error_stops_the_read() {
             .unwrap_err();
         assert!(matches!(err, StoredTensorError::Io(_)), "{err}");
     }
+}
+
+/// The last row is gone and row 0 is not: the refusal is about the segment,
+/// and it comes before anything reaches the sink.
+#[test]
+fn a_selection_from_a_segment_cut_short_is_refused_before_any_row() {
+    let c = bf16_packed();
+    let t = locate_stored_tensor(&c.root, MATRIX).unwrap();
+    let selection = t.select(Some(&[0]), None).unwrap();
+    let segment = segment_path(&c.root, CANONICAL);
+    let (header, start) = read_segment_header(&segment).unwrap();
+    let table = header.tensors.iter().find(|t| t.name == MATRIX).unwrap();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&segment)
+        .unwrap()
+        .set_len(start + table.offset + table.len - 1)
+        .unwrap();
+    let mut pieces = 0;
+    let err = t
+        .read(&selection, &mut |_| {
+            pieces += 1;
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(err.to_string().contains("cut short"), "{err}");
+    assert_eq!(pieces, 0);
 }

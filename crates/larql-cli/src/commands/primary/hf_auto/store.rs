@@ -283,8 +283,14 @@ fn sweep_orphaned_partials(repo_dir: &Path) -> Result<(), BoxErr> {
 }
 
 /// The pid that owns a partial directory, from its name.
+///
+/// The encoder writes in a hidden sibling of its output (the output's name
+/// with a dot before it) until the container is whole. A process killed
+/// during the encode leaves that one, holding however much it had fetched.
 pub fn partial_owner(name: &str) -> Option<u32> {
-    let rest = name.strip_prefix(PARTIAL_PREFIX)?;
+    let rest = name
+        .strip_prefix(PARTIAL_PREFIX)
+        .or_else(|| name.strip_prefix('.')?.strip_prefix(PARTIAL_PREFIX))?;
     let (pid, _) = rest.split_once(PARTIAL_FIELD_SEP)?;
     pid.parse().ok()
 }

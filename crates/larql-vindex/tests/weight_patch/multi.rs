@@ -237,3 +237,16 @@ fn an_unknown_schema_is_a_defect() {
         report.defects
     );
 }
+
+/// Re-derivation runs through intermediate containers beside the output.
+#[test]
+fn nothing_is_left_beside_the_output() {
+    let src = source_with_pack();
+    let out = src.out("results/patched.vindex3");
+    apply_weight_patches(&src.container, &two(), &[], &out).unwrap();
+    let siblings: Vec<_> = std::fs::read_dir(out.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(siblings, ["patched.vindex3"]);
+}

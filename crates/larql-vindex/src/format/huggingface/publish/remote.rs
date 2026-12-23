@@ -78,6 +78,37 @@ pub(super) fn fetch_repo_head_sha(
     token: &str,
     repo_type: &str,
 ) -> Result<String, VindexError> {
+    fetch_repo_info(repo_id, token, repo_type)?
+        .get("sha")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .ok_or_else(|| {
+            VindexError::Parse(format!("HF repo-info for {repo_id} carried no 'sha' field"))
+        })
+}
+
+/// Refuse a private publish into an existing repo that anyone can read.
+///
+/// A private build is uploaded so that it can be checked before release.
+/// Uploading it to a public repo is the release. A repo whose visibility
+/// cannot be read is refused too: not knowing is not the same as private.
+fn ensure_repo_is_private(repo_id: &str, token: &str, repo_type: &str) -> Result<(), VindexError> {
+    let info = fetch_repo_info(repo_id, token, repo_type)?;
+    if info.get("private").and_then(serde_json::Value::as_bool) == Some(true) {
+        return Ok(());
+    }
+    Err(VindexError::Parse(format!(
+        "{repo_id} already exists and is not private, so a private publish to it would be \
+         public; nothing was uploaded. Make the repo private first, or publish to a new name"
+    )))
+}
+
+/// The Hub's description of one repo.
+fn fetch_repo_info(
+    repo_id: &str,
+    token: &str,
+    repo_type: &str,
+) -> Result<serde_json::Value, VindexError> {
     let plural = repo_type_plural(repo_type);
     let base = hf_base();
     let url = format!("{base}/api/{plural}/{repo_id}");
@@ -95,15 +126,8 @@ pub(super) fn fetch_repo_head_sha(
         )));
     }
 
-    let body: serde_json::Value = resp
-        .json()
-        .map_err(|e| VindexError::Parse(format!("HF repo-info JSON: {e}")))?;
-    body.get("sha")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-        .ok_or_else(|| {
-            VindexError::Parse(format!("HF repo-info for {repo_id} carried no 'sha' field"))
-        })
+    resp.json()
+        .map_err(|e| VindexError::Parse(format!("HF repo-info JSON: {e}")))
 }
 
 pub(super) fn create_hf_repo(
@@ -121,8 +145,13 @@ pub(super) fn create_hf_repo(
         .send()
         .map_err(|e| VindexError::Parse(format!("HF API error: {e}")))?;
 
-    // 409 Conflict = already exists, that's fine
-    if resp.status().is_success() || resp.status().as_u16() == HTTP_STATUS_CONFLICT {
+    if resp.status().is_success() {
+        Ok(())
+    } else if resp.status().as_u16() == HTTP_STATUS_CONFLICT {
+        // Already there, and the `private` in the request was ignored.
+        if private {
+            ensure_repo_is_private(repo_id, token, repo_type)?;
+        }
         Ok(())
     } else {
         let status = resp.status();

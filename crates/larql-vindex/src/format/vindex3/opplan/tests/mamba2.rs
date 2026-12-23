@@ -370,6 +370,24 @@ fn an_encode_whose_operands_do_not_close_is_removed_and_refused() {
 /// unregistered family that declares neither per-layer topology nor an
 /// attention shape blocks on its layer census instead of resolving every
 /// layer to softmax/full by default.
+/// The refusal removes what the encode wrote and nothing else. It used to
+/// delete the whole output directory, whoever had made it.
+#[test]
+fn a_refused_encode_leaves_a_directory_it_did_not_create_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    miniature_mamba2(dir.path(), Some("mixer.D"));
+
+    let empty = tempfile::tempdir().unwrap();
+    encode_checkpoint(dir.path(), empty.path()).expect_err("closure must refuse the encode");
+    assert_eq!(std::fs::read_dir(empty.path()).unwrap().count(), 0);
+
+    let kept = tempfile::tempdir().unwrap();
+    let unrelated = kept.path().join("notes.txt");
+    std::fs::write(&unrelated, "mine").unwrap();
+    encode_checkpoint(dir.path(), kept.path()).expect_err("the output is not empty");
+    assert_eq!(std::fs::read_to_string(&unrelated).unwrap(), "mine");
+}
+
 #[test]
 fn an_undeclared_family_with_no_attention_shape_fails_the_census_closed() {
     let dir = tempfile::tempdir().unwrap();

@@ -220,6 +220,26 @@ fn verify_round_trips_an_encoded_fixture() {
     .expect("an untouched encode must verify");
 }
 
+/// The table output also lists what the source could not vouch for.
+#[test]
+fn verify_accepts_a_container_that_carries_a_file_the_source_cannot_check() {
+    let dir = fixture_dir(true);
+    let out = dir.path().join("container");
+    run(Vindex3Command::Encode(EncodeArgs {
+        capability: None,
+        artifacts: vec![dir.path().to_path_buf()],
+        output: out.clone(),
+    }))
+    .unwrap();
+    std::fs::write(out.join("tokenizer.json"), "{}").unwrap();
+    run(Vindex3Command::Verify(VerifyArgs {
+        artifacts: vec![dir.path().to_path_buf()],
+        container: out,
+        json: false,
+    }))
+    .expect("an uncompared sidecar is reported, not a failure");
+}
+
 #[test]
 fn verify_exits_nonzero_on_a_corrupted_container() {
     let dir = fixture_dir(true);

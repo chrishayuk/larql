@@ -252,44 +252,45 @@ pub fn publish_vindex_with_opts(
 
 /// Enumerate publishable files in a vindex directory: every file at the
 /// root plus every file in immediate subdirectories (e.g. `layers/`).
-/// Result is sorted by repo path so commits are reproducible.
+/// Result is sorted by repo path so commits are reproducible, with the
+/// root `index.json` last. Each file is its own commit and the index is
+/// what a reader opens first, so a publish that stops half way must not
+/// leave an index naming segments that are not there.
+///
+/// An unreadable directory is an error: pruning deletes from the Hub
+/// whatever this list does not name.
 ///
 /// Returned tuples are `(absolute_path, repo_relative_path)` — the second
 /// is what HuggingFace sees and is always forward-slash separated.
 fn enumerate_publishable_files(vindex_dir: &Path) -> Result<Vec<(PathBuf, String)>, VindexError> {
     let mut files: Vec<(PathBuf, String)> = Vec::new();
-    for entry in std::fs::read_dir(vindex_dir)?.filter_map(|e| e.ok()) {
-        let path = entry.path();
-        if path.is_file() {
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            files.push((path, name));
-        } else if path.is_dir() {
-            let dir_name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            for sub in std::fs::read_dir(&path)
-                .ok()
-                .into_iter()
-                .flatten()
-                .filter_map(|e| e.ok())
-            {
-                let sub_path = sub.path();
+    for (path, name) in list_dir(vindex_dir)? {
+        if path.is_dir() {
+            for (sub_path, sub_name) in list_dir(&path)? {
                 if sub_path.is_file() {
-                    let sub_name = sub_path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    files.push((sub_path, format!("{dir_name}/{sub_name}")));
+                    files.push((sub_path, format!("{name}/{sub_name}")));
                 }
             }
+        } else if path.is_file() {
+            files.push((path, name));
         }
     }
-    files.sort_by(|a, b| a.1.cmp(&b.1));
+    files.sort_by(|a, b| (a.1 == INDEX_JSON, &a.1).cmp(&(b.1 == INDEX_JSON, &b.1)));
     Ok(files)
+}
+
+/// The entries of one directory, each with its name.
+fn list_dir(dir: &Path) -> Result<Vec<(PathBuf, String)>, VindexError> {
+    let unreadable = |e: std::io::Error| VindexError::Parse(format!("read {}: {e}", dir.display()));
+    let mut entries = Vec::new();
+    for entry in std::fs::read_dir(dir).map_err(unreadable)? {
+        let entry = entry.map_err(unreadable)?;
+        entries.push((
+            entry.path(),
+            entry.file_name().to_string_lossy().to_string(),
+        ));
+    }
+    Ok(entries)
 }
 
 /// Callbacks for publish progress.

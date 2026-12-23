@@ -450,13 +450,7 @@ fn cal12_existing_artifacts_require_exact_dense_calibration_key_before_site_enco
         )
         .unwrap_err();
         assert!(err.to_string().contains("context mismatch"), "{err}");
-        assert!(!out.join("candidate.json").exists());
-        assert_eq!(
-            std::fs::read_dir(out.join(".represent-recipe-work"))
-                .unwrap()
-                .count(),
-            0
-        );
+        assert!(!out.exists(), "a refused recipe leaves no output");
     }
     // An actual valid diagonal artifact also refuses; no implicit dense upgrade.
     let diag = f.out("diagonal");
