@@ -428,5 +428,50 @@ impl QuantKernels {
     }
 }
 
+/// The expert-bank formats the Metal MoE kernels serve: the arms of
+/// [`QuantKernels::grouped_experts_for`] and
+/// [`QuantKernels::expert_matvec_for`]. Every Metal MoE path is checked
+/// against this through [`admit_expert_format`] when its scratch is built,
+/// before any command encoder exists.
+pub const SERVED_EXPERT_FORMATS: [larql_compute::QuantFormat; 4] = [
+    larql_compute::QuantFormat::Q4_K,
+    larql_compute::QuantFormat::Q4_KF,
+    larql_compute::QuantFormat::Q6_K,
+    larql_compute::QuantFormat::MXFP4,
+];
+
+/// A refusal: this expert-bank format has no Metal MoE kernel.
+///
+/// The refusal is a type so that a caller can report it before encoding.
+/// The dispatch sites used to fall through `_ =>` to the Q4_K kernels,
+/// which read any other block format at Q4_K's 144-byte super-block stride
+/// (Q5_K's is 176). The down-kernel lookup then panicked with a live
+/// encoder, which aborts the process instead of reporting anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnservedExpertFormat(pub larql_compute::QuantFormat);
+
+impl std::fmt::Display for UnservedExpertFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Metal MoE has no expert kernel for {:?} expert weights; served: \
+             Q4_K, Q4_KF, Q6_K, MXFP4. Serve this model on the CPU backend, \
+             or re-extract its experts in a served format.",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for UnservedExpertFormat {}
+
+/// Admit `format` as a Metal expert-bank format, or refuse it with a type.
+pub fn admit_expert_format(format: larql_compute::QuantFormat) -> Result<(), UnservedExpertFormat> {
+    if SERVED_EXPERT_FORMATS.contains(&format) {
+        Ok(())
+    } else {
+        Err(UnservedExpertFormat(format))
+    }
+}
+
 #[cfg(test)]
 mod tests;

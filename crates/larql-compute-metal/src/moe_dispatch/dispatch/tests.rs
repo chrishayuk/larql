@@ -409,3 +409,16 @@ fn situ_glu_reaches_the_staged_dispatch_with_its_parameters_bound() {
          being reached, so the wide-beta agreement proves nothing"
     );
 }
+
+/// A Q5_K expert bank is refused when its scratch is built, before any
+/// buffer is staged or any encoder exists. The old staged and zero-copy
+/// `_ =>` arms ran the Q4_K gate/up kernel over Q5_K bytes and only
+/// panicked at the down-kernel lookup, with the encoder still live.
+#[test]
+#[should_panic(expected = "Metal MoE has no expert kernel for Q5_K")]
+fn q5k_expert_scratch_is_refused_before_encoding() {
+    let metal = MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
+    let _ = MoeScratch::new(&metal.bufs, TOP_K, HIDDEN, INTER, QuantFormat::Q5_K, HIDDEN);
+}
