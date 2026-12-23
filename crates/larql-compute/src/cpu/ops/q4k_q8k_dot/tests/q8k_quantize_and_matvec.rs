@@ -563,3 +563,42 @@ fn q8k_matvec_2row_matches_single_row_bit_exact() {
         }
     }
 }
+
+/// `d` and `sums` are read through raw pointers, so an activation whose
+/// fields disagree is refused on every dispatched kernel. `qs` alone looks
+/// right in both cases.
+#[test]
+fn an_activation_with_short_scales_or_sums_is_refused() {
+    const COLS: usize = 512;
+    const ROWS: usize = 2;
+    let weights = vec![0.25f32; ROWS * COLS];
+    let (q4, q6) = (quantize_q4_k(&weights), quantize_q6_k(&weights));
+    let mut short_scale = quantize_x_to_q8k(&[0.5f32; COLS]);
+    short_scale.d.truncate(1);
+    let mut short_sums = quantize_x_to_q8k(&[0.5f32; COLS]);
+    short_sums.sums.truncate(8);
+    for x in [&short_scale, &short_sums] {
+        assert_eq!(x.qs.len(), COLS);
+        let mut out = [1.0f32; ROWS];
+        let err = q4k_q8k_matvec_into(&mut out, x, &q4, ROWS, COLS).expect_err("Q4_K");
+        assert_eq!((err.x_len, err.cols), (COLS / 2, COLS));
+        q6k_q8k_matvec_into(&mut out, x, &q6, ROWS, COLS).expect_err("Q6_K");
+        let mut up = [1.0f32; ROWS];
+        q4k_q8k_gate_up_into(&mut out, &mut up, x, &q4, &q4, ROWS, COLS).expect_err("gate/up");
+        assert_eq!((out, up), ([1.0; ROWS], [1.0; ROWS]), "refused untouched");
+    }
+}
+
+/// A NaN reaching the quantiser leaves as NaN, not as a finite answer.
+#[test]
+fn a_nan_activation_stays_nan_through_the_matvec() {
+    const COLS: usize = 512;
+    let q4 = quantize_q4_k(&[0.25f32; COLS]);
+    let mut x = [0.5f32; COLS];
+    x[300] = f32::NAN;
+    let q = quantize_x_to_q8k(&x);
+    assert!(q.d[0].is_finite(), "the clean block keeps its scale");
+    let mut out = [0.0f32];
+    q4k_q8k_matvec_into(&mut out, &q, &q4, 1, COLS).expect("valid shape");
+    assert!(out[0].is_nan(), "got {}", out[0]);
+}

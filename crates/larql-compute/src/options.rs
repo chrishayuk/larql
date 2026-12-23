@@ -463,6 +463,10 @@ pub fn decode_options_summary() -> String {
     if skip_outer_norm_enabled() {
         s.push_str(" SKIP_OUTER_NORM=ON");
     }
+    for set in crate::forward_overrides::overrides_in_effect() {
+        s.push(' ');
+        s.push_str(&set);
+    }
     s
 }
 
@@ -738,6 +742,15 @@ mod tests {
         assert!(!s.contains("SKIP_MOE"), "bypass shown while unset: {s}");
         with_env(ENV_SKIP_MOE, Some("1"), || {
             assert!(decode_options_summary().contains("SKIP_MOE=ON"));
+        });
+        // The forward overrides change the model's numbers, so they are named
+        // whenever set, and a value that will not be used says so.
+        assert!(!s.contains("LARQL_NORM_EPS_OVERRIDE"), "{s}");
+        with_env("LARQL_NORM_EPS_OVERRIDE", Some("1e-5"), || {
+            assert!(decode_options_summary().contains(" LARQL_NORM_EPS_OVERRIDE=1e-5"));
+        });
+        with_env("LARQL_ROPE_POS_DIVISOR", Some("eight"), || {
+            assert!(decode_options_summary().contains("LARQL_ROPE_POS_DIVISOR=eight(malformed)"));
         });
         // MoE kernel-path toggle: default (unset) is the direct Q4K path;
         // LARQL_DISABLE_Q4K_DIRECT flips the summary to off.

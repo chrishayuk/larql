@@ -113,7 +113,8 @@ fn calibration_record_accessor_returns_record() {
     let policy = BoundaryLayerPolicy::bf16_uniform("test", weights.num_layers);
     let store = store_with_record(&policy);
     let eng = BoundaryPerLayerEngine::new(None, policy, weights.num_layers, &store).unwrap();
-    assert!(eng.calibration_record().kl_bound_nats < 0.1);
+    assert_eq!(eng.calibration_record().kl_bound_nats, None);
+    assert!(eng.info().description.contains("kl_bound=unmeasured"));
 }
 
 // ── Prefill / decode ──────────────────────────────────────────────────────

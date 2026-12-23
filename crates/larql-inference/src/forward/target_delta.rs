@@ -354,11 +354,12 @@ pub fn optimise_target_delta(
     }
 
     // Baseline forward (no perturbation) for KL regulariser.
-    let baseline = crate::forward::predict::forward_raw_logits(
+    let baseline = crate::forward::predict::try_forward_raw_logits(
         larql_models::WeightsView::dense(weights),
         tokens,
         None,
-    );
+    )
+    .map_err(|error| error.to_string())?;
     let base_probs = softmax_1d(&baseline.logits);
     let baseline_loss = {
         let (l, _) = cross_entropy_and_grad(baseline.logits.view(), target_id);
@@ -376,11 +377,12 @@ pub fn optimise_target_delta(
 
     let mut final_loss = f32::NAN;
     for step in 1..=opts.steps {
-        let out = crate::forward::predict::forward_raw_logits(
+        let out = crate::forward::predict::try_forward_raw_logits(
             larql_models::WeightsView::dense(weights),
             tokens,
             Some((install_layer, delta.view())),
-        );
+        )
+        .map_err(|error| error.to_string())?;
 
         // Loss: CE(target) + kl_weight · KL(base || current)
         let (ce, mut dlogits) = cross_entropy_and_grad(out.logits.view(), target_id);

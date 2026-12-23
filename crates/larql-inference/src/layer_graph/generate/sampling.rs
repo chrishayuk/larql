@@ -111,9 +111,11 @@ impl SamplingConfig {
         self
     }
 
-    /// True iff this config does plain argmax (no RNG needed).
+    /// True iff this config does plain argmax (no RNG needed). The filters do
+    /// not matter: both keep the most likely token, which is what a vanishing
+    /// temperature selects.
     pub fn is_greedy(&self) -> bool {
-        self.temperature <= TEMPERATURE_GREEDY_EPS && self.top_k.is_none() && self.top_p.is_none()
+        self.temperature <= TEMPERATURE_GREEDY_EPS
     }
 }
 
@@ -273,11 +275,7 @@ fn argmax(logits: &[f32]) -> Option<u32> {
 /// Apply temperature → top-k → top-p → softmax. Returns a probability
 /// vector the same length as `logits` with filtered entries set to 0.
 fn apply_filters(logits: &[f32], cfg: SamplingConfig) -> Vec<f32> {
-    let temp = if cfg.temperature > TEMPERATURE_GREEDY_EPS {
-        cfg.temperature
-    } else {
-        1.0
-    };
+    let temp = cfg.temperature;
     let mut scaled: Vec<f32> = logits
         .iter()
         .map(|&l| {
@@ -376,12 +374,14 @@ fn keep_top_p(probs: &mut [f32], p_thr: f32) {
 }
 
 /// Multinomial draw via inverse-CDF on a normalised probability vector.
-fn multinomial(probs: &[f32], rng: &mut StdRng) -> usize {
+fn multinomial(probs: &[f32], rng: &mut impl Rng) -> usize {
     let r: f32 = rng.gen_range(0.0..1.0);
     let mut cum = 0.0f32;
     for (i, &p) in probs.iter().enumerate() {
         cum += p;
-        if r <= cum {
+        // `p > 0` too: a draw of exactly 0 would otherwise pick a filtered
+        // first entry.
+        if p > 0.0 && r <= cum {
             return i;
         }
     }
@@ -559,6 +559,41 @@ mod tests {
         assert!(SamplingConfig::greedy().is_greedy());
         assert!(SamplingConfig::temperature(0.0).is_greedy());
         assert!(!SamplingConfig::temperature(0.5).is_greedy());
-        assert!(!SamplingConfig::greedy().with_top_p(0.9).is_greedy());
+        assert!(SamplingConfig::greedy().with_top_p(0.9).is_greedy());
+    }
+
+    #[test]
+    fn a_vanishing_temperature_is_greedy_whatever_the_filters() {
+        for cfg in [
+            SamplingConfig::temperature(1e-7).with_top_p(0.99),
+            SamplingConfig::temperature(1e-7).with_top_k(3),
+        ] {
+            let mut s = Sampler::new(cfg.with_seed(3));
+            for _ in 0..64 {
+                assert_eq!(s.sample(&logits_3()), Some(1));
+            }
+        }
+    }
+
+    #[test]
+    fn a_zero_probability_entry_is_never_drawn() {
+        /// Draws exactly 0, the one value that reaches a leading zero entry.
+        struct Zeros;
+        impl rand::RngCore for Zeros {
+            fn next_u32(&mut self) -> u32 {
+                0
+            }
+            fn next_u64(&mut self) -> u64 {
+                0
+            }
+            fn fill_bytes(&mut self, dest: &mut [u8]) {
+                dest.fill(0);
+            }
+            fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand::Error> {
+                dest.fill(0);
+                Ok(())
+            }
+        }
+        assert_eq!(multinomial(&[0.0, 0.0, 1.0], &mut Zeros), 2);
     }
 }

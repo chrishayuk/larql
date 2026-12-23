@@ -27,7 +27,7 @@ pub(super) unsafe fn q4k_q8k_matvec_avx2(
         "q4k_q8k_matvec_avx2",
         out.len(),
         rows,
-        q8k_x.qs.len(),
+        q8k_x.covered_len(),
         cols,
         w.len(),
         ELEMS_PER_BLOCK,

@@ -81,7 +81,7 @@ pub use predict::{
     logit_lens_top1, logits_to_predictions_pub, predict, predict_from_hidden,
     predict_from_hidden_with_ffn, predict_with_ffn, predict_with_ffn_attention,
     predict_with_ffn_trace, predict_with_router, predict_with_strategy, predict_with_temperature,
-    RawForward,
+    try_forward_from_layer, try_forward_raw_logits, RawForward, UnrunnableLayer,
 };
 pub use target_delta::{TargetDelta, TargetDeltaOpts};
 pub use trace::{

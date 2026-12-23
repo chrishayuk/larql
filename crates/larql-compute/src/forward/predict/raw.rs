@@ -20,6 +20,28 @@ pub struct RawForward {
     pub logits: ndarray::Array1<f32>,
 }
 
+/// A layer whose attention could not run: a tensor is missing, or its geometry
+/// or position scheme is not implemented here.
+///
+/// Leaving such a layer out returns plausible logits from a model without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnrunnableLayer {
+    pub layer: usize,
+}
+
+impl std::fmt::Display for UnrunnableLayer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "layer {} could not run: a tensor is missing or its attention is unsupported on \
+             this path; check that the vindex was extracted with its weights",
+            self.layer
+        )
+    }
+}
+
+impl std::error::Error for UnrunnableLayer {}
+
 /// Apply the model's final logits transform: divide by `logits_scaling`
 /// then apply the optional `final_logit_softcapping` tanh.
 fn apply_logits_transform(weights: &ModelWeights, raw_row: &[f32]) -> ndarray::Array1<f32> {
@@ -61,12 +83,25 @@ pub fn hidden_to_raw_logits(weights: &ModelWeights, h_single: &Array2<f32>) -> V
 /// matching the Python reference `ffn_out[0, -1, :] += delta; h = h + ffn_out`
 /// (since `run_layer_with_ffn` already collapses the block's output +
 /// skip, perturbing the post-block `h[-1]` is algebraically the same).
+///
+/// # Panics
+///
+/// When a layer cannot run. [`try_forward_raw_logits`] returns the reason.
 pub fn forward_raw_logits(
     weights: larql_models::WeightsView,
     token_ids: &[u32],
     perturb: Option<(usize, ndarray::ArrayView1<f32>)>,
 ) -> RawForward {
     forward_raw_logits_with_prefix(weights, token_ids, None, perturb)
+}
+
+/// [`forward_raw_logits`], returning the layer that could not run.
+pub fn try_forward_raw_logits(
+    weights: larql_models::WeightsView,
+    token_ids: &[u32],
+    perturb: Option<(usize, ndarray::ArrayView1<f32>)>,
+) -> Result<RawForward, UnrunnableLayer> {
+    forward_layer_range(weights, token_ids, None, 0..weights.num_layers, perturb)
 }
 
 /// Forward pass with an optional `initial_residual` prepended as a virtual
@@ -87,6 +122,10 @@ pub fn forward_raw_logits(
 ///
 /// `initial_residual`, when `Some`, must be a slice of exactly
 /// `weights.hidden_size` floats. `token_ids` may not be empty.
+///
+/// # Panics
+///
+/// When a layer cannot run.
 pub fn forward_raw_logits_with_prefix(
     weights: larql_models::WeightsView,
     token_ids: &[u32],
@@ -100,6 +139,7 @@ pub fn forward_raw_logits_with_prefix(
         0..weights.num_layers,
         perturb,
     )
+    .unwrap_or_else(|error| panic!("{error}"))
 }
 
 /// Forward pass starting at `from_layer` using a pre-computed boundary
@@ -112,6 +152,10 @@ pub fn forward_raw_logits_with_prefix(
 ///
 /// Layout: `h[0] = boundary`, `h[1..]` = query embeddings.
 /// The perturbation is applied at `target_layer` to the last row.
+///
+/// # Panics
+///
+/// When a layer cannot run. [`try_forward_from_layer`] returns the reason.
 pub fn forward_from_layer(
     weights: larql_models::WeightsView,
     token_ids: &[u32],
@@ -119,6 +163,19 @@ pub fn forward_from_layer(
     from_layer: usize,
     perturb: Option<(usize, ndarray::ArrayView1<f32>)>,
 ) -> RawForward {
+    try_forward_from_layer(weights, token_ids, boundary_residual, from_layer, perturb)
+        .unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// [`forward_from_layer`], returning the layer that could not run. That includes
+/// a layer attending the K/V of one before `from_layer`, which never ran.
+pub fn try_forward_from_layer(
+    weights: larql_models::WeightsView,
+    token_ids: &[u32],
+    boundary_residual: &[f32],
+    from_layer: usize,
+    perturb: Option<(usize, ndarray::ArrayView1<f32>)>,
+) -> Result<RawForward, UnrunnableLayer> {
     forward_layer_range(
         weights,
         token_ids,
@@ -144,7 +201,7 @@ fn forward_layer_range(
     prefix: Option<&[f32]>,
     layer_range: Range<usize>,
     perturb: Option<(usize, ndarray::ArrayView1<f32>)>,
-) -> RawForward {
+) -> Result<RawForward, UnrunnableLayer> {
     let hidden = weights.hidden_size;
     let q_len = token_ids.len();
 
@@ -194,7 +251,7 @@ fn forward_layer_range(
             .kv_shared_source_layer(layer)
             .and_then(|src| kv_cache.get(&src));
 
-        if let Some((h_new, _, kv_out)) = run_layer_with_ffn(
+        let (h_new, _, kv_out) = run_layer_with_ffn(
             weights,
             &h,
             layer,
@@ -202,22 +259,22 @@ fn forward_layer_range(
             false,
             ple_inputs.get(layer),
             shared_kv,
-        ) {
-            h = h_new;
-            if let Some(kv) = kv_out {
-                kv_cache.insert(layer, kv);
-            }
-            // Perturb the LAST row (the query's last token) after this
-            // layer's block runs. With a prefix present the last row is
-            // total_len - 1 = q_len (not q_len - 1).
-            if let Some((target_layer, delta)) = perturb {
-                if layer == target_layer {
-                    let last = total_len - 1;
-                    let mut row = h.row_mut(last);
-                    for (i, d) in delta.iter().enumerate() {
-                        if i < row.len() {
-                            row[i] += *d;
-                        }
+        )
+        .ok_or(UnrunnableLayer { layer })?;
+        h = h_new;
+        if let Some(kv) = kv_out {
+            kv_cache.insert(layer, kv);
+        }
+        // Perturb the LAST row (the query's last token) after this
+        // layer's block runs. With a prefix present the last row is
+        // total_len - 1 = q_len (not q_len - 1).
+        if let Some((target_layer, delta)) = perturb {
+            if layer == target_layer {
+                let last = total_len - 1;
+                let mut row = h.row_mut(last);
+                for (i, d) in delta.iter().enumerate() {
+                    if i < row.len() {
+                        row[i] += *d;
                     }
                 }
             }
@@ -232,11 +289,11 @@ fn forward_layer_range(
     let logits_raw = dot_proj(&last_2d, &weights.lm_head);
     let logits = apply_logits_transform(&weights, logits_raw.row(0).as_slice().unwrap());
 
-    RawForward {
+    Ok(RawForward {
         h_pre_norm,
         h_final,
         logits,
-    }
+    })
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
@@ -363,5 +420,33 @@ mod forward_from_layer_tests {
         // prefix + 2 tokens = 3 positions
         assert_eq!(raw.h_pre_norm.shape(), &[3, weights.hidden_size]);
         assert_eq!(raw.logits.len(), weights.vocab_size);
+    }
+
+    #[test]
+    fn a_layer_that_cannot_run_is_named_not_skipped() {
+        let mut weights = make_test_weights();
+        let key = weights.arch.attn_q_key(1);
+        weights.tensors.remove(&key).expect("the fixture has it");
+        let view = larql_models::WeightsView::dense(&weights);
+        let Err(error) = try_forward_raw_logits(view, &[0u32, 1], None) else {
+            panic!("layer 1 has no Q projection");
+        };
+        assert_eq!(error, UnrunnableLayer { layer: 1 });
+        assert!(error.to_string().contains("layer 1"));
+    }
+
+    #[test]
+    fn starting_past_a_shared_kv_source_is_refused() {
+        let weights = larql_models::test_fixtures::make_synthetic_e2b_like_weights();
+        let (sharer, source) = (0..weights.num_layers)
+            .find_map(|l| Some((l, weights.arch.kv_shared_source_layer(l)?)))
+            .expect("the fixture shares K/V");
+        let view = larql_models::WeightsView::dense(&weights);
+        let boundary = vec![0.1; weights.hidden_size];
+        assert!(try_forward_from_layer(view, &[1u32], &boundary, 0, None).is_ok());
+        let Err(error) = try_forward_from_layer(view, &[1u32], &boundary, source + 1, None) else {
+            panic!("the source layer never ran");
+        };
+        assert_eq!(error, UnrunnableLayer { layer: sharer });
     }
 }

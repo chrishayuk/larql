@@ -4,6 +4,24 @@ use super::embedding_plan::{EmbeddingChunk, EmbeddingPlan};
 use larql_models::{ModelWeights, PrecomputedScaling};
 use ndarray::Array2;
 
+/// One token's row of an embedding table.
+///
+/// # Panics
+/// If the table has no such row: the token came from a tokenizer that does not
+/// belong to this model.
+pub(super) fn token_row(
+    table: &larql_models::WeightArray,
+    tok_id: u32,
+) -> ndarray::ArrayView1<'_, f32> {
+    let vocab = table.nrows();
+    assert!(
+        (tok_id as usize) < vocab,
+        "token id {tok_id} is outside the embedding table ({vocab} rows); check that the \
+         tokenizer matches the model"
+    );
+    table.row(tok_id as usize)
+}
+
 /// Embed token IDs with architecture-specific scaling.
 ///
 /// Looks up one row per token in `weights.embed`, multiplies by
@@ -16,7 +34,7 @@ pub fn embed_tokens_pub(weights: &ModelWeights, token_ids: &[u32]) -> Array2<f32
 
     let mut h = Array2::<f32>::zeros((seq_len, hidden));
     for (i, &tok_id) in token_ids.iter().enumerate() {
-        let row = weights.embed.row(tok_id as usize);
+        let row = token_row(&weights.embed, tok_id);
         for j in 0..hidden {
             h[[i, j]] = row[j] * scale;
         }
@@ -81,7 +99,7 @@ pub fn embed_plan(weights: &ModelWeights, plan: &EmbeddingPlan) -> Array2<f32> {
         match chunk {
             EmbeddingChunk::Tokens(toks) => {
                 for &tok_id in toks {
-                    let row = weights.embed.row(tok_id as usize);
+                    let row = token_row(&weights.embed, tok_id);
                     for j in 0..hidden {
                         h[[cursor, j]] = row[j] * scale;
                     }
@@ -550,5 +568,13 @@ mod tests {
                 assert_eq!(out[[m + r, c]], text_embed[[r, c]]);
             }
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "is outside the embedding table")]
+    fn a_token_outside_the_table_is_refused_with_its_id() {
+        let weights = make_test_weights();
+        let past_the_end = weights.embed.nrows() as u32;
+        embed_tokens_pub(&weights, &[0, past_the_end]);
     }
 }

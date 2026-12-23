@@ -12,7 +12,7 @@ fn sink_push_routing_step_is_noop_without_capture_routing() {
         .map(|l| (0..w.hidden_size).map(|i| (l + i) as f32 * 0.1).collect())
         .collect();
     let mut sink = ResidualCaptureSink::default();
-    sink.push_routing_step(&w, &h_capture);
+    sink.push_routing_step(&w, &h_capture).unwrap();
     assert!(sink.raw_steps.is_empty());
     assert!(sink.normed_steps.is_empty());
     assert!(sink.routing_steps.is_empty());
@@ -34,7 +34,7 @@ fn sink_with_routing_captures_raw_normed_and_routing_on_moe_fixture() {
         .collect();
 
     let mut sink = ResidualCaptureSink::with_routing();
-    sink.push_routing_step(&w, &h_capture);
+    sink.push_routing_step(&w, &h_capture).unwrap();
     assert_eq!(sink.raw_steps.len(), 1);
     assert_eq!(sink.normed_steps.len(), 1);
     assert_eq!(sink.routing_steps.len(), 1);
@@ -48,7 +48,7 @@ fn sink_with_routing_captures_raw_normed_and_routing_on_moe_fixture() {
         let normed = &sink.normed_steps[0][layer];
         let pairs = &sink.routing_steps[0][layer];
         assert_eq!(normed.len(), w.hidden_size);
-        match crate::vindex::build_moe_router_weights(&w, arch, layer) {
+        match crate::vindex::build_moe_router_weights(&w, arch, layer).unwrap() {
             Some(router) => {
                 // Normed row must be exactly route()'s h_norm — same
                 // helper, no second norm implementation.

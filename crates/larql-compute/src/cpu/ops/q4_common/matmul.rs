@@ -1,3 +1,6 @@
+use crate::cpu::ops::KernelShapeError;
+use larql_models::quant::ggml::{K_QUANT_BLOCK_ELEMS, Q4_K_BLOCK_BYTES, Q6_K_BLOCK_BYTES};
+
 use super::matvec_f32::{decode_q4k_superblock_into, decode_q6k_superblock_into, dot_256_f32};
 
 /// Amortised Q4_K × f32 matmul: `out[s, r] = sum_k W[r, k] * X[s, k]`.
@@ -15,8 +18,9 @@ use super::matvec_f32::{decode_q4k_superblock_into, decode_q6k_superblock_into, 
 ///   weight matrix (4× the bytes of Q4_K), so it skips the per-layer
 ///   dequant that dominates short-prompt prefill.
 ///
-/// Shape errors (zero dims, `hidden` not a multiple of 256, short `w`)
-/// zero the output rather than panic, mirroring [`q4k_matvec_into`].
+/// # Panics
+/// On a shape the kernel cannot compute (see [`try_q4k_matmul_into`]). A zero
+/// matrix would read as a computed answer.
 pub fn q4k_matmul_into(
     out: &mut [f32],
     x: &[f32],
@@ -25,22 +29,37 @@ pub fn q4k_matmul_into(
     hidden: usize,
     seq: usize,
 ) {
+    try_q4k_matmul_into(out, x, w, rows, hidden, seq).unwrap_or_else(|e| panic!("{e}"));
+}
+
+/// [`q4k_matmul_into`] with the refusal returned: `hidden` not a whole number
+/// of super-blocks, `w` shorter than `rows`, or `out`/`x` not `seq` rows.
+/// `out` is untouched on refusal. Zero dims are a valid empty product.
+pub(crate) fn try_q4k_matmul_into(
+    out: &mut [f32],
+    x: &[f32],
+    w: &[u8],
+    rows: usize,
+    hidden: usize,
+    seq: usize,
+) -> Result<(), KernelShapeError> {
     kquant_matmul_into(
+        "q4k_matmul_into",
         out,
         x,
         w,
         rows,
         hidden,
         seq,
-        144,
+        Q4_K_BLOCK_BYTES,
         decode_q4k_superblock_into,
-    );
+    )
 }
 
 /// Amortised Q6_K × f32 matmul — the Q6_K twin of [`q4k_matmul_into`], used for
 /// the `down_proj` (Q6_K is the default down format in a q4k vindex). Same
 /// `[seq, rows]` output contract; reads the Q6_K weight once instead of
-/// dequantising the whole matrix to f32 first.
+/// dequantising the whole matrix to f32 first. Panics as that function does.
 pub fn q6k_matmul_into(
     out: &mut [f32],
     x: &[f32],
@@ -49,16 +68,29 @@ pub fn q6k_matmul_into(
     hidden: usize,
     seq: usize,
 ) {
+    try_q6k_matmul_into(out, x, w, rows, hidden, seq).unwrap_or_else(|e| panic!("{e}"));
+}
+
+/// The Q6_K twin of [`try_q4k_matmul_into`].
+pub(crate) fn try_q6k_matmul_into(
+    out: &mut [f32],
+    x: &[f32],
+    w: &[u8],
+    rows: usize,
+    hidden: usize,
+    seq: usize,
+) -> Result<(), KernelShapeError> {
     kquant_matmul_into(
+        "q6k_matmul_into",
         out,
         x,
         w,
         rows,
         hidden,
         seq,
-        210,
+        Q6_K_BLOCK_BYTES,
         decode_q6k_superblock_into,
-    );
+    )
 }
 
 /// Shared amortised k-quant matmul: `out[s, r] = sum_k W[r, k] * X[s, k]`,
@@ -67,11 +99,10 @@ pub fn q6k_matmul_into(
 /// weight is read once (not `seq×`) and never fully materialised as f32. q4k
 /// and q6k differ only in `block_bytes` and the per-block `decode`.
 ///
-/// Shape errors (zero dims, `hidden` not a 256-multiple, short `w`) zero the
-/// output (defensive, mirroring `q4k_matvec_into`); callers keep the dims valid
-/// (the `use_q4k_ffn` gate, the down padding).
+/// Shape errors are refused with `out` untouched, as in the matvec siblings.
 #[allow(clippy::too_many_arguments)]
 fn kquant_matmul_into(
+    kernel: &'static str,
     out: &mut [f32],
     x: &[f32],
     w: &[u8],
@@ -80,22 +111,36 @@ fn kquant_matmul_into(
     seq: usize,
     block_bytes: usize,
     decode: impl Fn(&[u8], usize, usize, &mut [f32; 256]) + Sync,
-) {
-    debug_assert_eq!(out.len(), seq * rows);
-    debug_assert_eq!(x.len(), seq * hidden);
-    const ELEMS_PER_BLOCK: usize = 256;
-    // Shape errors zero the output (defensive, mirrors `q4k_matvec_into` — see
-    // `q4k_matmul_rejects_non_multiple_of_256`); callers keep the dims valid.
-    if rows == 0 || seq == 0 || hidden == 0 || !hidden.is_multiple_of(ELEMS_PER_BLOCK) {
-        out.iter_mut().for_each(|v| *v = 0.0);
-        return;
+) -> Result<(), KernelShapeError> {
+    const ELEMS_PER_BLOCK: usize = K_QUANT_BLOCK_ELEMS;
+    let batch = |per_position: usize| seq.saturating_mul(per_position);
+    if out.len() != batch(rows) || x.len() != batch(hidden) {
+        return Err(KernelShapeError {
+            kernel,
+            out_len: out.len(),
+            rows: batch(rows),
+            x_len: x.len(),
+            cols: batch(hidden),
+            weight_bytes: w.len(),
+            needed_bytes: (hidden / ELEMS_PER_BLOCK) * block_bytes * rows,
+        });
+    }
+    KernelShapeError::check(
+        kernel,
+        rows,
+        rows,
+        hidden,
+        hidden,
+        w.len(),
+        ELEMS_PER_BLOCK,
+        block_bytes,
+    )?;
+    if rows == 0 || seq == 0 || hidden == 0 {
+        out.fill(0.0);
+        return Ok(());
     }
     let n_blocks = hidden / ELEMS_PER_BLOCK;
     let row_bytes = n_blocks * block_bytes;
-    if w.len() < rows * row_bytes {
-        out.iter_mut().for_each(|v| *v = 0.0);
-        return;
-    }
 
     // Accumulate into a row-major scratch `[rows, seq]` (each row's `seq`
     // outputs contiguous) so the hot loop is row-parallel and write-local;
@@ -136,4 +181,5 @@ fn kquant_matmul_into(
             out[s * rows + r] = tmp[r * seq + s];
         }
     }
+    Ok(())
 }

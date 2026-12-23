@@ -14,7 +14,7 @@
 //! is intentionally stateless beyond the borrow.
 
 use larql_models::encoders::vision_tower::{VisionLayerWeights, VisionWeights};
-use larql_models::{ModalEncoder, ModalInput};
+use larql_models::{Activation, ModalEncoder, ModalInput};
 use ndarray::{s, Array2};
 
 use super::super::forward::ops::{add_bias, softmax};
@@ -257,10 +257,15 @@ fn bidirectional_attention(
 /// SigLIP2 may use `gelu` or `silu`.
 fn encoder_mlp(x: &Array2<f32>, layer: &VisionLayerWeights, hidden_act: &str) -> Array2<f32> {
     let h1 = proj_with_bias(x, &layer.fc1.weight, &layer.fc1.bias);
-    let h1 = match hidden_act {
-        "silu" => h1.mapv(|v| v / (1.0 + (-v).exp())),
-        "gelu" => h1.mapv(crate::ffn::gelu_tanh),
-        _ => h1.mapv(crate::ffn::gelu_tanh),
+    let h1 = match Activation::from_hf_name(hidden_act) {
+        Some(Activation::Silu) => h1.mapv(|v| v / (1.0 + (-v).exp())),
+        // Exact GELU is served by the tanh form here, as in the text FFNs.
+        Some(Activation::Gelu | Activation::GeluTanh) => h1.mapv(crate::ffn::gelu_tanh),
+        Some(Activation::Relu) => h1.mapv(|v| v.max(0.0)),
+        None => panic!(
+            "the vision tower declares hidden_act {hidden_act:?}, which this build does not \
+             implement (silu, gelu, gelu_pytorch_tanh and relu are supported)"
+        ),
     };
     proj_with_bias(&h1, &layer.fc2.weight, &layer.fc2.bias)
 }
@@ -611,6 +616,24 @@ mod tests {
             col0_max - col0_min > 1e-4,
             "first output column collapsed: min={col0_min} max={col0_max}"
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "declares hidden_act \"quick_gelu\"")]
+    fn an_activation_this_build_does_not_implement_is_refused() {
+        let w = synth_weights();
+        let x = Array2::from_elem((1, w.config.hidden_size), 0.5f32);
+        encoder_mlp(&x, &w.layers[0], "quick_gelu");
+    }
+
+    #[test]
+    fn relu_is_computed_as_relu() {
+        let w = synth_weights();
+        let layer = &w.layers[0];
+        let x = Array2::from_shape_fn((3, w.config.hidden_size), |(r, c)| (r + c) as f32 - 2.0);
+        let h1 = proj_with_bias(&x, &layer.fc1.weight, &layer.fc1.bias).mapv(|v| v.max(0.0));
+        let want = proj_with_bias(&h1, &layer.fc2.weight, &layer.fc2.bias);
+        assert_eq!(encoder_mlp(&x, layer, "relu"), want);
     }
 
     // ── SigLIP2 parameterization tests ───────────────────────────────────

@@ -18,14 +18,16 @@
 //! - Routing uses tf-idf-lite on raw token IDs (no stemming/stopwords).
 //! - Boundary-residual replay not yet wired (`prefill_to_layer` is a TODO).
 
-use ndarray::{s, Array1, Array2};
+use ndarray::{s, Array1, Array2, ArrayView1};
 use thiserror::Error;
 
 use super::entry::{InjectionConfig, VecInjectEntry};
 use super::routing::{RoutingBuildError, RoutingIndex, RoutingQuery};
 use super::store::ApolloStore;
 use crate::{EngineInfo, RetrievalEngine};
-use larql_inference::forward::{embed_tokens_pub, forward_from_layer, forward_raw_logits};
+use larql_inference::forward::{
+    embed_tokens_pub, try_forward_from_layer, try_forward_raw_logits, RawForward, UnrunnableLayer,
+};
 use larql_inference::kv_engine::EngineError;
 use larql_inference::model::ModelWeights;
 
@@ -51,6 +53,12 @@ pub enum ApolloError {
 }
 
 // ─── Free helpers ────────────────────────────────────────────────────────────
+
+fn layer_failure(error: UnrunnableLayer) -> EngineError {
+    EngineError::BackendFailure {
+        details: format!("apollo: {error}"),
+    }
+}
 
 /// Number of leading query tokens to drop when building the
 /// `window_tokens ++ query_tokens` context. Exactly one token is dropped,
@@ -333,27 +341,40 @@ impl ApolloEngine {
         Some((context, Array1::from(delta), boundary, crystal))
     }
 
+    /// The injected forward: from `boundary` at layer `crystal` over `query`
+    /// when the store holds one, otherwise every layer over `context`.
+    fn forward(
+        &self,
+        weights: &ModelWeights,
+        query: &[u32],
+        context: &[u32],
+        boundary: Option<&[f32]>,
+        crystal: usize,
+        perturb: Option<(usize, ArrayView1<f32>)>,
+    ) -> Result<RawForward, UnrunnableLayer> {
+        let view = larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch);
+        match boundary {
+            Some(boundary) => try_forward_from_layer(view, query, boundary, crystal, perturb),
+            None => try_forward_raw_logits(view, context, perturb),
+        }
+    }
+
     /// One-shot query: route → retrieve → inject → forward. Uses the compressed
     /// path (boundary + 4 layers) when the store has boundary residuals.
     pub fn query_greedy(&self, weights: &ModelWeights, query_ids: &[u32]) -> Option<QueryTrace> {
         let (context, delta, boundary, crystal) = self.prepare_injection(weights, query_ids)?;
         let perturb = Some((self.config.injection_layer, delta.view()));
-        let raw = if let Some(ref bnd) = boundary {
-            // Compressed: skip layers 0..crystal, run only crystal..34 (~4 layers)
-            forward_from_layer(
-                larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
+        let raw = self
+            .forward(
+                weights,
                 query_ids,
-                bnd,
+                &context,
+                boundary.as_deref(),
                 crystal,
                 perturb,
             )
-        } else {
-            forward_raw_logits(
-                larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
-                &context,
-                perturb,
-            )
-        };
+            .inspect_err(|error| eprintln!("[larql] apollo: {error}"))
+            .ok()?;
         let (top1_id, top1_logit) = raw
             .logits
             .iter()
@@ -478,22 +499,16 @@ impl RetrievalEngine for ApolloEngine {
             })?;
         let perturb = Some((self.config.injection_layer, delta.view()));
 
-        let raw = if let Some(ref bnd) = boundary {
-            // Compressed: boundary residual acts as position-0; skip layers 0..crystal.
-            forward_from_layer(
-                larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
+        let raw = self
+            .forward(
+                weights,
                 token_ids,
-                bnd,
+                &context,
+                boundary.as_deref(),
                 crystal,
                 perturb,
             )
-        } else {
-            forward_raw_logits(
-                larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
-                &context,
-                perturb,
-            )
-        };
+            .map_err(layer_failure)?;
 
         // Cache decode state.
         self.context_tokens = if boundary.is_some() {
@@ -526,21 +541,21 @@ impl RetrievalEngine for ApolloEngine {
                 })?;
         let perturb = Some((self.config.injection_layer, delta.view()));
 
-        let raw = if let Some(ref bnd) = self.boundary_residual {
-            // Compressed: re-run only crystal_layer..num_layers over growing query.
-            forward_from_layer(
-                larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
-                &self.context_tokens,
-                bnd,
-                self.crystal_layer,
-                perturb,
-            )
-        } else {
-            forward_raw_logits(
-                larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
-                &self.context_tokens,
-                perturb,
-            )
+        let forwarded = self.forward(
+            weights,
+            &self.context_tokens,
+            &self.context_tokens,
+            self.boundary_residual.as_deref(),
+            self.crystal_layer,
+            perturb,
+        );
+        let raw = match forwarded {
+            Ok(raw) => raw,
+            Err(error) => {
+                // The token produced nothing; leave the context as it was.
+                self.context_tokens.pop();
+                return Err(layer_failure(error));
+            }
         };
 
         let last = raw.h_pre_norm.shape()[0] - 1;

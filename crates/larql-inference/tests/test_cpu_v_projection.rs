@@ -26,40 +26,15 @@
 //!    both as Q4_K), the V projection collapses to the pre-fix
 //!    shortcut without anyone noticing.
 //!
-//! Skip semantics: the test needs a Gemma 4 31B Q4K vindex locally.
-//! Without one it logs and returns Ok; set `LARQL_ARCH_STRICT=1` to
-//! make it a hard failure.
+//! Both tests need a Gemma 4 31B Q4K vindex, named by
+//! `LARQL_VINDEX_GEMMA4_31B_Q4K`. They are `#[ignore]`d, and fail without it.
 
-use std::path::PathBuf;
+mod common;
 
 use larql_vindex::{load_model_weights_kquant, load_vindex_config, SilentLoadCallbacks};
 
-fn find_gemma4_dense_vindex() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("LARQL_VINDEX_GEMMA4_31B_Q4K") {
-        let p = PathBuf::from(p);
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-    let home = std::env::var("HOME").ok()?;
-    for base in [
-        PathBuf::from("/Users/christopherhay/chris-models"),
-        PathBuf::from(&home).join(".cache/larql/local"),
-        PathBuf::from("output"),
-    ] {
-        let p = base.join("gemma4-31b-q4k.vindex");
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-    None
-}
-
-fn strict_mode() -> bool {
-    matches!(
-        std::env::var("LARQL_ARCH_STRICT").ok().as_deref(),
-        Some("1") | Some("true")
-    )
+fn gemma4_dense_vindex() -> std::path::PathBuf {
+    common::named_vindex("gemma4-31b-q4k")
 }
 
 /// The manifest is ground truth for what the extractor wrote. Check that
@@ -68,14 +43,9 @@ fn strict_mode() -> bool {
 /// matter at all. If this fails, the fix-under-test has no numerical
 /// effect and the CPU shortcut would be arguably fine again.
 #[test]
+#[ignore = "loads the vindex named by LARQL_VINDEX_GEMMA4_31B_Q4K; run with --ignored"]
 fn vindex_stores_v_as_q6k_for_gemma4_global_layers() {
-    let Some(vindex) = find_gemma4_dense_vindex() else {
-        if strict_mode() {
-            panic!("gemma4-31b-q4k.vindex not found (LARQL_ARCH_STRICT=1)");
-        }
-        eprintln!("skip: gemma4-31b-q4k.vindex not found");
-        return;
-    };
+    let vindex = gemma4_dense_vindex();
 
     let manifest_path = vindex.join("attn_weights_q4k_manifest.json");
     assert!(
@@ -121,14 +91,9 @@ fn vindex_stores_v_as_q6k_for_gemma4_global_layers() {
 /// the same underlying data. Equivalent tensors would silently re-open
 /// the door to the CPU shortcut.
 #[test]
+#[ignore = "loads the vindex named by LARQL_VINDEX_GEMMA4_31B_Q4K; run with --ignored"]
 fn cpu_q4k_load_produces_distinct_w_k_and_w_v_for_gemma4_global() {
-    let Some(vindex) = find_gemma4_dense_vindex() else {
-        if strict_mode() {
-            panic!("gemma4-31b-q4k.vindex not found (LARQL_ARCH_STRICT=1)");
-        }
-        eprintln!("skip: gemma4-31b-q4k.vindex not found");
-        return;
-    };
+    let vindex = gemma4_dense_vindex();
 
     let cfg = load_vindex_config(&vindex).expect("load_vindex_config");
     assert_eq!(

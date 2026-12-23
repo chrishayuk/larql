@@ -50,7 +50,7 @@ pub(super) fn run_predict_inner(
     // max_tokens == 1 preserves the legacy "show top-K predictions
     // for the next token" behavior of `dev walk --predict`.
     if args.max_tokens > 1 {
-        generate_stream(weights, tokenizer, &walk_ffn, &token_ids, args, verbose);
+        generate_stream(weights, tokenizer, &walk_ffn, &token_ids, args, verbose)?;
         let walk_elapsed = start.elapsed();
         vlog!(
             verbose,
@@ -276,7 +276,7 @@ pub(super) fn run_predict_remote(
     }
 
     if args.max_tokens > 1 {
-        generate_stream(weights, tokenizer, &remote, token_ids, args, verbose);
+        generate_stream(weights, tokenizer, &remote, token_ids, args, verbose)?;
         if verbose {
             eprintln!(
                 "  Forward pass: {:.2}s  (FFN → {})",

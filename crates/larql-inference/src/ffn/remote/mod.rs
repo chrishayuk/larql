@@ -64,6 +64,7 @@
 
 pub mod codec;
 mod http;
+mod moe_layer;
 pub mod q8k_wire;
 pub mod sharded;
 pub mod timing;

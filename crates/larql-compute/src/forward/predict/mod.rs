@@ -6,7 +6,10 @@
 pub mod raw;
 pub mod types;
 
-pub use raw::{forward_from_layer, forward_raw_logits, forward_raw_logits_with_prefix, RawForward};
+pub use raw::{
+    forward_from_layer, forward_raw_logits, forward_raw_logits_with_prefix, try_forward_from_layer,
+    try_forward_raw_logits, RawForward, UnrunnableLayer,
+};
 pub use types::{
     LayerAttentionCapture, LayerMode, PredictResult, PredictResultWithAttention,
     PredictResultWithResiduals, TraceResult,

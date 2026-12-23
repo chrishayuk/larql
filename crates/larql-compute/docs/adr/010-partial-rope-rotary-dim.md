@@ -32,3 +32,12 @@ Add a `rotary_dim` parameter to both RoPE-related shaders:
 - Gemma 4 global attention layers can pass `rotary_dim = head_dim * 0.25` for correct partial rotation
 - Branch is coherent (all threads in a threadgroup take the same path since rotary_dim is uniform)
 - Shader binary is marginally larger (one extra comparison per thread)
+
+## Correction (2026-12-23)
+
+This ADR described Gemma 4's global layers as plain partial rotation: frequencies `base^(2i / rotary_dim)` with pairs `(i, i + rotary_dim/2)`. That is not what Gemma 4 declares. Its config sets `rope_type: "proportional"`, which Hugging Face transformers computes in `_compute_proportional_rope_parameters` (`modeling_rope_utils.py`, read in 5.5.0) over the whole head:
+
+- frequencies are `base^(2i / head_dim)` for the first `rotary_dim / 2` pairs, and zero for the rest;
+- pairs are `(i, i + head_dim/2)`.
+
+The architecture trait states the basis per layer (`position_policy_for_layer`, `RotaryFrequencyBasis::HeadWidth`), and the CPU attention paths resolve it through `attention/rope/layer.rs`. `rotary_dim` alone is still the right description of a family whose basis is `RotaryWidth`.

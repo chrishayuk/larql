@@ -97,7 +97,13 @@ pub fn encode_prompt(
     let encoding = tokenizer
         .encode(prompt, true)
         .map_err(|e| InferenceError::Parse(format!("tokenize error: {e}")))?;
-    let ids: Vec<u32> = encoding.get_ids().to_vec();
+    let mut ids: Vec<u32> = encoding.get_ids().to_vec();
+    // A chat template that writes its own BOS, encoded by a post-processor that
+    // adds one, gets two. The mask marks what the post-processor added.
+    let added = encoding.get_special_tokens_mask().first() == Some(&1);
+    if added && ids.len() > 1 && ids[0] == ids[1] {
+        ids.remove(0);
+    }
     Ok(maybe_prepend_bos(ids, arch.bos_token_id()))
 }
 
@@ -285,6 +291,47 @@ mod tests {
         let result = encode_prompt(&tok, &*arch, "[5]");
         let ids = result.expect("encode must succeed for in-vocab prompt");
         assert!(!ids.is_empty());
+    }
+
+    #[test]
+    fn a_rendered_bos_is_not_doubled_by_the_post_processor() {
+        const BOS: u32 = 1;
+        let json = serde_json::json!({
+            "version": "1.0", "truncation": null, "padding": null,
+            "added_tokens": [
+                { "id": BOS, "content": "<bos>", "single_word": false, "lstrip": false,
+                  "rstrip": false, "normalized": false, "special": true }
+            ],
+            "normalizer": null,
+            "pre_tokenizer": { "type": "Whitespace" },
+            "post_processor": {
+                "type": "TemplateProcessing",
+                "single": [
+                    { "SpecialToken": { "id": "<bos>", "type_id": 0 } },
+                    { "Sequence": { "id": "A", "type_id": 0 } }
+                ],
+                "pair": [
+                    { "Sequence": { "id": "A", "type_id": 0 } },
+                    { "Sequence": { "id": "B", "type_id": 1 } }
+                ],
+                "special_tokens": {
+                    "<bos>": { "id": "<bos>", "ids": [BOS], "tokens": ["<bos>"] }
+                }
+            },
+            "decoder": null,
+            "model": {
+                "type": "WordLevel", "vocab": { "[UNK]": 0, "<bos>": BOS, "hi": 2 },
+                "unk_token": "[UNK]"
+            },
+        });
+        let tok = tokenizers::Tokenizer::from_bytes(serde_json::to_vec(&json).unwrap()).unwrap();
+        let arch = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "llama", "hidden_size": 16, "num_hidden_layers": 1,
+            "intermediate_size": 32, "num_attention_heads": 2,
+        }));
+        assert_eq!(encode_prompt(&tok, &*arch, "<bos>hi").unwrap(), [BOS, 2]);
+        assert_eq!(encode_prompt(&tok, &*arch, "hi").unwrap(), [BOS, 2]);
+        assert_eq!(encode_prompt(&tok, &*arch, "hi hi").unwrap(), [BOS, 2, 2]);
     }
 
     #[test]

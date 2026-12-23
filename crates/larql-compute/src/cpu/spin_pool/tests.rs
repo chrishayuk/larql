@@ -30,6 +30,32 @@ fn both_arms<T, F: Fn() -> T>(f: F) -> (T, T) {
     (spin, rayon)
 }
 
+/// The shorter slice is refused before any chunk runs, whichever comes first
+/// and whichever scheduler is on: the spin arm would write past its end.
+#[test]
+fn par_chunks_mut2_refuses_unequal_slices() {
+    let refused = |a_len: usize, b_len: usize| {
+        let (spin, rayon) = both_arms(|| {
+            let ran = AtomicU32::new(0);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                par_chunks_mut2(
+                    &mut vec![0u8; a_len],
+                    &mut vec![0u8; b_len],
+                    4,
+                    |_, _, _| {
+                        ran.fetch_add(1, Ordering::Relaxed);
+                    },
+                );
+            }));
+            (result.is_err(), ran.load(Ordering::Relaxed))
+        });
+        assert_eq!(spin, (true, 0), "spin arm, {a_len} against {b_len}");
+        assert_eq!(rayon, (true, 0), "rayon arm, {a_len} against {b_len}");
+    };
+    refused(16, 8);
+    refused(8, 16);
+}
+
 #[test]
 fn par_chunks_mut_agrees_across_both_schedulers() {
     let run = || {

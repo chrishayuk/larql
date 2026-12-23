@@ -66,6 +66,41 @@ pub enum MoeBackendError {
     Container(String),
     #[error(transparent)]
     UnsupportedRouting(#[from] larql_compute::UnsupportedRouting),
+    /// The layer declares experts and the vindex does not carry them.
+    #[error(
+        "layer {layer} is a mixture-of-experts layer and its experts are not in this vindex \
+         ({detail}); re-extract it with its expert store, or serve the experts remotely with \
+         `--moe-shards`"
+    )]
+    MissingExperts { layer: usize, detail: String },
+    /// A layer could not run its attention, so nothing after it means anything.
+    #[error(
+        "layer {layer} could not run its attention: a tensor is missing or its geometry is \
+         unsupported"
+    )]
+    Attention { layer: usize },
+    /// Every logit is NaN or infinite: there is no next token to choose.
+    #[error("the forward pass produced no finite logit")]
+    NoFiniteLogit,
+}
+
+impl MoeBackendError {
+    /// The response this failure calls for, preserved from the route where the
+    /// route classified it.
+    pub fn refusal_kind(&self) -> larql_execution::RefusalKind {
+        use larql_execution::RefusalKind;
+        match self {
+            Self::Bound(inner) => inner.refusal(),
+            Self::Remote(RemoteMoeError::RouterUnsupported { .. }) => RefusalKind::Unsupported,
+            // The bytes this layer needs are not reachable from here.
+            Self::Remote(_) | Self::Container(_) | Self::MissingExperts { .. } => {
+                RefusalKind::Residency
+            }
+            // A valid operation this route cannot execute.
+            Self::UnsupportedRouting(_) => RefusalKind::Unsupported,
+            Self::Attention { .. } | Self::NoFiniteLogit => RefusalKind::BindingDefect,
+        }
+    }
 }
 
 /// What an operation does when a MoE route refuses.
@@ -127,9 +162,8 @@ impl<'a> MoeRoute<'a> {
 pub trait MoeExpertBackend {
     /// Expert contribution for every position of `h`, shaped `[seq_len, hidden]`.
     ///
-    /// Returns zeros — not an error — when the layer has no expert weights to
-    /// route into. That is the in-process path's behaviour and a backend that
-    /// diverged from it would change the model rather than the route.
+    /// Returns zeros for a layer that declares no experts, and an error for one
+    /// that declares them and cannot reach them.
     fn forward_moe_seq(
         &self,
         weights: &ModelWeights,
@@ -171,10 +205,8 @@ impl MoeExpertBackend for InProcessMoeBackend {
     ) -> Result<Array2<f32>, MoeBackendError> {
         let seq_len = h.nrows();
         let hidden = h.ncols();
-        let arch = &*weights.arch;
         let mut out = Array2::<f32>::zeros((seq_len, hidden));
-        let Some(moe) = larql_compute::pipeline_layer::build_moe_weights(weights, arch, layer)?
-        else {
+        let Some(moe) = super::local_expert_weights(weights, layer)? else {
             return Ok(out);
         };
         // The same layer tag the default branch sets, so the within-expert
@@ -253,14 +285,28 @@ mod tests {
     }
 
     #[test]
-    fn a_layer_with_no_expert_weights_contributes_zeros_rather_than_erroring() {
-        // The block loop adds this contribution unconditionally, so a backend
-        // that errored here would change the model rather than the route.
+    fn a_layer_whose_experts_are_absent_is_refused() {
+        // Zeros here would serve a model with that layer's experts removed.
         let weights = make_test_gemma4_moe_weights();
-        let h = residual(2);
+        let error = InProcessMoeBackend
+            .forward_moe_seq(&weights, ABSENT_LAYER, &residual(2), NORM_OFFSET, EPS)
+            .expect_err("the router is declared and absent");
+        assert!(matches!(
+            error,
+            MoeBackendError::MissingExperts {
+                layer: ABSENT_LAYER,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_model_without_experts_contributes_zeros() {
+        let weights = crate::test_utils::make_test_q4k_weights();
+        let h = Array2::from_elem((2, weights.hidden_size), 0.5);
         let out = InProcessMoeBackend
-            .forward_moe_seq(&weights, ABSENT_LAYER, &h, NORM_OFFSET, EPS)
-            .expect("an absent MoE layer is not an error");
+            .forward_moe_seq(&weights, 0, &h, NORM_OFFSET, EPS)
+            .expect("a dense layer is not an error");
         assert_eq!(out.shape(), h.shape());
         assert!(out.iter().all(|v| *v == 0.0));
     }
@@ -298,5 +344,45 @@ mod tests {
             recovered.refusal(),
             larql_vindex::runtime::RefusalKind::Residency
         );
+    }
+
+    /// The kind is what a caller acts on: fetch the bytes, choose another
+    /// route, or report a defect.
+    #[test]
+    fn each_failure_asks_for_its_own_response() {
+        use larql_execution::RefusalKind;
+        let router_unsupported = RemoteMoeError::RouterUnsupported {
+            layer: 2,
+            detail: "its router has a bias".into(),
+        };
+        let text = router_unsupported.to_string();
+        assert!(
+            text.contains("layer 2") && text.contains("its router has a bias"),
+            "{text}"
+        );
+        let routing = larql_compute::UnsupportedRouting {
+            kind: larql_models::MoeRouterKind::Sigmoid,
+        };
+        for (error, kind) in [
+            (
+                MoeBackendError::from(router_unsupported),
+                RefusalKind::Unsupported,
+            ),
+            (MoeBackendError::from(routing), RefusalKind::Unsupported),
+            (
+                MoeBackendError::MissingExperts {
+                    layer: 2,
+                    detail: "absent".into(),
+                },
+                RefusalKind::Residency,
+            ),
+            (
+                MoeBackendError::Attention { layer: 2 },
+                RefusalKind::BindingDefect,
+            ),
+            (MoeBackendError::NoFiniteLogit, RefusalKind::BindingDefect),
+        ] {
+            assert_eq!(error.refusal_kind(), kind, "{error}");
+        }
     }
 }

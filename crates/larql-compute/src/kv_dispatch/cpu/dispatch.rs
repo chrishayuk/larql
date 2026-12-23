@@ -12,7 +12,7 @@ use crate::attention::{run_attention_block_decode_step_backend, run_attention_wi
 use crate::kv_dispatch::{KvDispatch, KvHandle, ResidualHandle};
 use larql_models::ModelWeights;
 
-// Opt-in flag (`LARQL_Q4K_DIRECT_ATTN`) lives in `attention::decode` — single
+// The `LARQL_Q4K_DIRECT_ATTN` flag (default on) lives in `attention::decode` — single
 // source shared with `run_attention_block_decode_step_auto` so the dispatch
 // path and the engine walk loops make the same per-layer choice.
 //
@@ -103,7 +103,7 @@ impl KvDispatch for CpuBackend {
         abs_position: usize,
         index: Option<&dyn crate::KvIndex>,
     ) -> Option<Array2<f32>> {
-        // Opt-in Q4K-direct path (`LARQL_Q4K_DIRECT_ATTN=1`, task #16): project
+        // Q4K-direct path (default; `LARQL_Q4K_DIRECT_ATTN=0` disables): project
         // the new token (no cache access), APPEND the new K/V row to the
         // handle's growable buffers in place (amortised O(kv_dim) — no O(ctx)
         // copy), then attend over zero-copy views of the full cache. Falls
@@ -211,7 +211,9 @@ impl KvDispatch for CpuBackend {
     ) -> Option<Array2<f32>> {
         let r = cpu_residual(residuals);
         let raw =
-            crate::forward::forward_from_layer(weights, token_ids, &r.flat, start_layer, None);
+            crate::forward::try_forward_from_layer(weights, token_ids, &r.flat, start_layer, None)
+                .inspect_err(|error| eprintln!("[larql] {error}"))
+                .ok()?;
         // The returned `RawForward` has `h_pre_norm` shape [seq_len, hidden];
         // engines want the last position's hidden as [1, hidden].
         let h = raw.h_pre_norm;

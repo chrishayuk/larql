@@ -17,6 +17,19 @@ use ndarray::Array2;
 #[allow(unused_imports)]
 use super::*;
 
+/// Everything the engine knows about one token stream.
+struct Stream {
+    checkpoints: CheckpointStore,
+    archive: TokenArchive,
+    window_id: usize,
+    window_tokens: Vec<u32>,
+    window_kv: Option<Vec<SharedKV>>,
+    window_kv_len: usize,
+    abs_offset: usize,
+    last_hidden: Option<Array2<f32>>,
+    kv_handle: Option<larql_inference::KvHandle>,
+}
+
 impl WindowedCheckpointEngine {
     /// # Panics
     ///
@@ -49,6 +62,52 @@ impl WindowedCheckpointEngine {
             kv_handle: None,
             dequant_scratch: larql_inference::DequantScratch::new(),
         }
+    }
+
+    /// Run a prefill against an empty stream.
+    ///
+    /// A prefill replaces whatever the engine held: appending would condition
+    /// the new prompt on the previous one. The previous stream comes back if
+    /// the prefill fails, which is also why the failure then leaves the engine
+    /// retryable whatever the abandoned stream had closed.
+    pub(super) fn prefill_fresh(
+        &mut self,
+        run: impl FnOnce(&mut Self) -> Result<Array2<f32>, EngineError>,
+    ) -> Result<Array2<f32>, EngineError> {
+        let previous = self.take_stream();
+        run(self).map_err(|failure| {
+            self.put_stream(previous);
+            match failure {
+                EngineError::StateInvalidated { cause } => *cause,
+                other => other,
+            }
+        })
+    }
+
+    fn take_stream(&mut self) -> Stream {
+        Stream {
+            checkpoints: std::mem::replace(&mut self.checkpoints, CheckpointStore::new()),
+            archive: std::mem::replace(&mut self.archive, TokenArchive::new()),
+            window_id: std::mem::take(&mut self.current_window_id),
+            window_tokens: std::mem::take(&mut self.current_window_tokens),
+            window_kv: self.current_window_kv.take(),
+            window_kv_len: std::mem::take(&mut self.current_window_kv_len),
+            abs_offset: std::mem::take(&mut self.abs_offset),
+            last_hidden: self.last_hidden.take(),
+            kv_handle: self.kv_handle.take(),
+        }
+    }
+
+    fn put_stream(&mut self, stream: Stream) {
+        self.checkpoints = stream.checkpoints;
+        self.archive = stream.archive;
+        self.current_window_id = stream.window_id;
+        self.current_window_tokens = stream.window_tokens;
+        self.current_window_kv = stream.window_kv;
+        self.current_window_kv_len = stream.window_kv_len;
+        self.abs_offset = stream.abs_offset;
+        self.last_hidden = stream.last_hidden;
+        self.kv_handle = stream.kv_handle;
     }
 
     pub fn with_profiling(mut self, enabled: bool) -> Self {

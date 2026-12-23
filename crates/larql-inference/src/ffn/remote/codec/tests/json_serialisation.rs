@@ -255,3 +255,24 @@ fn decode_batch_f16_rejects_impossible_result_count() {
     body.extend_from_slice(&0.0f32.to_le_bytes());
     assert!(decode_binary_batch_f16(&body).is_err());
 }
+
+/// The declared sequence length sizes the output, so it is checked against the
+/// body before anything is allocated for it.
+#[test]
+fn an_i8_reply_declaring_more_than_its_body_is_refused_before_allocating() {
+    const HIDDEN: usize = 1024;
+    let huge = u32::MAX / HIDDEN as u32;
+    let mut single = Vec::new();
+    for word in [0u32, huge, 0] {
+        single.extend_from_slice(&word.to_le_bytes());
+    }
+    let error = decode_binary_single_i8(&single, HIDDEN).unwrap_err();
+    assert!(error.contains("i8 single output"), "{error}");
+
+    let mut batch = Vec::new();
+    for word in [BATCH_MARKER, 1, 0, 0, huge, huge * HIDDEN as u32] {
+        batch.extend_from_slice(&word.to_le_bytes());
+    }
+    let error = decode_binary_batch_i8(&batch, HIDDEN).unwrap_err();
+    assert!(error.contains("i8 batch output"), "{error}");
+}

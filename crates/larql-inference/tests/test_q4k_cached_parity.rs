@@ -11,16 +11,16 @@
 //!   position
 //! - Layer-scalar / per-layer-embedding 1-row vs N-row branch divergence
 //!
-//! Requires a real Q4_K vindex. `#[ignore]`d so CI doesn't have to ship
-//! the 4B model; run with:
+//! Requires a real Q4_K vindex, named by `LARQL_TEST_VINDEX`. `#[ignore]`d so
+//! CI doesn't have to ship the 4B model, and failing without it; run with:
 //!
 //! ```sh
-//! cargo test -p larql-inference --test test_q4k_cached_parity -- --ignored
+//! LARQL_TEST_VINDEX=/path/to/model.vindex cargo test -p larql-inference --test test_q4k_cached_parity -- --ignored
 //! ```
 
 #![allow(clippy::doc_overindented_list_items)]
 
-use std::path::PathBuf;
+mod common;
 
 use larql_compute::CpuBackend;
 use larql_inference::vindex::{
@@ -31,21 +31,8 @@ use larql_vindex::{
     load_model_weights_kquant, load_vindex_tokenizer, SilentLoadCallbacks, VectorIndex,
 };
 
-fn find_q4k_vindex() -> Option<PathBuf> {
-    let candidates = [
-        PathBuf::from("output/gemma3-4b-q4k-v2.vindex"),
-        PathBuf::from("output/gemma3-4b-q4k-streaming.vindex"),
-        PathBuf::from("/Users/christopherhay/chris-source/larql/output/gemma3-4b-q4k-v2.vindex"),
-    ];
-    for p in &candidates {
-        if p.is_dir() {
-            return Some(p.clone());
-        }
-    }
-    std::env::var("LARQL_TEST_VINDEX")
-        .ok()
-        .map(PathBuf::from)
-        .filter(|p| p.is_dir())
+fn q4k_vindex() -> std::path::PathBuf {
+    common::vindex_from_env("LARQL_TEST_VINDEX")
 }
 
 fn argmax_token(
@@ -70,12 +57,9 @@ fn argmax_token(
 }
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn cached_decode_matches_uncached_tokens() {
-    let Some(vindex_path) = find_q4k_vindex() else {
-        eprintln!("skip: no Q4_K vindex found (set LARQL_TEST_VINDEX to override)");
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let mut weights_a = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights A");
@@ -135,12 +119,9 @@ fn cached_decode_matches_uncached_tokens() {
 }
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn direct_matvec_decode_matches_dequant_path() {
-    let Some(vindex_path) = find_q4k_vindex() else {
-        eprintln!("skip: no Q4_K vindex found (set LARQL_TEST_VINDEX to override)");
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let mut weights_a = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights A");
