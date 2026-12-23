@@ -380,8 +380,12 @@ where
         Err(err) => return GenerateResult::empty_error(err),
     };
 
-    let h_metal = ndarray::Array2::from_shape_vec((seq_len, hidden), h_vec.clone())
-        .unwrap_or_else(|_| h_embed.clone());
+    let produced = h_vec.len();
+    let Ok(h_metal) = ndarray::Array2::from_shape_vec((seq_len, hidden), h_vec) else {
+        return GenerateResult::empty_error(GenerateError::prefill_failed(format!(
+            "GPU prefill returned {produced} values for {seq_len} tokens of width {hidden}"
+        )));
+    };
 
     let runtime = GenerationRuntimeConfig::from_env();
 
@@ -440,7 +444,11 @@ where
             }
             picked.id
         }
-        None => 0,
+        None => {
+            return GenerateResult::empty_error(GenerateError::empty_output(
+                "prefill produced no token to sample",
+            ))
+        }
     };
 
     // ── Phase 2: GPU decode loop ──

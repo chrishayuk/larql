@@ -249,7 +249,9 @@ pub fn rms_norm_qk_eps(
     scope: QkNormScope,
     eps: f64,
 ) -> Array2<f32> {
-    debug_assert!(
+    // Checked in release: a wrong-scope weight long enough to index is applied
+    // without any other symptom.
+    assert!(
         num_heads == 1
             || weight.len()
                 == match scope {

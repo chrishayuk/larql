@@ -596,10 +596,8 @@ impl MoeExpertBackend for ContainerRoutedBackend {
         norm_offset: f32,
         eps: f32,
     ) -> Result<Array2<f32>, MoeBackendError> {
-        let arch = &*weights.arch;
-        let Some(mut moe) = build_moe_weights(weights, arch, layer)? else {
-            // No experts to route into. Zeros, matching the in-process path —
-            // erroring here would change the model rather than the route.
+        let Some(mut moe) = super::local_expert_weights(weights, layer)? else {
+            // The layer declares no experts.
             return Ok(Array2::zeros((h.nrows(), h.ncols())));
         };
 

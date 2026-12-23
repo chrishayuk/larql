@@ -8,10 +8,12 @@
 
 use ndarray::Array2;
 
+pub mod layer;
 pub mod llama3;
 pub mod yarn;
 
 pub use larql_models::YarnRopeScaling;
+pub use layer::{layer_rope_plan, UnsupportedPosition};
 pub use llama3::{apply_llama3_inv_freq, Llama3RopeScaling};
 pub use yarn::UNIT_AMPLITUDE;
 
@@ -84,6 +86,35 @@ impl RopeFreqPlan {
     /// The frequency table as a GPU buffer payload.
     pub fn inv_freq_f32(&self) -> Vec<f32> {
         self.inv_freq.iter().map(|f| *f as f32).collect()
+    }
+
+    /// The plan of a layer that does not rotate: every pair at zero frequency.
+    /// Head-sized, so a kernel handed this table needs no separate branch.
+    pub fn identity(head_dim: usize) -> Self {
+        Self {
+            inv_freq: vec![0.0; head_dim / 2],
+            amplitude: UNIT_AMPLITUDE,
+        }
+    }
+
+    /// Fold a linear position divisor into the table (non-positive: no-op).
+    fn with_position_divisor(mut self, divisor: f64) -> Self {
+        if divisor > 0.0 {
+            self.inv_freq.iter_mut().for_each(|f| *f /= divisor);
+        }
+        self
+    }
+
+    /// The width a GPU kernel must be told to rotate for this table, using its
+    /// `0` = whole head convention. Derived from the table so the two cannot
+    /// disagree.
+    pub fn kernel_rotary_dim(&self, head_dim: usize) -> usize {
+        let width = self.inv_freq.len() * 2;
+        if width >= head_dim {
+            0
+        } else {
+            width
+        }
     }
 
     /// Plain `1/base^(2d/rdim)` with unit amplitude — the correct plan for an
@@ -170,15 +201,11 @@ pub fn rope_freq_plan(
     let rotary_dim = rotary_width(head_dim, fraction);
     let (inv_freq, amplitude) =
         scaling.resolve(base_inv_freq(rotary_dim, rope_base), rotary_dim, rope_base);
-    let divisor = if position_divisor > 0.0 {
-        position_divisor
-    } else {
-        1.0
-    };
     RopeFreqPlan {
-        inv_freq: inv_freq.iter().map(|f| f / divisor).collect(),
+        inv_freq,
         amplitude,
     }
+    .with_position_divisor(position_divisor)
 }
 
 /// Apply full RoPE to Q or K vectors.
@@ -269,12 +296,25 @@ pub fn apply_rope_partial_at_full(
     position_divisor: f64,
     scaling: RopeFreqScaling,
 ) -> Array2<f32> {
-    let seq_len = x.shape()[0];
-    let mut out = x.clone();
-
     // Same plan the GPU kernels are handed, from the same function — the CPU
     // computing its frequencies a second way is how the two drift.
     let plan = rope_freq_plan(head_dim, fraction, rope_base, position_divisor, scaling);
+    apply_rope_plan(x, num_heads, head_dim, position_offset, &plan)
+}
+
+/// Rotate every head of `x` with a precomputed plan; row `i` sits at position
+/// `position_offset + i`. Pairs are split-half over the plan's own width, so a
+/// head-sized plan pairs `(i, i + head_dim/2)` and a prefix-sized plan pairs
+/// inside the prefix.
+pub fn apply_rope_plan(
+    x: &Array2<f32>,
+    num_heads: usize,
+    head_dim: usize,
+    position_offset: usize,
+    plan: &RopeFreqPlan,
+) -> Array2<f32> {
+    let seq_len = x.shape()[0];
+    let mut out = x.clone();
     let half_rotary = plan.inv_freq.len();
     let amplitude = plan.amplitude;
 

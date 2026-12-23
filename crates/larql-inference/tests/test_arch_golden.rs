@@ -3,17 +3,12 @@
 //! The goal is to catch regressions when we change a cross-cutting path (MoE,
 //! norm application, QK-norm, RoPE, KV-sharing, quantization) that silently
 //! breaks an architecture we don't routinely test by hand. Each case loads a
-//! real vindex out of `~/.cache/larql/local/` (or the workspace `output/`
-//! directory), runs a few-token Metal decode for a fixed prompt, and asserts
+//! real vindex, runs a few-token Metal decode for a fixed prompt, and asserts
 //! that the first generated token contains a known-good substring.
 //!
-//! **Skip behaviour.** If the vindex for an architecture is missing from the
-//! cache, the corresponding test prints a skip note and returns Ok — CI stays
-//! green and the test is a no-op. Set `LARQL_ARCH_STRICT=1` to turn a missing
-//! vindex into a hard failure (useful locally to catch "I forgot to pull").
-//!
 //! **Env knobs.**
-//!   - `LARQL_ARCH_STRICT=1` — require every case's vindex to be present.
+//!   - `LARQL_VINDEX_<NAME>=<path>` — the vindex for a case, e.g.
+//!     `LARQL_VINDEX_GEMMA3_4B_Q4K_V2`. Required: a case without it fails.
 //!   - `LARQL_ARCH_PROMPT=<text>` — override the shared prompt (default:
 //!     `"The capital of France is"`).
 //!   - `LARQL_ARCH_TOKENS=<n>` — override the generated-token budget (default 3).
@@ -25,18 +20,19 @@
 //! cargo test -p larql-inference --test test_arch_golden -- --ignored
 //! ```
 
-use std::path::{Path, PathBuf};
+mod common;
 
-use larql_compute::{cpu_backend, default_backend, ComputeBackend};
+use std::path::Path;
+
+use larql_compute::{cpu_backend, ComputeBackend};
 use larql_inference::encode_prompt;
 use larql_inference::layer_graph::{generate as gen, CachedLayerGraph};
 use larql_vindex::{
     load_model_weights_kquant, load_vindex_tokenizer, QuantFormat, SilentLoadCallbacks, VectorIndex,
 };
 
-/// Which backend flavour to exercise. GPU uses the platform default (Metal
-/// on macOS, falls back to CPU elsewhere); CPU uses the pure-Rust backend
-/// so we can assert the compute paths stay in lockstep.
+/// Which backend flavour to exercise. GPU is Metal and needs it: a CPU
+/// fallback would run the CPU case twice and call one of them the GPU.
 #[derive(Clone, Copy)]
 enum BackendKind {
     Gpu,
@@ -52,16 +48,26 @@ impl BackendKind {
     }
     fn backend(&self) -> Box<dyn ComputeBackend> {
         match self {
-            Self::Gpu => default_backend(),
+            Self::Gpu => metal_backend(),
             Self::Cpu => cpu_backend(),
         }
     }
 }
 
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+fn metal_backend() -> Box<dyn ComputeBackend> {
+    Box::new(larql_compute_metal::MetalBackend::new().expect("Metal backend unavailable"))
+}
+
+#[cfg(not(all(feature = "gpu", target_os = "macos")))]
+fn metal_backend() -> Box<dyn ComputeBackend> {
+    panic!("the GPU cases need macOS and the `gpu` feature")
+}
+
 /// One architecture we want to guard against regressions.
 ///
-/// `vindex_name` is the cache shorthand (matches the directory in
-/// `~/.cache/larql/local/<name>.vindex/`). `expected_substring` is a
+/// `vindex_name` names the environment variable holding the vindex path (see
+/// `common::named_vindex`). `expected_substring` is a
 /// substring the generated text must contain to pass — substring rather
 /// than exact-match because tokenisers differ on leading-space, and the
 /// first token of "The capital of France is" might be `" Paris"`,
@@ -136,39 +142,6 @@ const CASES: &[ArchCase] = &[
     },
 ];
 
-/// Resolve a vindex directory from the local cache or workspace output dir.
-/// Returns `None` if nothing matched — caller decides whether that's a skip
-/// or a hard error based on `LARQL_ARCH_STRICT`.
-fn find_vindex(name: &str) -> Option<PathBuf> {
-    let filename = format!("{name}.vindex");
-
-    // Absolute-override env var.
-    if let Ok(env_path) = std::env::var(format!(
-        "LARQL_VINDEX_{}",
-        name.to_uppercase().replace('-', "_")
-    )) {
-        let p = PathBuf::from(env_path);
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-
-    // Known external location used by the 26B A4B test weights.
-    let chris_models = PathBuf::from("/Users/christopherhay/chris-models").join(&filename);
-    if chris_models.is_dir() {
-        return Some(chris_models);
-    }
-
-    let home = std::env::var("HOME").ok()?;
-    let candidates = [
-        PathBuf::from(&home)
-            .join(".cache/larql/local")
-            .join(&filename),
-        PathBuf::from("output").join(&filename),
-    ];
-    candidates.into_iter().find(|p| p.is_dir())
-}
-
 /// Load a vindex and run the first few tokens through the requested backend.
 /// Returns the concatenated generated text (token surface forms joined in order).
 fn run_case(
@@ -235,13 +208,6 @@ fn run_case(
     Ok(result.tokens.iter().map(|(t, _)| t.as_str()).collect())
 }
 
-fn strict_mode() -> bool {
-    matches!(
-        std::env::var("LARQL_ARCH_STRICT").ok().as_deref(),
-        Some("1") | Some("true")
-    )
-}
-
 fn prompt() -> String {
     std::env::var("LARQL_ARCH_PROMPT").unwrap_or_else(|_| "The capital of France is".to_string())
 }
@@ -259,9 +225,7 @@ fn max_tokens() -> usize {
         .unwrap_or(8)
 }
 
-/// Exercise one case on one backend. Asserts on success/failure; calls
-/// `eprintln!` + returns for a skip so the test stays green when the vindex
-/// isn't on disk.
+/// Exercise one case on one backend.
 fn exercise_case(case: &ArchCase, backend_kind: BackendKind) {
     // Gate tests whose CPU forward isn't implemented yet (MoE). Skip rather
     // than falsely pass against a silently-dense CPU fallback.
@@ -274,24 +238,7 @@ fn exercise_case(case: &ArchCase, backend_kind: BackendKind) {
         return;
     }
 
-    let Some(vindex_path) = find_vindex(case.vindex_name) else {
-        if strict_mode() {
-            panic!(
-                "[{}/{}] vindex `{}` not found in cache (LARQL_ARCH_STRICT=1)",
-                case.arch_family,
-                backend_kind.name(),
-                case.vindex_name,
-            );
-        }
-        eprintln!(
-            "[{}/{}] skip: vindex `{}` not found in ~/.cache/larql/local/ or output/ — \
-             set LARQL_ARCH_STRICT=1 to fail instead.",
-            case.arch_family,
-            backend_kind.name(),
-            case.vindex_name,
-        );
-        return;
-    };
+    let vindex_path = common::named_vindex(case.vindex_name);
     eprintln!(
         "[{}/{}] vindex: {}",
         case.arch_family,
@@ -329,57 +276,57 @@ fn exercise_case(case: &ArchCase, backend_kind: BackendKind) {
 //
 // Kept as individual functions (rather than a table-driven loop) so a single
 // regression surfaces as one clearly-named failing test, not a buried
-// "assertion failed at index 2". GPU uses `default_backend()` (Metal on
-// macOS); CPU uses `cpu_backend()`. Both paths must stay in lockstep — a
+// "assertion failed at index 2". GPU uses Metal; CPU uses
+// `cpu_backend()`. Both paths must stay in lockstep — a
 // change that breaks one is a bug even if the other still passes.
 
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_gemma3_4b_gpu() {
     exercise_case(&CASES[0], BackendKind::Gpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_gemma3_4b_cpu() {
     exercise_case(&CASES[0], BackendKind::Cpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_gemma4_31b_dense_gpu() {
     exercise_case(&CASES[1], BackendKind::Gpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_gemma4_31b_dense_cpu() {
     exercise_case(&CASES[1], BackendKind::Cpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_gemma4_26b_a4b_moe_gpu() {
     exercise_case(&CASES[2], BackendKind::Gpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_gemma4_26b_a4b_moe_cpu() {
     exercise_case(&CASES[2], BackendKind::Cpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_llama2_7b_gpu() {
     exercise_case(&CASES[3], BackendKind::Gpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_llama2_7b_cpu() {
     exercise_case(&CASES[3], BackendKind::Cpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_mistral_7b_gpu() {
     exercise_case(&CASES[4], BackendKind::Gpu);
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn arch_mistral_7b_cpu() {
     exercise_case(&CASES[4], BackendKind::Cpu);
 }

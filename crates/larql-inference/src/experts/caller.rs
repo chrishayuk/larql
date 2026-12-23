@@ -62,7 +62,10 @@ pub(crate) fn read_cstring(
         .ok_or_else(|| anyhow::anyhow!("no memory export"))?;
     let data = memory.data(&*store);
     let start = ptr as usize;
-    let end = data[start..]
+    // The guest chooses the pointer, so it can lie outside its own memory.
+    let end = data
+        .get(start..)
+        .ok_or_else(|| anyhow::anyhow!("string pointer {ptr:#x} is outside guest memory"))?
         .iter()
         .position(|&b| b == 0)
         .ok_or_else(|| anyhow::anyhow!("no null terminator"))?;
@@ -126,4 +129,31 @@ pub fn metadata(
     dealloc(store, instance, ptr, json_len + 1);
     let meta: ExpertMetadata = serde_json::from_str(&json)?;
     Ok(meta)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `(memory 1) (func (export "larql_metadata") (result i32) i32.const MAX)`:
+    /// a guest whose returned string pointer lies far outside its one page.
+    const WILD_POINTER_GUEST: &[u8] = b"\0asm\x01\0\0\0\
+        \x01\x05\x01\x60\x00\x01\x7f\
+        \x03\x02\x01\x00\
+        \x05\x03\x01\x00\x01\
+        \x07\x1b\x02\x06memory\x02\x00\x0elarql_metadata\x00\x00\
+        \x0a\x0a\x01\x08\x00\x41\xff\xff\xff\xff\x07\x0b";
+
+    #[test]
+    fn a_pointer_outside_guest_memory_is_an_error_not_a_panic() {
+        let engine = wasmtime::Engine::default();
+        let module = wasmtime::Module::new(&engine, WILD_POINTER_GUEST).expect("valid module");
+        let (mut store, instance) =
+            super::super::loader::instantiate(&engine, &module).expect("no imports");
+        let error = metadata(&mut store, &instance).expect_err("nothing to read there");
+        assert!(
+            error.to_string().contains("outside guest memory"),
+            "{error}"
+        );
+    }
 }

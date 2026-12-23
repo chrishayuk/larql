@@ -324,6 +324,29 @@ fn decode_step_after_compressed_prefill_grows_context() {
     assert_eq!(h.shape(), &[1, weights.hidden_size]);
 }
 
+/// A layer that cannot run used to be skipped, and the step answered from the
+/// layers that were left.
+#[test]
+fn a_decode_step_with_an_unrunnable_layer_fails_and_can_be_retried() {
+    let weights = larql_inference::test_utils::make_test_weights();
+    let mut broken = larql_inference::test_utils::make_test_weights();
+    for layer in 0..broken.num_layers {
+        let lost = broken.arch.attn_q_key(layer);
+        broken.tensors.remove(&lost).expect("the fixture has it");
+    }
+    let mut engine = mk_apollo_for_synthetic_weights(&weights);
+    let mut clean = mk_apollo_for_synthetic_weights(&weights);
+    engine.prefill(&weights, &[0u32, 1]).expect("prefill");
+    clean.prefill(&weights, &[0u32, 1]).expect("prefill");
+
+    let error = engine.decode_step(&broken, 1).expect_err("no Q projection");
+    assert!(error.to_string().contains("apollo: "), "{error}");
+    assert_eq!(
+        engine.decode_step(&weights, 1).expect("retry"),
+        clean.decode_step(&weights, 1).expect("clean")
+    );
+}
+
 #[test]
 fn prefill_uncompressed_path_when_no_boundaries() {
     let weights = larql_inference::test_utils::make_test_weights();

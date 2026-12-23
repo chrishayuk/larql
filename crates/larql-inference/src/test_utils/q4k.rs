@@ -350,6 +350,10 @@ pub fn make_test_gemma4_moe_weights() -> ModelWeights {
         let router_key = arch
             .moe_router_key(layer)
             .expect("Gemma 4 MoE arch must produce a router key");
+        let pre_experts_norm_key = arch
+            .moe_pre_experts_norm_key(layer)
+            .expect("Gemma 4 MoE arch must produce a pre-experts norm key");
+        vectors.insert(pre_experts_norm_key, vec![0.5; hidden]);
         let router_proj: Vec<f32> = (0..GEMMA4_MOE_NUM_EXPERTS * hidden)
             .map(|i| ((i as f32) * 0.001).sin() * 0.05)
             .collect();
@@ -417,6 +421,19 @@ pub fn make_test_gemma4_moe_weights() -> ModelWeights {
 pub use larql_models::test_fixtures::{
     make_synthetic_e2b_like_weights, synthetic_e2b_like_arch_json,
 };
+
+/// The E2B-like fixture with every layer keeping its own K/V.
+///
+/// The per-layer KV engines refuse cross-layer sharing, so tests of what else
+/// that architecture needs (per-layer embeddings, `layer_scalar`) use this.
+pub fn make_synthetic_ple_weights_own_kv() -> ModelWeights {
+    let mut json = synthetic_e2b_like_arch_json();
+    json["text_config"]["num_kv_shared_layers"] = serde_json::json!(0);
+    let mut weights = make_synthetic_e2b_like_weights();
+    weights.arch = larql_models::detect_from_json(&json);
+    weights
+}
+
 /// Bundled fixture for Q4_K decode-path tests. Mirrors `TestFixtures`.
 pub struct Q4KTestFixtures {
     pub weights: ModelWeights,
@@ -464,6 +481,8 @@ pub struct MockGpuBackend {
     /// `decode_token` answers `None` once this many calls have succeeded.
     /// `usize::MAX` never fails.
     decode_steps_before_failure: usize,
+    /// Values left off the end of the `prefill_kquant` reply.
+    prefill_shortfall: usize,
 }
 
 impl Default for MockGpuBackend {
@@ -478,6 +497,7 @@ impl MockGpuBackend {
             inner: larql_compute::CpuBackend,
             kv_len: std::sync::atomic::AtomicUsize::new(0),
             decode_steps_before_failure: usize::MAX,
+            prefill_shortfall: 0,
         }
     }
 
@@ -486,6 +506,14 @@ impl MockGpuBackend {
     pub fn failing_after(steps: usize) -> Self {
         Self {
             decode_steps_before_failure: steps,
+            ..Self::new()
+        }
+    }
+
+    /// A backend whose prefill reply is `missing` values too short.
+    pub fn with_short_prefill(missing: usize) -> Self {
+        Self {
+            prefill_shortfall: missing,
             ..Self::new()
         }
     }
@@ -594,7 +622,7 @@ impl larql_compute::DecodeBackend for MockGpuBackend {
     ) -> Option<Vec<f32>> {
         self.kv_len
             .store(seq_len, std::sync::atomic::Ordering::Relaxed);
-        Some(vec![0.0f32; seq_len * hidden])
+        Some(vec![0.0f32; seq_len * hidden - self.prefill_shortfall])
     }
 }
 

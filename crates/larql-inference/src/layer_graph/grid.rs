@@ -17,6 +17,7 @@ mod config;
 mod forced_score;
 mod remote_ffn;
 mod remote_moe;
+mod routers;
 mod setup;
 mod timing;
 

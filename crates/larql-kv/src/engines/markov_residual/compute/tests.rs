@@ -485,3 +485,32 @@ fn recompute_kv_diag_fires_when_enabled() {
     assert!(result.is_some());
     clear_markov_env_overrides();
 }
+
+// ── rope scaling ──────────────────────────────────────────────────────────
+
+/// Recomputed K must carry the rotation prefill gave it, including the
+/// position divisor a scaled layer declares.
+#[test]
+fn recompute_kv_rotates_like_prefill_on_every_layer() {
+    use larql_inference::attention::run_attention_with_kv_backend;
+    let weights = larql_inference::test_utils::make_gemma3_rope_scaled_test_weights();
+    let view = larql_inference::WeightsView::dense(&weights);
+    let h = Array2::from_shape_fn((5, weights.hidden_size), |(row, col)| {
+        ((row * 7 + col) as f32).sin()
+    });
+    let scaled = (0..weights.num_layers)
+        .filter(|&layer| {
+            larql_compute::forward_overrides::effective_rope_position_divisor_for_layer(
+                &*weights.arch,
+                layer,
+            ) != 1.0
+        })
+        .count();
+    assert!(scaled > 0, "the fixture must have a scaled layer");
+    for layer in 0..weights.num_layers {
+        let (_, want, _) = run_attention_with_kv_backend(view, &h, layer, None, None).unwrap();
+        let (got, _) = recompute_kv(view, &h, layer, 0, &CpuBackend, None).unwrap();
+        let worst = (&got - &want).iter().fold(0.0f32, |m, d| m.max(d.abs()));
+        assert!(worst < 1e-5, "layer {layer}: K differs by {worst}");
+    }
+}

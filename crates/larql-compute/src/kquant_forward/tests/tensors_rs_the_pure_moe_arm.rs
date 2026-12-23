@@ -225,36 +225,60 @@ fn walk_ffn_kquant_layer_q8k_batched_gemm_matches_per_row_single_kernel() {
 #[test]
 #[should_panic(expected = "unsupported quant format")]
 fn walk_ffn_kquant_layer_q8k_rejects_down_slab_with_non_q4k_format_tag() {
-    struct BogusDownFormat<'a> {
-        inner: &'a crate::test_fixtures::Q4kFixtureIndex,
+    q8k_forward_with_retagged_component(crate::kv_index::FFN_DOWN, "BOGUS_FORMAT");
+}
+
+/// Gate and up go through the fused kernel, which has no second layout to
+/// fall back to, so any other declared format is refused by name. Q6_K is the
+/// dangerous one: its slabs are long enough to pass the length check.
+#[test]
+fn walk_ffn_kquant_layer_q8k_refuses_a_gate_or_up_slab_in_another_format() {
+    use crate::kv_index::{FFN_GATE, FFN_UP};
+    for (component, name) in [(FFN_GATE, "gate"), (FFN_UP, "up")] {
+        let failure = std::panic::catch_unwind(|| {
+            q8k_forward_with_retagged_component(component, "Q6_K");
+        })
+        .expect_err("a Q6_K slab must not be read as Q4_K");
+        let message = failure.downcast_ref::<String>().expect("formatted panic");
+        assert!(
+            message.contains(&format!("the {name} weights are Q6_K")),
+            "{message}"
+        );
     }
-    impl crate::KvIndex for BogusDownFormat<'_> {
+}
+
+/// Run the Q8K walk-FFN over the Q4_K fixture with one component's format
+/// tag replaced.
+fn q8k_forward_with_retagged_component(component: usize, tag: &'static str) {
+    struct Retagged<'a> {
+        inner: &'a crate::test_fixtures::Q4kFixtureIndex,
+        component: usize,
+        tag: &'static str,
+    }
+    impl crate::KvIndex for Retagged<'_> {
         fn num_features(&self, l: usize) -> usize {
             self.inner.num_features(l)
-        }
-        fn attn_kquant_layer_data(&self, l: usize) -> Option<[(&[u8], &str); 4]> {
-            self.inner.attn_kquant_layer_data(l)
         }
         fn interleaved_kquant_layer_data(
             &self,
             l: usize,
         ) -> Option<[(&[u8], &str); crate::FFN_COMPONENTS_PER_LAYER]> {
             let mut ffn = self.inner.interleaved_kquant_layer_data(l)?;
-            ffn[2].1 = "BOGUS_FORMAT";
+            ffn[self.component].1 = self.tag;
             Some(ffn)
         }
-        fn interleaved_kquant_mmap_ref(&self) -> Option<&[u8]> {
-            self.inner.interleaved_kquant_mmap_ref()
-        }
         // No `kquant_ffn_layer_once` — forces the dequant fallback,
-        // which is the only branch that consults the format tag.
+        // which is the only branch that consults the down format tag.
     }
     use crate::cpu::ops::q4k_q8k_dot::quantize_x_to_q8k;
     let weights = make_test_q4k_weights();
     let inner = make_q4k_fixture_index(&weights);
-    let idx = BogusDownFormat { inner: &inner };
-    let h_in: Vec<f32> = vec![0.01; weights.hidden_size];
-    let h_q8k = quantize_x_to_q8k(&h_in);
+    let idx = Retagged {
+        inner: &inner,
+        component,
+        tag,
+    };
+    let h_q8k = quantize_x_to_q8k(&vec![0.01; weights.hidden_size]);
     let _ = kquant_ffn_forward_layer_q8k(&*weights.arch, &idx, 0, &h_q8k);
 }
 

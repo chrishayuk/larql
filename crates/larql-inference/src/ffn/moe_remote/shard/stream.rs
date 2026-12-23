@@ -41,6 +41,7 @@ impl Shard {
                 let (result_tx, result_rx) =
                     std::sync::mpsc::channel::<Result<(Vec<f32>, f32), RemoteMoeError>>();
                 let shard_url = self.config.url.clone();
+                let reply_timeout = self.config.timeout;
 
                 // Open the gRPC stream + spawn the dispatch task in one block_on.
                 // This is the ONLY block_on — one-time stream setup, not per-layer.
@@ -73,7 +74,17 @@ impl Shard {
                                 break;
                             }
                             // Await server response (pure async, no block_on).
-                            let result = match grpc_output.next().await {
+                            let reply = tokio::time::timeout(reply_timeout, grpc_output.next());
+                            let Ok(reply) = reply.await else {
+                                // A late reply would answer the next request,
+                                // so the stream ends here.
+                                let _ = result_tx.send(Err(RemoteMoeError::Unreachable {
+                                    url: shard_url,
+                                    cause: format!("no reply within {reply_timeout:?}"),
+                                }));
+                                break;
+                            };
+                            let result = match reply {
                                 Some(Ok(out)) => {
                                     let response_bytes = out.encoded_len();
                                     if out.h2.len() % 4 != 0 {

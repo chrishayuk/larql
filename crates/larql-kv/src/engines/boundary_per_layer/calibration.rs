@@ -11,14 +11,15 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-/// Per-policy calibration record. The `kl_bound_nats` is the maximum
+/// Per-policy calibration record. A present `kl_bound_nats` is the maximum
 /// end-to-end KL divergence measured for this policy on the corpus
 /// referenced by `corpus_id`.
 #[derive(Debug, Clone)]
 pub struct BoundaryCalibrationRecord {
     pub policy_fingerprint: String,
     pub corpus_id: String,
-    pub kl_bound_nats: f32,
+    /// `None` when nothing was measured.
+    pub kl_bound_nats: Option<f32>,
     pub samples: usize,
 }
 
@@ -30,7 +31,7 @@ impl BoundaryCalibrationRecord {
         Self {
             policy_fingerprint: policy_fingerprint.into(),
             corpus_id: "bf16-trivial".into(),
-            kl_bound_nats: 0.01,
+            kl_bound_nats: None,
             samples: 0,
         }
     }
@@ -119,14 +120,14 @@ mod tests {
         let r = BoundaryCalibrationRecord {
             policy_fingerprint: "fp-1".into(),
             corpus_id: "corpus-A".into(),
-            kl_bound_nats: 0.05,
+            kl_bound_nats: Some(0.05),
             samples: 300,
         };
         s.put(r.clone()).unwrap();
         let got = s.get("fp-1").unwrap();
         assert_eq!(got.policy_fingerprint, "fp-1");
         assert_eq!(got.corpus_id, "corpus-A");
-        assert!((got.kl_bound_nats - 0.05).abs() < 1e-6);
+        assert_eq!(got.kl_bound_nats, Some(0.05));
         assert_eq!(got.samples, 300);
     }
 
@@ -136,11 +137,11 @@ mod tests {
         let mut r = BoundaryCalibrationRecord {
             policy_fingerprint: "fp".into(),
             corpus_id: "c".into(),
-            kl_bound_nats: 0.1,
+            kl_bound_nats: Some(0.1),
             samples: 100,
         };
         s.put(r.clone()).unwrap();
-        r.kl_bound_nats = 0.05;
+        r.kl_bound_nats = Some(0.05);
         r.samples = 500;
         s.put(r).unwrap();
         let got = s.get("fp").unwrap();
@@ -154,7 +155,7 @@ mod tests {
             s.put(BoundaryCalibrationRecord {
                 policy_fingerprint: format!("fp-{i}"),
                 corpus_id: "c".into(),
-                kl_bound_nats: 0.0,
+                kl_bound_nats: None,
                 samples: 0,
             })
             .unwrap();
@@ -163,9 +164,9 @@ mod tests {
     }
 
     #[test]
-    fn bf16_uniform_default_has_small_kl() {
+    fn bf16_uniform_default_claims_no_measured_bound() {
         let r = BoundaryCalibrationRecord::bf16_uniform_default("fp");
-        assert!(r.kl_bound_nats < 0.1);
+        assert_eq!(r.kl_bound_nats, None);
         assert_eq!(r.samples, 0);
         assert_eq!(r.corpus_id, "bf16-trivial");
     }

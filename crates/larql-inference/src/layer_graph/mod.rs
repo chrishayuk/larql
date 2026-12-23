@@ -73,6 +73,12 @@ pub trait LayerGraph {
     fn name(&self) -> &str;
 }
 
+/// Stop a walk whose attention could not run. These entry points return no
+/// `Result`, and carrying on without the layer would answer from another model.
+fn attention_unavailable(layer: usize) -> ! {
+    panic!("layer {layer}: attention could not run; a weight is missing or misshapen")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,5 +170,33 @@ mod tests {
             backend: None,
         };
         assert_ne!(dense.name(), walk.name());
+    }
+
+    #[test]
+    #[should_panic(expected = "layer 0: attention could not run")]
+    fn a_split_pass_stops_when_attention_cannot_run() {
+        let mut weights = make_test_weights();
+        weights.arch = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "llama",
+            "hidden_size": weights.hidden_size,
+            "num_hidden_layers": weights.num_layers,
+            "intermediate_size": weights.intermediate_size,
+            "num_attention_heads": weights.num_q_heads,
+            "num_key_value_heads": weights.num_kv_heads,
+            // Declared, and implemented by no kernel here.
+            "d_rel": 16,
+            "rel_extent": 1024,
+        }));
+        let fixtures = crate::test_utils::TestFixtures::build();
+        predict::predict_split_pass(
+            &weights,
+            &fixtures.tokenizer,
+            &[0, 1],
+            1,
+            &fixtures.index,
+            &larql_compute::CpuBackend,
+            &CachedLayerGraph::from_residuals(vec![]),
+            0..weights.num_layers,
+        );
     }
 }

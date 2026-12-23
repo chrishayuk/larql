@@ -144,6 +144,19 @@ fn unknown_format_tag_refuses_rather_than_guessing() {
         .expect("fixture declares an executable router");
 }
 
+/// The legacy monolith is cut by stride; one that ends early is an incomplete
+/// layer, not a panic.
+#[test]
+fn a_truncated_monolith_resolves_to_no_experts() {
+    let mut weights = make_test_gemma4_moe_weights();
+    let key = weights.arch.packed_experts_down_key(0).unwrap();
+    let blob = weights.raw_bytes.get_mut(&key).expect("legacy layout");
+    blob.pop();
+    assert!(build_moe_weights(&weights, &*weights.arch, 0)
+        .expect("fixture declares an executable router")
+        .is_none());
+}
+
 // ── remote-MoE stub patching ──
 
 /// A dense model has nothing to patch — the guard returns before touching

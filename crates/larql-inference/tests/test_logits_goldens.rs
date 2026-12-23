@@ -42,7 +42,8 @@
 //! the regression detector without the Python dependency.
 //!
 //! These real-vindex checks are `#[ignore]` so default `cargo test` stays
-//! fast. Run explicitly with:
+//! fast. Each fails unless its `LARQL_VINDEX_<NAME>` variable names the
+//! vindex. Run explicitly with:
 //!
 //! ```sh
 //! cargo test -p larql-inference --test test_logits_goldens -- --ignored
@@ -50,7 +51,7 @@
 
 #![allow(clippy::excessive_precision)]
 
-use std::path::PathBuf;
+mod common;
 
 use larql_compute::{ComputeBackend, CpuBackend};
 use larql_inference::layer_graph::{generate, lm_head_topk, CachedLayerGraph};
@@ -238,39 +239,6 @@ fn lookup_golden(vindex: &str, backend: &str) -> Option<&'static Golden> {
         .find(|g| g.vindex_name == vindex && g.backend == backend)
 }
 
-fn find_vindex(name: &str) -> Option<PathBuf> {
-    let filename = format!("{name}.vindex");
-    if let Ok(env_path) = std::env::var(format!(
-        "LARQL_VINDEX_{}",
-        name.to_uppercase().replace('-', "_")
-    )) {
-        let p = PathBuf::from(env_path);
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-    let chris_models = PathBuf::from("/Users/christopherhay/chris-models").join(&filename);
-    if chris_models.is_dir() {
-        return Some(chris_models);
-    }
-    let home = std::env::var("HOME").ok()?;
-    [
-        PathBuf::from(&home)
-            .join(".cache/larql/local")
-            .join(&filename),
-        PathBuf::from("output").join(&filename),
-    ]
-    .into_iter()
-    .find(|p| p.is_dir())
-}
-
-fn strict_mode() -> bool {
-    matches!(
-        std::env::var("LARQL_ARCH_STRICT").ok().as_deref(),
-        Some("1") | Some("true")
-    )
-}
-
 fn print_mode() -> bool {
     matches!(
         std::env::var("LARQL_LOGITS_GOLDENS_PRINT").ok().as_deref(),
@@ -341,19 +309,7 @@ fn check_golden(
     backend_name: &str,
     backend: &dyn ComputeBackend,
 ) -> Result<(), String> {
-    let Some(vindex_path) = find_vindex(g.vindex_name) else {
-        if strict_mode() {
-            return Err(format!(
-                "[{}/{backend_name}] vindex `{}` not found (LARQL_ARCH_STRICT=1)",
-                g.arch_name, g.vindex_name
-            ));
-        }
-        eprintln!(
-            "[{}/{backend_name}] skip: vindex `{}` not found",
-            g.arch_name, g.vindex_name
-        );
-        return Ok(());
-    };
+    let vindex_path = common::named_vindex(g.vindex_name);
 
     let mut cb = SilentLoadCallbacks;
     let cfg = load_vindex_config(&vindex_path).map_err(|e| format!("load_vindex_config: {e}"))?;
@@ -420,19 +376,11 @@ fn check_golden(
     Ok(())
 }
 
-#[cfg(all(feature = "gpu", target_os = "macos"))]
-fn metal_backend() -> Option<larql_compute_metal::MetalBackend> {
-    larql_compute_metal::MetalBackend::new()
-}
-
 // ── Per-architecture × backend tests ───────────────────────────────────────
 
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 fn run_metal(vindex: &str) {
-    let Some(metal) = metal_backend() else {
-        eprintln!("skip: Metal backend unavailable");
-        return;
-    };
+    let metal = larql_compute_metal::MetalBackend::new().expect("Metal backend unavailable");
     let g =
         lookup_golden(vindex, "metal").unwrap_or_else(|| panic!("no metal golden for {vindex}"));
     check_golden(g, "metal", &metal).unwrap_or_else(|e| panic!("{e}"));
@@ -445,45 +393,45 @@ fn run_cpu(vindex: &str) {
 
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma3_4b_metal() {
     run_metal("gemma3-4b-q4k-v2");
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma3_4b_cpu() {
     run_cpu("gemma3-4b-q4k-v2");
 }
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma4_31b_dense_metal() {
     run_metal("gemma4-31b-q4k");
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma4_31b_dense_cpu() {
     run_cpu("gemma4-31b-q4k");
 }
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_llama2_7b_metal() {
     run_metal("llama2-7b-q4k");
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_llama2_7b_cpu() {
     run_cpu("llama2-7b-q4k");
 }
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_mistral_7b_metal() {
     run_metal("mistral-7b-v0.1-q4k");
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_mistral_7b_cpu() {
     run_cpu("mistral-7b-v0.1-q4k");
 }
@@ -491,30 +439,30 @@ fn logits_golden_mistral_7b_cpu() {
 // after the fused-kernel default flip.
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma3_4b_q4k_down_metal() {
     run_metal("gemma3-4b-q4k-downq4k");
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma3_4b_q4k_down_cpu() {
     run_cpu("gemma3-4b-q4k-downq4k");
 }
 // Gemma 4 31B Q6_K-down variant.
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma4_31b_q6kdown_metal() {
     run_metal("gemma4-31b-q4k-q6kdown");
 }
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma4_31b_q6kdown_cpu() {
     run_cpu("gemma4-31b-q4k-q6kdown");
 }
 // Gemma 4 E2B (PLE auto-routes to CPU even under `--metal`).
 #[test]
-#[ignore = "loads a real vindex; run with --ignored"]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn logits_golden_gemma4_e2b_cpu() {
     run_cpu("gemma4-e2b-q4k");
 }

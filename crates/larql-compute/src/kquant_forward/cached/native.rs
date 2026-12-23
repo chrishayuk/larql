@@ -4,15 +4,13 @@
 
 #[allow(unused_imports)]
 use super::*;
-use crate::attention::{
-    decode::gqa_attention_decode_step_windowed, rope::apply_rope_partial_at_full,
-};
+use crate::attention::{decode::gqa_attention_decode_step_windowed, AttentionLayerSpec, SharedKV};
 use crate::cpu::ops::q4k_q8k_dot::{quantize_x_to_q8k_into, Q8KActivation};
 use crate::forward::embed_tokens_pub;
 use crate::forward::layer::apply_layer_scalar;
 use crate::forward::ple::{apply_per_layer_embedding, precompute_per_layer_inputs};
 use crate::forward::{add_bias, apply_norm};
-use crate::residual::{rms_norm_heads_no_weight, rms_norm_qk_for_arch};
+use crate::residual::rms_norm_heads_no_weight;
 use crate::ComputeBackend;
 use larql_models::ModelWeights;
 use ndarray::Array2;
@@ -59,17 +57,12 @@ pub fn attention_decode_step_native(
 ) -> Option<(Array2<f32>, (Array2<f32>, Array2<f32>))> {
     let arch = &*weights.arch;
     let hidden = weights.hidden_size;
-    let head_dim = arch.head_dim_for_layer(layer);
-    let num_q = arch.num_q_heads_for_layer(layer);
-    let num_kv = arch.num_kv_heads_for_layer(layer);
-    let reps = num_q / num_kv;
+    let spec = AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?;
+    let (head_dim, num_q, num_kv) = (spec.head_dim, spec.num_q, spec.num_kv);
+    let reps = spec.reps;
     let q_dim = num_q * head_dim;
     let kv_dim = num_kv * head_dim;
-    let scale = if arch.attention_multiplier() != 1.0 {
-        arch.attention_multiplier() as f64
-    } else {
-        arch.attention_scale_for_layer(layer)
-    };
+    let scale = spec.scale;
     let norm_offset = arch.norm_weight_offset();
 
     let h_norm = apply_norm(
@@ -102,40 +95,14 @@ pub fn attention_decode_step_native(
         add_bias(&mut q_full, bias);
     }
 
-    let qk_offset = arch.qk_norm_weight_offset();
-    let qk_norm_off = if qk_offset != 0.0 {
-        qk_offset
-    } else {
-        norm_offset
-    };
-    let q_normed = match arch
-        .attn_q_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_qk_for_arch(&q_full, norm_w, num_q, head_dim, qk_norm_off, arch),
-        None => q_full,
-    };
-    // RoPE must match the staged path / prefill exactly: override-aware
-    // base, the per-layer position divisor (Gemma 3 linear rope_scaling
-    // applies ÷factor on GLOBAL layers only), and llama3 frequency
-    // scaling. The unscaled `apply_rope_partial_at` here was the direct-
-    // path divergence on gemma3-4b (global-layer K/Q rope'd at 8× the
-    // position the prefill cache used).
-    let layer_rope_base = crate::forward_overrides::effective_rope_base_for_layer(arch, layer);
-    let rotary_frac = arch.rotary_fraction_for_layer(layer);
-    let pos_divisor =
-        crate::forward_overrides::effective_rope_position_divisor_for_layer(arch, layer);
-    let rope_scaling = crate::forward_overrides::effective_rope_freq_scaling(arch);
-    let q_rope = apply_rope_partial_at_full(
-        &q_normed,
-        num_q,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        abs_position,
-        pos_divisor,
-        rope_scaling,
+    let q_normed = spec.qk_norm(
+        arch,
+        arch.attn_q_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        q_full,
+        spec.num_q,
     );
+    let q_rope = spec.rotate(&q_normed, num_q, abs_position);
 
     let k_vec = matvec_q4k_or_q6k_q8k(k_bytes, k_fmt, &h_norm_q8k, kv_dim, hidden)?;
     let v_vec = matvec_q4k_or_q6k_q8k(v_bytes, v_fmt, &h_norm_q8k, kv_dim, hidden)?;
@@ -156,25 +123,14 @@ pub fn attention_decode_step_native(
     if arch.has_v_norm() {
         v_full_new = rms_norm_heads_no_weight(&v_full_new, num_kv, head_dim);
     }
-    let k_normed = match arch
-        .attn_k_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => {
-            rms_norm_qk_for_arch(&k_full_new, norm_w, num_kv, head_dim, qk_norm_off, arch)
-        }
-        None => k_full_new,
-    };
-    let k_new_rope = apply_rope_partial_at_full(
-        &k_normed,
-        num_kv,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        abs_position,
-        pos_divisor,
-        rope_scaling,
+    let k_normed = spec.qk_norm(
+        arch,
+        arch.attn_k_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        k_full_new,
+        spec.num_kv,
     );
+    let k_new_rope = spec.rotate(&k_normed, num_kv, abs_position);
 
     let (k_concat, v_concat) = match kv_entry {
         Some((k_cached, v_cached)) => {
@@ -198,12 +154,6 @@ pub fn attention_decode_step_native(
         None => (k_new_rope, v_full_new),
     };
 
-    let softcap = arch.attn_logit_softcapping();
-    // Per-layer sliding window, same shared rule the Metal spec uses.
-    // This is the CPU coarse Q4K decode — the path `standard` takes on
-    // CpuBackend — so without it a Gemma-class model attends full history
-    // here while Metal masks.
-    let window = crate::forward_overrides::effective_attention_window_for_layer(arch, layer);
     let attn_out = gqa_attention_decode_step_windowed(
         &q_rope,
         &k_concat,
@@ -212,14 +162,9 @@ pub fn attention_decode_step_native(
         head_dim,
         reps,
         scale,
-        softcap,
-        crate::attention::sinks::resolve(
-            arch.attn_sinks_key(layer),
-            &weights.vectors,
-            num_q,
-            layer,
-        ),
-        window,
+        spec.softcap,
+        spec.sinks,
+        spec.window,
     );
     let attn_out_row: &[f32] = attn_out.row(0).to_slice().or_else(|| attn_out.as_slice())?;
 
@@ -471,7 +416,73 @@ pub fn predict_kquant_decode_step_direct(
 /// compression — call through here via `KvDispatch::
 /// coarse_decode_step_with_state`. When `state` is `None` this is
 /// bit-identical to [`predict_kquant_decode_step_direct`].
+///
+/// On `None`, `cache` and `state` are as they were before the call. The caller
+/// retries the same token through the dequantising step, and a layer already
+/// advanced here would hold that token twice.
 pub fn predict_kquant_decode_step_direct_with_state(
+    weights: &ModelWeights,
+    token_id: u32,
+    index: &dyn crate::KvIndex,
+    backend: &dyn ComputeBackend,
+    cache: &mut CpuKvCache,
+    abs_position: usize,
+    mut state: Option<&mut crate::PerLayerDecodeState>,
+) -> Option<Array2<f32>> {
+    if cache.len() != weights.num_layers {
+        return None;
+    }
+    let captured = state.as_deref().map(|s| {
+        [
+            s.h_in_per_layer.len(),
+            s.k_new_per_layer.len(),
+            s.v_new_per_layer.len(),
+        ]
+    });
+    let rows_before: Vec<Option<usize>> = cache
+        .iter()
+        .map(|kv| kv.as_ref().map(|(k, _)| k.nrows()))
+        .collect();
+
+    let out = decode_step_layers(
+        weights,
+        token_id,
+        index,
+        backend,
+        cache,
+        abs_position,
+        state.as_deref_mut(),
+    );
+    if out.is_none() {
+        for (entry, before) in cache.iter_mut().zip(rows_before) {
+            rewind_layer(entry, before);
+        }
+        if let (Some(s), Some([h_in, k_new, v_new])) = (state, captured) {
+            s.h_in_per_layer.truncate(h_in);
+            s.k_new_per_layer.truncate(k_new);
+            s.v_new_per_layer.truncate(v_new);
+        }
+    }
+    out
+}
+
+/// Put one layer's cache back to `before` rows. A step only ever appends (the
+/// window is applied to a view), so dropping the tail restores it exactly.
+fn rewind_layer(entry: &mut Option<SharedKV>, before: Option<usize>) {
+    use ndarray::s;
+    match (entry.as_mut(), before) {
+        (Some((k, v)), Some(rows)) if k.nrows() > rows => {
+            *k = k.slice(s![..rows, ..]).to_owned();
+            *v = v.slice(s![..rows, ..]).to_owned();
+        }
+        (Some(_), None) => *entry = None,
+        _ => {}
+    }
+}
+
+/// The layer walk of [`predict_kquant_decode_step_direct_with_state`]. Leaves
+/// `cache` and `state` partly advanced when a layer declines.
+fn decode_step_layers(
     weights: &ModelWeights,
     token_id: u32,
     index: &dyn crate::KvIndex,
@@ -482,9 +493,6 @@ pub fn predict_kquant_decode_step_direct_with_state(
 ) -> Option<Array2<f32>> {
     use ndarray::s;
     let num_layers = weights.num_layers;
-    if cache.len() != num_layers {
-        return None;
-    }
 
     let mut h = embed_tokens_pub(weights, &[token_id]);
     let ple_inputs = precompute_per_layer_inputs(weights, &h, &[token_id]);

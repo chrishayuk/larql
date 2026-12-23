@@ -65,11 +65,11 @@ fn parity_standard_short_prompt_long_window_matches_legacy() {
 fn standard_engine_matches_legacy_on_ple_arch() {
     use crate::generation::{kv_decode_step_run, kv_prefill_run};
     use larql_inference::forward::NoopHook;
-    use larql_inference::test_utils::make_synthetic_e2b_like_weights;
+    use larql_inference::test_utils::make_synthetic_ple_weights_own_kv;
 
     const DECODE_STEPS: usize = 4;
 
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let ffn = WeightFfn { weights: &weights };
     let prompt = [0u32, 1, 2];
 

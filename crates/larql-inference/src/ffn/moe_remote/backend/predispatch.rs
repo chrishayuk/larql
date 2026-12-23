@@ -206,7 +206,11 @@ impl RemoteMoeBackend {
                             .collect();
                         e.at_shard(&shard_urls[si], &layers, &expert_ids)
                     };
-                    for r in result.map_err(shard_err)? {
+                    let result = result.map_err(shard_err)?;
+                    let asked = tasks.iter().filter(|t| t.shard_idx == si).map(|t| t.layer);
+                    check_layers_answered(asked, result.iter().map(|r| r.layer))
+                        .map_err(shard_err)?;
+                    for r in result {
                         accumulate_partial(&mut h2_per_layer, r.layer, &r.h2, hidden)
                             .map_err(shard_err)?;
                     }
@@ -276,6 +280,24 @@ impl RemoteMoeBackend {
 
         Ok(h2_per_layer)
     }
+}
+
+/// Every layer a shard was asked for must come back exactly once: one left out
+/// is that layer's experts missing, and one repeated is counted twice.
+pub(in crate::ffn::moe_remote) fn check_layers_answered(
+    asked: impl Iterator<Item = usize>,
+    answered: impl Iterator<Item = usize>,
+) -> Result<(), RemoteMoeError> {
+    let mut asked: Vec<usize> = asked.collect();
+    let mut answered: Vec<usize> = answered.collect();
+    asked.sort_unstable();
+    answered.sort_unstable();
+    if asked == answered {
+        return Ok(());
+    }
+    Err(RemoteMoeError::BadResponse(format!(
+        "asked for layers {asked:?}, answered layers {answered:?}"
+    )))
 }
 
 /// Add one shard's partial sum for `layer` into `h2_per_layer`.

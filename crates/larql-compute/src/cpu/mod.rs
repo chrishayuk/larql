@@ -127,7 +127,9 @@ impl QuantMatVec for CpuBackend {
         // Q4_K weight a single time, vs `seq_len ×` for repeated
         // `q4k_matvec` or 4× the bytes for the dequant→sgemm prefill path.
         let mut out = vec![0.0f32; seq_len * num_rows];
-        ops::q4_common::q4k_matmul_into(&mut out, x, q4k_data, num_rows, hidden, seq_len);
+        // Shape errors are `None`, as in `q4k_matvec` above.
+        ops::q4_common::try_q4k_matmul_into(&mut out, x, q4k_data, num_rows, hidden, seq_len)
+            .ok()?;
         Some(out)
     }
 

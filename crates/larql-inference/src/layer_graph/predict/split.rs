@@ -69,10 +69,7 @@ pub fn predict_split_pass(
             false,
             None,
         )
-        .unwrap_or_else(|| {
-            // Fallback: identity (shouldn't happen with valid weights)
-            (h.clone(), h.clone(), None)
-        });
+        .unwrap_or_else(|| crate::layer_graph::attention_unavailable(layer));
 
         // Compute pre-FFN norm (this is the FFN input)
         let pre_ffn_key = if arch.has_post_norms() {

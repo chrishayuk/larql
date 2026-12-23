@@ -181,22 +181,7 @@ impl crate::ffn::MoeExpertBackend for RefusalRecorder<'_> {
             .inner
             .forward_moe_seq(weights, layer, h, norm_offset, eps);
         if let Err(err) = &out {
-            let kind = match err {
-                crate::ffn::MoeBackendError::Bound(inner) => inner.refusal(),
-                // A remote dispatch failure is the operand not being here.
-                crate::ffn::MoeBackendError::Remote(_) => larql_execution::RefusalKind::Residency,
-                // So is a routed region missing from its container — same
-                // diagnosis, different distance: the bytes this layer needs
-                // are not reachable, rather than reachable and rejected.
-                crate::ffn::MoeBackendError::Container(_) => {
-                    larql_execution::RefusalKind::Residency
-                }
-                // A declared routing rule no policy computes: a valid
-                // operation this route cannot execute.
-                crate::ffn::MoeBackendError::UnsupportedRouting(_) => {
-                    larql_execution::RefusalKind::Unsupported
-                }
-            };
+            let kind = err.refusal_kind();
             // First only: the earliest refusal is the diagnosis, and later ones
             // are usually the same cause repeating per layer.
             let mut sink = self.sink.borrow_mut();

@@ -1,10 +1,10 @@
 //! Integration tests for the four previously-untested `layer_graph/` files.
 //!
-//! Requires a real Q4_K vindex on disk. Tests are `#[ignore]` and skipped
-//! gracefully when no vindex is found. Run with:
+//! Requires a real Q4_K vindex, named by `LARQL_TEST_VINDEX`. The tests are
+//! `#[ignore]`d and fail without it. Run with:
 //!
 //! ```sh
-//! cargo test -p larql-inference --test test_layer_graph_integration -- --ignored
+//! LARQL_TEST_VINDEX=/path/to/model.vindex cargo test -p larql-inference --test test_layer_graph_integration -- --ignored
 //! ```
 //!
 //! ## What's covered
@@ -27,7 +27,7 @@
     clippy::doc_overindented_list_items
 )]
 
-use std::path::PathBuf;
+mod common;
 
 use larql_compute::CpuBackend;
 use larql_inference::{
@@ -48,43 +48,16 @@ use larql_vindex::{
     VectorIndex,
 };
 
-/// Find a Q4_K vindex from standard locations.
-fn find_q4k_vindex() -> Option<PathBuf> {
-    let candidates = [
-        PathBuf::from("output/gemma3-4b-q4k-v2.vindex"),
-        PathBuf::from("output/gemma3-4b-q4k-streaming.vindex"),
-        PathBuf::from("/Users/christopherhay/chris-source/larql/output/gemma3-4b-q4k-v2.vindex"),
-    ];
-    for p in &candidates {
-        if p.is_dir() {
-            return Some(p.clone());
-        }
-    }
-    if let Ok(p) = std::env::var("LARQL_TEST_VINDEX") {
-        let path = PathBuf::from(p);
-        if path.is_dir() {
-            return Some(path);
-        }
-    }
-    None
-}
-
-fn skip_if_missing(name: &str) -> Option<PathBuf> {
-    let p = find_q4k_vindex();
-    if p.is_none() {
-        eprintln!("skip {name}: no Q4_K vindex found (set LARQL_TEST_VINDEX to override)");
-    }
-    p
+fn q4k_vindex() -> std::path::PathBuf {
+    common::vindex_from_env("LARQL_TEST_VINDEX")
 }
 
 // ── prefill_with_kv ───────────────────────────────────────────────────────────
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn prefill_with_kv_shape_and_finiteness() {
-    let Some(vindex_path) = skip_if_missing("prefill_with_kv_shape_and_finiteness") else {
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let mut weights = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights");
@@ -127,11 +100,9 @@ fn prefill_with_kv_shape_and_finiteness() {
 }
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn prefill_with_kv_matches_predict_q4k_hidden() {
-    let Some(vindex_path) = skip_if_missing("prefill_with_kv_matches_predict_q4k_hidden") else {
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let mut weights = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights");
@@ -187,11 +158,9 @@ fn prefill_with_kv_matches_predict_q4k_hidden() {
 // ── pipeline_layer ────────────────────────────────────────────────────────────
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn build_pipeline_layers_produces_all_layers() {
-    let Some(vindex_path) = skip_if_missing("build_pipeline_layers_produces_all_layers") else {
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let weights = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights");
@@ -249,12 +218,9 @@ fn build_pipeline_layers_produces_all_layers() {
 }
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn resolve_attn_weights_returns_some_with_q4k_loaded() {
-    let Some(vindex_path) = skip_if_missing("resolve_attn_weights_returns_some_with_q4k_loaded")
-    else {
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let mut index = VectorIndex::load_vindex(&vindex_path, &mut cb).expect("load index");
@@ -280,11 +246,9 @@ fn resolve_attn_weights_returns_some_with_q4k_loaded() {
 // ── template ──────────────────────────────────────────────────────────────────
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn template_universe_build_with_real_model() {
-    let Some(vindex_path) = skip_if_missing("template_universe_build_with_real_model") else {
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let weights = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights");
@@ -317,11 +281,9 @@ fn template_universe_build_with_real_model() {
 }
 
 #[test]
-#[ignore = "loads real 4B model; run with --ignored"]
+#[ignore = "loads the Q4_K vindex named by LARQL_TEST_VINDEX; run with --ignored"]
 fn guided_walk_layer_graph_with_real_universe() {
-    let Some(vindex_path) = skip_if_missing("guided_walk_layer_graph_with_real_universe") else {
-        return;
-    };
+    let vindex_path = q4k_vindex();
 
     let mut cb = SilentLoadCallbacks;
     let weights = load_model_weights_kquant(&vindex_path, &mut cb).expect("load weights");

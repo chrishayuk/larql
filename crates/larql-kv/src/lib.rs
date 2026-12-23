@@ -210,12 +210,17 @@ impl EngineKind {
             | "windowed_checkpoint"
             | "unlimited"
             | "unlimited-context"
-            | "unlimited_context" => Some(EngineKind::WindowedCheckpoint {
-                window_size: get_usize("window", 512)?,
-            }),
-            "turbo-quant" | "turbo_quant" | "turboquant" | "tq4" => Some(EngineKind::TurboQuant {
-                bits: u8::try_from(get_usize("bits", 4)?).ok()?,
-            }),
+            | "unlimited_context" => {
+                // A zero window can never fill, so the engine cannot be built.
+                let window_size = get_usize("window", 512)?;
+                (window_size > 0).then_some(EngineKind::WindowedCheckpoint { window_size })
+            }
+            "turbo-quant" | "turbo_quant" | "turboquant" | "tq4" => {
+                let bits = u8::try_from(get_usize("bits", 4)?).ok()?;
+                turbo_quant::codebooks::SUPPORTED_BITS
+                    .contains(&bits)
+                    .then_some(EngineKind::TurboQuant { bits })
+            }
             "tq3" => Some(EngineKind::TurboQuant { bits: 3 }),
             "apollo" => {
                 let cfg = apollo::entry::InjectionConfig::default();

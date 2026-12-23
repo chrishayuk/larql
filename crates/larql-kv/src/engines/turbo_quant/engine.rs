@@ -63,19 +63,28 @@ impl TurboQuantEngine {
         token_id: u32,
         index: Option<&larql_vindex::VectorIndex>,
     ) -> Result<Array2<f32>, EngineError> {
+        self.rewinding_on_failure(|engine| {
+            engine.decode_step_appending(weights, ffn, token_id, index)
+        })
+    }
+
+    /// Run a decode step that appends to `self.layers`, undoing the appends
+    /// when it fails.
+    fn rewinding_on_failure<T>(
+        &mut self,
+        step: impl FnOnce(&mut Self) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
         // Recorded per layer rather than assumed uniform: nothing promises
         // every layer caches the same number of rows, and a wrong assumption
         // would rewind to a length no layer ever had.
         let entry_rows: Vec<usize> = self.layers.iter().map(|l| l.num_vecs).collect();
-        match self.decode_step_appending(weights, ffn, token_id, index) {
-            Ok(hidden) => Ok(hidden),
-            Err(failure) => {
-                for (layer, &rows) in self.layers.iter_mut().zip(&entry_rows) {
-                    layer.truncate_rows(rows, &self.tq);
-                }
-                Err(failure)
+        let outcome = step(self);
+        if outcome.is_err() {
+            for (layer, &rows) in self.layers.iter_mut().zip(&entry_rows) {
+                layer.truncate_rows(rows, &self.tq);
             }
         }
+        outcome
     }
 
     /// The body of a decode step, which appends to `self.layers` as it goes.
@@ -183,6 +192,8 @@ impl KvEngine for TurboQuantEngine {
             return Err(EngineError::EmptyPrompt);
         }
         self.validate_block_dims(weights)?;
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
         let num_layers = weights.num_layers;
         let be = Some(self.backend.as_compute());
         let mut h = embed_tokens_pub(weights, token_ids);
@@ -222,6 +233,7 @@ impl KvEngine for TurboQuantEngine {
         }
 
         self.layers = layers;
+        self.kv_handle = None;
         self.abs_position = token_ids.len();
         Ok(last_row(&h))
     }
@@ -280,6 +292,8 @@ impl KvEngine for TurboQuantEngine {
         if let Some(hidden) = self.try_prefill_via_dispatch(weights, index, token_ids) {
             return Ok(hidden);
         }
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
         self.kv_handle = None;
         let out = self
             .prefill_quant_cpu(weights, index, token_ids, backend)
@@ -305,10 +319,13 @@ impl KvEngine for TurboQuantEngine {
                     details: "decode_step_via_dispatch returned None".into(),
                 });
         }
-        self.decode_step_quant_cpu(weights, index, token_id, backend)
-            .ok_or_else(|| EngineError::BackendFailure {
-                details: "decode_step_quant_cpu returned None".into(),
-            })
+        self.rewinding_on_failure(|engine| {
+            engine
+                .decode_step_quant_cpu(weights, index, token_id, backend)
+                .ok_or_else(|| EngineError::BackendFailure {
+                    details: "decode_step_quant_cpu returned None".into(),
+                })
+        })
     }
 
     // ── Executor-aware migration (Phase 2 of engine-state-vs-execution spec) ──
@@ -337,12 +354,15 @@ impl KvEngine for TurboQuantEngine {
         if matches!(executor.dispatch_kind(), ExecutorDispatchKind::Fused) {
             return self.prefill_quant(weights, ffn, index, token_ids, executor.backend());
         }
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
         ensure_attn_tensors_dequantised(&mut self.dequant_scratch, weights, index);
         let num_layers = weights.num_layers;
         let mut h = embed_tokens_pub(weights, token_ids);
         // Empty on non-PLE archs — `ple_inputs.get(layer)` then yields `None`.
         let ple_inputs = precompute_per_layer_inputs(weights, &h, token_ids);
         self.layers.clear();
+        self.kv_handle = None;
 
         for layer in 0..num_layers {
             let (h_out, kv) = executor
@@ -384,61 +404,66 @@ impl KvEngine for TurboQuantEngine {
         if matches!(executor.dispatch_kind(), ExecutorDispatchKind::Fused) {
             return self.decode_step_quant(weights, ffn, index, token_id, executor.backend());
         }
-        ensure_attn_tensors_dequantised(&mut self.dequant_scratch, weights, index);
-        let num_layers = weights.num_layers;
-        let abs_position = self.abs_position;
-        let mut h = embed_tokens_pub(weights, &[token_id]);
-        // PLE inputs are per-token — recompute for this single-token decode
-        // step, matching the legacy `kv_decode_step_run` recipe exactly.
-        let ple_inputs = precompute_per_layer_inputs(weights, &h, &[token_id]);
-        // Codec scratch reused across layers.
-        let mut scratch_f32: Vec<f32> = Vec::new();
-        let mut scratch_u8: Vec<u8> = Vec::new();
+        self.rewinding_on_failure(|engine| {
+            ensure_attn_tensors_dequantised(&mut engine.dequant_scratch, weights, index);
+            let num_layers = weights.num_layers;
+            let abs_position = engine.abs_position;
+            let mut h = embed_tokens_pub(weights, &[token_id]);
+            // PLE inputs are per-token — recompute for this single-token decode
+            // step, matching the legacy `kv_decode_step_run` recipe exactly.
+            let ple_inputs = precompute_per_layer_inputs(weights, &h, &[token_id]);
+            // Codec scratch reused across layers.
+            let mut scratch_f32: Vec<f32> = Vec::new();
+            let mut scratch_u8: Vec<u8> = Vec::new();
 
-        self.require_prefilled(num_layers)?;
-        for layer in 0..num_layers {
-            let prior_kv = self.layers[layer].decompress(&self.tq);
-            let (h_out, updated_kv) = executor
-                .run_decode_layer(
-                    larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch),
+            engine.require_prefilled(num_layers)?;
+            for layer in 0..num_layers {
+                let prior_kv = engine.layers[layer].decompress(&engine.tq);
+                let (h_out, updated_kv) = executor
+                    .run_decode_layer(
+                        larql_inference::WeightsView::with_scratch(
+                            weights,
+                            &engine.dequant_scratch,
+                        ),
+                        layer,
+                        &h,
+                        &prior_kv,
+                        abs_position,
+                        ffn,
+                    )
+                    .ok_or_else(|| EngineError::BackendFailure {
+                        details: "executor.run_decode_layer returned None".into(),
+                    })?;
+                // Append-only codec path (same structure as `decode_step_impl`
+                // and `decode_step_quant_cpu`): only the LAST row of the
+                // executor's updated K/V is new — the prior rows came from
+                // decompressing our own cache, and re-encoding decompressed
+                // rows compounds the codec's norm shrink every step.
+                let layer_slot = &mut engine.layers[layer];
+                let new_rows = updated_kv.0.shape()[0];
+                debug_assert_eq!(new_rows, layer_slot.num_vecs + 1, "decode adds one row");
+                let k_last = updated_kv.0.row(new_rows - 1).to_owned();
+                let v_last = updated_kv.1.row(new_rows - 1).to_owned();
+                layer_slot.append_row(
+                    k_last.as_slice().expect("k row contig"),
+                    v_last.as_slice().expect("v row contig"),
+                    &engine.tq,
+                    &mut scratch_f32,
+                    &mut scratch_u8,
+                );
+                // Executor returns bare post-FFN hidden; PLE + layer_scalar tail
+                // is the driving loop's responsibility (see prefill loop above).
+                h = crate::engines::apply_ple_and_layer_scalar(
+                    weights,
+                    &h_out,
                     layer,
-                    &h,
-                    &prior_kv,
-                    abs_position,
-                    ffn,
-                )
-                .ok_or_else(|| EngineError::BackendFailure {
-                    details: "executor.run_decode_layer returned None".into(),
-                })?;
-            // Append-only codec path (same structure as `decode_step_impl`
-            // and `decode_step_quant_cpu`): only the LAST row of the
-            // executor's updated K/V is new — the prior rows came from
-            // decompressing our own cache, and re-encoding decompressed
-            // rows compounds the codec's norm shrink every step.
-            let layer_slot = &mut self.layers[layer];
-            let new_rows = updated_kv.0.shape()[0];
-            debug_assert_eq!(new_rows, layer_slot.num_vecs + 1, "decode adds one row");
-            let k_last = updated_kv.0.row(new_rows - 1).to_owned();
-            let v_last = updated_kv.1.row(new_rows - 1).to_owned();
-            layer_slot.append_row(
-                k_last.as_slice().expect("k row contig"),
-                v_last.as_slice().expect("v row contig"),
-                &self.tq,
-                &mut scratch_f32,
-                &mut scratch_u8,
-            );
-            // Executor returns bare post-FFN hidden; PLE + layer_scalar tail
-            // is the driving loop's responsibility (see prefill loop above).
-            h = crate::engines::apply_ple_and_layer_scalar(
-                weights,
-                &h_out,
-                layer,
-                ple_inputs.get(layer),
-            );
-        }
+                    ple_inputs.get(layer),
+                );
+            }
 
-        self.abs_position += 1;
-        Ok(last_row(&h))
+            engine.abs_position += 1;
+            Ok(last_row(&h))
+        })
     }
 }
 

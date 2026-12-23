@@ -22,6 +22,11 @@ use super::tensors::{insert_q4k_layer_tensors, remove_layer_tensors};
 /// benchmark must use [`predict_kquant_hidden_checked`] with
 /// [`crate::ffn::MoeFailurePolicy::Fatal`] instead — under `RecordRefusal` a
 /// failed layer contributes zeros and the result is analysis-only.
+///
+/// # Panics
+///
+/// When the vindex cannot run a layer: missing attention tensors, or a
+/// mixture-of-experts layer whose experts it does not carry.
 pub fn predict_kquant_hidden(
     weights: &ModelWeights,
     token_ids: &[u32],
@@ -30,10 +35,9 @@ pub fn predict_kquant_hidden(
 ) -> Array2<f32> {
     let route = moe.map(crate::ffn::MoeRoute::recording);
     predict_kquant_hidden_checked(weights, token_ids, index, route)
-        // `RecordRefusal` never propagates an error out of the block, so this
-        // is unreachable rather than swallowed. Stated as an expectation so a
-        // future policy change cannot turn it back into a silent zero.
-        .expect("RecordRefusal never returns Err")
+        // A recorded refusal does not reach here. What does is a model that
+        // cannot run at all, and this signature has no other way to say so.
+        .unwrap_or_else(|error| panic!("{error}"))
 }
 
 /// Forward pass whose MoE refusals are governed by the caller's policy.
@@ -76,7 +80,7 @@ pub fn predict_kquant_hidden_checked(
         let view = larql_models::WeightsView::with_scratch(weights, &scratch);
         let ffn_backend = crate::ffn::ViewFfn { view };
         if is_moe_layer {
-            if let Some((h_new, kv_out)) = run_moe_layer_cpu(
+            let (h_new, kv_out) = run_moe_layer_cpu(
                 view,
                 &h,
                 layer,
@@ -84,21 +88,22 @@ pub fn predict_kquant_hidden_checked(
                 ple_inputs.get(layer),
                 shared_kv,
                 moe,
-            )? {
-                h = h_new;
-                if let Some(kv) = kv_out {
-                    kv_cache.insert(layer, kv);
-                }
+            )?;
+            h = h_new;
+            if let Some(kv) = kv_out {
+                kv_cache.insert(layer, kv);
             }
-        } else if let Some((h_new, _, kv_out)) = run_layer_with_ffn(
-            view,
-            &h,
-            layer,
-            &ffn_backend,
-            false,
-            ple_inputs.get(layer),
-            shared_kv,
-        ) {
+        } else {
+            let (h_new, _, kv_out) = run_layer_with_ffn(
+                view,
+                &h,
+                layer,
+                &ffn_backend,
+                false,
+                ple_inputs.get(layer),
+                shared_kv,
+            )
+            .ok_or(crate::ffn::MoeBackendError::Attention { layer })?;
             h = h_new;
             if let Some(kv) = kv_out {
                 kv_cache.insert(layer, kv);
@@ -129,39 +134,69 @@ pub fn predict_kquant_hidden_checked(
 /// `ModelWeights` exactly the way the server-facing MoE dispatch does, so
 /// captured routing bit-matches production routing. Returns `None` when the
 /// arch has no MoE router for `layer`.
+///
+/// [`MoeRouterWeights::route`](crate::ffn::MoeRouterWeights::route) computes one
+/// rule: normalise the residual, softmax, take the top k, renormalise. An
+/// architecture that declares another is refused, as is a declared tensor the
+/// vindex does not carry; both would route plausibly and wrongly.
 pub fn build_moe_router_weights<'a>(
     weights: &'a larql_models::ModelWeights,
     arch: &dyn larql_models::ModelArchitecture,
     layer: usize,
-) -> Option<crate::ffn::MoeRouterWeights<'a>> {
-    let router_key = arch.moe_router_key(layer)?;
-    let router_proj = weights.vectors.get(&router_key)?.as_slice();
+) -> Result<Option<crate::ffn::MoeRouterWeights<'a>>, crate::ffn::RemoteMoeError> {
+    use crate::ffn::RemoteMoeError;
+    use larql_compute::{MoeInputSource, MoeRoutingPolicy, MoeTopKWeightPolicy};
+
+    let Some(router_key) = arch.moe_router_key(layer) else {
+        return Ok(None);
+    };
+    let unsupported = |detail: String| RemoteMoeError::RouterUnsupported { layer, detail };
+    let policy = MoeRoutingPolicy::for_router_kind(arch.moe_router_kind())
+        .map_err(|error| unsupported(error.to_string()))?;
+    if policy.selected_weight != MoeTopKWeightPolicy::RenormalizedSoftmax
+        || policy.expert_input != MoeInputSource::PreExpertsNorm
+        || policy.router_input != MoeInputSource::PreExpertsNorm
+    {
+        return Err(unsupported(format!(
+            "router kind `{}`",
+            arch.moe_router_kind().as_str()
+        )));
+    }
+
     let sl = |k: Option<String>| -> &'a [f32] {
         k.and_then(|k| weights.vectors.get(&k))
             .map(|v| v.as_slice())
             .unwrap_or(&[])
     };
-    Some(crate::ffn::MoeRouterWeights {
-        router_proj,
+    if !sl(arch.moe_router_bias_key(layer)).is_empty() {
+        return Err(unsupported("its router has a bias".into()));
+    }
+    let declared = |key: String| -> Result<&'a [f32], RemoteMoeError> {
+        match weights.vectors.get(&key) {
+            Some(values) => Ok(values.as_slice()),
+            None => Err(RemoteMoeError::RouterMissing { layer, tensor: key }),
+        }
+    };
+    let pre_experts_norm = match arch.moe_pre_experts_norm_key(layer) {
+        Some(key) => declared(key)?,
+        None => &[],
+    };
+    Ok(Some(crate::ffn::MoeRouterWeights {
+        router_proj: declared(router_key)?,
         router_scale: sl(arch.moe_router_scale_key(layer)),
         router_per_expert_scale: sl(arch.moe_router_per_expert_scale_key(layer)),
         router_norm: sl(arch.moe_router_norm_key(layer)),
         router_norm_parameter_free: arch.moe_router_norm_parameter_free(),
         router_input_scalar: arch.moe_router_input_scalar().unwrap_or(1.0),
-        pre_experts_norm: sl(arch.moe_pre_experts_norm_key(layer)),
+        pre_experts_norm,
         post_experts_norm: sl(arch.moe_post_experts_norm_key(layer)),
         num_experts: arch.num_experts(),
         top_k: arch.num_experts_per_token(),
-    })
+    }))
 }
 
 /// What one MoE layer produced: the new residual, plus any K/V worth caching.
-///
-/// The outer `Option` is an **absence** — attention had nothing to run for this
-/// layer — while the `Result` around it is a **failure**, a refused expert
-/// route. Keeping them distinct is the point: collapsing "nothing to do" into
-/// "something went wrong" is how a missing operand becomes a zeroed layer.
-type MoeLayerOutcome = Option<(Array2<f32>, Option<SharedKV>)>;
+type MoeLayerOutcome = (Array2<f32>, Option<SharedKV>);
 
 /// CPU forward for one hybrid-MoE layer (Gemma 4 26B A4B).
 fn run_moe_layer_cpu(
@@ -173,22 +208,16 @@ fn run_moe_layer_cpu(
     shared_kv: Option<&SharedKV>,
     moe: Option<crate::ffn::MoeRoute<'_>>,
 ) -> Result<MoeLayerOutcome, crate::ffn::MoeBackendError> {
-    // Attention returning `None` means this layer has nothing to run — an
-    // absence, not a failure, so it stays `Ok(None)` and is distinct from a
-    // refused expert route.
+    let no_attention = || crate::ffn::MoeBackendError::Attention { layer };
     let (h_post_attn, kv_out) = if let Some(shared) = shared_kv {
-        let Some((h_pa, _, _)) =
+        let (h_pa, _, _) =
             crate::attention::run_attention_block_shared(weights, h, layer, false, Some(shared))
-        else {
-            return Ok(None);
-        };
+                .ok_or_else(no_attention)?;
         (h_pa, None)
     } else {
-        let Some((h_pa, _, _, k_rope, v_final)) =
+        let (h_pa, _, _, k_rope, v_final) =
             crate::attention::run_attention_block_with_kv_out(weights, h, layer, false, None)
-        else {
-            return Ok(None);
-        };
+                .ok_or_else(no_attention)?;
         (h_pa, Some((k_rope, v_final)))
     };
 
@@ -200,7 +229,7 @@ fn run_moe_layer_cpu(
         ple_input,
         moe,
     )?;
-    Ok(Some((h_out, kv_out)))
+    Ok((h_out, kv_out))
 }
 
 /// CPU MoE FFN block for one hybrid-MoE layer, given the **post-attention**
@@ -339,8 +368,7 @@ pub fn moe_ffn_block_cpu_with_index(
         // — previously only the remote branch recorded, so in-process MoE
         // decode showed 0 expert time and the split was unusable.
         let _t_expert = std::time::Instant::now();
-        let moe_weights =
-            crate::layer_graph::pipeline_layer::build_moe_weights(weights, arch, layer)?;
+        let moe_weights = crate::ffn::local_expert_weights(weights, layer)?;
         if let Some(ref moe) = moe_weights {
             // Within-expert routing probe: tag the layer for the expert calls
             // below. No-op (one relaxed atomic store) unless a schedule is
@@ -363,14 +391,13 @@ pub fn moe_ffn_block_cpu_with_index(
             crate::forward::layer::apply_layer_scalar(weights, &mut h_ple, layer);
             return Ok(h_ple);
         } else {
-            // Pure MoE with no expert weights would otherwise fall through to
-            // `h_post_ffn_dense`, which here *is* `h_post_attn` — an identity
-            // FFN silently returning plausible-looking activations for a layer
-            // that computed nothing. Fail loudly instead.
-            panic!(
-                "pure-MoE layer {layer} has no expert weights: the vindex is \
-                 missing its per-layer expert store (layers/layer_{layer:02}.weights)"
-            );
+            // A pure-MoE model has no dense slab, so a layer without a router
+            // would be an identity FFN: plausible activations from a layer that
+            // computed nothing.
+            return Err(crate::ffn::MoeBackendError::MissingExperts {
+                layer,
+                detail: "the layer declares no router".into(),
+            });
         }
     }
 
@@ -469,7 +496,9 @@ mod tests {
     fn build_moe_router_weights_none_for_non_moe_arch() {
         let weights = make_test_q4k_weights();
         let arch = &*weights.arch;
-        assert!(build_moe_router_weights(&weights, arch, 0).is_none());
+        assert!(build_moe_router_weights(&weights, arch, 0)
+            .unwrap()
+            .is_none());
     }
 
     /// Gemma 4 MoE arch + populated router weights → builder returns Some.
@@ -481,6 +510,7 @@ mod tests {
         let weights = make_test_gemma4_moe_weights();
         let arch = &*weights.arch;
         let router = build_moe_router_weights(&weights, arch, 0)
+            .expect("supported routing")
             .expect("Gemma 4 MoE fixture must produce router weights");
         assert_eq!(router.num_experts, GEMMA4_MOE_NUM_EXPERTS);
         assert_eq!(router.top_k, GEMMA4_MOE_TOP_K);
@@ -505,23 +535,41 @@ mod tests {
         );
     }
 
-    /// MoE arch but no per-expert weights → `build_moe_weights` returns `None`
-    /// and `moe_ffn_block_cpu` takes the **dense-FFN fallback** branch
-    /// (`else { … return h_ple }`). Dropping `raw_bytes` removes the packed
-    /// expert blobs the BF16 path reads; attention + dense FFN come from
-    /// `tensors`/`vectors`/the q4k index, so the forward still completes.
     #[test]
-    fn predict_kquant_hidden_moe_dense_fallback_when_no_expert_weights() {
+    fn a_hybrid_moe_layer_without_its_experts_is_refused() {
         use crate::test_utils::{make_test_gemma4_moe_weights, make_test_q4k_vindex};
         let mut weights = make_test_gemma4_moe_weights();
         let index = make_test_q4k_vindex(&weights);
-        weights.raw_bytes.clear(); // drop per-expert blobs → build_moe_weights None
-        let h = predict_kquant_hidden(&weights, &[0u32, 1], &index, None);
-        assert_eq!(h.shape(), &[2, weights.hidden_size]);
-        assert!(
-            h.iter().all(|v| v.is_finite()),
-            "dense-FFN fallback hidden state must be finite"
-        );
+        weights.raw_bytes.clear();
+        let error = predict_kquant_hidden_checked(&weights, &[0u32, 1], &index, None)
+            .expect_err("the dense half alone is a different model");
+        assert!(matches!(
+            error,
+            crate::ffn::MoeBackendError::MissingExperts { layer: 0, .. }
+        ));
+    }
+
+    #[test]
+    fn a_layer_whose_attention_cannot_run_is_refused() {
+        let mut weights = make_test_q4k_weights();
+        let index = make_test_q4k_vindex(&weights);
+        // Relative position is declared and no kernel here implements it.
+        weights.arch = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "llama",
+            "hidden_size": weights.hidden_size,
+            "num_hidden_layers": weights.num_layers,
+            "intermediate_size": weights.intermediate_size,
+            "num_attention_heads": weights.num_q_heads,
+            "num_key_value_heads": weights.num_kv_heads,
+            "d_rel": 16,
+            "rel_extent": 1024,
+        }));
+        let error = predict_kquant_hidden_checked(&weights, &[0u32, 1], &index, None)
+            .expect_err("no layer can run");
+        assert!(matches!(
+            error,
+            crate::ffn::MoeBackendError::Attention { layer: 0 }
+        ));
     }
 
     /// Within-expert routing (`larql_compute::…::moe::set_routing`) installed
@@ -642,5 +690,65 @@ mod tests {
             layer_dir.path().join("cpu_h_embed.f32").is_file(),
             "embed dump must exist when LARQL_CPU_DUMP_LAYERS set"
         );
+    }
+
+    /// The client router renormalises the selected weights. An architecture
+    /// that declares raw softmax weights would run with the wrong scale.
+    #[test]
+    fn a_routing_rule_the_client_does_not_compute_is_refused() {
+        let mut weights = crate::test_utils::make_test_gemma4_moe_weights();
+        weights.arch = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "olmoe",
+            "hidden_size": weights.hidden_size,
+            "num_hidden_layers": weights.num_layers,
+            "intermediate_size": weights.intermediate_size,
+            "num_attention_heads": weights.num_q_heads,
+            "num_experts": 4,
+            "num_experts_per_tok": 2,
+            "norm_topk_prob": false,
+        }));
+        let Err(error) = build_moe_router_weights(&weights, &*weights.arch, 0) else {
+            panic!("raw softmax weights are not renormalised ones");
+        };
+        assert!(
+            matches!(
+                error,
+                crate::ffn::RemoteMoeError::RouterUnsupported { layer: 0, .. }
+            ),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_missing_router_is_an_error_not_a_layer_without_experts() {
+        let mut weights = crate::test_utils::make_test_gemma4_moe_weights();
+        let key = weights.arch.moe_router_key(0).expect("MoE layer");
+        weights.vectors.remove(&key).expect("the fixture has it");
+        let Err(error) = build_moe_router_weights(&weights, &*weights.arch, 0) else {
+            panic!("no router, no routing");
+        };
+        assert!(error.to_string().contains(&key), "{error}");
+    }
+
+    /// The client router has no bias term, so a model whose router has one
+    /// would select other experts.
+    #[test]
+    fn a_router_bias_is_refused() {
+        let mut weights = crate::test_utils::make_test_gemma4_moe_weights();
+        weights.arch = larql_models::detect_from_json(&serde_json::json!({
+            "model_type": "gpt_oss",
+            "hidden_size": weights.hidden_size,
+            "num_hidden_layers": weights.num_layers,
+            "intermediate_size": weights.intermediate_size,
+            "num_attention_heads": weights.num_q_heads,
+            "num_local_experts": 4,
+            "num_experts_per_tok": 2,
+        }));
+        let bias = weights.arch.moe_router_bias_key(0).expect("it has one");
+        weights.vectors.insert(bias, vec![0.1; 4]);
+        let Err(error) = build_moe_router_weights(&weights, &*weights.arch, 0) else {
+            panic!("the bias would be dropped");
+        };
+        assert!(error.to_string().contains("bias"), "{error}");
     }
 }

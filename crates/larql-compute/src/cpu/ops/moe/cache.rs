@@ -4,14 +4,13 @@
 //! ~24 MB f32 per expert (gate_up + down combined). The router picks
 //! top-K=8 per layer, so a naive decode path runs ~5.7 GB of Q4_K → f32
 //! per token. In practice prompts route consistently to the same experts;
-//! a bounded LRU keyed by the mmap pointer lets repeat hits skip both
-//! allocation and decode.
+//! a bounded LRU lets repeat hits skip both allocation and decode.
 //!
-//! Key = mmap pointer (the `&[u8]` byte slice for one expert's packed
-//! tensor). The mmap is stable for the life of the process, so the pointer
-//! uniquely identifies `(layer, expert, kind)` even after the per-expert
-//! byte-table refactor — `experts_gate_up[ei]` is still backed by the same
-//! mmap range across calls.
+//! Key = the address of one expert's packed bytes, plus a fingerprint of
+//! those bytes. The address alone names `(layer, expert, kind)` only while
+//! its mapping lives: one process can close a vindex and open another, and
+//! the second can be mapped where the first was. See [`fingerprint`] for what
+//! the sample can and cannot tell apart.
 //!
 //! Value = `Arc<Vec<f32>>`. Cloning on hit is O(1) — real allocation +
 //! dequant runs exactly once per cached entry.
@@ -36,8 +35,8 @@
 //!
 //! Format dispatch (BF16 / Q4_K / F32) is part of the cache key. The same
 //! address can be interpreted differently across formats or expected padded
-//! lengths, so the key includes pointer, length, format, and expected float
-//! count.
+//! lengths, so the key includes pointer, length, format, expected float count
+//! and fingerprint.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock, RwLock};
@@ -64,41 +63,45 @@ impl std::fmt::Display for DequantError {
 
 impl std::error::Error for DequantError {}
 
-/// Cache key — in production the byte slice's start pointer is stable across
-/// the lifetime of the mmap, so different experts in the same packed tensor get
-/// distinct keys via their offset. Length, format, and expected float count are
-/// included so reused addresses or differently interpreted byte slices cannot
-/// return a stale decode. Tests use short heap Vecs whose addresses can be
-/// recycled between cases, so include a content fingerprint under `cfg(test)`.
-#[cfg(not(test))]
-type Key = (usize, usize, crate::QuantFormat, usize);
-
-#[cfg(test)]
+/// Address, length, format, expected float count, [`fingerprint`].
 type Key = (usize, usize, crate::QuantFormat, usize, u64);
 
-#[cfg(not(test))]
 fn cache_key(bytes: &[u8], format: crate::QuantFormat, expected_floats: usize) -> Key {
     (
         bytes.as_ptr() as usize,
         bytes.len(),
         format,
         expected_floats,
+        fingerprint(bytes),
     )
 }
 
-#[cfg(test)]
-fn cache_key(bytes: &[u8], format: crate::QuantFormat, expected_floats: usize) -> Key {
-    use std::hash::{Hash, Hasher};
+/// Bytes read at each sampled position.
+const SAMPLE_BYTES: usize = 32;
+/// Positions sampled across a slab, both ends included.
+const SAMPLES: usize = 16;
 
+/// Hash of up to [`SAMPLES`] × [`SAMPLE_BYTES`] bytes spread over the slab, or
+/// of all of it when it is no larger than that.
+///
+/// A hit costs one of these, so it must stay far below the decode it saves
+/// (an expert slab is megabytes). Two models' weights differ throughout, which
+/// a sample sees; two builds of one model that differ only between the sampled
+/// positions, mapped in turn at one address, would not be told apart.
+fn fingerprint(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut h);
-    (
-        bytes.as_ptr() as usize,
-        bytes.len(),
-        format,
-        expected_floats,
-        h.finish(),
-    )
+    if bytes.len() <= SAMPLES * SAMPLE_BYTES {
+        bytes.hash(&mut h);
+    } else {
+        let last_start = bytes.len() - SAMPLE_BYTES;
+        for i in 0..SAMPLES {
+            let start = last_start / (SAMPLES - 1) * i;
+            let start = if i == SAMPLES - 1 { last_start } else { start };
+            bytes[start..start + SAMPLE_BYTES].hash(&mut h);
+        }
+    }
+    h.finish()
 }
 
 struct Inner {
@@ -280,6 +283,33 @@ mod cache_format_tests {
             f32_out.len(),
             "BF16 lookup must not reuse the prior F32 cache entry"
         );
+    }
+
+    /// The same address with other contents is another entry: a vindex mapped
+    /// where an earlier one was must not be served the earlier one's experts.
+    #[test]
+    fn reused_memory_with_new_contents_is_decoded_again() {
+        const FLOATS: usize = 4096;
+        let slab = |v: f32| v.to_le_bytes().repeat(FLOATS);
+        let mut bytes = slab(1.0);
+        assert!(bytes.len() > SAMPLES * SAMPLE_BYTES, "the sampled path");
+        let address = bytes.as_ptr();
+        let first = try_cached_dequant(&bytes, QuantFormat::F32, FLOATS).unwrap();
+        bytes.copy_from_slice(&slab(2.0));
+        assert_eq!(bytes.as_ptr(), address);
+        let second = try_cached_dequant(&bytes, QuantFormat::F32, FLOATS).unwrap();
+        assert_eq!((first[0], second[0]), (1.0, 2.0));
+    }
+
+    /// The first and last bytes are always sampled.
+    #[test]
+    fn the_fingerprint_covers_the_ends_of_a_large_slab() {
+        let base = vec![0u8; 100_003];
+        for changed in [0, base.len() - 1] {
+            let mut other = base.clone();
+            other[changed] = 1;
+            assert_ne!(fingerprint(&base), fingerprint(&other), "byte {changed}");
+        }
     }
 
     /// Unsupported formats fail explicitly instead of looking like a skipped expert.

@@ -343,7 +343,7 @@ pub(super) fn run_q4k_generate_cpu_resident(
     let decode_start = Instant::now();
     let mut stdout = std::io::stdout();
     let mut emitted = 0usize;
-    let ids = larql_kv::generation::generate_with_engine_resident(
+    let generation = larql_kv::generation::generate_with_engine_resident_checked(
         &mut engine,
         weights_ref,
         tokenizer,
@@ -361,7 +361,7 @@ pub(super) fn run_q4k_generate_cpu_resident(
 
     if args.verbose {
         let decode_ms = decode_start.elapsed().as_secs_f64() * 1000.0;
-        let n = ids.len().saturating_sub(initial_ids.len()).max(emitted);
+        let n = emitted;
         eprintln!(
             "  Q4K CPU generate (resident, {}): {:.2}s  ({} tokens, {:.1} ms/token)",
             engine_label,
@@ -371,7 +371,7 @@ pub(super) fn run_q4k_generate_cpu_resident(
         );
         eprintln!("  f32-resident dequantisation: {resident_ms:.0} ms (once)");
     }
-    Ok(())
+    whole_generation(generation)
 }
 
 /// CPU Q4K autoregressive generation. Per-step: dequantise the layer's

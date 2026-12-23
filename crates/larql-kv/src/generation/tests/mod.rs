@@ -190,6 +190,7 @@ fn hidden_for(weights: &ModelWeights, rows: usize) -> Array2<f32> {
 // weights + a Q4K vindex exercises the full happy path. The stub drives
 // the zero-max / prefill-failure / max-one / decode-failure break arms.
 
+mod failures;
 mod gemma_4_ple_arch_coverage_regression_tes;
 mod generate_cached_hooked;
 mod generate_with_engine_coverage;

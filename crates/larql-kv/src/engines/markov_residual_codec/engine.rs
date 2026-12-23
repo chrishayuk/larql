@@ -241,6 +241,8 @@ impl KvEngine for MarkovResidualCodecEngine {
         if let Some(hidden) = self.try_prefill_via_dispatch(weights, index, token_ids) {
             return Ok(hidden);
         }
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
         ensure_attn_tensors_dequantised(&mut self.dequant_scratch, weights, index);
         let view = larql_inference::WeightsView::with_scratch(weights, &self.dequant_scratch);
         let result = rs_prefill_codec_walk(
@@ -324,6 +326,8 @@ impl KvEngine for MarkovResidualCodecEngine {
         if matches!(executor.dispatch_kind(), ExecutorDispatchKind::Fused) {
             return self.prefill_quant(weights, ffn, index, token_ids, executor.backend());
         }
+        larql_inference::kv_engine::require_per_layer_kv(&*weights.arch)
+            .map_err(EngineError::Execution)?;
         self.prefill_via_executor_impl(weights, executor, ffn, index, token_ids)
             .ok_or_else(|| EngineError::BackendFailure {
                 details: "prefill_via_executor_impl returned None".into(),

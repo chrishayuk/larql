@@ -163,6 +163,10 @@ fn a_malformed_value_rejects_the_spec_instead_of_defaulting() {
         "standard:window=abc",
         "markov-rs:window=-1",
         "turbo-quant:bits=260",
+        // No codebook exists for these, so the engine could not be built.
+        "turbo-quant:bits=2",
+        "turbo-quant:bits=5",
+        "unlimited-context:window=0",
         "unlimited-context:window=big",
         "boundary-per-layer:layers=x",
         "apollo:coef=strong",
