@@ -17,10 +17,9 @@ use crate::format::vindex3::represent::selection::promote;
 /// Set `LARQL_Q1_RECORDS` to a directory to persist them; otherwise
 /// they are printed.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn emit_representation_experiment_records() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     ramp_up(&metal);
     let oracle: Vec<f32> = fx.experts.iter().flat_map(|e| e.oracle.clone()).collect();
     let (n, k) = Stage::Gate.shape(&fx);

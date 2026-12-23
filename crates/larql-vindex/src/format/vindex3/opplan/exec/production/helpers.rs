@@ -14,6 +14,25 @@ use larql_models::config::{AttentionSinkSpec, ExpertRoutingPolicy, GateUpBranch,
 #[allow(unused_imports)]
 use super::*;
 
+/// Everything one position's raw Q/K/V go through before they are scored
+/// or cached, in program order: the projection biases, the parameter-free
+/// V norm, then the Q/K norm, scale and rotation.
+///
+/// One function because the batch path and the decode step must condition
+/// identically: a step that left one of these out would cache rows the
+/// batch run never computed, with every shape still right.
+pub(in super::super) fn condition_projections(
+    call: &AttentionCall<'_>,
+    position: usize,
+    q: &mut [f32],
+    k: &mut [f32],
+    v: &mut [f32],
+) -> Result<(), VindexError> {
+    add_projection_biases(call, q, k, v);
+    condition_v_in_place(call, v);
+    condition_qk_in_place(call, position, q, k)
+}
+
 /// The output-projection bias, added after `w_o`.
 pub(in super::super) fn add_output_bias(call: &AttentionCall<'_>, out: &mut [f32]) {
     if let Some(o) = call.bias.as_ref().and_then(|bias| bias.o) {

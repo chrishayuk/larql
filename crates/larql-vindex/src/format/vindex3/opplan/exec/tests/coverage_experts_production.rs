@@ -22,6 +22,7 @@ mod bf16_zlib_bank;
 mod block;
 mod fixture;
 mod placed;
+mod placed_refusals;
 mod planned_bank;
 mod rows;
 

@@ -14,16 +14,9 @@ use super::*;
 /// ceiling on weights that happen to be small, and the gate would be
 /// blind to the one confusion this whole rung exists to avoid.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn the_f16_decode_on_the_same_bytes_is_rejected() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-        return;
-    };
-    let Some(metal) = MetalBackend::new() else {
-        eprintln!("skipped: no Metal device on this host");
-        return;
-    };
-    let fx = load(&dir);
+    let (metal, fx) = setup();
     let e = &fx.experts[0];
 
     let want = metal
@@ -49,16 +42,9 @@ fn the_f16_decode_on_the_same_bytes_is_rejected() {
 /// than the weights — an all-zero dispatch, a stale buffer, an oracle
 /// read from the wrong file.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn a_different_experts_weights_are_rejected() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-        return;
-    };
-    let Some(metal) = MetalBackend::new() else {
-        eprintln!("skipped: no Metal device on this host");
-        return;
-    };
-    let fx = load(&dir);
+    let (metal, fx) = setup();
     let (a, b) = (&fx.experts[0], &fx.experts[1]);
 
     let mismatched = metal_expert_ffn(&metal, &fx.x, b.metal(), fx.hidden, fx.inter);
@@ -77,16 +63,9 @@ fn a_different_experts_weights_are_rejected() {
 /// against `modeling_kimi.py`'s own output, and Metal against the CPU
 /// kernel that arc already proved.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn the_metal_bf16_expert_ffn_matches_the_checkpoints_own_output() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-        return;
-    };
-    let Some(metal) = MetalBackend::new() else {
-        eprintln!("skipped: no Metal device on this host");
-        return;
-    };
-    let fx = load(&dir);
+    let (metal, fx) = setup();
     assert_eq!(fx.experts.len(), 9, "8 routed + 1 shared");
 
     for e in &fx.experts {
@@ -135,16 +114,9 @@ fn the_metal_bf16_expert_ffn_matches_the_checkpoints_own_output() {
 /// `expert_ffn` calls `FusedBf16.project_rows` directly and the block's
 /// parallelism is across experts, not within one.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_what_one_expert_ffn_costs_on_each_side() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-        return;
-    };
-    let Some(metal) = MetalBackend::new() else {
-        eprintln!("skipped: no Metal device on this host");
-        return;
-    };
-    let fx = load(&dir);
+    let (metal, fx) = setup();
     let e = &fx.experts[0];
     let stored_bytes = (e.gate.len() + e.up.len() + e.down.len()) as f64;
     let gbs = |bytes: f64, ms: f64| bytes / 1e6 / ms;

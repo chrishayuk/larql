@@ -180,14 +180,11 @@ fn bit_identity_survives_sixty_four_continuation_steps() {
 /// entirely on whichever arm ran second.
 ///
 /// ```text
-/// QW_RECUR_AB=1 cargo test --release recurrence_shape -- --nocapture
+/// cargo test --release recurrence_shape -- --ignored --nocapture
 /// ```
 #[test]
+#[ignore = "prints a timing report and asserts nothing; run explicitly"]
 fn hoisted_versus_literal_bench() {
-    if std::env::var("QW_RECUR_AB").is_err() {
-        eprintln!("SKIP hoisted_versus_literal_bench: set QW_RECUR_AB=1");
-        return;
-    }
     use std::time::Instant;
     // Qwen3.8's real geometry, not the fixture's.
     let (hv, dk, dv) = (48usize, 128usize, 128usize);

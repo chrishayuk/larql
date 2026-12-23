@@ -5,10 +5,9 @@ use super::*;
 /// **The screen.** Every candidate, end to end, against the
 /// checkpoint's own expert outputs.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_expert_bank_representation_screen() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let oracle: Vec<f32> = fx.experts.iter().flat_map(|e| e.oracle.clone()).collect();
     // Every arm built and HELD before any dispatch — see [`Arm`].
     let arms: Vec<Arm> = Format::ALL.iter().map(|&f| Arm::build(&fx, f)).collect();
@@ -71,10 +70,9 @@ fn report_expert_bank_representation_screen() {
 /// bytes are shown to give the SAME answer through an independent
 /// consumer that shares no code with the shader.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn the_cpu_and_metal_consumers_agree_about_the_same_quantised_bytes() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let e = &fx.experts[0];
 
     // BOTH stages: the projections have different `k` (2304 and 1024) and
@@ -185,10 +183,9 @@ fn the_cpu_and_metal_consumers_agree_about_the_same_quantised_bytes() {
 /// the bf16 carrier is adequate for the 4-bit class and marginal at
 /// 6-bit.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_what_the_simulation_costs() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let e = &fx.experts[0];
     let (n, k) = Stage::Gate.shape(&fx);
     let exact = Format::Bf16.dispatch(
@@ -249,10 +246,9 @@ fn report_what_the_simulation_costs() {
 /// input, which is the one layout the FFN ends on and the one a
 /// single-slot control cannot reach.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn the_k_quant_grouped_dispatch_is_correct_across_slots_and_layouts() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     // EVERY bank built and held before any dispatch. `q6k_grouped_experts`
     // binds its weights through `get_bytes`, which caches on `(ptr, len)`
     // — and these four banks come in two identical sizes, so building one

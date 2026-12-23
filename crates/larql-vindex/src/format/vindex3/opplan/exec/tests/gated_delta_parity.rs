@@ -2,9 +2,9 @@
 //!
 //! Opt-in. The fixture is a multi-gigabyte capture from the real 27B
 //! checkpoint and lives outside the repo; point `QW2_FIXTURE` at its
-//! directory to run these. Absent, they skip rather than silently pass —
-//! a test that reports success when its subject is missing is worse than
-//! no test.
+//! directory and pass `--ignored` to run these. Each is `#[ignore]`d, so a
+//! run without the fixture reports them as ignored, never as passed, and one
+//! asked for without it fails.
 //!
 //! The oracle is HF's own `torch_recurrent_gated_delta_rule`, captured with
 //! the model's real weights and real hidden activations. See
@@ -60,8 +60,10 @@ const MIN_COSINE: f32 = 0.999_999;
 /// bound that stops meaning anything.
 const BF16_PATH_REL_RMS: f32 = 1e-2;
 
-fn fixture_dir() -> Option<PathBuf> {
-    std::env::var_os("QW2_FIXTURE").map(PathBuf::from)
+fn fixture_dir() -> PathBuf {
+    std::env::var_os("QW2_FIXTURE")
+        .map(PathBuf::from)
+        .expect("set QW2_FIXTURE to the capture directory")
 }
 
 fn read_f32(dir: &Path, name: &str) -> Vec<f32> {
@@ -155,11 +157,9 @@ fn check(label: &str, mine: &[f32], theirs: &[f32]) {
 /// Position 1 consumes the state position 0 produced, which is the only
 /// arrangement that can catch a wrong state update.
 #[test]
+#[ignore = "needs the real-checkpoint capture directory (QW2_FIXTURE)"]
 fn the_recurrence_and_its_state_match_hf_on_real_weights() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("QW2_FIXTURE unset — skipping the real-checkpoint parity gate");
-        return;
-    };
+    let dir = fixture_dir();
     let op = op();
     let per_token_qk = VALUE_HEADS * HEAD_DIM;
 
@@ -222,11 +222,9 @@ fn the_recurrence_and_its_state_match_hf_on_real_weights() {
 /// implementation that silently produced zeros would pass every relative
 /// metric above.
 #[test]
+#[ignore = "needs the real-checkpoint capture directory (QW2_FIXTURE)"]
 fn the_state_actually_evolves() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("QW2_FIXTURE unset — skipping");
-        return;
-    };
+    let dir = fixture_dir();
     let s0 = read_f32(&dir, "L30_t0_state.f32");
     let s1 = read_f32(&dir, "L30_t1_state.f32");
     assert!(
@@ -257,11 +255,9 @@ const _: () = {
 /// comparison is load-bearing and cannot be dropped when this is cut down
 /// to a compact CI fixture.
 #[test]
+#[ignore = "needs the real-checkpoint capture directory (QW2_FIXTURE)"]
 fn every_deliberate_defect_is_detected() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("QW2_FIXTURE unset — skipping the mutation controls");
-        return;
-    };
+    let dir = fixture_dir();
     let op = op();
     let per_token_qk = VALUE_HEADS * HEAD_DIM;
     let layer = 30;
@@ -402,11 +398,9 @@ fn load_weights(dir: &Path, layer: usize) -> Vec<Vec<f32>> {
 /// disagreement in `q/k/v` should be reported as a convolution or
 /// head-expansion fault, not chased backwards from a wrong residual.
 #[test]
+#[ignore = "needs the real-checkpoint capture directory (QW2_FIXTURE)"]
 fn the_whole_operator_matches_hf_stage_by_stage() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("QW2_FIXTURE unset — skipping the whole-operator gate");
-        return;
-    };
+    let dir = fixture_dir();
     let op = op();
 
     for layer in LAYERS {
@@ -496,11 +490,9 @@ fn the_whole_operator_matches_hf_stage_by_stage() {
 /// Each must be caught at the earliest plane it corrupts — a convolution
 /// fault has no business surviving until the layer output.
 #[test]
+#[ignore = "needs the real-checkpoint capture directory (QW2_FIXTURE)"]
 fn outer_path_defects_are_caught_at_their_own_stage() {
-    let Some(dir) = fixture_dir() else {
-        eprintln!("QW2_FIXTURE unset — skipping");
-        return;
-    };
+    let dir = fixture_dir();
     let op = op();
     let layer = 30;
     let store = load_weights(&dir, layer);
