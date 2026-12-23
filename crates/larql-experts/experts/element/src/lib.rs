@@ -29,7 +29,7 @@ expert_exports!(
 
 fn dispatch(op: &str, args: &Value) -> Option<Value> {
     match op {
-        "by_number" => by_number(arg_u64(args, "z")? as u8).map(to_value),
+        "by_number" => by_number(u8::try_from(arg_u64(args, "z")?).ok()?).map(to_value),
         "by_symbol" => by_symbol(arg_str(args, "symbol")?).map(to_value),
         "by_name" => by_name(arg_str(args, "name")?).map(to_value),
         "list" => Some(json!(ELEMENTS.iter().map(to_value).collect::<Vec<_>>())),
@@ -184,4 +184,15 @@ fn by_symbol(sym: &str) -> Option<&'static Element> {
 fn by_name(name: &str) -> Option<&'static Element> {
     let n = name.trim().to_ascii_lowercase();
     ELEMENTS.iter().find(|e| e.name == n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_atomic_number_is_not_wrapped() {
+        assert!(dispatch("by_number", &json!({"z": 1})).is_some());
+        assert_eq!(dispatch("by_number", &json!({"z": 257})), None);
+    }
 }

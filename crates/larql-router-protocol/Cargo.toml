@@ -16,6 +16,10 @@ prost = "0.13"
 tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "macros", "net"] }
 tokio-stream = "0.1"
 tracing = "0.1"
+# Constant-time bearer-key comparison (`bearer`); sha2 is also used for cert
+# pinning under the `quic` feature.
+sha2 = "0.10"
+subtle = "2.6"
 
 # QUIC transport (ADR-0010). Optional + opt-in: TCP gRPC remains the
 # default. quinn already lives in the workspace lockfile via reqwest, so
@@ -27,8 +31,6 @@ rcgen = { version = "0.13", optional = true }
 rustls-pemfile = { version = "2", optional = true }
 hyper-util = { version = "0.1", optional = true, features = ["tokio"] }
 tower = { version = "0.5", optional = true }
-# SHA-256 for cert pinning. Pulled in only with the `quic` feature.
-sha2 = { version = "0.10", optional = true }
 
 # ADR-0019 HTTP/3 shard transport. h3 + h3-quinn give per-stream
 # independence for MoE expert fan-out (ADR-0018). Reuses the same
@@ -52,7 +54,6 @@ quic = [
     "dep:rustls-pemfile",
     "dep:hyper-util",
     "dep:tower",
-    "dep:sha2",
 ]
 # ADR-0019: real HTTP/3 for shard fan-out. Built on top of `quic`
 # (shares TLS / endpoint setup) plus the h3 framing layer.

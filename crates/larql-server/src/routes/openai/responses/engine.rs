@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use crate::error::ServerError;
 use crate::state::LoadedModel;
+use crate::stop::StopSignal;
 use crate::vindex3::{generate_v3_request, V3KvHandoff, V3Model};
 use larql_vindex::format::vindex3::opplan::exec::continuation_handoff::ResumeRefusal;
 
@@ -72,9 +73,10 @@ pub(super) struct GenerationOutcome {
     pub tally: crate::runtime_stats::GenerationTally,
 }
 
-/// Run one generation, invoking `on_token` per decoded token. The
-/// callback returns `false` to stop *emission* (client disconnect);
-/// stop strings additionally halt V2 generation via the EOS config.
+/// Run one generation, invoking `on_token` with the text to emit. The
+/// callback returns `false` when the client has gone. That raises `stop`, as
+/// a stop string does; a V3 or constrained generation then ends at its next
+/// token.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn generate(
     engine: &ResponsesEngine,
@@ -84,6 +86,7 @@ pub(super) fn generate(
     stop_strings: &[String],
     schema: Option<Schema>,
     resume: Option<V3KvHandoff>,
+    stop: &StopSignal,
     on_token: &mut dyn FnMut(&str) -> bool,
 ) -> Result<GenerationOutcome, ServerError> {
     match engine {
@@ -94,6 +97,7 @@ pub(super) fn generate(
             params,
             stop_strings,
             schema,
+            stop,
             on_token,
         ),
         ResponsesEngine::V3(model) => generate_on_v3(
@@ -104,6 +108,7 @@ pub(super) fn generate(
             stop_strings,
             schema,
             resume,
+            stop,
             on_token,
         ),
     }
@@ -117,6 +122,7 @@ fn generate_v2(
     params: SamplingParams,
     stop_strings: &[String],
     schema: Option<Schema>,
+    stop: &StopSignal,
     on_token: &mut dyn FnMut(&str) -> bool,
 ) -> Result<GenerationOutcome, ServerError> {
     // Exclusive weights guard for the duration — the generate family
@@ -124,6 +130,9 @@ fn generate_v2(
     let mut weights_guard = model
         .lock_weights_for_gen()
         .map_err(ServerError::InferenceUnavailable)?;
+    if stop.is_stopped() {
+        return Err(super::super::util::request_gone());
+    }
     let weights: &mut larql_inference::ModelWeights = &mut weights_guard;
 
     let template = pick_template(weights);
@@ -132,21 +141,25 @@ fn generate_v2(
     let prompt_tokens = prompt_ids.len();
 
     let patched = model.patched.blocking_read();
-    let index = patched.base();
+    let index = crate::state::base_only(&patched, "generation")?;
     let backend = larql_compute::default_backend();
     let cached_layers = larql_inference::CachedLayerGraph::from_residuals(Vec::new());
     let num_layers = weights.num_layers;
 
-    // A disconnect stops emission but not buffering — the envelope is
-    // still built and stored after the client goes away.
-    let mut tap = TokenTap::new(stop_strings, EmitFailure::StopEmitting);
+    let mut tap = TokenTap::new(stop_strings, EmitFailure::Halt);
     let token_cb = |_id: u32, text: &str, _prob: f64| {
-        tap.feed(text, |t| on_token(t));
+        tap.feed(text, &mut *on_token);
+        if tap.halted() {
+            stop.stop();
+        }
     };
 
     let (sampling, eos) = build_sampling_eos(params, stop_strings);
     let result = if let Some(schema) = schema {
-        let mask = super::super::chat::build_constrained_mask(&model.tokenizer, schema);
+        let mask = super::super::util::stoppable(
+            super::super::chat::build_constrained_mask(&model.tokenizer, schema),
+            stop,
+        );
         larql_inference::layer_graph::generate_constrained_streaming_sampled(
             weights,
             &model.tokenizer,
@@ -177,6 +190,7 @@ fn generate_v2(
             None,
         )
     };
+    tap.finish(&mut *on_token);
 
     let mut tally = crate::runtime_stats::GenerationTally::new();
     tally.add_v2(&result, prompt_tokens);
@@ -212,6 +226,7 @@ fn generate_on_v3(
     stop_strings: &[String],
     schema: Option<Schema>,
     resume: Option<V3KvHandoff>,
+    stop: &StopSignal,
     on_token: &mut dyn FnMut(&str) -> bool,
 ) -> Result<GenerationOutcome, ServerError> {
     // The container's own chat template — the derivation the chat
@@ -219,7 +234,7 @@ fn generate_on_v3(
     let prompt_ids = encode_v3_conversation(model, messages)?;
 
     let (sampling, eos) = build_sampling_eos_from(model.eos.clone(), params, stop_strings);
-    let mut tap = TokenTap::new(stop_strings, EmitFailure::StopEmitting);
+    let mut tap = TokenTap::new(stop_strings, EmitFailure::Halt);
     // The mask pipeline is V2's `build_constrained_mask` verbatim —
     // one grammar implementation, two runtimes.
     let mut mask = schema.map(|s| super::super::chat::build_constrained_mask(&model.tokenizer, s));
@@ -235,10 +250,15 @@ fn generate_on_v3(
         sampling,
         &eos,
         mask_ref,
+        stop,
         |_id, text| {
-            tap.feed(text, |t| on_token(t));
+            tap.feed(text, &mut *on_token);
+            if tap.halted() {
+                stop.stop();
+            }
         },
     )?;
+    tap.finish(&mut *on_token);
 
     let mut tally = crate::runtime_stats::GenerationTally::new();
     tally.add_v3(

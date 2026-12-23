@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use crate::band_utils::{get_layer_bands, BAND_KNOWLEDGE, BAND_OUTPUT, BAND_SYNTAX};
 use crate::error::ServerError;
+use crate::routes::limits;
 use crate::state::{elapsed_ms, AppState, LoadedModel};
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -92,6 +93,10 @@ fn explain_infer(
     model: &LoadedModel,
     req: &ExplainRequest,
 ) -> Result<serde_json::Value, ServerError> {
+    // Both size allocations.
+    for (field, value) in [("top", req.top), ("per_layer", req.per_layer)] {
+        limits::within(field, value, limits::MAX_RESULT_ROWS).map_err(ServerError::BadRequest)?;
+    }
     let start = std::time::Instant::now();
 
     let weights_guard = model
@@ -310,7 +315,7 @@ pub async fn handle_explain(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             explain_infer(&sessions_of.sessions, session_id.as_deref(), &model, &req)
         })
     }
@@ -342,7 +347,7 @@ pub async fn handle_explain_multi(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             explain_infer(&sessions_of.sessions, session_id.as_deref(), &model, &req)
         })
     }

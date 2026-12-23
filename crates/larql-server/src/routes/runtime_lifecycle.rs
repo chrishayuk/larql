@@ -25,8 +25,8 @@
 //!    read the set fresh every time); an *existing* in-flight request
 //!    keeps working off its own cloned `Arc`, memory-safe by
 //!    construction (`docs/runtime-lifecycle-design.md` §1).
-//! 2. Poll the removed model's in-flight counter until it reaches
-//!    zero, or a timeout elapses.
+//! 2. Wait until no request holds the removed model any more, or a
+//!    timeout elapses.
 //! 3. On success: invalidate every session and KV-cache entry tied to
 //!    the model's id (`docs/runtime-lifecycle-design.md` §1's
 //!    id-reuse trap) — on *every* successful unload, not only a
@@ -35,9 +35,12 @@
 //! 4. On drain timeout: fail closed. Put the `Arc` back exactly where
 //!    it came from, report the model still bound, and refuse — never
 //!    claim "unloaded" while a generation might still hold the
-//!    weights. This codebase has no cooperative generation
-//!    cancellation (see the design doc's non-goals), so "the drain
-//!    timed out" is reported as a conflict, not silently overridden.
+//!    weights. The drain does not cut a client's generation short, so
+//!    "the drain timed out" is reported as a conflict, not silently
+//!    overridden.
+//!
+//! Both transitions run in a task of their own, so a client that
+//! disconnects does not stop one half-way.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -45,11 +48,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::State;
+use axum::Extension;
 use axum::Json;
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use crate::bootstrap::{load_artifact, LoadVindexOptions, LoadedArtifact};
+use crate::bootstrap::{LoadedArtifact, RuntimeLoadPolicy};
 use crate::error::ServerError;
 use crate::state::{AppState, LifecycleState, LoadDecision, ServedModel, UnloadDecision};
 
@@ -94,16 +98,23 @@ fn path_of(model: &ServedModel) -> &Path {
     }
 }
 
-/// A cheap, non-blocking read of how many generations are currently
-/// in flight on `model` — `LoadedModel.requests_in_flight` (a public
-/// field, shared with the GT6 walk-ffn drain) for V2,
-/// `V3Model::requests_in_flight()` (added alongside `V3GenerationGuard`
-/// specifically so unload would have something to poll) for V3.
+/// A cheap, non-blocking read of how much is still running on `model`, a
+/// model already taken out of the set.
+///
+/// The request counters cover only the routes that maintain one (walk-ffn and
+/// experts on V2, generation on V3). Every request, though, holds an `Arc` of
+/// the model for as long as it computes, its blocking thread included, so the
+/// handles beside `model` itself count the rest.
 fn in_flight_count(model: &ServedModel) -> u32 {
-    match model {
-        ServedModel::V2(m) => m.requests_in_flight.load(Ordering::Relaxed),
-        ServedModel::V3(m) => m.requests_in_flight(),
-    }
+    let (counted, handles) = match model {
+        ServedModel::V2(m) => (
+            m.requests_in_flight.load(Ordering::Relaxed),
+            Arc::strong_count(m),
+        ),
+        ServedModel::V3(m) => (m.requests_in_flight(), Arc::strong_count(m)),
+    };
+    let others = u32::try_from(handles.saturating_sub(1)).unwrap_or(u32::MAX);
+    counted.max(others)
 }
 
 /// Poll `model`'s in-flight counter until it reaches zero or `timeout`
@@ -136,10 +147,17 @@ async fn drain(model: &ServedModel, timeout: Duration) -> bool {
 )]
 pub async fn handle_load_model(
     State(state): State<Arc<AppState>>,
+    policy: Option<Extension<RuntimeLoadPolicy>>,
     Json(req): Json<LoadModelRequest>,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     state.bump_requests();
-    load_model(&state, req, UNLOAD_DRAIN_TIMEOUT).await
+    let policy = policy.map(|Extension(policy)| policy).unwrap_or_default();
+    let task_state = Arc::clone(&state);
+    run_to_end(
+        &state,
+        async move { load_model(&task_state, req, policy).await },
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -155,22 +173,53 @@ pub async fn handle_unload_model(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     state.bump_requests();
-    unload_model(&state, UNLOAD_DRAIN_TIMEOUT).await
+    let task_state = Arc::clone(&state);
+    run_to_end(&state, async move {
+        unload_model(&task_state, UNLOAD_DRAIN_TIMEOUT).await
+    })
+    .await
 }
 
-/// The actual `POST` logic, with the drain timeout as a parameter so
-/// tests aren't bound by [`UNLOAD_DRAIN_TIMEOUT`]'s real duration.
-/// (A load has no drain of its own, but takes the same parameter as
-/// `unload_model` for symmetry and because a future atomic-replace
-/// endpoint would need to drain the old model as part of a "load".)
+/// Run a transition in a task of its own. A client that disconnects drops the
+/// handler; a transition dropped with it would leave the state at `Loading` or
+/// `Unloading`, and an unloading model out of the set, with nothing left to
+/// finish either.
+async fn run_to_end(
+    state: &AppState,
+    transition: impl std::future::Future<Output = Result<Json<serde_json::Value>, ServerError>>
+        + Send
+        + 'static,
+) -> Result<Json<serde_json::Value>, ServerError> {
+    match tokio::spawn(transition).await {
+        Ok(outcome) => outcome,
+        Err(e) => {
+            // It panicked part-way, so nothing it was moving is bound.
+            let mut lifecycle = state.lifecycle.lock().unwrap_or_else(|p| p.into_inner());
+            if !matches!(*lifecycle, LifecycleState::Ready { .. }) {
+                *lifecycle = LifecycleState::Idle;
+            }
+            Err(ServerError::Internal(format!(
+                "the model transition failed: {e}"
+            )))
+        }
+    }
+}
+
+/// The actual `POST` logic, under `policy`: the boot flags and the sources
+/// this server may load.
 async fn load_model(
     state: &AppState,
     req: LoadModelRequest,
-    _drain_timeout: Duration,
+    policy: RuntimeLoadPolicy,
 ) -> Result<Json<serde_json::Value>, ServerError> {
     state
         .validate_lifecycle_mutation(1)
         .map_err(|e| ServerError::Conflict(e.to_string()))?;
+
+    policy
+        .sources
+        .check(&req.path)
+        .map_err(ServerError::Refused)?;
 
     let requested_path = PathBuf::from(&req.path);
     {
@@ -193,16 +242,8 @@ async fn load_model(
     }
 
     let load_path = req.path.clone();
-    let load_result = tokio::task::spawn_blocking(move || {
-        load_artifact(
-            &load_path,
-            LoadVindexOptions {
-                v3_backend: req.backend,
-                ..Default::default()
-            },
-        )
-    })
-    .await;
+    let load_result =
+        crate::work::spawn_blocking(move || policy.load(&load_path, req.backend)).await;
 
     match load_result {
         Ok(Ok(LoadedArtifact::V2(m))) => {
@@ -237,17 +278,13 @@ async fn load_model(
                 req.path
             )))
         }
-        Err(join_err) => {
-            *state.lifecycle.lock().unwrap_or_else(|p| p.into_inner()) = LifecycleState::Idle;
-            Err(ServerError::Internal(format!(
-                "load task panicked: {join_err}"
-            )))
-        }
+        // `run_to_end` turns a panic into an idle server and an error.
+        Err(join_err) => std::panic::resume_unwind(join_err.into_panic()),
     }
 }
 
-/// The actual `DELETE` logic, with the drain timeout as a parameter —
-/// see [`load_model`]'s doc comment for why.
+/// The actual `DELETE` logic, with the drain timeout as a parameter so
+/// tests aren't bound by [`UNLOAD_DRAIN_TIMEOUT`]'s real duration.
 async fn unload_model(
     state: &AppState,
     drain_timeout: Duration,
@@ -288,7 +325,7 @@ async fn unload_model(
         )));
     };
 
-    // Step 2: wait for in-flight generations to finish.
+    // Step 2: wait for in-flight requests to finish.
     if !drain(&removed, drain_timeout).await {
         // Fail closed: put it back exactly where it came from, report
         // it as still bound, and refuse.
@@ -321,356 +358,4 @@ async fn unload_model(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::state::ModelSet;
-
-    fn stub_v2(id: &str, path: &str) -> ServedModel {
-        // Minimal but real `LoadedModel` — enough to exercise
-        // in_flight_count/model_id_of/path_of without a vindex on
-        // disk. Mirrors state/model_set.rs's own `stub_model`.
-        use larql_vindex::ndarray::Array2;
-        use larql_vindex::{ExtractLevel, LayerBands, QuantFormat, VectorIndex, VindexConfig};
-        let hidden = 4;
-        let index = VectorIndex::new(
-            vec![Some(Array2::<f32>::zeros((1, hidden)))],
-            vec![None],
-            1,
-            hidden,
-        );
-        let patched = larql_vindex::PatchedVindex::new(index);
-        let tok_json =
-            r#"{"version":"1.0","model":{"type":"BPE","vocab":{},"merges":[]},"added_tokens":[]}"#;
-        let tokenizer = larql_vindex::tokenizers::Tokenizer::from_bytes(tok_json).unwrap();
-        ServedModel::V2(Arc::new(crate::state::LoadedModel {
-            id: id.to_string(),
-            path: PathBuf::from(path),
-            config: VindexConfig {
-                version: 2,
-                model: id.to_string(),
-                family: "test".to_string(),
-                source: None,
-                checksums: None,
-                num_layers: 1,
-                hidden_size: hidden,
-                intermediate_size: hidden,
-                vocab_size: 4,
-                embed_scale: 1.0,
-                extract_level: ExtractLevel::Browse,
-                dtype: larql_vindex::StorageDtype::default(),
-                quant: QuantFormat::None,
-                layer_bands: Some(LayerBands {
-                    syntax: (0, 0),
-                    knowledge: (0, 0),
-                    output: (0, 0),
-                }),
-                layers: vec![],
-                down_top_k: 1,
-                has_model_weights: false,
-                model_config: None,
-                fp4: None,
-                ffn_layout: None,
-                bitnet_layout: None,
-            },
-            patched: Arc::new(tokio::sync::RwLock::new(patched)),
-            embeddings: Array2::<f32>::zeros((4, hidden)),
-            embed_scale: 1.0,
-            tokenizer,
-            infer_disabled: true,
-            ffn_only: false,
-            embed_only: false,
-            embed_store: None,
-            release_mmap_after_request: false,
-            weights: std::sync::OnceLock::new(),
-            weights_init: std::sync::Mutex::new(()),
-            bitnet_model: std::sync::OnceLock::new(),
-            bitnet_init: std::sync::Mutex::new(()),
-            probe_labels: std::collections::HashMap::new(),
-            layer_latency_tracker: Arc::new(crate::metrics::LayerLatencyTracker::new()),
-            requests_in_flight: Arc::new(std::sync::atomic::AtomicU32::new(0)),
-            requests_total: Arc::new(std::sync::atomic::AtomicU64::new(0)),
-            expert_filter: None,
-            unit_filter: None,
-            moe_remote: None,
-            #[cfg(all(feature = "metal-experts", target_os = "macos"))]
-            metal_backend: std::sync::OnceLock::new(),
-            #[cfg(all(feature = "metal-experts", target_os = "macos"))]
-            moe_scratches: std::sync::Mutex::new(std::collections::HashMap::new()),
-            #[cfg(all(feature = "metal-experts", target_os = "macos"))]
-            metal_ffn_layer_bufs: std::sync::OnceLock::new(),
-        }))
-    }
-
-    #[test]
-    fn model_id_and_path_read_the_v2_fields() {
-        let m = stub_v2("m1", "/vindexes/m1");
-        assert_eq!(model_id_of(&m), "m1");
-        assert_eq!(path_of(&m), Path::new("/vindexes/m1"));
-    }
-
-    #[test]
-    fn in_flight_count_reads_the_v2_atomic() {
-        let m = stub_v2("m1", "/a");
-        assert_eq!(in_flight_count(&m), 0);
-        if let ServedModel::V2(ref inner) = m {
-            inner.requests_in_flight.fetch_add(3, Ordering::Relaxed);
-        }
-        assert_eq!(in_flight_count(&m), 3);
-    }
-
-    #[tokio::test]
-    async fn drain_returns_immediately_when_already_zero() {
-        let m = stub_v2("m1", "/a");
-        let started = std::time::Instant::now();
-        assert!(drain(&m, Duration::from_secs(5)).await);
-        assert!(
-            started.elapsed() < Duration::from_millis(200),
-            "must not wait out the timeout when already drained"
-        );
-    }
-
-    #[tokio::test]
-    async fn drain_times_out_while_generation_is_still_in_flight() {
-        let m = stub_v2("m1", "/a");
-        if let ServedModel::V2(ref inner) = m {
-            inner.requests_in_flight.fetch_add(1, Ordering::Relaxed);
-        }
-        assert!(!drain(&m, Duration::from_millis(120)).await);
-    }
-
-    #[tokio::test]
-    async fn drain_succeeds_once_the_counter_drops_to_zero_mid_wait() {
-        let m = Arc::new(stub_v2("m1", "/a"));
-        if let ServedModel::V2(ref inner) = *m {
-            inner.requests_in_flight.fetch_add(1, Ordering::Relaxed);
-        }
-        let bg = Arc::clone(&m);
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(60)).await;
-            if let ServedModel::V2(ref inner) = *bg {
-                inner.requests_in_flight.fetch_sub(1, Ordering::Relaxed);
-            }
-        });
-        assert!(drain(&m, Duration::from_secs(2)).await);
-    }
-
-    #[test]
-    fn model_set_remove_then_reinsert_round_trips_for_the_fail_closed_path() {
-        // Exercises the exact sequence unload_model's timeout branch
-        // relies on: remove, (drain fails), reinsert — without needing
-        // a real AppState or HTTP layer.
-        let mut set = ModelSet::default();
-        set.insert_v2(match stub_v2("m1", "/a") {
-            ServedModel::V2(m) => m,
-            ServedModel::V3(_) => unreachable!(),
-        });
-        let removed = set.remove("m1").expect("just inserted");
-        assert!(set.models.is_empty(), "removed while draining");
-        set.reinsert(removed);
-        assert_eq!(set.models.len(), 1, "put back after a failed drain");
-        assert_eq!(set.models[0].id, "m1");
-    }
-
-    // ── load_model / unload_model — the full state machine, exercised
-    // directly (bypassing the HTTP layer and the real
-    // UNLOAD_DRAIN_TIMEOUT) since these are private to this module.
-    // HTTP-level wiring and a genuine on-disk load are covered by
-    // `tests/test_runtime_lifecycle.rs`.
-
-    fn v2_of(model: ServedModel) -> Arc<crate::state::LoadedModel> {
-        match model {
-            ServedModel::V2(m) => m,
-            ServedModel::V3(_) => unreachable!("stub_v2 only ever produces a V2 model"),
-        }
-    }
-
-    fn state_with(
-        topology: crate::state::RouterTopology,
-        lifecycle: LifecycleState,
-        models: Vec<Arc<crate::state::LoadedModel>>,
-    ) -> AppState {
-        AppState {
-            model_set: std::sync::RwLock::new(ModelSet {
-                models,
-                v3_models: Vec::new(),
-                aliases: Default::default(),
-            }),
-            router_topology: topology,
-            lifecycle: std::sync::Mutex::new(lifecycle),
-            started_at: std::time::Instant::now(),
-            requests_served: std::sync::atomic::AtomicU64::new(0),
-            api_key: None,
-            sessions: crate::session::SessionManager::new(3600),
-            responses: crate::response_store::ResponseStore::new(),
-            v3_kv: crate::response_kv::ResponseKvCache::new(
-                crate::response_kv::DEFAULT_MAX_ENTRIES,
-                crate::response_kv::DEFAULT_TTL_SECS,
-            ),
-            describe_cache: crate::cache::DescribeCache::new(0),
-            infer_timeout: Duration::from_secs(60),
-            patch_sources: Default::default(),
-            runtime: Arc::new(crate::runtime_stats::RuntimeRecorder::new()),
-        }
-    }
-
-    #[tokio::test]
-    async fn load_model_refuses_under_multimodel_topology() {
-        let state = state_with(
-            crate::state::RouterTopology::MultiModel,
-            LifecycleState::Idle,
-            vec![],
-        );
-        let result = load_model(
-            &state,
-            LoadModelRequest {
-                path: "/a".into(),
-                backend: Default::default(),
-            },
-            Duration::from_secs(1),
-        )
-        .await;
-        assert!(matches!(result, Err(ServerError::Conflict(_))));
-    }
-
-    #[tokio::test]
-    async fn load_model_refuses_while_a_load_is_already_in_progress() {
-        let state = state_with(
-            crate::state::RouterTopology::SingleModel,
-            LifecycleState::Loading,
-            vec![],
-        );
-        let result = load_model(
-            &state,
-            LoadModelRequest {
-                path: "/a".into(),
-                backend: Default::default(),
-            },
-            Duration::from_secs(1),
-        )
-        .await;
-        assert!(matches!(result, Err(ServerError::Conflict(_))));
-        assert_eq!(
-            *state.lifecycle.lock().unwrap(),
-            LifecycleState::Loading,
-            "a refused mutation must not touch the in-progress state"
-        );
-    }
-
-    #[tokio::test]
-    async fn load_model_reports_bad_request_for_an_unloadable_path_and_reverts_to_idle() {
-        let state = state_with(
-            crate::state::RouterTopology::SingleModel,
-            LifecycleState::Idle,
-            vec![],
-        );
-        let result = load_model(
-            &state,
-            LoadModelRequest {
-                backend: Default::default(),
-                path: "/definitely/does/not/exist-runtime-lifecycle-test".into(),
-            },
-            Duration::from_secs(1),
-        )
-        .await;
-        assert!(matches!(result, Err(ServerError::BadRequest(_))));
-        assert_eq!(
-            *state.lifecycle.lock().unwrap(),
-            LifecycleState::Idle,
-            "a failed load must fail closed back to idle, not strand Loading"
-        );
-    }
-
-    #[tokio::test]
-    async fn unload_model_is_idempotent_when_already_idle() {
-        let state = state_with(
-            crate::state::RouterTopology::SingleModel,
-            LifecycleState::Idle,
-            vec![],
-        );
-        let result = unload_model(&state, Duration::from_secs(1)).await;
-        assert!(result.is_ok(), "{result:?}");
-    }
-
-    #[tokio::test]
-    async fn unload_model_refuses_under_multimodel_topology() {
-        let state = state_with(
-            crate::state::RouterTopology::MultiModel,
-            LifecycleState::Idle,
-            vec![],
-        );
-        let result = unload_model(&state, Duration::from_secs(1)).await;
-        assert!(matches!(result, Err(ServerError::Conflict(_))));
-    }
-
-    #[tokio::test]
-    async fn unload_model_drains_removes_and_purges_bound_session_state() {
-        let model = v2_of(stub_v2("m1", "/a"));
-        let path = model.path.clone();
-        let state = state_with(
-            crate::state::RouterTopology::SingleModel,
-            LifecycleState::Ready {
-                model_id: "m1".to_string(),
-                path,
-            },
-            vec![Arc::clone(&model)],
-        );
-        state
-            .sessions
-            .get_or_create("sess1", &model)
-            .await
-            .expect("overlay");
-        assert_eq!(state.sessions.session_count().await, 1);
-
-        let describe_key = || {
-            state
-                .describe_cache
-                .key("m1", "France", "knowledge", 1, 0.0, false)
-        };
-        let before_unload = describe_key();
-
-        let result = unload_model(&state, Duration::from_secs(1)).await;
-        assert!(result.is_ok(), "{result:?}");
-        assert_eq!(*state.lifecycle.lock().unwrap(), LifecycleState::Idle);
-        assert!(state.model_set.read().unwrap().models.is_empty());
-        assert_eq!(
-            state.sessions.session_count().await,
-            0,
-            "a session bound to the unloaded model's id must not survive unload \
-             (docs/runtime-lifecycle-design.md §1's id-reuse trap)"
-        );
-        assert_ne!(
-            before_unload,
-            describe_key(),
-            "a describe answer from the unloaded model must not answer for a reload"
-        );
-    }
-
-    #[tokio::test]
-    async fn unload_model_fails_closed_and_rebinds_when_drain_times_out() {
-        let model = v2_of(stub_v2("m1", "/a"));
-        model.requests_in_flight.fetch_add(1, Ordering::Relaxed);
-        let path = model.path.clone();
-        let ready = LifecycleState::Ready {
-            model_id: "m1".to_string(),
-            path,
-        };
-        let state = state_with(
-            crate::state::RouterTopology::SingleModel,
-            ready.clone(),
-            vec![model],
-        );
-
-        let result = unload_model(&state, Duration::from_millis(100)).await;
-        assert!(matches!(result, Err(ServerError::Conflict(_))));
-        assert_eq!(
-            *state.lifecycle.lock().unwrap(),
-            ready,
-            "a timed-out drain must leave the model reported as still bound"
-        );
-        assert_eq!(
-            state.model_set.read().unwrap().models.len(),
-            1,
-            "the model must be put back, not left removed, on a failed drain"
-        );
-    }
-}
+mod tests;

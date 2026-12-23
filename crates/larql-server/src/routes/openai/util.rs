@@ -11,15 +11,16 @@ use serde::Deserialize;
 
 use crate::error::ServerError;
 use crate::routes::openai::OpenAIError;
+use crate::stop::StopSignal;
 
 /// SSE termination sentinel — every OpenAI streaming endpoint ends
 /// with `data: [DONE]\n\n`.
 pub const SSE_DONE: &str = "[DONE]";
 
 /// Bounded depth of the token channel between the blocking generation
-/// thread and the SSE stream. Deep enough to absorb scheduler jitter;
-/// shallow enough that a disconnected client back-pressures generation
-/// within a few tokens.
+/// thread and the SSE stream. Deep enough to absorb scheduler jitter. A
+/// disconnected client closes the channel, and the next token's send fails;
+/// that is what the generation thread stops on.
 pub const SSE_CHANNEL_DEPTH: usize = 64;
 
 /// OpenAI `finish_reason` — generation halted on EOS or a stop string.
@@ -80,19 +81,19 @@ pub fn contains_any(haystack: &str, needles: &[String]) -> bool {
 /// Used by the buffered `/v1/completions` path to chop the matched
 /// stop string off the returned text.
 pub fn trim_at_stop(haystack: &str, needles: &[String]) -> String {
-    let mut earliest: Option<usize> = None;
-    for n in needles {
-        if n.is_empty() {
-            continue;
-        }
-        if let Some(idx) = haystack.find(n.as_str()) {
-            earliest = Some(earliest.map_or(idx, |e| e.min(idx)));
-        }
-    }
-    match earliest {
+    match first_stop(haystack, needles) {
         Some(i) => haystack[..i].to_string(),
         None => haystack.to_string(),
     }
+}
+
+/// Byte offset of the first occurrence of any (non-empty) needle.
+pub fn first_stop(haystack: &str, needles: &[String]) -> Option<usize> {
+    needles
+        .iter()
+        .filter(|n| !n.is_empty())
+        .filter_map(|n| haystack.find(n.as_str()))
+        .min()
 }
 
 /// Format a JSON error chunk for SSE error paths. Wraps in OpenAI's
@@ -104,10 +105,10 @@ pub fn error_chunk(msg: &str) -> String {
 
 /// Await a blocking generation task under the server-side timeout —
 /// the 504-and-detach contract every buffered OpenAI endpoint applies
-/// (BUG-infer-deadlock §5.6): on timeout the JoinHandle is dropped,
-/// the blocking thread finishes in the background, and the client
-/// gets 504 rather than an indefinitely held connection. A zero
-/// timeout disables the race.
+/// (BUG-infer-deadlock §5.6): on timeout the client gets 504 rather than an
+/// indefinitely held connection. The caller holds a
+/// [`StopOnDrop`](crate::stop::StopOnDrop) across this await, which asks the
+/// generation to stop at its next token. A zero timeout disables the race.
 pub async fn join_generation<T>(
     handle: tokio::task::JoinHandle<Result<T, ServerError>>,
     timeout: std::time::Duration,
@@ -122,8 +123,8 @@ pub async fn join_generation<T>(
         Err(_elapsed) => {
             tracing::warn!(
                 target: "larql_server::openai",
-                "generation timed out after {}s; responding 504 (background thread \
-                 finishes on its own)",
+                "generation timed out after {}s; responding 504 and asking the \
+                 generation to stop",
                 timeout.as_secs(),
             );
             Err(OpenAIError::from(ServerError::Timeout(format!(
@@ -132,6 +133,28 @@ pub async fn join_generation<T>(
             ))))
         }
     }
+}
+
+/// `mask`, admitting nothing once `stop` is raised. The constrained driver
+/// ends a generation whose mask admits no token, which is the only way it can
+/// be stopped. The first token is left alone: a mask that admits nothing there
+/// is an error to the driver.
+pub(super) fn stoppable<'a>(
+    mut mask: impl FnMut(&[u32], &mut Vec<f32>) + 'a,
+    stop: &'a StopSignal,
+) -> impl FnMut(&[u32], &mut Vec<f32>) + 'a {
+    move |generated, logits| {
+        mask(generated, logits);
+        if !generated.is_empty() && stop.is_stopped() {
+            logits.fill(f32::NEG_INFINITY);
+        }
+    }
+}
+
+/// What a buffered generation returns when its request ended first. Nobody
+/// reads it: the client has gone, or already has its 504.
+pub(super) fn request_gone() -> ServerError {
+    ServerError::Timeout("the request ended before its generation did".into())
 }
 
 /// Sampling parameters extracted from an OpenAI completions /

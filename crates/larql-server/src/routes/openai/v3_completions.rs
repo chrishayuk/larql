@@ -24,15 +24,17 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 
 use crate::error::ServerError;
-use crate::vindex3::{generate_v3, V3Model};
+use crate::stop::StopSignal;
+use crate::vindex3::{generate_v3_request, V3Model};
 
 use super::completions::{
     build_text_completion_chunk, finalize_completion, CompletionChoice, CompletionsResponse,
     CompletionsUsage, TEXT_COMPLETION_OBJECT,
 };
 use super::error::OpenAIError;
+use super::token_tap::{EmitFailure, TokenTap};
 use super::util::{
-    build_sampling_eos_from, contains_any, error_chunk, join_generation, new_id_suffix, unix_now,
+    build_sampling_eos_from, error_chunk, join_generation, new_id_suffix, unix_now,
     FINISH_REASON_LENGTH, FINISH_REASON_STOP, SSE_CHANNEL_DEPTH, SSE_DONE,
 };
 
@@ -69,8 +71,11 @@ pub(super) async fn respond(
     }
 
     let started = std::time::Instant::now();
-    let _gen_guard = Arc::clone(&runtime).enter_generation();
-    let handle = tokio::task::spawn_blocking(move || -> Result<_, ServerError> {
+    let gen_guard = Arc::clone(&runtime).enter_generation();
+    let stop = StopSignal::default();
+    let _stop_when_gone = stop.stop_on_drop();
+    let handle = crate::work::spawn_blocking(move || -> Result<_, ServerError> {
+        let _gen_guard = gen_guard;
         let mut tally = crate::runtime_stats::GenerationTally::new();
         let out = run_v3_completions_loop(
             &model,
@@ -79,6 +84,7 @@ pub(super) async fn respond(
             sampling_params,
             &stop_strings,
             echo,
+            &stop,
             &mut tally,
         )?;
         Ok((out, tally))
@@ -105,6 +111,7 @@ pub(super) async fn respond(
 /// Buffered generation over every prompt; returns
 /// `(choices, prompt_tokens_sum, completion_tokens_sum)` — the same
 /// shape the V2 loop feeds the shared response struct.
+#[allow(clippy::too_many_arguments)]
 fn run_v3_completions_loop(
     model: &V3Model,
     prompts: &[String],
@@ -112,6 +119,7 @@ fn run_v3_completions_loop(
     sampling_params: super::util::SamplingParams,
     stop_strings: &[String],
     echo: bool,
+    request_gone: &StopSignal,
     tally: &mut crate::runtime_stats::GenerationTally,
 ) -> Result<(Vec<CompletionChoice>, usize, usize), ServerError> {
     let mut choices = Vec::with_capacity(prompts.len());
@@ -121,7 +129,29 @@ fn run_v3_completions_loop(
         let prompt_ids = model.encode_raw_prompt(prompt)?;
         let (sampling, eos) =
             build_sampling_eos_from(model.eos.clone(), sampling_params, stop_strings);
-        let generation = generate_v3(model, &prompt_ids, max_tokens, sampling, &eos, |_, _| {})?;
+        // A stop string ends this prompt only; the request going away ends
+        // them all.
+        let stop = StopSignal::default();
+        let mut tap = TokenTap::buffering_only(stop_strings);
+        let (generation, _) = generate_v3_request(
+            model,
+            &prompt_ids,
+            None,
+            max_tokens,
+            sampling,
+            &eos,
+            None,
+            &stop,
+            |_, text| {
+                tap.feed(text, |_| true);
+                if tap.halted() || request_gone.is_stopped() {
+                    stop.stop();
+                }
+            },
+        )?;
+        if request_gone.is_stopped() {
+            return Err(super::util::request_gone());
+        }
         tally.add_v3(
             generation.prompt_tokens,
             generation.ids.len(),
@@ -168,7 +198,7 @@ fn stream_v3_completions(
     let cmpl_id = format!("cmpl-{}", new_id_suffix());
     let call_started = std::time::Instant::now();
 
-    tokio::task::spawn_blocking(move || {
+    crate::work::spawn_blocking(move || {
         let _gen_guard = runtime.clone().enter_generation();
         let prompt_ids = match model.encode_raw_prompt(&prompt) {
             Ok(ids) => ids,
@@ -180,36 +210,32 @@ fn stream_v3_completions(
         let (sampling, eos) =
             build_sampling_eos_from(model.eos.clone(), sampling_params, &stop_strings);
 
-        let cmpl_id_cb = cmpl_id.clone();
-        let model_id_cb = model_id.clone();
-        let tx_cb = tx.clone();
-        let stop_strings_cb = stop_strings.clone();
-        let mut completion_text = String::new();
-        let mut early_stop = false;
-        let result = generate_v3(
+        let send_text = |t: &str| {
+            let chunk = build_text_completion_chunk(&cmpl_id, &model_id, Some(t), None);
+            tx.blocking_send(chunk).is_ok()
+        };
+        let mut tap = TokenTap::new(&stop_strings, EmitFailure::Halt);
+        let stop = StopSignal::default();
+        let result = generate_v3_request(
             &model,
             &prompt_ids,
+            None,
             max_tokens,
             sampling,
             &eos,
+            None,
+            &stop,
             |_id, text| {
-                if early_stop {
-                    return;
-                }
-                let chunk =
-                    build_text_completion_chunk(&cmpl_id_cb, &model_id_cb, Some(text), None);
-                if tx_cb.blocking_send(chunk).is_err() {
-                    early_stop = true;
-                    return;
-                }
-                completion_text.push_str(text);
-                if !stop_strings_cb.is_empty() && contains_any(&completion_text, &stop_strings_cb) {
-                    early_stop = true;
+                tap.feed(text, send_text);
+                if tap.halted() || tx.is_closed() {
+                    stop.stop();
                 }
             },
-        );
+        )
+        .map(|(generation, _)| generation);
+        tap.finish(send_text);
         let finish_reason: &'static str = match &result {
-            Ok(generation) if early_stop || generation.stopped_early => FINISH_REASON_STOP,
+            Ok(generation) if tap.halted() || generation.stopped_early => FINISH_REASON_STOP,
             Ok(_) => FINISH_REASON_LENGTH,
             Err(e) => {
                 let _ = tx.blocking_send(error_chunk(&e.to_string()));

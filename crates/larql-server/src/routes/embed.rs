@@ -25,6 +25,7 @@ use crate::http::{
     BINARY_FFN_CONTENT_TYPE, JSON_CONTENT_TYPE, REQUEST_BODY_LIMIT_BYTES,
     REQUEST_BODY_LIMIT_LARGE_BYTES,
 };
+use crate::routes::limits;
 use crate::state::{AppState, LoadedModel};
 
 /// Cache-Control for single-token embedding responses: a token's embedding
@@ -76,6 +77,8 @@ fn parse_binary_embed_request(bytes: &[u8]) -> Result<Vec<u32>, ServerError> {
         ));
     }
     let num_tokens = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+    limits::within("num_tokens", num_tokens, limits::MAX_EMBED_TOKENS)
+        .map_err(ServerError::BadRequest)?;
     let expected_len = 4 + num_tokens * 4;
     if bytes.len() < expected_len {
         return Err(ServerError::BadRequest(
@@ -261,15 +264,24 @@ async fn handle_embed_inner(
         }
     };
 
+    // Decoding, the lookups and encoding the reply are proportional to the
+    // request, which does not belong on an async thread.
+    crate::work::spawn_blocking(move || embed_response(&model, is_binary, &bytes))
+        .await
+        .unwrap_or_else(|e| error_response(ServerError::Internal(e.to_string())))
+}
+
+/// The reply to an embed request whose body is `bytes`.
+fn embed_response(model: &LoadedModel, is_binary: bool, bytes: &[u8]) -> Response {
     let start = std::time::Instant::now();
 
     let token_ids: Vec<u32> = if is_binary {
-        match parse_binary_embed_request(&bytes) {
+        match parse_binary_embed_request(bytes) {
             Ok(token_ids) => token_ids,
             Err(e) => return error_response(e),
         }
     } else {
-        let req: EmbedRequest = match serde_json::from_slice(&bytes) {
+        let req: EmbedRequest = match serde_json::from_slice(bytes) {
             Ok(r) => r,
             Err(e) => {
                 return error_response(ServerError::BadRequest(format!(
@@ -285,8 +297,15 @@ async fn handle_embed_inner(
             "token_ids must be non-empty".into(),
         ));
     }
+    if let Err(e) = limits::within(
+        "token_ids length",
+        token_ids.len(),
+        limits::MAX_EMBED_TOKENS,
+    ) {
+        return error_response(ServerError::BadRequest(e));
+    }
 
-    let h = match embed_tokens(&model, &token_ids) {
+    let h = match embed_tokens(model, &token_ids) {
         Ok(h) => h,
         Err(e) => return e.into_response(),
     };
@@ -382,13 +401,21 @@ async fn handle_logits_inner(
         Err(e) => return error_response(ServerError::BadRequest(format!("read body: {e}"))),
     };
 
+    // One matmul against the whole vocabulary, after a possible weight load.
+    crate::work::spawn_blocking(move || logits_response(&model, is_binary, &bytes))
+        .await
+        .unwrap_or_else(|e| error_response(ServerError::Internal(e.to_string())))
+}
+
+/// The reply to a logits request whose body is `bytes`.
+fn logits_response(model: &LoadedModel, is_binary: bool, bytes: &[u8]) -> Response {
     let (residual_flat, top_k, temperature): (Vec<f32>, usize, f32) = if is_binary {
-        match parse_binary_logits_request(&bytes) {
+        match parse_binary_logits_request(bytes) {
             Ok(floats) => (floats, default_top_k(), default_temperature()),
             Err(e) => return error_response(e),
         }
     } else {
-        let req: LogitsRequest = match serde_json::from_slice(&bytes) {
+        let req: LogitsRequest = match serde_json::from_slice(bytes) {
             Ok(r) => r,
             Err(e) => {
                 return error_response(ServerError::BadRequest(format!(
@@ -398,6 +425,9 @@ async fn handle_logits_inner(
         };
         (req.residual, req.top_k, req.temperature)
     };
+    if let Err(e) = limits::within("top_k", top_k, limits::MAX_RESULT_ROWS) {
+        return error_response(ServerError::BadRequest(e));
+    }
 
     let hidden = model.config.hidden_size;
     if residual_flat.len() != hidden {

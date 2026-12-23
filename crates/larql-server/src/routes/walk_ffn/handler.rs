@@ -79,7 +79,7 @@ pub async fn handle_walk_ffn(
         // Negotiate response content-type (ADR-0009): f16 if client accepts it.
         let resp_ct = crate::wire::preferred_response_ct(accept.as_deref()).to_owned();
 
-        let result = tokio::task::spawn_blocking(move || {
+        let result = crate::work::spawn_blocking(move || {
             let model = state.v2_or_unsupported(None)?;
             validate_residual(&req, model.config.hidden_size)?;
             let scan_layers = collect_scan_layers(&req)?;
@@ -113,7 +113,7 @@ pub async fn handle_walk_ffn(
     let req: WalkFfnRequest = serde_json::from_slice(&body)
         .map_err(|e| ServerError::BadRequest(format!("invalid JSON: {e}")))?;
 
-    let result = tokio::task::spawn_blocking(move || {
+    let result = crate::work::spawn_blocking(move || {
         let result = run_walk_ffn(&state, &req)?;
         if let Some(model) = state.model(None) {
             if model.release_mmap_after_request {

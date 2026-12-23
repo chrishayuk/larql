@@ -171,3 +171,35 @@ async fn h3_unknown_route_returns_404() {
 
     assert_eq!(resp.status, 404, "unknown path must surface a 404");
 }
+
+/// A shard behind `--api-key` sees the key on h3 as it does on HTTP.
+#[tokio::test]
+async fn h3_client_presents_its_bearer_key() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let app = axum::Router::new().route(
+        "/key",
+        post(|headers: axum::http::HeaderMap| async move {
+            headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("none")
+                .to_string()
+        }),
+    );
+    let tls = self_signed_tls("h3-test").expect("self_signed_tls");
+    let endpoint = server_endpoint("127.0.0.1:0".parse().unwrap(), &tls).expect("server_endpoint");
+    let addr = endpoint.local_addr().expect("local_addr");
+    tokio::spawn(serve_axum(endpoint, app));
+
+    for (key, seen) in [(Some("k1"), "Bearer k1"), (None, "none")] {
+        let client = H3Client::new("127.0.0.1:0".parse().unwrap(), None)
+            .expect("client setup")
+            .with_bearer(key.map(str::to_string));
+        let body = bytes::Bytes::from_static(b"{}");
+        let resp = client
+            .post_json(addr, "h3-test", "/key", body)
+            .await
+            .expect("post_json");
+        assert_eq!(resp.body.as_ref(), seen.as_bytes());
+    }
+}

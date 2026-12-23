@@ -62,11 +62,15 @@ pub(crate) fn read_cstring(
         .ok_or_else(|| anyhow::anyhow!("no memory export"))?;
     let data = memory.data(&*store);
     let start = ptr as usize;
-    let end = data[start..]
+    // The pointer is the module's word, so it may be anything.
+    let tail = data
+        .get(start..)
+        .ok_or_else(|| anyhow::anyhow!("result pointer {start} is outside the module's memory"))?;
+    let end = tail
         .iter()
         .position(|&b| b == 0)
         .ok_or_else(|| anyhow::anyhow!("no null terminator"))?;
-    let s = String::from_utf8(data[start..start + end].to_vec())?;
+    let s = String::from_utf8(tail[..end].to_vec())?;
     Ok((s, end as u32))
 }
 

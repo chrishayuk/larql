@@ -4,7 +4,8 @@
 //! `--insecure-public`.
 
 use larql_router::exposure::{
-    is_loopback_host, BindRequest, DEFAULT_HOST, GRID_KEY_ENV, INSECURE_PUBLIC_FLAG,
+    check_key_not_empty, is_loopback_host, BindRequest, DEFAULT_HOST, GRID_KEY_ENV, HTTP_KEY_FLAG,
+    INSECURE_PUBLIC_FLAG,
 };
 
 const KEY: &str = "shared-secret";
@@ -16,8 +17,53 @@ fn grid(host: &str) -> BindRequest<'_> {
         host,
         grid_enabled: true,
         grid_key: None,
+        http_key: None,
         insecure_public: false,
     }
+}
+
+#[test]
+fn an_http_key_guards_the_http_port_and_not_the_grid() {
+    let host = NETWORK_HOSTS[0];
+    let http_only = BindRequest {
+        http_key: Some(KEY),
+        ..grid(host)
+    };
+    assert!(http_only.check_network_exposure().is_err());
+    let static_only = BindRequest {
+        grid_enabled: false,
+        ..http_only
+    };
+    assert!(static_only.check_network_exposure().is_ok());
+    let empty = BindRequest {
+        http_key: Some(""),
+        ..static_only
+    };
+    assert!(empty.check_network_exposure().is_err());
+}
+
+#[test]
+fn an_open_http_port_on_the_network_is_warned_about() {
+    let grid_key_only = BindRequest {
+        grid_key: Some(KEY),
+        ..grid(NETWORK_HOSTS[0])
+    };
+    let warning = grid_key_only.open_http_warning().expect("a warning");
+    assert!(warning.contains(HTTP_KEY_FLAG), "{warning}");
+    let keyed = BindRequest {
+        http_key: Some(KEY),
+        ..grid_key_only
+    };
+    assert!(keyed.open_http_warning().is_none());
+    assert!(grid(DEFAULT_HOST).open_http_warning().is_none());
+}
+
+#[test]
+fn an_empty_key_is_refused_by_name() {
+    let err = check_key_not_empty(HTTP_KEY_FLAG, Some("")).unwrap_err();
+    assert!(err.contains(HTTP_KEY_FLAG), "{err}");
+    assert!(check_key_not_empty(HTTP_KEY_FLAG, Some(KEY)).is_ok());
+    assert!(check_key_not_empty(HTTP_KEY_FLAG, None).is_ok());
 }
 
 #[test]

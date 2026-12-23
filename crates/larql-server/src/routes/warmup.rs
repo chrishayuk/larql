@@ -159,7 +159,7 @@ pub fn warmup_model(model: &LoadedModel, req: &WarmupRequest) -> WarmupResponse 
 /// multi-second) work on a blocking worker so the tokio runtime
 /// stays responsive.
 pub async fn warmup_model_async(model: Arc<LoadedModel>, req: WarmupRequest) -> WarmupResponse {
-    tokio::task::spawn_blocking(move || warmup_model(&model, &req))
+    crate::work::spawn_blocking(move || warmup_model(&model, &req))
         .await
         .expect("warmup spawn_blocking")
 }

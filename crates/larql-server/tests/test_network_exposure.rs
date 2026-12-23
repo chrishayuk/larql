@@ -45,3 +45,16 @@ fn the_read_only_public_explorer_profile_may_bind_publicly() {
         .check_network_exposure()
         .is_ok());
 }
+
+/// An empty key, e.g. from an unset variable, would admit every request.
+#[test]
+fn an_empty_key_is_refused_on_any_bind() {
+    for key in ["", "  "] {
+        for host in ["127.0.0.1", "0.0.0.0"] {
+            let err = cli(&["--host", host, "--api-key", key])
+                .check_network_exposure()
+                .unwrap_err();
+            assert!(err.to_string().contains("--api-key"), "{err}");
+        }
+    }
+}

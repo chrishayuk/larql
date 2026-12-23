@@ -18,7 +18,7 @@ use axum::Router;
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
-use larql_server::shard_archive::SHARD_SHA256_HEX_LEN;
+use larql_server::shard_archive::{write_shard_tar, SHARD_SHA256_HEX_LEN};
 use larql_server::shard_loader::{
     download_and_load_shard, shard_dest_path, ShardFetch, ShardLoaded, UnverifiedShards,
     MAX_MODEL_ID_LEN,
@@ -31,24 +31,12 @@ const LAYER: [u8; 4] = [1, 2, 3, 4];
 /// network is proven by pointing here (a fetch would fail differently).
 const DEAD_ORIGIN: &str = "http://127.0.0.1:9";
 
-fn build_tar(files: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut buf = Vec::new();
-    {
-        let mut tar = tar::Builder::new(&mut buf);
-        for (name, content) in files {
-            let mut header = tar::Header::new_gnu();
-            header.set_size(content.len() as u64);
-            header.set_mode(0o644);
-            header.set_cksum();
-            tar.append_data(&mut header, name, *content).unwrap();
-        }
-        tar.finish().unwrap();
-    }
-    buf
-}
-
+/// The archive a donor streams for a shard of these two files.
 fn good_tar() -> Vec<u8> {
-    build_tar(&[("index.json", MANIFEST), ("layer-0.bin", &LAYER)])
+    let dir = TempDir::new().unwrap();
+    std::fs::write(dir.path().join("index.json"), MANIFEST).unwrap();
+    std::fs::write(dir.path().join("layer-0.bin"), LAYER).unwrap();
+    write_shard_tar(dir.path(), Vec::new()).unwrap()
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -146,7 +134,7 @@ async fn verified_download_unpacks_atomically_and_is_idempotent() {
     assert!(!tmp.path().join(MODEL).join(".tmp-layers-0-5").exists());
     assert!(!tmp.path().join(MODEL).join(".tmp-layers-0-5.tar").exists());
 
-    // A second call finds the shard and does not re-download or re-verify.
+    // A second call finds the shard, checks it, and does not re-download.
     let again = download_and_load_shard(
         fetch(&donor.origin, MODEL, &digest),
         &store,
@@ -154,9 +142,42 @@ async fn verified_download_unpacks_atomically_and_is_idempotent() {
     )
     .await
     .expect("re-load must be idempotent");
-    assert_eq!(again, ShardLoaded::AlreadyPresent);
-    assert_eq!(again.verified_sha256(), "");
+    assert_eq!(again, ShardLoaded::Verified(digest));
     assert_eq!(donor.hits.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_shard_on_disk_with_other_content_is_replaced() {
+    let tar = good_tar();
+    let digest = sha256_hex(&tar);
+    let donor = spawn_donor(StatusCode::OK, tar).await;
+    let tmp = TempDir::new().unwrap();
+    let store = store_str(&tmp);
+    let dest = shard_dest_path(&store, MODEL, 0, 5).expect("safe id");
+    std::fs::create_dir_all(&dest).unwrap();
+    std::fs::write(dest.join("layer-0.bin"), b"altered").unwrap();
+
+    // A donor that cannot supply the right bytes leaves the shard refused,
+    // and in place.
+    let wrong = "ab".repeat(SHARD_SHA256_HEX_LEN / 2);
+    download_and_load_shard(
+        fetch(&donor.origin, MODEL, &wrong),
+        &store,
+        UnverifiedShards::Refuse,
+    )
+    .await
+    .expect_err("neither the disk nor the donor has this content");
+    assert!(dest.join("layer-0.bin").exists());
+
+    let loaded = download_and_load_shard(
+        fetch(&donor.origin, MODEL, &digest),
+        &store,
+        UnverifiedShards::Refuse,
+    )
+    .await
+    .expect("replaced by the verified download");
+    assert_eq!(loaded, ShardLoaded::Verified(digest));
+    assert_eq!(std::fs::read(dest.join("layer-0.bin")).unwrap(), LAYER);
 }
 
 #[tokio::test]

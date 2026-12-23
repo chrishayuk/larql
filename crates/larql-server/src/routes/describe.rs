@@ -291,7 +291,7 @@ async fn describe_with_cache(
 
     let model = Arc::clone(model);
     let sessions_of = Arc::clone(state);
-    let (result, from_session) = tokio::task::spawn_blocking(move || {
+    let (result, from_session) = crate::work::spawn_blocking(move || {
         describe_entity(
             &sessions_of.sessions,
             session_id.as_deref(),

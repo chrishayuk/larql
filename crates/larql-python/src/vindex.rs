@@ -91,13 +91,16 @@ impl PyVindex {
         // Load the arch-B KNN store if the compiled vindex bundled one.
         let knn_path = dir.join(KNN_STORE_BIN);
         let knn_store = if knn_path.exists() {
-            match KnnStore::load(&knn_path) {
-                Ok(store) => Some(store),
-                Err(e) => {
-                    eprintln!("warning: failed to load knn_store.bin: {e}");
-                    None
-                }
-            }
+            // Without its overrides, `infer()` would answer as if they had
+            // never been stored.
+            let store = KnnStore::load(&knn_path).map_err(|e| {
+                pyo3::exceptions::PyIOError::new_err(format!(
+                    "{}: {e}. Restore the file, or remove it to open the vindex without its \
+                     stored overrides",
+                    knn_path.display()
+                ))
+            })?;
+            Some(store)
         } else {
             None
         };

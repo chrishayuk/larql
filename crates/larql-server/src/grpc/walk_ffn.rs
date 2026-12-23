@@ -1,6 +1,7 @@
 //! gRPC walk-ffn: gate-KNN features and full FFN output.
 
 use crate::routes::limits;
+use crate::routes::walk_ffn::validate::{refuse_repeated_layers, validate_owned};
 use tonic::Status;
 
 #[allow(unused_imports)]
@@ -38,6 +39,9 @@ pub(super) fn grpc_walk_ffn(
     } else {
         vec![req.layer as usize]
     };
+    refuse_repeated_layers(&scan_layers).map_err(Status::invalid_argument)?;
+    validate_owned(model, &scan_layers)
+        .map_err(|e| Status::invalid_argument(e.message().to_string()))?;
 
     let results = if req.full_output {
         grpc_walk_ffn_full_output(model, &scan_layers, &req.residual, seq_len, hidden)?

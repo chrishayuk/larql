@@ -22,6 +22,7 @@
 
 use larql_router::dispatch::{
     build_subrequest_body, group_layers_by_url, merge_shard_responses, resolve_static_only,
+    ShardReply,
 };
 use larql_router::shards::parse_shards;
 use serde_json::json;
@@ -72,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // 4. Pretend each shard replied; merge the responses.
-    let shard_responses = vec![
+    let shard_responses = [
         json!({
             "results": [
                 {"layer": 0, "out": [0.1, 0.2]},
@@ -88,7 +89,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "latency_ms": 5.1, // slower shard sets the envelope latency.
         }),
     ];
-    let merged = merge_shard_responses(&shard_responses);
+    let replies: Vec<ShardReply> = sorted
+        .iter()
+        .zip(shard_responses)
+        .map(|((url, layers), body)| ShardReply {
+            url: url.to_string(),
+            layers: layers.to_vec(),
+            body,
+        })
+        .collect();
+    let merged = merge_shard_responses(&replies)?;
     println!("\n== Step 4: merge_shard_responses ==");
     println!("  {}", serde_json::to_string_pretty(&merged)?);
 

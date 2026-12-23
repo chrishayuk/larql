@@ -5,12 +5,18 @@
 //! statements separated by `;`. State lives only for the duration of the
 //! call — there is no cross-call table persistence.
 //!
-//! Supported in `SELECT`:
-//!   - `COUNT(*)`, `COUNT(col)`, `SUM(col)`, `AVG(col)`, `MIN(col)`, `MAX(col)`
-//!   - `*` or a comma-separated column list
-//!   - `WHERE col OP value` with `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`
+//! Supported:
+//!   - `INSERT INTO t [(columns)] VALUES (…), (…)`
+//!   - `SELECT` of `*`, a comma-separated column list, or one of `COUNT(*)`,
+//!     `COUNT(col)`, `SUM(col)`, `AVG(col)`, `MIN(col)`, `MAX(col)`; an item
+//!     may be named with `AS`
+//!   - `WHERE col OP value [AND …]` with `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`
 //!   - `ORDER BY col [ASC|DESC]`
 //!   - `LIMIT n`
+//!
+//! A script with anything else in it, an unknown name or a row of the wrong
+//! width is declined as a whole. Skipping the part that was not understood
+//! would answer a different question.
 //!
 //! ## Ops
 //!
@@ -20,18 +26,30 @@
 //! scalar; multi-column selects return an object per row; multi-row selects
 //! return an array.
 
+mod token;
+
+use std::cmp::Ordering;
+
 use expert_interface::{arg_str, expert_exports, json, Value};
+use token::{tokens, Cursor, Token};
 
 expert_exports!(
     id = "sql",
     tier = 1,
     description = "In-memory SQL evaluator: CREATE TABLE, INSERT, SELECT with aggregates and WHERE",
-    version = "0.2.0",
+    version = "0.3.0",
     ops = [
         ("execute", ["sql"]),
     ],
     dispatch = dispatch
 );
+
+/// Two numbers closer than this are equal, as are a number and its integer.
+const EQUAL_WITHIN: f64 = 1e-12;
+const INTEGER_WITHIN: f64 = 1e-10;
+
+/// First words of a `CREATE TABLE` entry that is a constraint, not a column.
+const CONSTRAINTS: [&str; 5] = ["PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "CONSTRAINT"];
 
 fn dispatch(op: &str, args: &Value) -> Option<Value> {
     match op {
@@ -40,291 +58,395 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
     }
 }
 
+/// The result of the last `SELECT`, or `None` when any statement is not
+/// supported.
 fn execute(sql: &str) -> Option<Value> {
-    let stmts = split_statements(sql);
+    let tokens = tokens(sql)?;
     let mut tables: Vec<Table> = Vec::new();
-    let mut last: Option<Value> = None;
-    for stmt in &stmts {
-        let upper = stmt.to_uppercase();
-        let t = upper.trim_start();
-        if t.starts_with("CREATE TABLE") { execute_create(stmt, &mut tables); }
-        else if t.starts_with("INSERT INTO") { execute_insert(stmt, &mut tables); }
-        else if t.starts_with("SELECT") { last = execute_select(stmt, &tables); }
+    let mut last = None;
+    for statement in tokens.split(|t| *t == Token::Sym(";")) {
+        let mut cursor = Cursor::new(statement);
+        if cursor.is_done() {
+            continue;
+        }
+        if cursor.eat_word("CREATE") {
+            create(&mut cursor, &mut tables)?;
+        } else if cursor.eat_word("INSERT") {
+            insert(&mut cursor, &mut tables)?;
+        } else if cursor.eat_word("SELECT") {
+            last = Some(select(&mut cursor, &tables)?);
+        } else {
+            return None;
+        }
+        if !cursor.is_done() {
+            return None;
+        }
     }
     last
 }
 
 #[derive(Clone)]
-enum V { Num(f64), Str(String), Null }
+enum Cell {
+    Num(f64),
+    Str(String),
+    Null,
+}
 
-impl V {
+impl Cell {
     fn as_f64(&self) -> Option<f64> {
         match self {
-            V::Num(n) => Some(*n),
-            V::Str(s) => s.parse::<f64>().ok(),
-            V::Null => None,
+            Cell::Num(n) => Some(*n),
+            Cell::Str(s) => s.parse::<f64>().ok(),
+            Cell::Null => None,
         }
     }
+
     fn to_json(&self) -> Value {
         match self {
-            V::Num(n) => {
-                if (n - (*n as i64 as f64)).abs() < 1e-10 { json!(*n as i64) } else { json!(n) }
-            }
-            V::Str(s) => json!(s),
-            V::Null => Value::Null,
+            Cell::Num(n) => number(*n),
+            Cell::Str(s) => json!(s),
+            Cell::Null => Value::Null,
         }
+    }
+
+    /// How two cells compare, or `None` when either is NULL, which compares
+    /// with nothing. Text that reads as a number compares as one.
+    fn compare(&self, other: &Cell) -> Option<Ordering> {
+        let text = |cell: &Cell| match cell {
+            Cell::Str(s) => Some(s.to_ascii_lowercase()),
+            Cell::Num(n) => Some(n.to_string()),
+            Cell::Null => None,
+        };
+        match (self.as_f64(), other.as_f64()) {
+            (Some(a), Some(b)) if (a - b).abs() < EQUAL_WITHIN => Some(Ordering::Equal),
+            (Some(a), Some(b)) => a.partial_cmp(&b),
+            _ => Some(text(self)?.cmp(&text(other)?)),
+        }
+    }
+}
+
+fn number(n: f64) -> Value {
+    if (n - (n as i64 as f64)).abs() < INTEGER_WITHIN {
+        json!(n as i64)
+    } else {
+        json!(n)
     }
 }
 
 struct Table {
     name: String,
     columns: Vec<String>,
-    rows: Vec<Vec<V>>,
+    rows: Vec<Vec<Cell>>,
 }
 
 impl Table {
-    fn new(name: &str, columns: Vec<String>) -> Self { Self { name: name.to_string(), columns, rows: Vec::new() } }
-    fn col_idx(&self, name: &str) -> Option<usize> {
-        let l = name.to_lowercase();
-        self.columns.iter().position(|c| c.to_lowercase() == l)
-    }
-    fn insert_row(&mut self, values: Vec<V>) {
-        if values.len() == self.columns.len() { self.rows.push(values); }
+    fn column(&self, name: &str) -> Option<usize> {
+        self.columns
+            .iter()
+            .position(|c| c.eq_ignore_ascii_case(name))
     }
 }
 
-fn split_statements(sql: &str) -> Vec<String> {
-    sql.split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
-}
-
-fn parse_value(s: &str) -> V {
-    let s = s.trim();
-    if s.starts_with('\'') && s.ends_with('\'') && s.len() >= 2 {
-        return V::Str(s[1..s.len() - 1].to_string());
-    }
-    if let Ok(n) = s.parse::<f64>() { return V::Num(n); }
-    if s.eq_ignore_ascii_case("null") { return V::Null; }
-    V::Str(s.to_string())
-}
-
-fn split_csv(s: &str) -> Vec<String> {
-    let mut parts = Vec::new();
-    let mut buf = String::new();
-    let mut in_str = false;
-    for c in s.chars() {
-        if c == '\'' { in_str = !in_str; buf.push(c); }
-        else if c == ',' && !in_str { parts.push(buf.trim().to_string()); buf.clear(); }
-        else { buf.push(c); }
-    }
-    if !buf.trim().is_empty() { parts.push(buf.trim().to_string()); }
-    parts
-}
-
-fn execute_create(stmt: &str, tables: &mut Vec<Table>) {
-    let upper = stmt.to_uppercase();
-    let after = match upper.find("TABLE ") { Some(p) => &stmt[p + 6..], None => return };
-    let paren_start = match after.find('(') { Some(p) => p, None => return };
-    let name = after[..paren_start].trim();
-    let paren_end = match after.rfind(')') { Some(p) => p, None => return };
-    let cols: Vec<String> = after[paren_start + 1..paren_end]
-        .split(',')
-        .map(|c| c.split_whitespace().next().unwrap_or("").to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
-    tables.retain(|t| t.name.to_lowercase() != name.to_lowercase());
-    tables.push(Table::new(name, cols));
-}
-
-fn execute_insert(stmt: &str, tables: &mut [Table]) {
-    let upper = stmt.to_uppercase();
-    let after = match upper.find("INTO ") { Some(p) => &stmt[p + 5..], None => return };
-    let tbl_end = after.find(|c: char| c.is_whitespace() || c == '(').unwrap_or(after.len());
-    let tbl_name = after[..tbl_end].trim();
-    let table = match tables.iter_mut().find(|t| t.name.to_lowercase() == tbl_name.to_lowercase()) {
-        Some(t) => t, None => return,
-    };
-    let upper2 = after.to_uppercase();
-    let values_pos = match upper2.find("VALUES") { Some(p) => p, None => return };
-    let after_values = &after[values_pos + 6..];
-    let start = match after_values.find('(') { Some(p) => p, None => return };
-    let end = match after_values.rfind(')') { Some(p) => p, None => return };
-    let values: Vec<V> = split_csv(&after_values[start + 1..end])
+fn find_table(tables: &[Table], name: &str) -> Option<usize> {
+    tables
         .iter()
-        .map(|s| parse_value(s))
-        .collect();
-    table.insert_row(values);
+        .position(|t| t.name.eq_ignore_ascii_case(name))
 }
 
-fn execute_select(stmt: &str, tables: &[Table]) -> Option<Value> {
-    let upper = stmt.to_uppercase();
-    let from_pos = upper.find(" FROM ")?;
-    let after_from = &stmt[from_pos + 6..];
-    let tbl_end = after_from.find(|c: char| c.is_whitespace() || c == ';').unwrap_or(after_from.len());
-    let tbl_name = after_from[..tbl_end].trim();
-    let table = tables.iter().find(|t| t.name.to_lowercase() == tbl_name.to_lowercase())?;
-    let sel_clause = stmt[7..from_pos].trim();
+fn create(cursor: &mut Cursor, tables: &mut Vec<Table>) -> Option<()> {
+    if !cursor.eat_word("TABLE") {
+        return None;
+    }
+    let keep_existing = cursor.eat_word("IF");
+    if keep_existing && !(cursor.eat_word("NOT") && cursor.eat_word("EXISTS")) {
+        return None;
+    }
+    let name = cursor.word()?;
+    let columns = column_definitions(cursor)?;
+    if columns.is_empty() {
+        return None;
+    }
+    if let Some(at) = find_table(tables, name) {
+        if keep_existing {
+            return Some(());
+        }
+        tables.remove(at);
+    }
+    tables.push(Table {
+        name: name.to_string(),
+        columns,
+        rows: Vec::new(),
+    });
+    Some(())
+}
 
-    let where_filter = {
-        let upper_after = after_from[tbl_end..].to_uppercase();
-        if let Some(wp) = upper_after.find("WHERE ") {
-            parse_where(&after_from[tbl_end + wp + 6..])
-        } else { None }
-    };
-
-    let mut rows: Vec<&Vec<V>> = table
-        .rows
-        .iter()
-        .filter(|row| match &where_filter {
-            Some((col, op, val)) => match table.col_idx(col) {
-                Some(ci) => apply_where(&row[ci], op, val),
-                None => true,
-            },
-            None => true,
-        })
-        .collect();
-
-    if let Some((col, asc)) = order_by(stmt) {
-        if let Some(ci) = table.col_idx(&col) {
-            rows.sort_by(|a, b| {
-                let va = a[ci].as_f64();
-                let vb = b[ci].as_f64();
-                let ord = match (va, vb) {
-                    (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
-                    _ => std::cmp::Ordering::Equal,
-                };
-                if asc { ord } else { ord.reverse() }
-            });
+/// The names in `(name type …, name type …)`. Types are not used.
+fn column_definitions(cursor: &mut Cursor) -> Option<Vec<String>> {
+    if !cursor.eat("(") {
+        return None;
+    }
+    let mut columns = Vec::new();
+    loop {
+        let first = cursor.word()?;
+        if !CONSTRAINTS.iter().any(|c| c.eq_ignore_ascii_case(first)) {
+            columns.push(first.to_string());
+        }
+        // A type or constraint may hold parentheses of its own.
+        let mut depth = 0usize;
+        loop {
+            match cursor.next()? {
+                Token::Sym("(") => depth += 1,
+                Token::Sym(")") if depth == 0 => return Some(columns),
+                Token::Sym(")") => depth -= 1,
+                Token::Sym(",") if depth == 0 => break,
+                _ => {}
+            }
         }
     }
-    if let Some(lim) = limit(stmt) {
-        rows.truncate(lim);
+}
+
+fn insert(cursor: &mut Cursor, tables: &mut [Table]) -> Option<()> {
+    if !cursor.eat_word("INTO") {
+        return None;
     }
-
-    evaluate_select(sel_clause, table, &rows)
-}
-
-fn order_by(stmt: &str) -> Option<(String, bool)> {
-    let upper = stmt.to_uppercase();
-    let pos = upper.find("ORDER BY ")?;
-    let after = &stmt[pos + 9..];
-    let end = after.find([';', '\n']).unwrap_or(after.len());
-    let s = after[..end].trim();
-    let asc = !s.to_uppercase().contains("DESC");
-    Some((s.split_whitespace().next().unwrap_or("").to_string(), asc))
-}
-
-fn limit(stmt: &str) -> Option<usize> {
-    let upper = stmt.to_uppercase();
-    let pos = upper.find("LIMIT ")?;
-    stmt[pos + 6..].split_whitespace().next().and_then(|s| s.parse::<usize>().ok())
-}
-
-fn parse_where(s: &str) -> Option<(String, String, String)> {
-    let upper = s.to_uppercase();
-    let end = upper.find("ORDER BY").or_else(|| upper.find("LIMIT")).unwrap_or(s.len());
-    let cond = s[..end].trim();
-    for op in &[">=", "<=", "<>", "!=", "=", ">", "<"] {
-        if let Some(pos) = cond.find(op) {
-            let col = cond[..pos].trim().to_string();
-            let val = cond[pos + op.len()..].trim().trim_matches('\'').to_string();
-            return Some((col, op.to_string(), val));
+    let at = find_table(tables, cursor.word()?)?;
+    let table = &mut tables[at];
+    let targets: Vec<usize> = if cursor.eat("(") {
+        list(cursor, |c| table.column(c.word()?))?
+    } else {
+        (0..table.columns.len()).collect()
+    };
+    let repeated = |(i, column): (usize, &usize)| targets[..i].contains(column);
+    if targets.iter().enumerate().any(repeated) || !cursor.eat_word("VALUES") {
+        return None;
+    }
+    loop {
+        if !cursor.eat("(") {
+            return None;
+        }
+        let values = list(cursor, literal)?;
+        if values.len() != targets.len() {
+            return None;
+        }
+        let mut row = vec![Cell::Null; table.columns.len()];
+        for (&column, value) in targets.iter().zip(values) {
+            row[column] = value;
+        }
+        table.rows.push(row);
+        if !cursor.eat(",") {
+            return Some(());
         }
     }
-    None
 }
 
-fn apply_where(cell: &V, op: &str, val: &str) -> bool {
-    if let (Some(cn), Ok(vn)) = (cell.as_f64(), val.parse::<f64>()) {
-        return match op {
-            "=" => (cn - vn).abs() < 1e-12,
-            "!=" | "<>" => (cn - vn).abs() >= 1e-12,
-            ">" => cn > vn, ">=" => cn >= vn,
-            "<" => cn < vn, "<=" => cn <= vn,
-            _ => false,
+/// `item, item, …)`, the opening parenthesis already read.
+fn list<T>(cursor: &mut Cursor, item: impl Fn(&mut Cursor) -> Option<T>) -> Option<Vec<T>> {
+    let mut items = vec![item(cursor)?];
+    while cursor.eat(",") {
+        items.push(item(cursor)?);
+    }
+    cursor.eat(")").then_some(items)
+}
+
+/// A bare word is taken as text: scripts written by a model often leave the
+/// quotes out.
+fn literal(cursor: &mut Cursor) -> Option<Cell> {
+    match cursor.next()? {
+        Token::Num(n) => Some(Cell::Num(*n)),
+        Token::Str(s) => Some(Cell::Str(s.clone())),
+        Token::Word(w) if w.eq_ignore_ascii_case("NULL") => Some(Cell::Null),
+        Token::Word(w) => Some(Cell::Str(w.clone())),
+        Token::Sym(_) => None,
+    }
+}
+
+/// One entry of a select list, before the table it reads is known.
+enum Item<'a> {
+    Column { name: &'a str, label: &'a str },
+    /// `column` is `None` for `COUNT(*)`.
+    Aggregate { function: &'a str, column: Option<&'a str> },
+}
+
+fn select(cursor: &mut Cursor, tables: &[Table]) -> Option<Value> {
+    let everything = cursor.eat("*");
+    let mut items = Vec::new();
+    if !everything {
+        items.push(select_item(cursor)?);
+        while cursor.eat(",") {
+            items.push(select_item(cursor)?);
+        }
+    }
+    if !cursor.eat_word("FROM") {
+        return None;
+    }
+    let table = &tables[find_table(tables, cursor.word()?)?];
+
+    let mut rows: Vec<&Vec<Cell>> = table.rows.iter().collect();
+    if cursor.eat_word("WHERE") {
+        loop {
+            let column = table.column(cursor.word()?)?;
+            let accepts = comparison(cursor.symbol()?)?;
+            let value = literal(cursor)?;
+            rows.retain(|row| row[column].compare(&value).is_some_and(accepts));
+            if !cursor.eat_word("AND") {
+                break;
+            }
+        }
+    }
+    if cursor.eat_word("ORDER") {
+        if !cursor.eat_word("BY") {
+            return None;
+        }
+        let column = table.column(cursor.word()?)?;
+        let descending = cursor.eat_word("DESC");
+        if !descending {
+            cursor.eat_word("ASC");
+        }
+        rows.sort_by(|a, b| {
+            let order = a[column].compare(&b[column]).unwrap_or(Ordering::Equal);
+            if descending {
+                order.reverse()
+            } else {
+                order
+            }
+        });
+    }
+    let limit = if cursor.eat_word("LIMIT") {
+        match cursor.next()? {
+            Token::Num(n) if *n >= 0.0 && n.fract() == 0.0 => Some(*n as usize),
+            _ => return None,
+        }
+    } else {
+        None
+    };
+
+    if let [Item::Aggregate { function, column }] = items[..] {
+        // The one result row is there for any limit but zero.
+        return match limit {
+            Some(0) => None,
+            _ => aggregate(function, column, table, &rows),
         };
     }
-    let cs = match cell { V::Str(s) => s.clone(), V::Num(n) => format!("{}", n), V::Null => String::new() };
-    match op {
-        "=" => cs.eq_ignore_ascii_case(val),
-        "!=" | "<>" => !cs.eq_ignore_ascii_case(val),
-        _ => false,
+    rows.truncate(limit.unwrap_or(usize::MAX));
+    project(&items, table, &rows)
+}
+
+fn select_item<'a>(cursor: &mut Cursor<'a>) -> Option<Item<'a>> {
+    let name = cursor.word()?;
+    let item = if cursor.eat("(") {
+        let column = if cursor.eat("*") {
+            None
+        } else {
+            Some(cursor.word()?)
+        };
+        if !cursor.eat(")") {
+            return None;
+        }
+        Item::Aggregate {
+            function: name,
+            column,
+        }
+    } else {
+        Item::Column { name, label: name }
+    };
+    if !cursor.eat_word("AS") {
+        return Some(item);
+    }
+    let label = cursor.word()?;
+    Some(match item {
+        Item::Column { name, .. } => Item::Column { name, label },
+        // An aggregate is returned as a bare value, which has no label.
+        aggregate => aggregate,
+    })
+}
+
+fn comparison(op: &str) -> Option<fn(Ordering) -> bool> {
+    Some(match op {
+        "=" => Ordering::is_eq,
+        "!=" | "<>" => Ordering::is_ne,
+        "<" => Ordering::is_lt,
+        "<=" => Ordering::is_le,
+        ">" => Ordering::is_gt,
+        ">=" => Ordering::is_ge,
+        _ => return None,
+    })
+}
+
+/// An aggregate over the non-NULL cells of `column`.
+fn aggregate(
+    function: &str,
+    column: Option<&str>,
+    table: &Table,
+    rows: &[&Vec<Cell>],
+) -> Option<Value> {
+    let function = function.to_ascii_uppercase();
+    let Some(column) = column else {
+        return (function == "COUNT").then(|| json!(rows.len()));
+    };
+    let column = table.column(column)?;
+    let cells: Vec<&Cell> = rows
+        .iter()
+        .map(|row| &row[column])
+        .filter(|cell| !matches!(cell, Cell::Null))
+        .collect();
+    match function.as_str() {
+        "COUNT" => Some(json!(cells.len())),
+        "SUM" | "AVG" => {
+            // Text in the column has no sum; leaving it out would give the
+            // sum of something else.
+            let values: Vec<f64> = cells.iter().map(|c| c.as_f64()).collect::<Option<_>>()?;
+            if values.is_empty() {
+                return Some(Value::Null);
+            }
+            let sum: f64 = values.iter().sum();
+            let divisor = if function == "AVG" { values.len() } else { 1 };
+            Some(number(sum / divisor as f64))
+        }
+        "MIN" | "MAX" => {
+            let order = |a: &&&Cell, b: &&&Cell| a.compare(b).unwrap_or(Ordering::Equal);
+            let found = if function == "MIN" {
+                cells.iter().min_by(order)
+            } else {
+                cells.iter().max_by(order)
+            };
+            Some(found.map_or(Value::Null, |cell| cell.to_json()))
+        }
+        _ => None,
     }
 }
 
-fn evaluate_select(sel: &str, table: &Table, rows: &[&Vec<V>]) -> Option<Value> {
-    let upper = sel.to_uppercase().trim().to_string();
-    if upper == "COUNT(*)" || upper == "COUNT( * )" {
-        return Some(json!(rows.len()));
-    }
-    for agg in &["COUNT", "SUM", "AVG", "MAX", "MIN"] {
-        let pat = format!("{}(", agg);
-        if let Some(pos) = upper.find(&pat) {
-            let after = &sel[pos + agg.len() + 1..];
-            let end = after.find(')').unwrap_or(after.len());
-            let col_name = after[..end].trim().trim_matches('*');
-            if col_name == "*" || *agg == "COUNT" {
-                let ci = if col_name == "*" { None } else { table.col_idx(col_name) };
-                let values: Vec<f64> = rows
-                    .iter()
-                    .filter_map(|r| if let Some(i) = ci { r[i].as_f64() } else { Some(1.0) })
-                    .collect();
-                return Some(agg_result(agg, &values));
-            }
-            if let Some(ci) = table.col_idx(col_name) {
-                let values: Vec<f64> = rows.iter().filter_map(|r| r[ci].as_f64()).collect();
-                return Some(agg_result(agg, &values));
-            }
-        }
-    }
-    if sel.trim() == "*" {
-        let out: Vec<Value> = rows
+/// The selected columns of `rows`; every column when `items` is empty (`*`).
+fn project(items: &[Item], table: &Table, rows: &[&Vec<Cell>]) -> Option<Value> {
+    let columns: Vec<(&str, usize)> = if items.is_empty() {
+        let names = table.columns.iter().map(String::as_str);
+        names.enumerate().map(|(i, name)| (name, i)).collect()
+    } else {
+        items
             .iter()
-            .map(|row| {
-                let obj: expert_interface::serde_json::Map<String, Value> = table
-                    .columns
-                    .iter()
-                    .zip(row.iter())
-                    .map(|(c, v)| (c.clone(), v.to_json()))
-                    .collect();
-                Value::Object(obj)
+            .map(|item| match item {
+                Item::Column { name, label } => Some((*label, table.column(name)?)),
+                Item::Aggregate { .. } => None,
             })
-            .collect();
-        return Some(json!(out));
+            .collect::<Option<_>>()?
+    };
+    if let ([_], [(_, column)]) = (items, &columns[..]) {
+        let mut values: Vec<Value> = rows.iter().map(|row| row[*column].to_json()).collect();
+        return Some(match values.len() {
+            1 => values.remove(0),
+            _ => json!(values),
+        });
     }
-    let cols: Vec<&str> = sel.split(',').map(|s| s.trim()).collect();
-    let idxs: Vec<usize> = cols.iter().filter_map(|c| table.col_idx(c)).collect();
-    if idxs.is_empty() { return None; }
-    if cols.len() == 1 {
-        let ci = idxs[0];
-        let vals: Vec<Value> = rows.iter().map(|r| r[ci].to_json()).collect();
-        if vals.len() == 1 { return Some(vals.into_iter().next().unwrap()); }
-        return Some(json!(vals));
-    }
-    let out: Vec<Value> = rows
+    let objects: Vec<Value> = rows
         .iter()
         .map(|row| {
-            let obj: expert_interface::serde_json::Map<String, Value> = cols
+            let fields = columns
                 .iter()
-                .zip(idxs.iter())
-                .map(|(c, &i)| (c.to_string(), row[i].to_json()))
-                .collect();
-            Value::Object(obj)
+                .map(|&(label, column)| (label.to_string(), row[column].to_json()));
+            Value::Object(fields.collect())
         })
         .collect();
-    Some(json!(out))
+    Some(json!(objects))
 }
 
-fn agg_result(agg: &str, values: &[f64]) -> Value {
-    if values.is_empty() {
-        return if agg == "COUNT" { json!(0) } else { Value::Null };
-    }
-    let r = match agg {
-        "COUNT" => values.len() as f64,
-        "SUM" => values.iter().sum(),
-        "AVG" => values.iter().sum::<f64>() / values.len() as f64,
-        "MAX" => values.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-        "MIN" => values.iter().cloned().fold(f64::INFINITY, f64::min),
-        _ => return Value::Null,
-    };
-    if (r - (r as i64 as f64)).abs() < 1e-10 { json!(r as i64) } else { json!(r) }
-}
+#[cfg(test)]
+mod tests;

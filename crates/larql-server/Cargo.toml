@@ -36,10 +36,6 @@ axum-server = { version = "0.7", features = ["tls-rustls"] }
 reqwest = { workspace = true, features = ["json"] }
 sha2 = "0.10"
 getrandom = "0.3"
-# Constant-time byte equality for API-key comparison (auth middleware).
-# Already in the lockfile via rustls; declared here as a direct dep so the
-# threat-model rationale is visible at the crate boundary.
-subtle = "2.6"
 tokio = { version = "1", features = ["full"] }
 tokio-stream = "0.1"
 tonic = "0.13"

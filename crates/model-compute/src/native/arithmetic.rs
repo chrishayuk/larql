@@ -27,7 +27,7 @@
 
 use super::{Kernel, KernelError};
 
-const MAX_RANGE_LEN: i64 = 100_000_000;
+const MAX_RANGE_LEN: u64 = 100_000_000;
 const MAX_FACTORIAL: i64 = 20;
 
 pub struct ArithmeticKernel;
@@ -86,22 +86,20 @@ fn expand_aggregates(expr: &str) -> Result<String, KernelError> {
     Ok(out)
 }
 
+/// The leftmost aggregate call: the caller copies what is before it as it is.
 fn find_next_aggregate(s: &str) -> Option<(usize, &'static str, usize)> {
-    for name in ["sum", "product", "factorial"] {
-        let Some(idx) = find_identifier(s, name) else {
-            continue;
-        };
-        let after = idx + name.len();
-        if s.as_bytes().get(after) != Some(&b'(') {
-            continue;
-        }
-        let close = match_paren(&s[after..])?;
-        return Some((idx, name, after + close));
-    }
-    None
+    ["sum", "product", "factorial"]
+        .into_iter()
+        .filter_map(|name| Some((find_call(s, name)?, name)))
+        .min()
+        .and_then(|(idx, name)| {
+            let after = idx + name.len();
+            Some((idx, name, after + match_paren(&s[after..])?))
+        })
 }
 
-fn find_identifier(s: &str, name: &str) -> Option<usize> {
+/// Where `name` is called: the identifier with `(` right after it.
+fn find_call(s: &str, name: &str) -> Option<usize> {
     let bytes = s.as_bytes();
     let nb = name.as_bytes();
     if bytes.len() < nb.len() {
@@ -113,7 +111,7 @@ fn find_identifier(s: &str, name: &str) -> Option<usize> {
         }
         let prev_ok = i == 0 || !is_ident_char(bytes[i - 1]);
         let next = bytes.get(i + nb.len()).copied().unwrap_or(b' ');
-        if prev_ok && !is_ident_char(next) {
+        if prev_ok && next == b'(' {
             return Some(i);
         }
     }
@@ -149,18 +147,27 @@ fn eval_aggregate(name: &str, args: &str) -> Result<String, KernelError> {
     match name {
         "sum" | "product" => {
             let (lo, hi) = parse_range(args)?;
-            let len = hi - lo;
-            if !(0..=MAX_RANGE_LEN).contains(&len) {
+            // Unsigned: the bounds may be at both ends of `i64`.
+            let len = lo.abs_diff(hi);
+            if len > MAX_RANGE_LEN {
                 return Err(KernelError::OutOfRange(format!(
                     "{}({}): range length {} outside [0, {}]",
                     name, args, len, MAX_RANGE_LEN
                 )));
             }
+            let overflow =
+                || KernelError::OutOfRange(format!("{name}({args}): the result overflows i64"));
             let result: i128 = match name {
                 "sum" => (lo..hi).map(i128::from).sum(),
-                "product" => (lo..hi).map(i128::from).product(),
+                "product" if (lo..hi).contains(&0) => 0,
+                "product" => (lo..hi)
+                    .map(i128::from)
+                    .try_fold(1i128, i128::checked_mul)
+                    .ok_or_else(overflow)?,
                 _ => unreachable!(),
             };
+            // The expression is evaluated in i64 from here on.
+            let result = i64::try_from(result).map_err(|_| overflow())?;
             Ok(result.to_string())
         }
         "factorial" => {
@@ -245,6 +252,35 @@ mod tests {
         let k = ArithmeticKernel;
         // product(1..6) = 1*2*3*4*5 = 120
         assert_eq!(k.invoke("product(1..6)").unwrap(), "120");
+    }
+
+    #[test]
+    fn a_product_that_overflows_is_refused() {
+        let k = ArithmeticKernel;
+        assert_eq!(k.invoke("product(1..21)").unwrap(), "2432902008176640000");
+        assert_eq!(k.invoke("product(-5..200)").unwrap(), "0");
+        for expr in ["product(1..22)", "product(1..200)"] {
+            let err = k.invoke(expr).unwrap_err();
+            assert!(matches!(err, KernelError::OutOfRange(_)), "{expr}: {err}");
+        }
+    }
+
+    #[test]
+    fn aggregates_expand_in_any_order() {
+        let k = ArithmeticKernel;
+        assert_eq!(k.invoke("product(1..4) + sum(1..4)").unwrap(), "12");
+        assert_eq!(
+            k.invoke("factorial(3) - product(1..3) * sum(1..4) + factorial(2)")
+                .unwrap(),
+            "-4"
+        );
+    }
+
+    #[test]
+    fn a_range_across_all_of_i64_is_refused() {
+        let expr = format!("sum({}..{})", i64::MIN, i64::MAX);
+        let err = ArithmeticKernel.invoke(&expr).unwrap_err();
+        assert!(matches!(err, KernelError::OutOfRange(_)));
     }
 
     #[test]

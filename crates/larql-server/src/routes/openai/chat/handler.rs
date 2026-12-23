@@ -12,11 +12,12 @@ use crate::routes::openai::prompt::{
 };
 use crate::routes::openai::schema::Schema;
 use crate::routes::openai::util::{
-    self, contains_any, new_id_suffix, trim_at_stop, unix_now, FINISH_REASON_LENGTH,
-    FINISH_REASON_STOP, FINISH_REASON_TOOL_CALLS,
+    self, contains_any, join_generation, new_id_suffix, stoppable, trim_at_stop, unix_now,
+    FINISH_REASON_LENGTH, FINISH_REASON_STOP, FINISH_REASON_TOOL_CALLS,
 };
 use crate::routes::openai::OpenAIError;
 use crate::state::{AppState, LoadedModel};
+use crate::stop::StopSignal;
 
 use super::stream::stream_chat_completion;
 use super::tools::{
@@ -201,12 +202,17 @@ pub async fn handle_chat_completions(
     // Without this, a stuck/slow chat completion holds `LoadedModel.weights`'
     // write guard for as long as the spawned thread runs, and every other
     // OpenAI-route request queues on that guard indefinitely. On timeout we
-    // drop the JoinHandle and respond 504; the spawned thread finishes (or
-    // doesn't) in the background, same tradeoff /v1/infer already accepts.
+    // respond 504 and raise the stop signal: a run still waiting for the
+    // weights gives up, and a constrained one stops at its next token. An
+    // unconstrained one cannot be stopped (`generate_streaming` has no stop
+    // input) and finishes in the background.
     let logprobs_requested = req.logprobs.unwrap_or(false);
     let started = std::time::Instant::now();
-    let _gen_guard = Arc::clone(&state.runtime).enter_generation();
-    let handle = tokio::task::spawn_blocking(move || -> Result<_, ServerError> {
+    let gen_guard = Arc::clone(&state.runtime).enter_generation();
+    let stop = StopSignal::default();
+    let _stop_when_gone = stop.stop_on_drop();
+    let handle = crate::work::spawn_blocking(move || -> Result<_, ServerError> {
+        let _gen_guard = gen_guard;
         let mut tally = crate::runtime_stats::GenerationTally::new();
         let out = run_chat_completion(
             &model_arc,
@@ -215,32 +221,12 @@ pub async fn handle_chat_completions(
             sampling_params,
             &stop_strings,
             constrained_schema,
+            &stop,
             &mut tally,
         )?;
         Ok((out, tally))
     });
-    let timeout = state.infer_timeout;
-    let (output, tally) = if timeout.is_zero() {
-        handle
-            .await
-            .map_err(|e| ServerError::Internal(e.to_string()))??
-    } else {
-        match tokio::time::timeout(timeout, handle).await {
-            Ok(join_result) => join_result.map_err(|e| ServerError::Internal(e.to_string()))??,
-            Err(_elapsed) => {
-                tracing::warn!(
-                    target: "larql_server::openai::chat",
-                    "chat completion timed out after {:.1}s; dropping in-flight task and \
-                     responding 504 (background thread will finish on its own)",
-                    started.elapsed().as_secs_f64(),
-                );
-                return Err(OpenAIError::from(ServerError::Timeout(format!(
-                    "chat completion exceeded server-side timeout of {}s",
-                    timeout.as_secs(),
-                ))));
-            }
-        }
-    };
+    let (output, tally) = join_generation(handle, state.infer_timeout).await?;
     state
         .runtime
         .record(tally.into_sample(crate::state::elapsed_ms(started)));
@@ -330,6 +316,7 @@ pub(in crate::routes::openai) fn run_chat_completion(
     sampling_params: util::SamplingParams,
     stop_strings: &[String],
     constrained_schema: Option<Schema>,
+    stop: &StopSignal,
     tally: &mut crate::runtime_stats::GenerationTally,
 ) -> Result<ChatGenerationOutput, ServerError> {
     // Take an exclusive write guard on the weights for the duration
@@ -339,6 +326,9 @@ pub(in crate::routes::openai) fn run_chat_completion(
     let mut weights_guard = model
         .lock_weights_for_gen()
         .map_err(ServerError::InferenceUnavailable)?;
+    if stop.is_stopped() {
+        return Err(util::request_gone());
+    }
     let weights: &mut larql_inference::ModelWeights = &mut weights_guard;
 
     let template = pick_template(weights);
@@ -357,7 +347,7 @@ pub(in crate::routes::openai) fn run_chat_completion(
     let prompt_token_count = prompt_ids.len();
 
     let patched = model.patched.blocking_read();
-    let index = patched.base();
+    let index = crate::state::base_only(&patched, "generation")?;
     let backend = larql_compute::default_backend();
     let cached_layers = larql_inference::CachedLayerGraph::from_residuals(Vec::new());
     let num_layers = weights.num_layers;
@@ -367,7 +357,7 @@ pub(in crate::routes::openai) fn run_chat_completion(
         // selection through the user's SamplingConfig over the masked
         // logits. Greedy when no sampling fields are set.
         let (sampling, eos) = util::build_sampling_eos(sampling_params, stop_strings);
-        let mask = build_constrained_mask(&model.tokenizer, schema);
+        let mask = stoppable(build_constrained_mask(&model.tokenizer, schema), stop);
         larql_inference::layer_graph::generate_constrained_streaming_sampled(
             weights,
             &model.tokenizer,

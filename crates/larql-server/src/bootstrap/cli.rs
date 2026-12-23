@@ -176,9 +176,10 @@ pub struct Cli {
 
     /// Per-request hard timeout for `/v1/infer` and other inference
     /// endpoints, in seconds.  When the inference exceeds this, the
-    /// handler responds 504 Gateway Timeout and drops the
-    /// `spawn_blocking` JoinHandle.  The blocking thread runs to
-    /// completion in the background; its result is discarded.
+    /// handler responds 504 Gateway Timeout.  A VINDEX3 or constrained
+    /// generation stops at its next token; other work runs to completion
+    /// in the background, keeping its `--max-concurrent` slot, and its
+    /// result is discarded.
     /// Set to 0 to disable.  See BUG-infer-deadlock §5.6.
     #[arg(long, default_value_t = 60)]
     pub infer_timeout_secs: u64,
@@ -322,9 +323,16 @@ pub struct Cli {
     #[arg(long, value_name = "PATH")]
     pub units: Option<std::path::PathBuf>,
 
-    /// Enable CORS for browser access.
-    #[arg(long)]
+    /// Enable CORS for browser access, from any origin. Use `--cors-origin`
+    /// to name the origins instead.
+    #[arg(long, conflicts_with = "cors_origin")]
     pub cors: bool,
+
+    /// Enable CORS for this origin only, e.g. `https://app.example.com`.
+    /// Repeatable. WebSocket upgrades that name another origin are then
+    /// refused too: browsers do not apply CORS to them.
+    #[arg(long, value_name = "ORIGIN")]
+    pub cors_origin: Vec<String>,
 
     /// Disable the built-in Swagger UI and /v1/openapi.json endpoint.
     #[arg(long)]
@@ -338,6 +346,12 @@ pub struct Cli {
     /// Without it only inline patches are accepted.
     #[arg(long, value_name = "DIR")]
     pub patch_dir: Option<PathBuf>,
+
+    /// A model source `POST /v1/runtime/model` may load from: a directory
+    /// (and everything in it), an `hf://owner` or `hf://owner/repo`, or a
+    /// registry name. Repeatable. Without it any source is accepted.
+    #[arg(long, value_name = "SOURCE")]
+    pub allow_model_source: Vec<String>,
 
     /// Accept `hf://` patch references on `POST /v1/patches` (each one
     /// starts a hub download on the server).
@@ -372,7 +386,9 @@ pub struct Cli {
     #[arg(long, value_name = "HEADER")]
     pub client_ip_header: Option<axum::http::header::HeaderName>,
 
-    /// Max concurrent requests.
+    /// Max concurrent requests, over all routes and gRPC together. A request
+    /// counts until the work it started has ended, also after a timeout or a
+    /// disconnect. `/v1/health` is not counted.
     #[arg(long, default_value_t = DEFAULT_MAX_CONCURRENT)]
     pub max_concurrent: usize,
 
@@ -494,16 +510,35 @@ impl Cli {
         self.layers.as_deref().map(parse_layer_range).transpose()
     }
 
+    /// Whether only this machine can reach the server. A hostname that is not
+    /// an IP literal is treated as a network address.
+    pub fn binds_loopback(&self) -> bool {
+        self.host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+    }
+
     /// Refuse an unauthenticated bind to a network address unless the
     /// operator opted in with `--insecure-public`, or chose the read-only
     /// `--public-explorer` profile, which is built to be public. A
     /// hostname that is not an IP literal is treated as a network address.
     pub fn check_network_exposure(&self) -> Result<(), BoxError> {
-        let loopback = self
-            .host
-            .parse::<std::net::IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback());
-        if loopback || self.api_key.is_some() || self.insecure_public || self.public_explorer {
+        if self
+            .api_key
+            .as_deref()
+            .is_some_and(|key| key.trim().is_empty())
+        {
+            return Err(
+                "--api-key is empty, which would protect nothing: give it a value, or leave \
+                 the flag out"
+                    .into(),
+            );
+        }
+        if self.binds_loopback()
+            || self.api_key.is_some()
+            || self.insecure_public
+            || self.public_explorer
+        {
             return Ok(());
         }
         Err(format!(

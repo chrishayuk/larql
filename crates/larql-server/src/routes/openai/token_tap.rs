@@ -11,7 +11,7 @@
 //! it — see `generate_streaming_runs_against_synthetic_fixture` in
 //! larql-inference).
 
-use super::util::contains_any;
+use super::util::first_stop;
 
 /// What a failed emit means for the rest of the stream.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,6 +29,8 @@ pub(super) struct TokenTap<'a> {
     stop_strings: &'a [String],
     on_emit_failure: EmitFailure,
     buffered: String,
+    /// How much of `buffered` has been emitted, in bytes.
+    emitted: usize,
     emitting: bool,
     halted: bool,
 }
@@ -39,6 +41,7 @@ impl<'a> TokenTap<'a> {
             stop_strings,
             on_emit_failure,
             buffered: String::new(),
+            emitted: 0,
             emitting: true,
             halted: false,
         }
@@ -56,6 +59,10 @@ impl<'a> TokenTap<'a> {
     /// Feed one decoded token. `emit` runs while emission is active and
     /// returns false when the client stopped listening; the configured
     /// [`EmitFailure`] policy decides what that does to the tap.
+    ///
+    /// A stop string is never emitted. Text that could still turn into one is
+    /// held back until the next token settles it; [`Self::finish`] sends what
+    /// is held when no token follows.
     pub(super) fn feed(&mut self, text: &str, emit: impl FnOnce(&str) -> bool) {
         if self.halted {
             return;
@@ -67,16 +74,50 @@ impl<'a> TokenTap<'a> {
         if text.is_empty() {
             return;
         }
-        if self.emitting && !emit(text) {
+        match first_stop(&self.buffered, self.stop_strings) {
+            Some(stop) => {
+                self.emit_to(stop, emit);
+                self.halted = true;
+            }
+            None => self.emit_to(self.buffered.len() - self.held_back(), emit),
+        }
+    }
+
+    /// Generation has ended: send the text held back as a possible start of a
+    /// stop string, since nothing can complete it now.
+    pub(super) fn finish(&mut self, emit: impl FnOnce(&str) -> bool) {
+        if !self.halted {
+            self.emit_to(self.buffered.len(), emit);
+        }
+    }
+
+    /// Emit the buffer up to byte `end`, when that is anything new.
+    fn emit_to(&mut self, end: usize, emit: impl FnOnce(&str) -> bool) {
+        if !self.emitting || end <= self.emitted {
+            return;
+        }
+        let sent = emit(&self.buffered[self.emitted..end]);
+        self.emitted = end;
+        if !sent {
             self.emitting = false;
             if self.on_emit_failure == EmitFailure::Halt {
                 self.halted = true;
-                return;
             }
         }
-        if !self.stop_strings.is_empty() && contains_any(&self.buffered, self.stop_strings) {
-            self.halted = true;
-        }
+    }
+
+    /// Bytes at the end of the buffer that are the start of a stop string.
+    fn held_back(&self) -> usize {
+        self.stop_strings
+            .iter()
+            .filter_map(|stop| {
+                stop.char_indices()
+                    .map(|(at, _)| at)
+                    .rev()
+                    .find(|&len| len > 0 && self.buffered.ends_with(&stop[..len]))
+            })
+            .max()
+            .unwrap_or(0)
     }
 
     /// True once a stop string matched or an emit failure halted the
@@ -148,6 +189,36 @@ mod tests {
         // Further tokens are ignored entirely.
         tap.feed(" ignored", |_| panic!("must not emit after halt"));
         assert_eq!(tap.into_text(), "Paris");
+    }
+
+    fn emitted_for(stop: &[&str], tokens: &[&str]) -> String {
+        let stop = stops(stop);
+        let mut tap = TokenTap::new(&stop, EmitFailure::Halt);
+        let mut emitted = String::new();
+        for token in tokens {
+            tap.feed(token, |t| {
+                emitted.push_str(t);
+                true
+            });
+        }
+        tap.finish(|t| {
+            emitted.push_str(t);
+            true
+        });
+        emitted
+    }
+
+    #[test]
+    fn a_stop_string_is_never_emitted() {
+        assert_eq!(emitted_for(&["END"], &["one ", "END", " two"]), "one ");
+        assert_eq!(emitted_for(&["END"], &["one E", "N", "D two"]), "one ");
+        assert_eq!(emitted_for(&["é!"], &["caf", "é", "!"]), "caf");
+    }
+
+    #[test]
+    fn text_that_only_starts_like_a_stop_string_is_all_emitted() {
+        assert_eq!(emitted_for(&["END"], &["E", "N", "O"]), "ENO");
+        assert_eq!(emitted_for(&["END"], &["one ", "EN"]), "one EN");
     }
 
     #[test]
