@@ -161,6 +161,18 @@ fn walk_only_excludes_ffn_tensors() {
                 f32_bytes(&[1.0f32; 40]),
             ),
             ("norm.weight", "F32", &[4], f32_bytes(&[1.0f32; 4])),
+            (
+                "layers.0.input_layernorm.weight",
+                "F32",
+                &[4],
+                f32_bytes(&[1.0f32; 4]),
+            ),
+            (
+                "layers.0.post_attention_layernorm.weight",
+                "F32",
+                &[4],
+                f32_bytes(&[1.0f32; 4]),
+            ),
             ("lm_head.weight", "F32", &[10, 4], f32_bytes(&[1.0f32; 40])),
             (
                 "layers.0.self_attn.q_proj.weight",
@@ -226,6 +238,18 @@ fn walk_only_excludes_starcoder2_ffn_tensors() {
                 f32_bytes(&[1.0f32; 40]),
             ),
             ("norm.weight", "F32", &[4], f32_bytes(&[1.0f32; 4])),
+            (
+                "layers.0.input_layernorm.weight",
+                "F32",
+                &[4],
+                f32_bytes(&[1.0f32; 4]),
+            ),
+            (
+                "layers.0.post_attention_layernorm.weight",
+                "F32",
+                &[4],
+                f32_bytes(&[1.0f32; 4]),
+            ),
             ("lm_head.weight", "F32", &[10, 4], f32_bytes(&[1.0f32; 40])),
             (
                 "layers.0.self_attn.q_proj.weight",

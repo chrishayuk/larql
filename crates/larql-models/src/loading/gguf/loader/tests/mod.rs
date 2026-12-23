@@ -1,3 +1,4 @@
+use super::super::names::normalize_gguf_key;
 use super::super::types::{GgufValue, ShardInfo};
 use super::*;
 
@@ -74,8 +75,8 @@ const KQ_I2S_PACKED: [u8; 32] = [
 
 /// Build a complete minimal llama GGUF: token_embd / output /
 /// output_norm (F32) plus one I2_S "BitLinear" tensor
-/// `blk.0.bitlinear.weight` (128 trits → 32 packed bytes). The
-/// name is deliberately *not* an attn/ffn projection so the
+/// `blk.0.ffn_down.weight` (128 trits → 32 packed bytes). Its
+/// shape matches neither orientation of the config's FFN, so the
 /// orientation passes leave it untouched. When `scale` is `Some`,
 /// the per-tensor scale f32 is appended immediately after the
 /// packed trits (where `load_tensors_filtered_keep_quant` looks
@@ -115,7 +116,7 @@ fn build_i2s_gguf_opts(scale: Option<f32>, include_embed: bool, include_output: 
         tensors.push(("output.weight", vec![HIDDEN, VOCAB], f32t, embed));
     }
     tensors.push(("output_norm.weight", vec![HIDDEN], f32t, norm));
-    tensors.push(("blk.0.bitlinear.weight", vec![32, 4], i2st, i2s));
+    tensors.push(("blk.0.ffn_down.weight", vec![32, 4], i2st, i2s));
 
     // Lay out 32-aligned data-section-relative offsets.
     let mut offsets = Vec::with_capacity(tensors.len());
@@ -164,7 +165,178 @@ fn write_tmp_gguf(bytes: &[u8]) -> (tempfile::TempDir, std::path::PathBuf) {
     (dir, path)
 }
 
+/// A one-layer model as llama.cpp's converter would write it, small enough to
+/// state every value. The dimensions are chosen to tell mistakes apart: unequal
+/// Q and KV head counts, and three rotary pairs per head so that interleaving
+/// is not its own inverse.
+///
+/// Norms a test does not write are written as ones, so that only the tensor
+/// under test can be what a load objects to.
+struct ConvertedModel {
+    architecture: &'static str,
+    metadata: Vec<(String, GgufValue)>,
+    tensors: Vec<(String, Vec<usize>, Vec<f32>)>,
+    /// A norm to leave out instead.
+    omitted: Option<&'static str>,
+}
+
+const HIDDEN: usize = 24;
+const HEADS: usize = 4;
+const KV_HEADS: usize = 2;
+const HEAD_DIM: usize = 6;
+const FFN: usize = 40;
+const VOCAB: usize = 32;
+
+impl ConvertedModel {
+    fn new(architecture: &'static str) -> Self {
+        Self::with_kv_heads(architecture, KV_HEADS)
+    }
+
+    fn with_kv_heads(architecture: &'static str, kv_heads: usize) -> Self {
+        let mut model = Self::metadata_only(architecture, kv_heads);
+        let constant = |rows: usize| vec![0.5; rows];
+        model
+            .matrix("token_embd.weight", HIDDEN, &constant(VOCAB))
+            .matrix("blk.0.attn_q.weight", HIDDEN, &constant(HEADS * HEAD_DIM))
+            .matrix(
+                "blk.0.attn_k.weight",
+                HIDDEN,
+                &constant(kv_heads * HEAD_DIM),
+            )
+            .matrix(
+                "blk.0.attn_v.weight",
+                HIDDEN,
+                &constant(kv_heads * HEAD_DIM),
+            )
+            .matrix(
+                "blk.0.attn_output.weight",
+                HEADS * HEAD_DIM,
+                &constant(HIDDEN),
+            )
+            .matrix("blk.0.ffn_gate.weight", HIDDEN, &constant(FFN))
+            .matrix("blk.0.ffn_up.weight", HIDDEN, &constant(FFN))
+            .matrix("blk.0.ffn_down.weight", FFN, &constant(HIDDEN));
+        model
+    }
+
+    fn metadata_only(architecture: &'static str, kv_heads: usize) -> Self {
+        let mut model = Self {
+            architecture,
+            metadata: vec![(
+                GGUF_GENERAL_ARCHITECTURE.to_string(),
+                GgufValue::String(architecture.to_string()),
+            )],
+            tensors: Vec::new(),
+            omitted: None,
+        };
+        for (key, value) in [
+            (GGUF_EMBEDDING_LENGTH, HIDDEN),
+            (GGUF_BLOCK_COUNT, 1),
+            (GGUF_FEED_FORWARD_LENGTH, FFN),
+            (GGUF_ATTENTION_HEAD_COUNT, HEADS),
+            (GGUF_ATTENTION_HEAD_COUNT_KV, kv_heads),
+            (GGUF_ATTENTION_KEY_LENGTH, HEAD_DIM),
+            (GGUF_VOCAB_SIZE, VOCAB),
+        ] {
+            model.meta(key, GgufValue::U32(value as u32));
+        }
+        model.meta(GGUF_ROPE_FREQ_BASE, GgufValue::F32(10_000.0));
+        model
+    }
+
+    /// Architecture-scoped metadata.
+    fn meta(&mut self, key: &str, value: GgufValue) -> &mut Self {
+        self.metadata
+            .push((format!("{}.{key}", self.architecture), value));
+        self
+    }
+
+    fn raw_tensor(&mut self, name: &str, dims: &[usize], values: &[f32]) -> &mut Self {
+        self.tensors
+            .push((name.to_string(), dims.to_vec(), values.to_vec()));
+        self
+    }
+
+    fn vector(&mut self, name: &str, values: &[f32]) -> &mut Self {
+        self.raw_tensor(name, &[values.len()], values)
+    }
+
+    /// A matrix whose every row holds one repeated value.
+    fn matrix(&mut self, name: &str, columns: usize, rows: &[f32]) -> &mut Self {
+        let values: Vec<f32> = rows
+            .iter()
+            .flat_map(|&row| std::iter::repeat_n(row, columns))
+            .collect();
+        self.raw_tensor(name, &[columns, rows.len()], &values)
+    }
+
+    fn norm_names(&self) -> &'static [&'static str] {
+        match self.architecture {
+            "gemma2" | "gemma3" => &[
+                "output_norm.weight",
+                "blk.0.attn_norm.weight",
+                "blk.0.post_attention_norm.weight",
+                "blk.0.ffn_norm.weight",
+                "blk.0.post_ffw_norm.weight",
+            ],
+            "olmo2" | "exaone4" => &[
+                "output_norm.weight",
+                "blk.0.post_attention_norm.weight",
+                "blk.0.post_ffw_norm.weight",
+            ],
+            _ => &[
+                "output_norm.weight",
+                "blk.0.attn_norm.weight",
+                "blk.0.ffn_norm.weight",
+            ],
+        }
+    }
+
+    fn save(&self) -> (tempfile::TempDir, std::path::PathBuf) {
+        let mut writer = crate::loading::gguf::GgufWriter::new();
+        for (key, value) in &self.metadata {
+            writer.meta(key, value.clone());
+        }
+        let mut tensors = self.tensors.clone();
+        for name in self.norm_names() {
+            let written = tensors.iter().any(|(written, ..)| written == name);
+            if !written && self.omitted != Some(*name) {
+                tensors.push((name.to_string(), vec![HIDDEN], vec![1.0; HIDDEN]));
+            }
+        }
+        for (name, dims, values) in tensors {
+            writer.tensor(crate::loading::gguf::GgufTensor {
+                name,
+                dims: dims.iter().map(|&d| d as u64).collect(),
+                ggml_type: crate::quant::ggml::TYPE_F32,
+                data: values.iter().flat_map(|v| v.to_le_bytes()).collect(),
+            });
+        }
+        write_tmp_gguf(&writer.to_bytes())
+    }
+
+    fn load(&self) -> Result<ModelWeights, ModelError> {
+        let (_dir, path) = self.save();
+        load_gguf(&path)
+    }
+
+    fn refusal(&self) -> String {
+        match self.load() {
+            Ok(_) => panic!("the loader accepted a file it should refuse"),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    fn config(&self) -> serde_json::Value {
+        let (_dir, path) = self.save();
+        GgufFile::open(&path).unwrap().to_config_json()
+    }
+}
+
 // Dequant tests are in format::quant::ggml::tests
 
 mod key_normalisation_and_config;
+mod metadata_facts;
 mod mla_fields_and_tensor_loading;
+mod name_coverage;
+mod value_translation;

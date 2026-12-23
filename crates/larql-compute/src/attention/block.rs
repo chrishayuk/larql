@@ -340,13 +340,16 @@ fn run_attention_block_core(
         }
     };
 
+    // Before the norm: a layer that is not there is `None`, while a present
+    // layer without its norm is a broken load.
+    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
+
     // Input norm
     let h_norm =
         crate::forward::apply_norm(&weights, h, &arch.input_layernorm_key(layer), norm_offset);
     dump_f32("norm_out", &h_norm);
 
     // Q projection (always from current hidden state)
-    let w_q = weights.tensor(&arch.attn_q_key(layer))?;
     let w_o = weights.tensor(&arch.attn_o_key(layer)).unwrap();
     let mut q_full = dot_proj(&h_norm, w_q);
     if let Some(bias) = arch

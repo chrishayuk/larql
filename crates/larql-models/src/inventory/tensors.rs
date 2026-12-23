@@ -46,8 +46,14 @@ pub fn scan_tensors(model_dir: &Path) -> Result<TensorInventory, ModelError> {
     for t in &tensors {
         let entry = groups.entry(group_prefix(&t.name)).or_insert((0, 0));
         entry.0 += 1;
+        // No group exceeds the total, so one check covers both sums.
+        total_bytes = total_bytes.checked_add(t.bytes).ok_or_else(|| {
+            ModelError::Parse(format!(
+                "{}: the shard headers declare more bytes than a u64 can count",
+                t.file
+            ))
+        })?;
         entry.1 += t.bytes;
-        total_bytes += t.bytes;
     }
     Ok(TensorInventory {
         total_tensors: tensors.len(),
@@ -68,21 +74,7 @@ pub fn scan_tensors(model_dir: &Path) -> Result<TensorInventory, ModelError> {
 
 /// Shard filenames relative to the model dir, sorted and deduplicated.
 fn discover_shards(model_dir: &Path) -> Result<Vec<String>, ModelError> {
-    let index_path = model_dir.join(SAFETENSORS_INDEX_FILE);
-    if index_path.exists() {
-        let text = std::fs::read_to_string(&index_path)?;
-        let index: serde_json::Value = serde_json::from_str(&text)?;
-        let mut files: Vec<String> = index["weight_map"]
-            .as_object()
-            .map(|m| {
-                m.values()
-                    .filter_map(|v| v.as_str())
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default();
-        files.sort();
-        files.dedup();
+    if let Some(files) = indexed_shards(model_dir)? {
         return Ok(files);
     }
     let mut files: Vec<String> = std::fs::read_dir(model_dir)?
@@ -93,6 +85,29 @@ fn discover_shards(model_dir: &Path) -> Result<Vec<String>, ModelError> {
         .collect();
     files.sort();
     Ok(files)
+}
+
+/// The shard filenames `dir`'s HF index names, sorted and deduplicated;
+/// `None` when it has no index.
+pub(crate) fn indexed_shards(dir: &Path) -> Result<Option<Vec<String>>, ModelError> {
+    let index_path = dir.join(SAFETENSORS_INDEX_FILE);
+    if !index_path.exists() {
+        return Ok(None);
+    }
+    let text = std::fs::read_to_string(&index_path)?;
+    let index: serde_json::Value = serde_json::from_str(&text)?;
+    let mut files: Vec<String> = index["weight_map"]
+        .as_object()
+        .map(|m| {
+            m.values()
+                .filter_map(|v| v.as_str())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files.dedup();
+    Ok(Some(files))
 }
 
 /// Parse one shard's header into per-tensor facts.
@@ -122,25 +137,32 @@ fn read_shard_header(
         if name == HEADER_METADATA_KEY {
             continue;
         }
-        let dtype = desc["dtype"].as_str().unwrap_or("").to_string();
+        let malformed = |what: &str| {
+            ModelError::Parse(format!(
+                "{file}: tensor {name} has a malformed {what} in the safetensors header"
+            ))
+        };
+        let dtype = desc["dtype"]
+            .as_str()
+            .ok_or_else(|| malformed("dtype"))?
+            .to_string();
         let shape: Vec<usize> = desc["shape"]
             .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_u64())
-                    .map(|v| v as usize)
+            .and_then(|dims| {
+                dims.iter()
+                    .map(|d| usize::try_from(d.as_u64()?).ok())
                     .collect()
             })
-            .unwrap_or_default();
-        let bytes = desc["data_offsets"]
-            .as_array()
-            .and_then(
-                |offs| match (offs.first()?.as_u64(), offs.get(1)?.as_u64()) {
-                    (Some(start), Some(end)) => end.checked_sub(start),
-                    _ => None,
-                },
-            )
-            .unwrap_or(0);
+            .ok_or_else(|| malformed("shape"))?;
+        let offsets = desc["data_offsets"].as_array().map(Vec::as_slice);
+        let bytes = match offsets {
+            Some([start, end]) => start
+                .as_u64()
+                .zip(end.as_u64())
+                .and_then(|(start, end)| end.checked_sub(start)),
+            _ => None,
+        }
+        .ok_or_else(|| malformed("data_offsets"))?;
         out.push(TensorFact {
             name: name.clone(),
             dtype,

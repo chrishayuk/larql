@@ -101,10 +101,12 @@ pub trait Position: Norms {
     }
 
     /// Fraction of head_dim to apply RoPE to (0.0–1.0).
-    /// Models with partial rotary embedding (e.g., 0.25) override per layer.
-    /// Default: 1.0 (full rotation).
+    /// Reads the declared `partial_rotary_factor`, the fact
+    /// [`Self::rotary_policy`] reads, so the two cannot answer differently;
+    /// a family whose fraction varies by layer overrides it. Undeclared means
+    /// full rotation.
     fn rotary_fraction_for_layer(&self, _layer: usize) -> f64 {
-        1.0
+        self.config().partial_rotary_factor.unwrap_or(1.0)
     }
 
     /// RoPE scaling type (None, "linear", "yarn", "dynamic", "llama3").
