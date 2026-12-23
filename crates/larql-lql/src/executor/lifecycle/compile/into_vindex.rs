@@ -12,7 +12,6 @@
 //! Anything the bake cannot honour is refused by name before a file is
 //! written.
 
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -35,25 +34,6 @@ use super::source_files::{
 
 /// How many metadata edits a refusal or a label note lists by slot.
 const UNSTORABLE_PREVIEW: usize = 5;
-
-/// The overrides whose slot is still live. A `DELETE` tombstones the
-/// slot's metadata but leaves the down and up vectors an earlier
-/// `INSERT` wrote on the base, so the bake has to drop them here.
-fn live_overrides<'a>(
-    overrides: &'a HashMap<(usize, usize), Vec<f32>>,
-    patched: &larql_vindex::PatchedVindex,
-) -> Cow<'a, HashMap<(usize, usize), Vec<f32>>> {
-    if overrides.keys().all(|(l, f)| !patched.is_deleted(*l, *f)) {
-        return Cow::Borrowed(overrides);
-    }
-    Cow::Owned(
-        overrides
-            .iter()
-            .filter(|((l, f), _)| !patched.is_deleted(*l, *f))
-            .map(|(slot, vector)| (*slot, vector.clone()))
-            .collect(),
-    )
-}
 
 /// Walk the ordered patch history and return the (layer, feature) slots
 /// touched by more than one patch, along with the write count. Used by
@@ -365,9 +345,10 @@ impl Session {
         // `weight_manifest.json` and emit it as the canonical down
         // projection, so the constellation is already in the exported
         // model.
-        let mut down_overrides = live_overrides(patched.down_overrides(), patched).into_owned();
-        let up_overrides = live_overrides(patched.up_overrides(), patched);
-        let up_overrides: &HashMap<(usize, usize), Vec<f32>> = &up_overrides;
+        // A `DELETE` drops the vectors an earlier `INSERT` wrote on its slot,
+        // so neither map names a deleted slot.
+        let mut down_overrides = patched.down_overrides().clone();
+        let up_overrides = patched.up_overrides();
         // Collect gate overrides from the patch overlay into an owned
         // HashMap matching the shape `patch_gate_vectors` expects.
         let mut gate_overrides: HashMap<(usize, usize), Vec<f32>> = patched
