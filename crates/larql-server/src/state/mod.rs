@@ -28,6 +28,8 @@ pub use lifecycle::{
     UnloadDecision,
 };
 pub use loaded_model::LoadedModel;
+#[cfg(all(feature = "metal-experts", target_os = "macos"))]
+pub use loaded_model::MoeScratchKey;
 pub use model_set::{ModelSet, ServedModel};
 
 use std::collections::HashMap;

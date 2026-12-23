@@ -118,7 +118,7 @@ pub mod route_witness;
 // ───── Curated public surface ─────
 
 #[cfg(target_os = "macos")]
-pub use backend::{MetalBackend, PleInputBuffer};
+pub use backend::{MetalBackend, MetalInitError, PleInputBuffer};
 #[cfg(target_os = "macos")]
 pub use buffers::{read_buffer_f32, try_read_buffer_f32, BufferCache, ScratchGuard};
 #[cfg(target_os = "macos")]
@@ -126,7 +126,7 @@ pub use decode::profile::{take_last_split_timings, ProfileTimings};
 #[cfg(target_os = "macos")]
 pub use kernels::{AttentionKernels, FfnKernels, KernelHandle, NormKernels, QuantKernels};
 #[cfg(target_os = "macos")]
-pub use moe_dispatch::MoeScratch;
+pub use moe_dispatch::{admit_preselected_experts, ExpertBlockRefusal, MoeScratch};
 #[cfg(target_os = "macos")]
 pub use moe_gpu_route::MoeBlockScratch;
 #[cfg(target_os = "macos")]
@@ -157,7 +157,7 @@ pub fn metal_backend() -> Option<MetalBackend> {
 /// Build a Metal backend with explicit options.  Useful for embedding
 /// LARQL in a host that owns its own configuration surface, or for
 /// tests that want a reproducible backend independent of process env.
-/// Returns `None` when no Metal device is available.
+/// Returns `None` when no Metal backend could be built.
 #[cfg(target_os = "macos")]
 pub fn metal_backend_with_options(options: BackendOptions) -> Option<MetalBackend> {
     MetalBackend::with_options(options)

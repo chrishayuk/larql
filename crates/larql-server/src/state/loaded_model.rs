@@ -13,6 +13,19 @@ use larql_models::ModelWeights;
 use larql_vindex::{ndarray::Array2, tokenizers, PatchedVindex, VindexConfig};
 use tokio::sync::RwLock;
 
+/// What a cached `MoeScratch` was sized for. The weight format and stored row
+/// width are part of it: layers of one model may differ in both, and a scratch
+/// built for another format strides the weights wrongly.
+#[cfg(all(feature = "metal-experts", target_os = "macos"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MoeScratchKey {
+    pub top_k: usize,
+    pub hidden: usize,
+    pub inter: usize,
+    pub format: larql_compute::QuantFormat,
+    pub weight_cols: usize,
+}
+
 /// A single loaded model.
 pub struct LoadedModel {
     /// Model ID derived from config (e.g., "gemma-3-4b-it").
@@ -120,13 +133,13 @@ pub struct LoadedModel {
     /// Only present under `--features metal-experts`.
     #[cfg(all(feature = "metal-experts", target_os = "macos"))]
     pub metal_backend: std::sync::OnceLock<Option<larql_compute_metal::MetalBackend>>,
-    /// Cached MoE scratch per `(top_k, hidden, inter)` shape — one entry
-    /// per architecture in practice.  `MoeScratch` contains mutable Metal
+    /// Cached MoE scratch per [`MoeScratchKey`] — one entry per
+    /// architecture in practice.  `MoeScratch` contains mutable Metal
     /// staging buffers, so Metal expert dispatch holds this mutex while
     /// using a scratch entry.
     #[cfg(all(feature = "metal-experts", target_os = "macos"))]
     pub moe_scratches: std::sync::Mutex<
-        std::collections::HashMap<(usize, usize, usize), Arc<larql_compute_metal::MoeScratch>>,
+        std::collections::HashMap<MoeScratchKey, Arc<larql_compute_metal::MoeScratch>>,
     >,
     /// Per-layer pre-loaded Q4K weight buffers for Metal dense FFN dispatch.
     /// `[gate_buf, up_buf, down_buf]` for each layer. Lazily populated on first

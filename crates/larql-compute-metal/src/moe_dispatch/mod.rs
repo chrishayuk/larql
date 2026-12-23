@@ -25,8 +25,14 @@
 
 mod dense;
 mod dispatch;
+mod encode;
 mod entry;
 mod experts;
+mod refusal;
 mod scratch;
+mod staging;
 
+pub use experts::admit_preselected_experts;
+use experts::STAGED_EXPERT_FORMATS;
+pub use refusal::ExpertBlockRefusal;
 pub use scratch::MoeScratch;

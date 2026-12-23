@@ -18,9 +18,7 @@ use common::max_diff;
 
 #[test]
 fn fused_attention_matches_cpu_reference() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let src = larql_compute_metal::shaders::all_shaders();
     let lib = device
         .new_library_with_source(&src, &metal::CompileOptions::new())
@@ -230,9 +228,7 @@ fn fused_attention_matches_cpu_reference() {
 /// catches it within seconds, no Gemma 4 vindex required.
 #[test]
 fn fused_attention_head_dim_512() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let src = larql_compute_metal::shaders::all_shaders();
     let lib = device
         .new_library_with_source(&src, &metal::CompileOptions::new())
@@ -403,9 +399,7 @@ fn fused_attention_head_dim_512() {
 /// See `docs/k3-funnel.md` §4.6.
 #[test]
 fn fused_attention_with_sinks_matches_cpu_reference() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let src = larql_compute_metal::shaders::all_shaders();
     let lib = device
         .new_library_with_source(&src, &metal::CompileOptions::new())

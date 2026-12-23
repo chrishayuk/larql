@@ -56,9 +56,7 @@ fn non_completed_count_starts_at_zero_and_is_monotonic() {
 #[cfg(target_os = "macos")]
 #[test]
 fn a_completed_empty_command_buffer_passes() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let queue = device.new_command_queue();
     let cmd = queue.new_command_buffer();
     cmd.commit();
@@ -70,9 +68,7 @@ fn a_completed_empty_command_buffer_passes() {
 #[cfg(target_os = "macos")]
 #[test]
 fn a_buffer_that_never_ran_is_reported_and_counted() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let queue = device.new_command_queue();
     // Never committed: status stays NotEnqueued, and there is no NSError,
     // which exercises the "<no NSError>" arm.
@@ -140,9 +136,7 @@ fn no_discarded_wait_checked_outside_cb_status() {
 #[cfg(target_os = "macos")]
 #[test]
 fn an_injected_fault_is_reported_once_at_its_site_and_then_cleared() {
-    let Some(device) = metal::Device::system_default() else {
-        return;
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let queue = device.new_command_queue();
     let cmd = queue.new_command_buffer();
     cmd.commit();
@@ -175,9 +169,7 @@ fn an_injected_fault_is_reported_once_at_its_site_and_then_cleared() {
 #[test]
 #[should_panic(expected = "refusing to continue past a failed command buffer")]
 fn wait_or_abort_stops_the_step_on_an_injected_fault() {
-    let Some(device) = metal::Device::system_default() else {
-        panic!("refusing to continue past a failed command buffer: no Metal device on this host");
-    };
+    let device = metal::Device::system_default().expect("a Metal device");
     let queue = device.new_command_queue();
     let cmd = queue.new_command_buffer();
     cmd.commit();
@@ -193,9 +185,7 @@ fn wait_or_abort_stops_the_step_on_an_injected_fault() {
 #[test]
 #[should_panic(expected = "refusing to continue past a failed command buffer")]
 fn a_faulted_matmul_aborts_instead_of_returning_a_result() {
-    let Some(m) = crate::MetalBackend::new() else {
-        panic!("refusing to continue past a failed command buffer: no Metal device on this host");
-    };
+    let m = crate::MetalBackend::new().expect("Metal backend must build");
     // Below the FLOP threshold `matmul` computes on the CPU; force the
     // GPU path so the wait site under test is the one that runs.
     m.set_flop_threshold(1);

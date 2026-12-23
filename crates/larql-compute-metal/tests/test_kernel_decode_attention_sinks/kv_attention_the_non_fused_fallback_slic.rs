@@ -4,9 +4,7 @@ use super::*;
 
 #[test]
 fn kv_attention_fallback_with_sinks_matches_cpu_reference() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (7usize, 2usize, 1usize, 32usize);
     let scale = 1.0 / (head_dim as f32).sqrt();
     let (q, _ck, _cv, _nk, _nv, ref_k, ref_v) = decode_fixture(t_len, num_q, num_kv, head_dim);
@@ -45,9 +43,7 @@ fn kv_attention_fallback_with_sinks_matches_cpu_reference() {
 
 #[test]
 fn kv_attention_fallback_with_softcap_matches_cpu_reference() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (7usize, 2usize, 1usize, 32usize);
     let scale = 1.0 / (head_dim as f32).sqrt();
     let softcap = 0.5f32; // small cap so capping is strongly discriminating
@@ -100,9 +96,7 @@ fn kv_attention_fallback_with_softcap_matches_cpu_reference() {
 
 #[test]
 fn kv_append_attend_fused_with_softcap_matches_cpu_reference() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (6usize, 2usize, 1usize, 32usize);
     let scale = 1.0 / (head_dim as f32).sqrt();
     let softcap = 0.5f32;

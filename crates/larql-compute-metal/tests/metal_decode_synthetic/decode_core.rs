@@ -539,15 +539,7 @@ fn prefill_q4_seq4_synthetic_smoke() {
             0.0,   // softcap
         );
 
-    let result = match result {
-        Some(r) => r,
-        None => {
-            eprintln!(
-                "skip: prefill_kquant returned None (synthetic layer not supported by this path)"
-            );
-            return;
-        }
-    };
+    let result = result.expect("prefill_kquant must serve a plain Q4_K layer");
 
     // prefill_kquant returns seq_len × hidden (all positions, not just last).
     assert_eq!(
