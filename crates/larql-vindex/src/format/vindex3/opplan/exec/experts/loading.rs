@@ -47,6 +47,13 @@ pub(super) fn load_packed(
     // reached — one derivation, so a direct caller gets the same refusal
     // rather than a read followed by a decode-time one.
     facts.admit_row_slicing()?;
+    // A bank asked for in a block format it is not stored in is quantised
+    // below. Counted once per operand, before any byte is read, and refused
+    // under a source that forbids manufacturing a representation.
+    let native = format == WeightFormat::Mxfp4 && facts.label == DTYPE_MXFP4;
+    if !native && matches!(format, WeightFormat::Mxfp4 | WeightFormat::Nvfp4) {
+        store.store().note_runtime_quantisation(name)?;
+    }
     let codec = store.registry().resolve(&facts.label, name)?;
     let raw = store.load_raw(&projection.weights)?;
     let scales = projection
@@ -72,7 +79,7 @@ pub(super) fn load_packed(
                 // Native: the bank IS MXFP4 — the codec bound it as
                 // MXFP4's two streams — so each expert's rows are one
                 // contiguous slab of each stream, copied as they are.
-                WeightFormat::Mxfp4 if facts.label == DTYPE_MXFP4 => {
+                WeightFormat::Mxfp4 if native => {
                     let groups = k / MXFP4_GROUP_ELEMS;
                     let code_row = groups * MXFP4_GROUP_BYTES;
                     let codes = operands.stream_of_len(

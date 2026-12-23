@@ -15,10 +15,9 @@ use super::*;
 /// same banks the quality screen used, so bytes and answer come from one
 /// experiment.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_expert_bank_representation_throughput() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     ramp_up(&metal);
     let (n, k) = Stage::Gate.shape(&fx);
     // Every bank built and HELD before any dispatch — see [`Arm`].

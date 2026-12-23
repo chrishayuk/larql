@@ -70,10 +70,11 @@
 
 use serde_json::{json, Value};
 
-use super::super::backend::WeightFormat;
+use super::super::backend::{PlanBackend, WeightFormat};
 use super::super::experts::FfnOperands;
 use super::super::operands::OperandStore;
 use super::super::production::ProductionBackend;
+use super::super::reference::ReferenceBackend;
 use super::ShardBuilder;
 use crate::format::vindex3::encode::encode_system_unenforced as encode_system;
 use crate::format::vindex3::inspect::inspect_container;
@@ -397,15 +398,14 @@ fn the_planned_bank_is_bound_at_the_declared_latent_width() {
 /// of the operator is load-bearing in this one number: the router on the
 /// un-projected input, one down-projection, the norm on the weighted
 /// aggregate, one up-projection, and the shared branch summed after it.
-#[test]
-fn the_routed_path_reproduces_the_references_whole_block() {
+fn assert_reproduces_the_whole_block(backend: &dyn PlanBackend) {
     let o = Oracle::load();
     let staged = stage(&o);
     let x = o.input();
     let got = load(&staged.op, &staged.store)
         .apply(
             &LayerFfn::Routed(Box::new(staged.op.clone())),
-            &ProductionBackend::new(),
+            backend,
             &x,
             o.usize_at("hidden"),
         )
@@ -420,8 +420,21 @@ fn the_routed_path_reproduces_the_references_whole_block() {
     let drift = max_abs_diff(&got, &want);
     assert!(
         drift < TOLERANCE,
-        "the routed path differs from the reference by {drift}"
+        "{}: the routed path differs from the reference by {drift}",
+        backend.name()
     );
+}
+
+#[test]
+fn the_routed_path_reproduces_the_references_whole_block() {
+    assert_reproduces_the_whole_block(&ProductionBackend::new());
+}
+
+/// The reference backend is what other backends are compared to, so it has
+/// to route on the un-projected input as well.
+#[test]
+fn the_reference_backend_routes_on_the_un_projected_input() {
+    assert_reproduces_the_whole_block(&ReferenceBackend::new());
 }
 
 /// **The band gate.** The reference's routed and shared contributions

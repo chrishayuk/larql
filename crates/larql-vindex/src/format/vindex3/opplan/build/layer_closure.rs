@@ -3,12 +3,46 @@
 //! left over. Records defects; builds nothing.
 
 use super::super::super::graph::component::Component;
+use super::super::super::graph::policy::AttentionSpan;
 use super::super::super::graph::surface::{AttentionSurface, ExecutionSurface};
 use super::super::super::graph::AttentionLayerPolicy;
 use super::absent::StackGeometry;
 
 #[allow(unused_imports)]
 use super::*;
+
+/// The size a sliding layer's span needs.
+const SLIDING_WINDOW_FACT: &str = "sliding window size (`sliding_window`)";
+
+/// A sliding layer attends its last `window` positions, so it needs a
+/// window of at least one. Without one the executors would attend the whole
+/// prefix, and with zero they would score nothing; the declaration means
+/// neither.
+fn check_sliding_window(
+    component: &Component,
+    layer: usize,
+    policy: &AttentionLayerPolicy,
+    defects: &mut Vec<ClosureDefect>,
+) {
+    if policy.span != Some(AttentionSpan::Sliding) {
+        return;
+    }
+    match policy.window {
+        None => defects.push(ClosureDefect::UnjudgedSemantic {
+            component: component.id.clone(),
+            fact: SLIDING_WINDOW_FACT.to_string(),
+            required_by: format!("layer {layer}'s sliding attention"),
+        }),
+        Some(0) => defects.push(ClosureDefect::ContradictoryDeclaration {
+            component: component.id.clone(),
+            detail: format!(
+                "layer {layer} declares sliding attention over a window of 0 positions, which \
+                 leaves nothing to attend to"
+            ),
+        }),
+        Some(_) => {}
+    }
+}
 
 /// What the per-layer closure check reads.
 pub(super) struct LayerClosureInputs<'a> {
@@ -49,6 +83,7 @@ pub(super) fn check_layer_closure(c: LayerClosureInputs<'_>, defects: &mut Vec<C
             .map(|(o, _)| o.id.clone())
             .unwrap_or_default();
         for (layer, policy) in attention_table.iter().enumerate() {
+            check_sliding_window(component, layer, policy, defects);
             let geometry = layer_geometry(layer);
             let present = by_layer.get(&layer);
             let bank = bank_by_layer.get(&layer);

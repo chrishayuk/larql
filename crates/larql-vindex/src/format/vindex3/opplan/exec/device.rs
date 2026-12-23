@@ -53,9 +53,8 @@ use super::backend::{
     RoutedFfnCall, WeightFormat, WeightFormats, WeightSlice,
 };
 use super::production::{
-    add_expert_bias, add_output_bias, add_projection_biases, aggregate_heads,
-    condition_qk_in_place, condition_v_in_place, expert_inner, router_input, select_experts,
-    ProductionBackend, FUSED_BRANCHES,
+    add_expert_bias, add_output_bias, aggregate_heads, condition_projections, expert_inner,
+    router_input, select_experts, ProductionBackend, FUSED_BRANCHES,
 };
 use crate::error::VindexError;
 use larql_compute::cpu::ops::geglu::{geglu_silu_alloc, silu};
@@ -362,9 +361,7 @@ impl<M: MatMul + Send> DevicePlanBackend<M> {
         let mut v = qkv.pop().expect("three matrices in, three vectors out");
         let mut k = qkv.pop().expect("three matrices in, three vectors out");
         let mut q = qkv.pop().expect("three matrices in, three vectors out");
-        add_projection_biases(call, &mut q, &mut k, &mut v);
-        condition_v_in_place(call, &mut v);
-        condition_qk_in_place(call, position, &mut q, &mut k)?;
+        condition_projections(call, position, &mut q, &mut k, &mut v)?;
         Ok((q, k, v))
     }
 }
@@ -613,8 +610,7 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
         let mut v = projected.pop().expect("QKV in, three vectors out");
         let mut k = projected.pop().expect("QKV in, three vectors out");
         let mut q = projected.pop().expect("QKV in, three vectors out");
-        add_projection_biases(call, &mut q, &mut k, &mut v);
-        condition_qk_in_place(call, step.position, &mut q, &mut k)?;
+        condition_projections(call, step.position, &mut q, &mut k, &mut v)?;
 
         let mut concat = aggregate_heads(
             call,

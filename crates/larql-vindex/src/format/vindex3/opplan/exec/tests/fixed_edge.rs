@@ -312,6 +312,42 @@ fn an_edge_on_a_layer_with_attention_sinks_is_refused() {
     assert!(text.contains("attention sinks"), "{text}");
 }
 
+/// A Q/K norm over the full projection takes its statistic from every
+/// head's rows, so an edge that skips one head's rows would rescale the
+/// rest. The same norm per head is served.
+#[test]
+fn an_edge_under_a_norm_spanning_all_heads_is_refused() {
+    use crate::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
+    use crate::format::vindex3::opplan::QkNormOp;
+    use larql_models::config::QkNormScope;
+    let (_c, mut plan, store) = fixture();
+    let ops = PreparedOperands::load(
+        &plan,
+        &store,
+        &ProductionBackend::new(),
+        ExecutionSlice::Full,
+    )
+    .unwrap();
+    let edges = edged(&[FixedEdge::previous(L, 0)]);
+    for (scope, served) in [
+        (QkNormScope::PerHead, true),
+        (QkNormScope::FullProjection, false),
+    ] {
+        let op = plan.layers[L].attention.softmax_mut().unwrap();
+        op.qk_norm = Some(QkNormOp {
+            scope,
+            weight_offset: 0.0,
+            q: op.q.clone(),
+            k: op.k.clone(),
+        });
+        let admitted = edges.edges().admit(&plan, &ops);
+        assert_eq!(admitted.is_ok(), served, "{scope:?}: {admitted:?}");
+        if let Err(e) = admitted {
+            assert!(e.to_string().contains("spans all heads"), "{e}");
+        }
+    }
+}
+
 #[test]
 fn absolute_and_offset_sources_hash_apart() {
     let offset = edged(&[FixedEdge::new(L, 0, vec![(EdgeSource::Offset(0), 1.0)]).unwrap()]);

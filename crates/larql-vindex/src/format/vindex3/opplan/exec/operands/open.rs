@@ -532,7 +532,7 @@ impl OperandStore {
     ///
     /// The refusal is the gate: it makes "no runtime quantisation" an
     /// invariant the run enforces rather than a timing an operator infers.
-    /// Called by the weight loader, the only place quantisation can happen.
+    /// Called by every loader that quantises, dense or expert bank.
     pub fn note_runtime_quantisation(&self, tensor: &str) -> Result<(), VindexError> {
         if self.source == RepresentationSource::Stored {
             return Err(VindexError::Parse(format!(

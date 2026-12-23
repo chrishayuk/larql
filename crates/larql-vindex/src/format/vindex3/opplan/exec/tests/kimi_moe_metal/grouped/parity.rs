@@ -14,10 +14,9 @@ use super::*;
 /// Exact equality rather than a tolerance, deliberately — a tolerance
 /// would let a numerics change hide inside an occupancy result.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn grouped_reproduces_the_per_expert_dispatches_bit_for_bit() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
 
     let gate_bank = Bank::build(&fx, Stage::Gate);
     let gate_grouped = metal
@@ -82,10 +81,9 @@ fn grouped_reproduces_the_per_expert_dispatches_bit_for_bit() {
 /// table rather than row position carries it; this proves the table this
 /// caller builds is the right one.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn the_grouped_moe_ffn_matches_the_checkpoints_own_output() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let gate_bank = Bank::build(&fx, Stage::Gate);
     let up_bank = Bank::build(&fx, Stage::Up);
     let down_bank = Bank::build(&fx, Stage::Down);
@@ -143,10 +141,9 @@ fn the_grouped_moe_ffn_matches_the_checkpoints_own_output() {
 /// table entirely, and the first caller to feed a resident-only or
 /// reordered bank would be silently mis-served.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn rotating_the_offset_table_rotates_which_expert_answers() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let bank = Bank::build(&fx, Stage::Gate);
     let (n, k) = (fx.inter, fx.hidden);
 

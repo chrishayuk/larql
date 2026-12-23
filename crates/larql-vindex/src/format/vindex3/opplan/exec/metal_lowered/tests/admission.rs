@@ -13,12 +13,12 @@ use crate::format::vindex3::opplan::exec::backend::{WeightFormat, WeightFormats}
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::plan_component_ops;
 
-const CAPACITY: usize = 4;
-const TOKENS: [u32; CAPACITY] = [1, 3, 2, 4];
+pub(super) const CAPACITY: usize = 4;
+pub(super) const TOKENS: [u32; CAPACITY] = [1, 3, 2, 4];
 const NO_SUCH_TOKEN: u32 = u32::MAX;
 
 /// Hand `body` a fresh session of [`CAPACITY`] positions over the dense fixture.
-fn with_session(body: impl FnOnce(&mut LoweredSession<'_>)) {
+pub(super) fn with_session(body: impl FnOnce(&mut LoweredSession<'_>)) {
     let source = tempfile::tempdir().unwrap();
     dense_f32_model(source.path());
     let inventory = larql_models::inventory::build_inventory(source.path()).unwrap();
@@ -36,13 +36,13 @@ fn with_session(body: impl FnOnce(&mut LoweredSession<'_>)) {
     body(&mut session);
 }
 
-fn step_bits(session: &mut LoweredSession<'_>, token: u32) -> Vec<u32> {
+pub(super) fn step_bits(session: &mut LoweredSession<'_>, token: u32) -> Vec<u32> {
     session.step(token).unwrap();
     let logits = session.last_logits().expect("the fixture has a head");
     logits.iter().map(|v| v.to_bits()).collect()
 }
 
-fn refusal<T: std::fmt::Debug>(result: Result<T, crate::error::VindexError>) -> String {
+pub(super) fn refusal<T: std::fmt::Debug>(result: Result<T, crate::error::VindexError>) -> String {
     result.expect_err("must be refused").to_string()
 }
 

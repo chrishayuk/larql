@@ -29,6 +29,7 @@ use larql_compute_metal::MetalBackend;
 
 /// One matrix operand, resident on the device.
 pub mod measure_arm;
+mod plan_fields;
 mod profile;
 mod resident;
 mod routed;
@@ -191,6 +192,11 @@ pub struct LoweredSession<'a> {
     /// is called, so a submission rate is observed, never inferred from
     /// the one-buffer-per-token design.
     submissions: u64,
+    /// Expert ids the GPU router named past the end of the expert table and
+    /// nothing has dropped yet. The kernel runs expert 0 in their place, so
+    /// while this is non-zero the session's newest outputs are wrong: every
+    /// step, block and read is refused until `reset` or `truncate`.
+    refused_routes: u32,
     /// The 18 stack scratch slot widths (floats per position), kept so a
     /// verify block can allocate the same slots `rows` positions deep.
     scratch_widths: Vec<usize>,
