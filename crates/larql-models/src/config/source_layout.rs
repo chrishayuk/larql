@@ -8,7 +8,9 @@
 //!   the weight is stored `[in, out]`, the transpose of `nn.Linear`.
 //! - **fused** projections: one stored tensor holds several logical
 //!   projections side by side along the output axis (GPT-2's `c_attn` is
-//!   `q | k | v`), with its bias fused the same way.
+//!   `q | k | v`), with its bias fused the same way. GPT-NeoX fuses the
+//!   same three INSIDE each head (`q0 k0 v0 q1 k1 v1 …`), at the same
+//!   total shape, so the order is part of the declaration.
 //!
 //! Both are *storage* facts, not semantics, and they are normalised once —
 //! at the inventory boundary, recorded tensor by tensor as a
@@ -22,8 +24,19 @@
 //! [`TensorKeys::source_layout`](super::TensorKeys::source_layout); the
 //! default is the canonical layout, which derives nothing.
 
-/// One fused projection: a stored module whose output axis concatenates
-/// `parts.len()` equal-width logical projections, in order.
+/// How a fused projection's parts lie along the output axis. The two forms
+/// have identical shapes, so no shape check can tell them apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FusedOrder {
+    /// Each part whole, one after another (`q | k | v`).
+    Blocks,
+    /// Every head carries its own parts (`(heads, parts, head_dim)`).
+    /// Splitting it needs the declared head count.
+    PerHead,
+}
+
+/// One fused projection: a stored module whose output axis holds
+/// `parts.len()` equal-width logical projections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FusedProjection {
     /// Layer-relative module path of the stored tensor (`attn.c_attn`);
@@ -32,6 +45,8 @@ pub struct FusedProjection {
     /// Layer-relative module paths the parts are written under, in
     /// output-axis order (`self_attn.q_proj`, `self_attn.k_proj`, …).
     pub parts: &'static [&'static str],
+    /// How the parts are laid out.
+    pub order: FusedOrder,
 }
 
 /// What a registered attention-mask buffer holds, so its stored contents
@@ -47,6 +62,10 @@ pub enum BufferKind {
     /// The scalar a masked score is filled with. Inert only if it is so
     /// negative that its softmax weight is exactly zero in f32.
     MaskFill,
+    /// `[rotary_dim / 2]`, the layer's rotary inverse frequencies — a
+    /// function of the declared base and rotary width, stored at whatever
+    /// precision the checkpoint was saved in.
+    RotaryFrequencies,
 }
 
 /// Tensors that ship in the checkpoint but are not parameters of the

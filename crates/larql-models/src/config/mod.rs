@@ -23,6 +23,7 @@ pub mod activation;
 pub mod architecture;
 pub mod attention_gate;
 pub mod attention_sinks;
+pub mod block_form;
 pub mod conv_qkv_attn;
 pub mod experts;
 pub mod interleave;
@@ -56,6 +57,7 @@ pub use attention_gate::{
     AttentionGateSpec, GateActivation, GateCombine, GatePlacement, GateSource,
 };
 pub use attention_sinks::AttentionSinkSpec;
+pub use block_form::{BlockForm, FinalNorm, NormTarget, SublayerOrder};
 pub use conv_qkv_attn::{ConvQkvAttnGeometry, ConvQkvDialect, ConvQkvProvenance};
 pub use experts::{
     ExpertFormat, ExpertGatePolicy, ExpertRoutingPolicy, GateUpBranch, GateUpLayout,
@@ -89,7 +91,9 @@ pub use rope_types::{
     ROPE_TYPE_PROPORTIONAL, ROPE_TYPE_YARN,
 };
 pub use shared_expert_gate::{SharedExpertGateSource, SharedExpertGateSpec};
-pub use source_layout::{BufferKind, FusedProjection, NonParameterBuffer, SourceLayout};
+pub use source_layout::{
+    BufferKind, FusedOrder, FusedProjection, NonParameterBuffer, SourceLayout,
+};
 
 #[cfg(test)]
 mod kda_geometry_tests;

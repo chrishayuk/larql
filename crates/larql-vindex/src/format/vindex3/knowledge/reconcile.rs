@@ -129,6 +129,14 @@ impl DenseFfnLayerView {
         let layer_plan = plan.layers.get(layer).ok_or_else(|| {
             VindexError::Parse(format!("layer {layer} is outside the component plan"))
         })?;
+        // The attribution reads the carrier the attention write left as
+        // this FFN's input, which is what neither departure means.
+        if let Some(departure) = layer_plan.block_departure() {
+            return Err(VindexError::Parse(format!(
+                "dense FFN reconciliation reads sequential pre-norm blocks, and layer {layer} \
+                 {departure}"
+            )));
+        }
         let Some(LayerFfn::Dense(op)) = &layer_plan.ffn else {
             return Err(VindexError::Parse(format!(
                 "layer {layer} is not an eligible dense FFN"

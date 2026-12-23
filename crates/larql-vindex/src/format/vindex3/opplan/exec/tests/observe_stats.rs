@@ -131,6 +131,7 @@ fn the_probe_is_a_raw_dot_product_with_checked_shape() {
         delta: &delta,
         after: &after,
         layer_scale: Some(0.5),
+        normalised: None,
     });
     let row = &observer.rows[0];
     assert_eq!(

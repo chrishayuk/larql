@@ -8,7 +8,7 @@ use dense_rows::consuming_projector;
 use hyper_connection::{Bundle, Mutation};
 use kv::KvState;
 use kv_view::KvView;
-use larql_models::config::HyperConnection;
+use larql_models::config::{HyperConnection, SublayerOrder};
 use observe::{CarrierForm, CarrierTransition, HcSite};
 use prepared::{PreparedAttention, PreparedLayer};
 use std::borrow::Cow;
@@ -384,6 +384,13 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     } else {
         base
     };
+    // A parallel block's FFN reads the plane entering the layer, so the
+    // rows still wanted are kept before the attention write lands on them.
+    let parallel_inputs: Option<Vec<Vec<f32>>> = match (layer.sublayer_order, &*h) {
+        (SublayerOrder::Sequential, _) => None,
+        (SublayerOrder::Parallel, Plane::Rows(rows)) => Some(rows.clone()),
+        (SublayerOrder::Parallel, _) => return Err(parallel_off_single_stream(index)),
+    };
     // The tail every position shares: post-norm and residual scaling,
     // then the site's update — the residual add on rows, stage five on
     // bundles.
@@ -409,6 +416,7 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             site: HcSite::Attention,
             mutation,
             layer_scale: None,
+            carrier_norm: prepared.carrier_norms.as_ref().map(|n| &n.attention),
             base,
         },
         sink,
@@ -464,6 +472,10 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
         layer.declared_norm_eps,
         mutation,
     )?;
+    let ffn_branch_inputs = match parallel_inputs {
+        Some(entering) => Cow::Owned(entering),
+        None => ffn_branch_inputs,
+    };
     // The normed FFN inputs are computed once here (same values the
     // in-loop computation produced — one deterministic norm per row)
     // so the trace can carry the tap without a second norm pass.
@@ -545,6 +557,7 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             site: HcSite::Ffn,
             mutation,
             layer_scale: prepared.layer_scale,
+            carrier_norm: prepared.carrier_norms.as_ref().map(|n| &n.ffn),
             base,
         },
         sink,

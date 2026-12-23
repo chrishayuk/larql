@@ -203,6 +203,7 @@ pub(super) const CLUSTER_KEYS: &[(SemanticCluster, &[&str])] = &[
             "hidden_activation",
             "activation",
             "activation_function",
+            "afn",
             "swiglu_limit",
             // SiTU-GLU's two softcaps. Beside `hidden_act`, which is the
             // key that selects them: a fact and its parameters in

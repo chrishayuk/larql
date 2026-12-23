@@ -35,6 +35,7 @@ use super::super::graph::surface::LinearAttentionSurface;
 #[cfg(test)]
 use larql_models::config::MoeRouterKind;
 
+mod block_form;
 mod closures;
 mod construct;
 mod head_objects;
@@ -42,6 +43,7 @@ mod layer_closure;
 mod roles;
 mod shapes;
 pub(super) use absent::*;
+use block_form::block_form_defects;
 use closures::*;
 use construct::*;
 use head_objects::*;
@@ -273,7 +275,10 @@ pub fn plan_component_ops(
     // executable-but-unfounded program this refuses. Returning no plan
     // means no unjudged epsilon is ever written into one.
     let post_norm: Option<larql_models::config::NormSpec> = match placement {
-        NormPlacement::PreOnly | NormPlacement::PreMixer => None,
+        NormPlacement::PreOnly
+        | NormPlacement::PreMixer
+        | NormPlacement::PreParallel
+        | NormPlacement::PostResidual => None,
         // A post-norm stack runs TWO norms whose epsilon nothing else
         // supplies, exactly as a four-norm stack does — and it has no
         // pre-norm site to borrow from, so the requirement is if anything
@@ -620,6 +625,8 @@ pub fn plan_component_ops(
         },
         &mut defects,
     );
+
+    block_form_defects(surface, component, placement, &tables, &mut defects);
 
     // ── Single-tensor objects ──
     let single = |kind: ObjectKind,

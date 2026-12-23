@@ -177,9 +177,15 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
     // `rope_base`. A learned-absolute family must not be graded rotary off
     // a default nobody declared.
     let declares_rotary = rope_params.is_some_and(|v| !v.is_null())
-        || ["rope_theta", "layer_rope_theta", "partial_rotary_factor"]
-            .iter()
-            .any(|k| text_config.get(*k).is_some_and(|v| !v.is_null()))
+        || [
+            "rope_theta",
+            "layer_rope_theta",
+            "partial_rotary_factor",
+            "rotary_emb_base",
+            "rotary_pct",
+        ]
+        .iter()
+        .any(|k| text_config.get(*k).is_some_and(|v| !v.is_null()))
         || text_config
             .get("rope_scaling")
             .is_some_and(serde_json::Value::is_object);
@@ -188,6 +194,8 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
         .and_then(|fa| fa["rope_theta"].as_f64())
         .or_else(|| rope_params.and_then(|rp| rp["rope_theta"].as_f64()))
         .or_else(|| text_config["rope_theta"].as_f64())
+        // GPT-NeoX's lineage spells the base `rotary_emb_base`.
+        .or_else(|| text_config["rotary_emb_base"].as_f64())
         .unwrap_or(defaults.rope_theta);
     // Per-layer declared theta array (`layer_rope_theta`), kept verbatim —
     // including `0.0` NoPE sentinels. The sentinel is interpreted exactly
@@ -403,7 +411,9 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
                 .and_then(|rp| rp.get("full_attention"))
                 .and_then(|fa| fa["partial_rotary_factor"].as_f64())
         })
-        .or_else(|| rope_params.and_then(|rp| rp["partial_rotary_factor"].as_f64()));
+        .or_else(|| rope_params.and_then(|rp| rp["partial_rotary_factor"].as_f64()))
+        // GPT-NeoX's lineage spells the fraction `rotary_pct`.
+        .or_else(|| text_config["rotary_pct"].as_f64());
     // Sliding window pattern: explicit sliding_window_pattern field, or infer later.
     let sliding_window_pattern = text_config["sliding_window_pattern"]
         .as_u64()
@@ -451,6 +461,7 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
     let post_norm_eps = text_config["post_norm_eps"].as_f64();
     let attention_bias = text_config["attention_bias"].as_bool();
     let qkv_bias = text_config["qkv_bias"].as_bool();
+    let use_parallel_residual = text_config["use_parallel_residual"].as_bool();
     let scale_attn_weights = text_config["scale_attn_weights"].as_bool();
     let scale_attn_by_inverse_layer_idx = text_config["scale_attn_by_inverse_layer_idx"].as_bool();
     let reorder_and_upcast_attn = text_config["reorder_and_upcast_attn"].as_bool();
@@ -458,11 +469,13 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
     let mlp_bias = text_config["mlp_bias"].as_bool();
     // Both HF spellings; verbatim — the Activation mapping (and its failure
     // on unrecognised names) lives on the architecture trait.
-    // GPT-2's lineage spells it `activation_function` (`gelu_new`).
+    // GPT-2's lineage spells it `activation_function` (`gelu_new`), GPT-1
+    // `afn` — whose words are its own table's, which its family maps.
     let hidden_act = text_config["hidden_act"]
         .as_str()
         .or_else(|| text_config["hidden_activation"].as_str())
         .or_else(|| text_config["activation_function"].as_str())
+        .or_else(|| text_config["afn"].as_str())
         .map(str::to_string);
     // SiTU-GLU's two softcaps. Read verbatim beside the name that selects
     // them; whether they are the parameters of an activation this
@@ -693,6 +706,7 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
         attention_bias,
         qkv_bias,
         declares_rotary,
+        use_parallel_residual,
         scale_attn_weights,
         scale_attn_by_inverse_layer_idx,
         reorder_and_upcast_attn,

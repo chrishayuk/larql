@@ -184,7 +184,10 @@ pub(super) fn required_roles(ops: &LayerOps) -> Vec<OperandRole> {
         }
         // The FFN reads the raw residual; only its output is normed.
         NormPlacement::PostOnly => roles.push(OperandRole::PostFfnNorm),
-        NormPlacement::PreOnly | NormPlacement::PreMixer => {}
+        NormPlacement::PreOnly
+        | NormPlacement::PreParallel
+        | NormPlacement::PostResidual
+        | NormPlacement::PreMixer => {}
     }
     if ops.output_gate {
         roles.push(OperandRole::AttnOutputGate);

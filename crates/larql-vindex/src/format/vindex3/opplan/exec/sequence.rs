@@ -84,7 +84,8 @@ impl Sequencer {
 /// the plan and the prepared image, the way BUS-1's F1 derives writes.
 ///
 /// One `Enter`; then, per executed layer, one attention-site transition,
-/// one FFN-site transition when the layer runs an FFN, one `Scale` when it
+/// one FFN-site transition when the layer runs an FFN, one `Normalise`
+/// beside each when its norms act on the carrier, one `Scale` when it
 /// declares a layer scalar, and a snapshot and a reset at each
 /// attention-residual block boundary. Interventions are not counted.
 pub fn declared_transitions(plan: &ComponentOpPlan, ops: &PreparedOperands) -> usize {
@@ -98,7 +99,14 @@ pub fn declared_transitions(plan: &ComponentOpPlan, ops: &PreparedOperands) -> u
             let index = first + offset;
             let ffn = prepared.ffn.is_some() && plan.layers[index].ffn.is_some();
             let boundary = block_size.is_some_and(|size| is_block_boundary(index, size));
-            1 + usize::from(ffn)
+            let writes = 1 + usize::from(ffn);
+            let normalised = if prepared.carrier_norms.is_some() {
+                writes
+            } else {
+                0
+            };
+            writes
+                + normalised
                 + usize::from(prepared.layer_scale.is_some())
                 + if boundary { 2 } else { 0 }
         })

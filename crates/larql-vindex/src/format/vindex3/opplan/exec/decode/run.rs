@@ -177,6 +177,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 mutation,
                 intervention: None,
                 layer_scale: None,
+                carrier_norm: None,
             };
             // Phase one of three: before the attention site reads. The
             // reference does NOTHING here; one control moves the
@@ -448,6 +449,9 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 &mut attn_out,
                 &mut no_branch,
             )?;
+            // A parallel block's FFN reads the carrier entering the layer,
+            // so it is kept before the attention write lands on it.
+            let parallel = parallel_branch_input(layer.sublayer_order, &carrier, index)?;
             leave_site(
                 self.backend,
                 &mut carrier,
@@ -461,6 +465,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     mutation,
                     intervention: interventions.at(index, HcSite::Attention, position),
                     layer_scale: None,
+                    carrier_norm: state.carrier_norms.as_ref().map(|n| &n.attention),
                 },
                 observer,
             )?;
@@ -513,6 +518,9 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     index,
                     mutation,
                 )?;
+                if let Some(entering) = parallel {
+                    ffn_site.branch_input = entering;
+                }
                 at_point(
                     self.backend,
                     interventions,
@@ -600,6 +608,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                         mutation,
                         intervention: interventions.at(index, HcSite::Ffn, position),
                         layer_scale: state.layer_scale,
+                        carrier_norm: state.carrier_norms.as_ref().map(|n| &n.ffn),
                     },
                     observer,
                 )?;

@@ -59,6 +59,7 @@ pub fn qwen_shaped_surface() -> ExecutionSurface {
             },
             placement: None,
             bias: None,
+            final_site: larql_models::config::FinalNorm::Present,
         },
         head: None,
         residual_scale: None,

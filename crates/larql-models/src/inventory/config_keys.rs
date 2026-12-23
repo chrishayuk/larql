@@ -170,6 +170,12 @@ pub const CONSUMED_LEAF_KEYS: &[&str] = &[
     // and three switches VINDEX3 represents only as off.
     "activation_function",
     "n_positions",
+    // GPT-1's activation spelling, and GPT-NeoX's rotary base, rotary
+    // fraction and branch order.
+    "afn",
+    "rotary_emb_base",
+    "rotary_pct",
+    "use_parallel_residual",
     "scale_attn_weights",
     "scale_attn_by_inverse_layer_idx",
     "reorder_and_upcast_attn",

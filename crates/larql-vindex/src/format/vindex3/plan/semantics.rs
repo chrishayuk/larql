@@ -197,6 +197,12 @@ pub const EXECUTION_SEMANTIC_KEYS: &[&str] = &[
     // inverse score scaling, a reordered upcast score path, and a
     // cross-attention block. The last three are represented only as off.
     "activation_function",
+    // GPT-1's spelling of the same fact, and GPT-NeoX's rotary base,
+    // rotated fraction and branch order.
+    "afn",
+    "rotary_emb_base",
+    "rotary_pct",
+    "use_parallel_residual",
     "n_positions",
     "scale_attn_weights",
     "scale_attn_by_inverse_layer_idx",

@@ -241,7 +241,10 @@ pub(super) fn absent_op(role: OperandRole, ops: &LayerOps) -> Option<&'static st
         | OperandRole::PostFfnNorm
         | OperandRole::PreFfnNormBias
         | OperandRole::PostFfnNormBias
-            if ops.placement == NormPlacement::PreOnly =>
+            if matches!(
+                ops.placement,
+                NormPlacement::PreOnly | NormPlacement::PreParallel | NormPlacement::PostResidual
+            ) =>
         {
             Some("four-norm placement")
         }

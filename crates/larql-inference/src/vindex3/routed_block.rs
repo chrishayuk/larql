@@ -83,6 +83,15 @@ impl<'a, B: PlanBackend> RoutedBlockSession<'a, B> {
                     .into(),
             ));
         }
+        if let Some((layer, departure)) = plan
+            .layers
+            .iter()
+            .find_map(|l| l.block_departure().map(|d| (l.layer, d)))
+        {
+            return Err(InferenceError::Parse(format!(
+                "a routed block session runs sequential pre-norm blocks: layer {layer} {departure}"
+            )));
+        }
         if !ops.has_output() {
             return Err(InferenceError::Parse(
                 "a routed block session needs an output head: these operands have no logits to \

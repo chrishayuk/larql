@@ -488,11 +488,21 @@ pub(super) fn refuse_unlowered_gate_source(plan: &ComponentOpPlan) -> Result<(),
     }
 }
 
-/// Three judged operations this lowering has no slot for: a learned input
-/// position table, a norm bias, and dense-FFN projection biases. Each is
+/// Judged operations this lowering has no slot for: a block that is not
+/// the sequential branch-normed one, a learned input position table, a
+/// norm bias, and dense-FFN projection biases. Each is
 /// refused by name rather than dropped — the reference and production
 /// backends execute all three.
 fn refuse_unlowered_glue(plan: &ComponentOpPlan) -> Result<(), VindexError> {
+    if let Some((layer, departure)) = plan
+        .layers
+        .iter()
+        .find_map(|l| l.block_departure().map(|d| (l.layer, d)))
+    {
+        return Err(VindexError::Parse(format!(
+            "layer {layer} {departure}, which this lowering does not express; refusing"
+        )));
+    }
     if plan
         .embedding
         .as_ref()

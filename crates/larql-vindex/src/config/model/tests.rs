@@ -126,6 +126,10 @@ fn model_config_persists_every_forward_affecting_field() {
         // `scale_attn_weights` through the score scale and refuses the
         // other three unless they are `false`.
         "declares_rotary",
+        // GPT-NeoX's branch order. No legacy forward pass runs two
+        // branches off one carrier, and this path extracts nothing from a
+        // NeoX checkpoint (its fused `query_key_value` has no key here).
+        "use_parallel_residual",
         "scale_attn_weights",
         "scale_attn_by_inverse_layer_idx",
         "reorder_and_upcast_attn",

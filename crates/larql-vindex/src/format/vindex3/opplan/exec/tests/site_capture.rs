@@ -546,6 +546,7 @@ fn a_layer_scale_is_unsupported() {
         delta: &row,
         after: &row,
         layer_scale: Some(0.5),
+        normalised: None,
     });
     assert!(matches!(
         capture.finish(),

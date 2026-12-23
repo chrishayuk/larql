@@ -21,6 +21,7 @@ mod backend_rows;
 mod bf16_gemv_bench;
 mod bf16_residency;
 mod bf16_zlib_execution;
+mod block_form;
 mod carrier_address;
 mod carrier_entry;
 mod carrier_sequence;

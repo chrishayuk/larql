@@ -161,6 +161,20 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
         probe: Some(probe_activation),
     },
     CarriageRule {
+        leaf: "afn",
+        reaches: Carriage::Lowered,
+        // GPT-1's spelling, whose words come from its own table: its
+        // `gelu` is the tanh approximation.
+        site: "ExecutionSurface.ffn.activation → FfnOp.activation",
+        probe: Some(probe_afn),
+    },
+    CarriageRule {
+        leaf: "use_parallel_residual",
+        reaches: Carriage::Lowered,
+        site: "ExecutionSurface.norm.placement (NormPlacement::PreParallel) → LayerPlan.sublayer_order",
+        probe: Some(probe_parallel_residual),
+    },
+    CarriageRule {
         leaf: "hidden_activation",
         reaches: Carriage::Lowered,
         site: "ExecutionSurface.ffn.activation → FfnOp.activation",

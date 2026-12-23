@@ -32,6 +32,32 @@ pub(super) fn probe_partial_rotary_factor(
     fractions.all(|f| f == first).then(|| json!(first))
 }
 
+/// The rotated share of each head (`rotary_pct`): the partial rotary's
+/// fraction, or all of it on a layer whose rotary is whole. No answer for
+/// a layer that does not rotate.
+pub(super) fn probe_rotary_pct(component: &Component, ctx: &ProbeContext<'_>) -> Option<Value> {
+    const WHOLE_HEAD: f64 = 1.0;
+    let mut shares = layers_in_scope(component, ctx)?.map(|l| {
+        l.position
+            .rope_theta()
+            .map(|_| l.position.rotary_fraction().unwrap_or(WHOLE_HEAD))
+    });
+    let first = shares.next()??;
+    shares.all(|s| s == Some(first)).then(|| json!(first))
+}
+
+/// Whether both branches read the carrier entering the layer
+/// (`use_parallel_residual`).
+pub(super) fn probe_parallel_residual(
+    component: &Component,
+    _ctx: &ProbeContext<'_>,
+) -> Option<Value> {
+    let placement = component.execution.as_ref()?.norm.placement?;
+    Some(json!(
+        placement == super::super::super::graph::NormPlacement::PreParallel
+    ))
+}
+
 /// Whether the component carries judged attention-output-gate semantics.
 ///
 /// Answers the DECLARED boolean rather than echoing it: `true` only when

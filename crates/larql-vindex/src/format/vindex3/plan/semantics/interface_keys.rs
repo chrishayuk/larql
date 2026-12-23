@@ -349,6 +349,12 @@ pub const GENERATION_POLICY_KEYS: &[&str] = &[
     "summary_activation",
     "summary_proj_to_labels",
     "summary_first_dropout",
+    // GPT-1's two leftovers from the original finetuning code: a count of
+    // task tokens appended to the vocabulary (the embedding table's own row
+    // count already includes any) and a switch for predicting them.
+    // `modeling_openai` and `configuration_openai` read neither.
+    "n_special",
+    "predict_special_tokens",
 ];
 
 /// Regularisation rates. Dropout is the identity at inference — the

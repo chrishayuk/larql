@@ -76,7 +76,7 @@ pub(super) fn lens<B: PlanBackend + ?Sized>(
             continue;
         }
         let logits = ops
-            .head_logits(backend, &write.layer_output())
+            .head_logits(backend, &write.leaving())
             .map_err(|e| LqlError::exec("lens head pass", e))?
             .ok_or(LqlError::Execution(NO_HEAD.into()))?;
         rows.push((layer, logits));
@@ -131,6 +131,7 @@ pub(super) fn head_writes<B: PlanBackend + ?Sized>(
             delta: &write.delta,
             after: &write.after,
             layer_scale: write.layer_scale,
+            normalised: write.normalised.as_deref(),
         };
         if let Some(decomposed) = stats.finish_write(&record) {
             out.insert((layer, position), decomposed);
@@ -196,6 +197,7 @@ mod tests {
             after: vec![0.0; hidden],
             delta: vec![0.0; hidden],
             layer_scale: None,
+            normalised: None,
         };
         residual
             .writes
@@ -210,7 +212,19 @@ mod tests {
             after: vec![1.0, -2.0],
             delta: vec![0.0, 0.0],
             layer_scale: Some(0.5),
+            normalised: None,
         };
-        assert_eq!(write.layer_output(), [0.5, -1.0]);
+        assert_eq!(write.leaving(), [0.5, -1.0]);
+    }
+
+    #[test]
+    fn a_residual_the_block_normalises_leaves_as_the_norm_not_the_sum() {
+        let write = Write {
+            after: vec![1.0, -2.0],
+            delta: vec![0.0, 0.0],
+            layer_scale: None,
+            normalised: Some(vec![0.25, 4.0]),
+        };
+        assert_eq!(write.leaving(), [0.25, 4.0]);
     }
 }

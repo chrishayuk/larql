@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use larql_models::inventory::derive::{element_bytes, TensorDerivation};
+use larql_models::inventory::derive::{element_bytes, AxisSlice, TensorDerivation};
 use larql_models::inventory::{ArchitectureInventory, TensorFact};
 
 use crate::format::vindex3::encode::binding_owner;
@@ -99,19 +99,29 @@ fn read_range(path: &Path, offset: u64, len: u64) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// The stored index of a slice's `k`th element, from the record: whole
+/// strides for the blocks before it, then its place inside its own block.
+/// Written here rather than borrowed from the splitter it audits.
+fn along(s: &AxisSlice, k: usize) -> usize {
+    match s.blocks {
+        Some(b) if b.block > 0 => s.start + b.stride * (k / b.block) + (k % b.block),
+        _ => s.start + k,
+    }
+}
+
 /// The stored element index of derived element `k` (row-major over the
 /// DERIVED shape), from the declaration's arithmetic alone.
 fn stored_index(d: &TensorDerivation, derived_shape: &[usize], k: usize) -> Option<usize> {
     match (d.source_shape.as_slice(), derived_shape) {
         // A vector: an offset into it.
-        ([_], [_]) => Some(k + d.slice.map_or(0, |s| s.start)),
+        ([_], [_]) => Some(d.slice.map_or(k, |s| along(&s, k))),
         ([_, cols], [_, dc]) => {
             let (r, c) = (k / dc, k % dc);
             // Undo the transpose: derived (r, c) is sliced (c, r).
             let (sr, sc) = if d.transpose { (c, r) } else { (r, c) };
             let (sr, sc) = match d.slice {
-                Some(s) if s.axis == 0 => (sr + s.start, sc),
-                Some(s) => (sr, sc + s.start),
+                Some(s) if s.axis == 0 => (along(&s, sr), sc),
+                Some(s) => (sr, along(&s, sc)),
                 None => (sr, sc),
             };
             Some(sr * cols + sc)
@@ -174,29 +184,32 @@ fn check_tiling(source: &str, parts: &[&TensorDerivation]) -> Result<(), String>
     } else {
         shape[slices[0].axis]
     };
-    let mut ranges: Vec<(usize, usize)> = slices.iter().map(|s| (s.start, s.len)).collect();
-    ranges.sort_unstable();
-    let mut next = 0;
-    for (start, len) in ranges {
-        if start != next {
-            return Err(format!(
-                "`{source}`'s parts leave a gap or overlap at {next}"
-            ));
+    // Counted row by row, so an interleaved split is held to the same
+    // claim as a contiguous one: every stored row taken exactly once.
+    let mut taken = vec![false; axis_len];
+    for s in &slices {
+        for row in (0..s.len).map(|k| along(s, k)) {
+            match taken.get_mut(row) {
+                Some(seen) if !*seen => *seen = true,
+                Some(_) => return Err(format!("`{source}`'s parts overlap at row {row}")),
+                None => {
+                    return Err(format!(
+                        "`{source}`'s parts reach row {row} of its {axis_len} output rows"
+                    ))
+                }
+            }
         }
-        next = start + len;
     }
-    if next != axis_len {
-        return Err(format!(
-            "`{source}`'s parts cover {next} of its {axis_len} output rows"
-        ));
+    match taken.iter().position(|seen| !seen) {
+        Some(row) => Err(format!("`{source}`'s parts leave a gap at row {row}")),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use larql_models::inventory::derive::AxisSlice;
+    use larql_models::inventory::derive::BlockStride;
 
     fn d(slice: Option<AxisSlice>, transpose: bool, shape: &[usize]) -> TensorDerivation {
         TensorDerivation {
@@ -215,6 +228,7 @@ mod tests {
                 axis: 1,
                 start: 2,
                 len: 2,
+                blocks: None,
             }),
             true,
             &[2, 6],
@@ -244,6 +258,7 @@ mod tests {
                 axis: 0,
                 start: 4,
                 len: 2,
+                blocks: None,
             }),
             false,
             &[6],
@@ -266,6 +281,7 @@ mod tests {
                 axis: 0,
                 start: 1,
                 len: 1,
+                blocks: None,
             }),
             false,
             &[2, 3],
@@ -279,6 +295,7 @@ mod tests {
                 axis: 0,
                 start: 4,
                 len: 2,
+                blocks: None,
             }),
             false,
             &[6],
@@ -294,6 +311,7 @@ mod tests {
                     axis: 0,
                     start: 0,
                     len: 1,
+                    blocks: None,
                 }),
                 false,
                 &[2, 2],
@@ -303,6 +321,7 @@ mod tests {
                     axis: 1,
                     start: 1,
                     len: 1,
+                    blocks: None,
                 }),
                 false,
                 &[2, 2],
@@ -315,6 +334,7 @@ mod tests {
                     axis: 0,
                     start: 0,
                     len: 1,
+                    blocks: None,
                 }),
                 false,
                 &[2, 2],
@@ -396,6 +416,7 @@ mod tests {
                 axis: 0,
                 start,
                 len,
+                blocks: None,
             })
         };
         let ok = [
@@ -408,7 +429,39 @@ mod tests {
         assert!(check_tiling("b", &gap.iter().collect::<Vec<_>>()).is_err());
         let overlap = [d(s(0, 4), false, &[6]), d(s(2, 4), false, &[6])];
         assert!(check_tiling("b", &overlap.iter().collect::<Vec<_>>()).is_err());
+        let past = [d(s(0, 7), false, &[6])];
+        assert!(check_tiling("b", &past.iter().collect::<Vec<_>>()).is_err());
+        let short = [d(s(0, 5), false, &[6])];
+        assert!(check_tiling("b", &short.iter().collect::<Vec<_>>()).is_err());
         let twice = [d(None, true, &[2, 2]), d(None, true, &[2, 2])];
         assert!(check_tiling("w", &twice.iter().collect::<Vec<_>>()).is_err());
+    }
+
+    /// GPT-NeoX's split: two heads, each stored `q q k k v v`.
+    #[test]
+    fn an_interleaved_split_tiles_and_maps_by_head() {
+        let part = |start| {
+            d(
+                Some(AxisSlice {
+                    axis: 0,
+                    start,
+                    len: 4,
+                    blocks: Some(BlockStride {
+                        block: 2,
+                        stride: 6,
+                    }),
+                }),
+                false,
+                &[12],
+            )
+        };
+        let split = [part(0), part(2), part(4)];
+        assert!(check_tiling("qkv", &split.iter().collect::<Vec<_>>()).is_ok());
+        let map: Vec<_> = (0..4).map(|k| stored_index(&split[1], &[4], k)).collect();
+        assert_eq!(map, [Some(2), Some(3), Some(8), Some(9)]);
+        let repeated = [part(0), part(2), part(2)];
+        assert!(check_tiling("qkv", &repeated.iter().collect::<Vec<_>>())
+            .unwrap_err()
+            .contains("overlap"));
     }
 }

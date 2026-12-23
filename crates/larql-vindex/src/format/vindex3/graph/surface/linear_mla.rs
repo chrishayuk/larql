@@ -310,6 +310,7 @@ pub fn surface_from_resolved(
             // builder knows the component's stack object.
             placement: None,
             bias: execution.norm_bias,
+            final_site: execution.block_form.final_norm,
         },
         // Attached by the builder once it knows the component's objects.
         head: None,
@@ -367,6 +368,14 @@ pub fn attach_stack_evidence(
     } else {
         super::super::roles::norm_placement_evidence(relative.iter().map(String::as_str))
     };
+    let form = inventory
+        .resolved
+        .execution
+        .as_ref()
+        .map(|e| e.block_form)
+        .unwrap_or_default();
+    let evidence =
+        evidence.and_then(|found| super::super::roles::declared_norm_placement(found, &form));
     match evidence {
         Ok(placement) => {
             surface.norm.placement = Some(placement);

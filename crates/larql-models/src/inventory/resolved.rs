@@ -249,6 +249,7 @@ pub fn resolve_with_tensor_evidence(
         qkv_bias: arch.qkv_bias(),
         attention_output_bias: arch.attention_output_bias(),
         norm_bias: arch.norm_bias(),
+        block_form: arch.block_form(),
         ffn_bias: arch.ffn_bias(),
         input_position: arch.input_position_encoding(),
         moe: arch.is_moe().then(|| MoeExecution {

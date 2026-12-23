@@ -14,6 +14,8 @@ categories = ["science"]
 ndarray = "0.16"
 # MoE expert parallelism: top-k experts run independently per token.
 rayon = "1.10"
+# erf for the exact GELU.
+libm = "0.2"
 # Wire-format constants (Q4_K_BLOCK_ELEMS, etc.) for padding decisions.
 # Tests/benches depend on it too — keep both lists in sync.
 larql-models = { path = "../larql-models" }

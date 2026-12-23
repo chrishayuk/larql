@@ -63,6 +63,19 @@ pub(super) const STRUCTURE_RULES: &[CarriageRule] = &[
         site: "Component.attention[].position (PositionPolicy::{PartialRope,MRope}.rotary_fraction) → AttentionOp.position",
         probe: Some(probe_partial_rotary_factor),
     },
+    // GPT-NeoX's spellings of the two rules above.
+    CarriageRule {
+        leaf: "rotary_emb_base",
+        reaches: Carriage::Lowered,
+        site: "Component.attention[].position (PositionPolicy::{Rope,PartialRope}.theta) → AttentionOp.position",
+        probe: Some(probe_rope_theta),
+    },
+    CarriageRule {
+        leaf: "rotary_pct",
+        reaches: Carriage::Lowered,
+        site: "Component.attention[].position (PositionPolicy::PartialRope.rotary_fraction) → AttentionOp.position",
+        probe: Some(probe_rotary_pct),
+    },
     CarriageRule {
         leaf: "layer_rope_theta",
         reaches: Carriage::Lowered,

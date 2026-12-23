@@ -119,13 +119,17 @@ fn every_bos_shape_encodes_to_its_expected_ids() {
     }
 }
 
+/// The families whose tokenizer adds no BOS by default, in registry order.
+const FAMILIES_WITHOUT_BOS: [&str; 4] = ["gpt2", "gpt_neo", "gpt_neox", "openai-gpt"];
+
 /// GPT-2's lineage: `GPT2Tokenizer` adds no BOS unless `add_bos_token`
 /// says so, and GPT-2 Small's `tokenizer_config.json` says nothing — so a
 /// raw prompt is the text's own ids, as Hugging Face encodes it, although
-/// the config declares a BOS id (50256).
+/// the config declares a BOS id (50256). GPT-NeoX's tokenizer shares the
+/// default, and GPT-1's has no BOS token.
 #[test]
 fn a_gpt2_lineage_family_adds_no_bos_unless_its_tokenizer_config_says_so() {
-    for family in ["gpt2", "gpt_neo"] {
+    for family in FAMILIES_WITHOUT_BOS {
         let dir = container_with(&[
             ("index.json", json!({"family": family})),
             ("generation_config.json", json!({"bos_token_id": BOS})),
@@ -146,7 +150,7 @@ fn a_gpt2_lineage_family_adds_no_bos_unless_its_tokenizer_config_says_so() {
 
 /// The family rule changes nothing for any other family: the same silent
 /// container under every other registered family keeps the declared BOS,
-/// and only the two GPT-2-lineage rows carry the judgment at all.
+/// and only these rows carry the judgment at all.
 #[test]
 fn no_other_familys_prompt_bos_changes() {
     let judged: Vec<&str> = larql_models::detect::ARCHITECTURE_REGISTRY
@@ -154,7 +158,7 @@ fn no_other_familys_prompt_bos_changes() {
         .filter(|e| e.config_defaults.tokenizer_adds_bos.is_some())
         .map(|e| e.model_type)
         .collect();
-    assert_eq!(judged, ["gpt2", "gpt_neo"]);
+    assert_eq!(judged, FAMILIES_WITHOUT_BOS);
     for entry in larql_models::detect::ARCHITECTURE_REGISTRY {
         if judged.contains(&entry.model_type) {
             continue;

@@ -460,7 +460,17 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// architectures, now block instead of passing silently into
 /// `GenericArch`'s Llama-shaped defaults. Measured on the conformance
 /// corpus: 15 of 42 declared `model_type` strings, across 30 checkpoints.
-pub const PLANNER_SEMANTICS_VERSION: u32 = 25;
+///
+/// **26** — GPT-1 and GPT-NeoX are represented. The block a family declares
+/// reaches the graph as a norm placement (`PostResidual`: norms on the
+/// carrier; `PreParallel`: both branches off the carrier entering the
+/// layer), a declared-absent final norm is a surface fact, and a fused
+/// projection interleaved per head splits by head. `afn`, `rotary_pct`,
+/// `rotary_emb_base` and `use_parallel_residual` are read and carried;
+/// `n_special` and `predict_special_tokens` are read by nothing upstream.
+/// Both families move from inadmissible to admissible; no other family's
+/// verdict moves.
+pub const PLANNER_SEMANTICS_VERSION: u32 = 26;
 
 /// Who judged a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -14,6 +14,7 @@ use crate::architectures::glm5::GlmMoeDsaArch;
 use crate::architectures::glm5_next::Glm5NextArch;
 use crate::architectures::gpt2::{Gpt2Arch, GPT2_LAYER_BANDS};
 use crate::architectures::gpt_neo::GptNeoArch;
+use crate::architectures::gpt_neox::GptNeoxArch;
 use crate::architectures::gpt_oss::GptOssArch;
 use crate::architectures::granite::GraniteArch;
 use crate::architectures::kimi::KimiLinearArch;
@@ -26,6 +27,7 @@ use crate::architectures::mixtral::{MixtralArch, MIXTRAL_LAYER_BANDS};
 use crate::architectures::muse_glimmer::MuseGlimmerArch;
 use crate::architectures::olmo2::Olmo2Arch;
 use crate::architectures::olmoe::OlmoeArch;
+use crate::architectures::openai_gpt::OpenAiGptArch;
 use crate::architectures::qwen::{QwenArch, QWEN_LAYER_BANDS};
 use crate::architectures::starcoder2::StarCoder2Arch;
 use crate::architectures::tinymodel::TinyModelArch;
@@ -300,6 +302,40 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
             layer_count_key: Some("num_layers"),
             head_count_key: Some("num_heads"),
             // GPT-Neo ships GPT-2's tokenizer class.
+            tokenizer_adds_bos: Some(false),
+            ..ConfigDefaults::STANDARD
+        },
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "gpt_neox",
+        patterns: &[ModelTypeMatch::Exact("gpt_neox")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(GptNeoxArch::from_config(c)),
+        config_defaults: ConfigDefaults {
+            // `GPTNeoXTokenizerFast`: `add_bos_token` defaults to `False`.
+            tokenizer_adds_bos: Some(false),
+            ..ConfigDefaults::STANDARD
+        },
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "openai-gpt",
+        patterns: &[ModelTypeMatch::Exact("openai-gpt")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(OpenAiGptArch::from_config(c)),
+        config_defaults: ConfigDefaults {
+            // `MLP(4 * n_embd)`; no config key states it.
+            intermediate_size: IntermediateSize::HiddenMultiple(GPT2_FFN_HIDDEN_MULTIPLE),
+            // `OpenAIGPTTokenizer` has no BOS token at all.
             tokenizer_adds_bos: Some(false),
             ..ConfigDefaults::STANDARD
         },

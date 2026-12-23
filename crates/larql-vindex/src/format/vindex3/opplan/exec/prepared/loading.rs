@@ -288,6 +288,11 @@ impl PreparedOperands {
                     .as_ref()
                     .map(|op| PreparedNorm::load(op, store))
                     .transpose()?,
+                carrier_norms: layer
+                    .carrier_norms
+                    .as_ref()
+                    .map(|op| PreparedCarrierNorms::load(op, store))
+                    .transpose()?,
                 layer_scale: layer
                     .layer_scale
                     .as_ref()

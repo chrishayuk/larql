@@ -28,7 +28,12 @@ impl NormPlacement {
             // pre-sublayer norm. It has that now, on both the batch and
             // the decode path, and the epsilon its QK norm runs at moved
             // off the pre-norm site onto the layer's own declared field.
-            Self::PreOnly | Self::PrePost | Self::PreMixer | Self::PostOnly => None,
+            Self::PreOnly
+            | Self::PrePost
+            | Self::PreMixer
+            | Self::PostOnly
+            | Self::PostResidual
+            | Self::PreParallel => None,
         }
     }
 }
@@ -142,6 +147,16 @@ pub(super) const ROLE_TABLE: &[(&str, OperandRole)] = &[
     ("mlp.c_proj.bias", OperandRole::FfnDownBias),
     ("attn.c_proj.weight", OperandRole::AttnO),
     ("attn.c_proj.bias", OperandRole::AttnOBias),
+    // GPT-NeoX (`GPTNeoXLayer`): the fused `query_key_value` is split into
+    // `self_attn.{q,k,v}_proj` by the inventory, like GPT-2's `c_attn`;
+    // its output projection and MLP keep their own names. The two norms
+    // are spelled canonically above.
+    ("attention.dense.weight", OperandRole::AttnO),
+    ("attention.dense.bias", OperandRole::AttnOBias),
+    ("mlp.dense_h_to_4h.weight", OperandRole::FfnUp),
+    ("mlp.dense_h_to_4h.bias", OperandRole::FfnUpBias),
+    ("mlp.dense_4h_to_h.weight", OperandRole::FfnDown),
+    ("mlp.dense_4h_to_h.bias", OperandRole::FfnDownBias),
     // GPT-Neo's attention (`GPTNeoSelfAttention`, under `attn.attention`):
     // separate unbiased Q/K/V and a biased output projection. The Q/K/V
     // bias spellings are classified so a checkpoint shipping one is

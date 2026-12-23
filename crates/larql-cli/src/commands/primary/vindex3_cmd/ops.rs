@@ -189,6 +189,12 @@ fn print_layer(component: &str, layer: &LayerPlan) {
         LayerAttention::ConvQkv(op) => print_conv_qkv(op),
     }
     println!("  residual");
+    if let Some(op) = &layer.carrier_norms {
+        norm(&op.attention, "residual");
+    }
+    if layer.sublayer_order == larql_models::config::SublayerOrder::Parallel {
+        println!("  (parallel: the FFN reads the residual entering the layer)");
+    }
     if let Some(op) = &layer.post_attention_norm {
         norm(op, "post_attention");
     }
@@ -257,6 +263,9 @@ fn print_layer(component: &str, layer: &LayerPlan) {
     // A mixer-only layer has one residual add, printed after its mixer.
     if layer.ffn.is_some() {
         println!("  residual");
+    }
+    if let Some(op) = &layer.carrier_norms {
+        norm(&op.ffn, "residual");
     }
     if let Some(scale) = &layer.layer_scale {
         println!("  × layer_scale {}/{}", scale.object, scale.tensor);

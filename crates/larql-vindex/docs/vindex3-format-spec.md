@@ -1258,6 +1258,34 @@ the existing full/sliding span (`attention_types` expanded into the
 absolute table is an input fact, and GPT-2's layers are
 `PositionPolicy::None`.
 
+### 17.6 Within schema 6 — the block's own form (2026-12)
+
+GPT-1 and GPT-NeoX ship tensors whose names and shapes fit GPT-2's block
+and run a different one. The block is therefore declared, never inferred:
+
+```text
+NormPlacement::PostResidual     x = norm(x + branch(x)), at both sites
+NormPlacement::PreParallel      h = x + attn(norm_a(x)) + ffn(norm_b(x))
+ExecutionSurface.norm.final_site   absent: the stack ends without a norm
+op plan: LayerPlan.sublayer_order, LayerPlan.carrier_norms
+```
+
+`final_site` is serialised only when it is `absent`, so every container
+written before reads back unchanged. The two placements are new values of
+an existing enum: a reader that predates them fails to parse the graph
+and so refuses the container, which is the wanted outcome — read as a
+pre-norm stack, either would run to a wrong answer. Both are defined on a
+single-stream residual, and closure refuses them on any other. Closure
+also refuses a final norm shipped under a declared absence.
+
+A carrier norm replaces the residual stream after each write. An
+observer's record keeps `after` as the sum the write produced and adds
+`normalised`, the value the next operation reads.
+
+The inventory schema goes to 7: a derivation may split an axis in strides
+(`AxisSlice.blocks`), because GPT-NeoX interleaves Q, K and V inside each
+head. The planner semantics version goes to 26.
+
 ## 18. Operations, observation, and the independent reader
 
 ### 18.1 The operations surface

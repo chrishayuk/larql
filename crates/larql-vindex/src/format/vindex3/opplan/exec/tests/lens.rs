@@ -282,6 +282,7 @@ fn the_reader_trait_object_reads_prices_and_reports_like_the_lens() {
         delta: &delta,
         after: &after,
         layer_scale: None,
+        normalised: None,
     };
     let readout = reader.read(record).expect("an armed FFN site reads");
     assert_eq!(

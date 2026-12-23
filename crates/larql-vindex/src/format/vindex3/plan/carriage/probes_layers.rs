@@ -101,6 +101,18 @@ pub(super) fn probe_activation(component: &Component, ctx: &ProbeContext<'_>) ->
     serde_json::to_value(activation).ok()
 }
 
+/// GPT-1's `afn`, answered in the checkpoint's word when its own table
+/// maps that word to the activation that runs.
+pub(super) fn probe_afn(component: &Component, ctx: &ProbeContext<'_>) -> Option<Value> {
+    let activation = component.execution.as_ref()?.ffn.as_ref()?.activation;
+    match ctx.declared.as_str() {
+        Some(word) if larql_models::config::Activation::from_afn_name(word) == Some(activation) => {
+            Some(json!(word))
+        }
+        _ => serde_json::to_value(activation).ok(),
+    }
+}
+
 /// The FFN shape that runs, in the checkpoint's own word when that word
 /// names it (`swiglu` for a gated SiLU FFN); the schema's word for the
 /// shape otherwise, so a disagreement reads as one — `geglu` declared on

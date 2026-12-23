@@ -130,7 +130,8 @@ at bind. The rule:
      (`ConfigDefaults::tokenizer_adds_bos: Some(false)`), read through the
      container's `index.json` family: GPT-2 and GPT-Neo (`GPT2Tokenizer`)
      get no BOS although their configs declare 50256, matching Hugging
-     Face. Only those two rows carry the judgment
+     Face; so do GPT-NeoX (its tokenizer has the same default) and GPT-1
+     (its tokenizer has no BOS). Only those four rows carry the judgment
      (`no_other_familys_prompt_bos_changes`), so every other family
      encodes exactly as before;
 3. otherwise a declared BOS id (`generation_config.json`, then

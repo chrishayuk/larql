@@ -176,14 +176,17 @@ pub(super) struct Write {
     pub(super) delta: Vec<f32>,
     /// The scale the executor applies to the whole residual after this write, where the program declares one.
     pub(super) layer_scale: Option<f32>,
+    /// The residual once the block's own norm has replaced it, where the program's norms act on the residual.
+    pub(super) normalised: Option<Vec<f32>>,
 }
 
 impl Write {
-    /// What the next layer reads: `after`, times the layer scale where the program applies one.
-    pub(super) fn layer_output(&self) -> Vec<f32> {
+    /// What the next operation reads: `after`, normalised and scaled where the program does either.
+    pub(super) fn leaving(&self) -> Vec<f32> {
+        let residual = self.normalised.as_ref().unwrap_or(&self.after);
         match self.layer_scale {
-            Some(scale) => self.after.iter().map(|v| v * scale).collect(),
-            None => self.after.clone(),
+            Some(scale) => residual.iter().map(|v| v * scale).collect(),
+            None => residual.clone(),
         }
     }
 }
@@ -230,6 +233,7 @@ impl StepObserver for Tap<'_> {
                     after: record.after.to_vec(),
                     delta: record.delta.to_vec(),
                     layer_scale: record.layer_scale,
+                    normalised: record.normalised.map(<[f32]>::to_vec),
                 },
             );
         }

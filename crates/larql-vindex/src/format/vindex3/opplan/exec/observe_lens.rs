@@ -248,22 +248,15 @@ impl<'a, B: PlanBackend + ?Sized> LogitLens<'a, B> {
         &self.tokens
     }
 
-    /// Read one carrier through the head: the layer output, which is the
-    /// write's `after` times the layer scale where the program has one.
+    /// Read one carrier through the head: the one this write leaves for
+    /// the next operation ([`CarrierWriteRecord::leaving`]).
     pub fn read(&mut self, record: CarrierWriteRecord<'_>) -> Option<Readout> {
         if self.failure.is_some() || !self.sites.armed(record.layer, record.site) {
             return None;
         }
-        let scaled;
-        let carrier: &[f32] = match record.layer_scale {
-            Some(scale) => {
-                scaled = record.after.iter().map(|v| v * scale).collect::<Vec<f32>>();
-                &scaled
-            }
-            None => record.after,
-        };
+        let carrier = record.leaving();
         self.head_passes += 1;
-        let logits = match self.ops.head_logits(self.backend, carrier) {
+        let logits = match self.ops.head_logits(self.backend, &carrier) {
             Ok(Some(logits)) => logits,
             Ok(None) => {
                 self.failure = Some(VindexError::Parse(

@@ -110,9 +110,39 @@ pub fn gelu_tanh(x: f32) -> f32 {
     0.5 * x * (1.0 + (c * (x + 0.044715 * x * x * x)).tanh())
 }
 
+/// Exact GELU, `x * Phi(x)` (GPT-NeoX, BERT; what `hidden_act: "gelu"`
+/// means). Evaluated in f64 through erfc, so the negative tail keeps its
+/// relative precision where `1 + erf` would cancel.
+pub fn gelu_exact(x: f32) -> f32 {
+    let x = f64::from(x);
+    (0.5 * x * libm::erfc(-x * std::f64::consts::FRAC_1_SQRT_2)) as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── gelu_exact ───────────────────────────────────────────────────────────
+
+    #[test]
+    fn gelu_exact_matches_tabulated_values_including_the_negative_tail() {
+        // x * Phi(x), Phi from standard normal tables.
+        for (x, want) in [
+            (0.0, 0.0),
+            (1.0, 0.841_344_7),
+            (-1.0, -0.158_655_25),
+            (2.0, 1.954_499_7),
+            (-5.0, -1.433_258e-6),
+        ] {
+            let got = gelu_exact(x);
+            assert!((got - want).abs() <= want.abs() * 1e-6, "{x}: {got}");
+        }
+    }
+
+    #[test]
+    fn the_two_gelus_are_different_functions() {
+        assert!((gelu_exact(2.0) - gelu_tanh(2.0)).abs() > 1e-5);
+    }
 
     // ── sigmoid ──────────────────────────────────────────────────────────────
 

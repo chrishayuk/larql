@@ -1,8 +1,8 @@
 //! Attention-residual exits and hyper-connection sites.
 
 use super::super::super::{
-    AttnResSiteOp, ComponentOpPlan, GatedDeltaOp, HyperConnectionLayerOp, LayerAttention,
-    LayerPlan, Mamba2Op, OperandRef,
+    AttnResSiteOp, CarrierNormsOp, ComponentOpPlan, GatedDeltaOp, HyperConnectionLayerOp,
+    LayerAttention, LayerPlan, Mamba2Op, OperandRef,
 };
 use super::super::accounting::Bound;
 use super::super::attention_residual;
@@ -228,6 +228,21 @@ pub(super) fn component_norm_eps(plan: &ComponentOpPlan) -> Result<f64, VindexEr
     Ok(eps)
 }
 
+/// The norm each site applies to the carrier after its residual add.
+pub(in super::super) struct PreparedCarrierNorms {
+    pub(in super::super) attention: PreparedNorm,
+    pub(in super::super) ffn: PreparedNorm,
+}
+
+impl PreparedCarrierNorms {
+    pub(super) fn load(op: &CarrierNormsOp, store: OperandSource<'_>) -> Result<Self, VindexError> {
+        Ok(Self {
+            attention: PreparedNorm::load(&op.attention, store)?,
+            ffn: PreparedNorm::load(&op.ffn, store)?,
+        })
+    }
+}
+
 /// One layer's operands, lowered into the backend's execution form.
 pub(in super::super) struct PreparedLayer {
     /// `None` under post-norm placement — the sublayer reads the raw
@@ -240,6 +255,8 @@ pub(in super::super) struct PreparedLayer {
     pub(in super::super) pre_ffn: Option<PreparedNorm>,
     pub(in super::super) ffn: Option<FfnOperands>,
     pub(in super::super) post_ffn: Option<PreparedNorm>,
+    /// The two norms on the carrier itself, under post-residual placement.
+    pub(in super::super) carrier_norms: Option<PreparedCarrierNorms>,
     /// The layer's output scalar, when the plan carries one.
     pub(in super::super) layer_scale: Option<f32>,
     /// The two Sinkhorn sites, present exactly when the component
@@ -261,6 +278,10 @@ impl PreparedLayer {
             + self.pre_ffn.as_ref().map_or(0, norm)
             + self.post_attention.as_ref().map_or(0, norm)
             + self.post_ffn.as_ref().map_or(0, norm)
+            + self
+                .carrier_norms
+                .as_ref()
+                .map_or(0, |n| norm(&n.attention) + norm(&n.ffn))
             + self
                 .attention_residual
                 .as_ref()

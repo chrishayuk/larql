@@ -21,7 +21,7 @@ use larql_models::config::{mrope_axis_table, Activation, PositionPolicy, RotaryF
 use ndarray::Array2;
 
 use larql_compute::cpu::ops::geglu::{geglu_silu_alloc, silu};
-use larql_compute::ffn::gelu_tanh;
+use larql_compute::ffn::{gelu_exact, gelu_tanh};
 use larql_compute::residual::{rms_norm_heads_no_weight_eps, rms_norm_qk_eps};
 
 use super::backend::{AttentionCall, Nvfp4Activation, QkNormCall};
@@ -167,6 +167,7 @@ fn ffn_activation(
         None => match activation {
             Activation::Silu => Ok(up.iter().map(|u| silu(*u)).collect()),
             Activation::GeluTanh => Ok(up.iter().map(|u| gelu_tanh(*u)).collect()),
+            Activation::Gelu => Ok(up.iter().map(|u| gelu_exact(*u)).collect()),
             other => Err(unsupported_activation("ungated", other)),
         },
     }
