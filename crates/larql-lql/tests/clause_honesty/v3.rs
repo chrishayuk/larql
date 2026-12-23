@@ -70,6 +70,33 @@ fn a_stepped_generation_stops_where_the_plain_one_does_and_says_what_it_skips() 
 }
 
 #[test]
+fn a_declared_stop_the_tokenizer_lacks_is_named_and_the_others_still_stop() {
+    let container = v3_container();
+    let free = ids(&run(&mut bound(container.path()), GENERATE));
+    declare_stop(container.path(), free[0]);
+    std::fs::write(
+        container.path().join("tokenizer_config.json"),
+        serde_json::json!({"eos_token": "<no-such-token>"}).to_string(),
+    )
+    .unwrap();
+    let out = run(&mut bound(container.path()), GENERATE);
+    assert!(
+        out.contains("declared stop(s) not honoured") && out.contains("<no-such-token>"),
+        "{out}"
+    );
+    assert!(ids(&out).is_empty(), "{out}");
+}
+
+#[test]
+fn a_tokenizer_that_stops_loading_fails_the_generation() {
+    let container = v3_container();
+    let mut session = bound(container.path());
+    std::fs::write(container.path().join("tokenizer.json"), "not a tokenizer").unwrap();
+    let err = refused(&mut session, GENERATE);
+    assert!(err.contains("failed to resolve the stop tokens"), "{err}");
+}
+
+#[test]
 fn a_corrupt_knn_store_is_an_error_not_an_empty_store() {
     let container = v3_container();
     std::fs::write(container.path().join(KNN_STORE_BIN), b"not a store").unwrap();

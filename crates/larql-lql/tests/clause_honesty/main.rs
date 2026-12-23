@@ -4,6 +4,9 @@
 
 mod compile;
 mod diff;
+mod explain;
+mod listings;
 mod support;
+mod trace;
 mod v2;
 mod v3;

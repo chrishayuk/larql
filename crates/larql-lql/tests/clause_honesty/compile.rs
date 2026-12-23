@@ -1,5 +1,6 @@
 //! COMPILE clauses and the files it carries.
 
+#[cfg(unix)]
 use larql_vindex::format::filenames::DOWN_WEIGHTS_BIN;
 
 use crate::support::*;

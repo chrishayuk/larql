@@ -112,33 +112,6 @@ fn show_entities_reports_the_total_it_found_not_the_limit() {
     assert!(!out.contains("40 total"), "{out}");
 }
 
-/// Give the vindex bands of its own: knowledge is layer 1 alone.
-fn declare_bands(vindex: &std::path::Path) {
-    let index = vindex.join(larql_vindex::format::filenames::INDEX_JSON);
-    let mut config: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&index).unwrap()).unwrap();
-    config["layer_bands"] =
-        serde_json::json!({"syntax": [0, 0], "knowledge": [1, 1], "output": [1, 1]});
-    std::fs::write(&index, config.to_string()).unwrap();
-}
-
-/// Enough composed facts on both layers that a residual's nearest features
-/// hold some with a record.
-fn seed(session: &mut larql_lql::Session) {
-    for (i, target) in ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
-        .iter()
-        .enumerate()
-    {
-        for layer in 0..2 {
-            insert(
-                session,
-                [&format!("[{i}]"), &format!("rel{i}x{layer}"), target],
-                &format!("AT LAYER {layer} MODE COMPOSE"),
-            );
-        }
-    }
-}
-
 #[test]
 fn a_band_is_the_layers_the_vindex_declares() {
     let dir = v2_vindex();
