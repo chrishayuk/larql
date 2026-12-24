@@ -1,5 +1,6 @@
 //! Bias, router and aggregation helpers for the production backend.
 
+use super::super::alibi::DistanceBias;
 use super::super::backend::{AttentionCall, ProjectedQkv, RoutedFfnCall};
 use super::super::kernels::sigmoid;
 use super::super::timing::{timed, OpClass};
@@ -314,15 +315,17 @@ fn aggregate_head<'k>(
     {
         let kv_head = q_head / group;
         let q_slice = &query[q_head * head_dim..(q_head + 1) * head_dim];
+        let bias = DistanceBias::of_head(call.position, q_head, call.num_q_heads);
         let mut scores: Vec<f32> = (start..=position)
             .map(|key_position| {
                 let k_slice = &key_of(key_position)[kv_head * head_dim..(kv_head + 1) * head_dim];
                 let dot: f32 = q_slice.iter().zip(k_slice).map(|(a, b)| a * b).sum();
                 let scaled = dot * call.score_scale as f32;
-                match call.logit_softcapping {
+                let score = match call.logit_softcapping {
                     Some(cap) => cap * (scaled / cap).tanh(),
                     None => scaled,
-                }
+                };
+                bias.apply(score, position - key_position)
             })
             .collect();
         match &call.sinks {

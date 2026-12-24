@@ -1286,6 +1286,36 @@ The inventory schema goes to 7: a derivation may split an axis in strides
 (`AxisSlice.blocks`), because GPT-NeoX interleaves Q, K and V inside each
 head. The planner semantics version goes to 26.
 
+### 17.7 Within schema 6 — position-table offset (2026-12)
+
+`InputPositionEncoding::LearnedAbsolute.row_offset` counts the leading rows
+of the table that no position reads (OPT: 2). The table holds
+`max_positions + row_offset` rows, and the field is serialised only when it
+is not zero. A reader that predates it expects `max_positions` rows and
+refuses the longer table. The planner semantics version goes to 27.
+
+### 17.8 Within schema 6 — ALiBi and an affine embedding norm (2026-12)
+
+BLOOM adds three things. `PositionPolicy::Alibi` says each head's scores lose
+a fixed amount per position of distance; it has no parameter, because the
+slopes follow from the head count. `EmbeddingNorm.affine`, serialised only
+when true, says the norm between the token table and layer 0 has a weight and
+a bias. The object kind `embedding_norm` holds those two tensors. A reader
+that predates them does not know the policy or the object kind and fails to
+parse the graph.
+
+### 17.9 Within schema 6 — GPT-J's rotary, shared norm and head bias (2026-12)
+
+`PositionPolicy::InterleavedRope { theta, rotary_dim }` rotates adjacent
+pairs `(2i, 2i + 1)` of the first `rotary_dim` dimensions of each head, at
+`theta^(-2i / rotary_dim)`. `NormPlacement::PreParallelShared` is
+`PreParallel` with one norm that both branches read; the op plan's
+`pre_attention_norm` and `pre_ffn_norm` then name the same tensors.
+`HeadSurface.bias`, serialised only when true, says the output head object
+holds a `[vocab]` bias beside its weight. A reader that predates the first
+two fails to parse the graph; one that predates the third alone finds two
+tensors where it expects one and refuses.
+
 ## 18. Operations, observation, and the independent reader
 
 ### 18.1 The operations surface

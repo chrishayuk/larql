@@ -50,6 +50,9 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
     // What an omitted field means for this family.
     let defaults =
         find_architecture(&model_type).map_or(ConfigDefaults::STANDARD, |e| e.config_defaults);
+    let read = without_keys(config, defaults.unread_keys);
+    let config = read.as_ref();
+    let text_config = config.get(CONFIG_KEY_TEXT_CONFIG).unwrap_or(config);
 
     // Required topology fields. On the disk path `detect_architecture`
     // already errored when any of these are absent, so a zero here only
@@ -459,14 +462,24 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
     let qk_scale_factor = text_config["qk_scale_factor"].as_f64();
     let output_multiplier = text_config["output_multiplier"].as_f64();
     let post_norm_eps = text_config["post_norm_eps"].as_f64();
-    let attention_bias = text_config["attention_bias"].as_bool();
+    // OPT states every projection's bias, attention and FFN, in one key.
+    let enable_bias = text_config["enable_bias"].as_bool();
+    let attention_bias = text_config["attention_bias"].as_bool().or(enable_bias);
     let qkv_bias = text_config["qkv_bias"].as_bool();
     let use_parallel_residual = text_config["use_parallel_residual"].as_bool();
     let scale_attn_weights = text_config["scale_attn_weights"].as_bool();
     let scale_attn_by_inverse_layer_idx = text_config["scale_attn_by_inverse_layer_idx"].as_bool();
     let reorder_and_upcast_attn = text_config["reorder_and_upcast_attn"].as_bool();
     let add_cross_attention = text_config["add_cross_attention"].as_bool();
-    let mlp_bias = text_config["mlp_bias"].as_bool();
+    let mlp_bias = text_config["mlp_bias"].as_bool().or(enable_bias);
+    let do_layer_norm_before = text_config["do_layer_norm_before"].as_bool();
+    let remove_final_layer_norm = text_config["_remove_final_layer_norm"].as_bool();
+    let word_embed_proj_dim = field_u64(text_config, &["word_embed_proj_dim"]).map(|v| v as usize);
+    // GPT-J's rotated width. `null` selects a path of the reference nothing
+    // here runs, so it is kept as a width of zero, which the plan refuses.
+    let rotary_dim = text_config
+        .get("rotary_dim")
+        .map(|v| v.as_u64().unwrap_or(0) as usize);
     // Both HF spellings; verbatim — the Activation mapping (and its failure
     // on unrecognised names) lives on the architecture trait.
     // GPT-2's lineage spells it `activation_function` (`gelu_new`), GPT-1
@@ -707,6 +720,10 @@ pub(super) fn parse_model_config(config: &serde_json::Value) -> ModelConfig {
         qkv_bias,
         declares_rotary,
         use_parallel_residual,
+        do_layer_norm_before,
+        remove_final_layer_norm,
+        word_embed_proj_dim,
+        rotary_dim,
         scale_attn_weights,
         scale_attn_by_inverse_layer_idx,
         reorder_and_upcast_attn,

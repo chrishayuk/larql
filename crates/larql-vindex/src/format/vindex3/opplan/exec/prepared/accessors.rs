@@ -2,7 +2,7 @@
 
 use super::super::super::{ComponentOpPlan, LayerFfn, OutputOp};
 use super::super::accounting::ResidencyBudget;
-use super::super::backend::{NormCall, PlanBackend, ProjectCall};
+use super::super::backend::{PlanBackend, ProjectCall};
 use super::super::experts::FfnOperands;
 use super::super::lowering::{LoweringIdentity, LoweringRegistry};
 use super::super::operands::OperandSource;
@@ -10,6 +10,7 @@ use super::super::weights::LoadedWeight;
 use crate::error::VindexError;
 use larql_models::config::{HyperConnection, ResidualTopology};
 
+use super::head_bias::HeadBias;
 #[allow(unused_imports)]
 use super::*;
 
@@ -211,14 +212,17 @@ impl PreparedOperands {
         final_hidden: &[f32],
     ) -> Result<Option<Vec<f32>>, VindexError> {
         match self.output() {
-            Some((output, weight)) => Ok(Some(backend.output_head(
-                weight.slice(),
-                output.projection.shape[0],
-                self.hidden(),
-                final_hidden,
-                output.multiplier,
-                output.softcapping,
-            )?)),
+            Some((output, weight)) => {
+                let logits = backend.output_head(
+                    weight.slice(),
+                    output.projection.shape[0],
+                    self.hidden(),
+                    final_hidden,
+                    output.multiplier,
+                    output.softcapping,
+                )?;
+                Ok(Some(HeadBias::apply(self.head_bias.as_ref(), logits)))
+            }
             None => Ok(None),
         }
     }
@@ -357,18 +361,21 @@ impl PreparedOperands {
         let hidden = self.hidden();
         self.admit_tokens(&[token], position)?;
         let mut row = backend.embed(table, hidden, token, embedding.scale);
-        if let Some(norm) = embedding.norm {
-            row = backend.norm(NormCall {
-                kind: norm.kind,
-                x: &row,
-                weight: &[],
-                bias: &[],
-                weight_offset: 0.0,
-                eps: norm.eps,
-            });
-        }
+        self.normalise_embedding(backend, &mut row);
         self.add_input_position(backend, &mut row, position)?;
         Ok(row)
+    }
+
+    /// Apply the declared embedding norm to one looked-up row — after the
+    /// scale, which belongs to the table, and before the position row.
+    pub(in super::super) fn normalise_embedding<B: PlanBackend + ?Sized>(
+        &self,
+        backend: &B,
+        row: &mut Vec<f32>,
+    ) {
+        if let Some(norm) = &self.embedding_norm {
+            *row = norm.apply(backend, row);
+        }
     }
 
     /// How many rows the learned input position table holds, when the plan
@@ -471,14 +478,15 @@ impl PreparedOperands {
             .output
             .as_ref()
             .expect("normalization requires an output head");
-        backend.output_head(
+        let logits = backend.output_head(
             weight.slice(),
             op.projection.shape[0],
             self.hidden,
             &normalized,
             op.multiplier,
             op.softcapping,
-        )
+        )?;
+        Ok(HeadBias::apply(self.head_bias.as_ref(), logits))
     }
 
     /// Gather declared vocabulary rows from the output head in the exact
@@ -492,14 +500,17 @@ impl PreparedOperands {
             .output
             .as_ref()
             .ok_or_else(|| VindexError::Parse("prepared slice has no output head".into()))?;
-        SelectedOutputHead::gather(
+        // Refuses an id outside the vocabulary, so the bias has its row.
+        let mut selected = SelectedOutputHead::gather(
             weight.slice(),
             op.projection.shape[0],
             self.hidden,
             token_ids,
             op.multiplier,
             op.softcapping,
-        )
+        )?;
+        selected.bias = self.head_bias.as_ref().and_then(|b| b.select(token_ids));
+        Ok(selected)
     }
 
     /// Read an already reduced carrier against a previously gathered output
@@ -519,14 +530,15 @@ impl PreparedOperands {
             ));
         }
         let normalized = self.normalize_carrier_for_readout(backend, carrier)?;
-        backend.output_head(
+        let logits = backend.output_head(
             head.projection.slice(),
             head.token_ids.len(),
             self.hidden,
             &normalized,
             head.multiplier,
             head.softcapping,
-        )
+        )?;
+        Ok(HeadBias::apply(head.bias.as_ref(), logits))
     }
 
     /// The exact prepared final-norm input to the output head, for a vocabulary

@@ -499,6 +499,18 @@ pub enum NormPlacement {
     /// beside one, so a reader that does not know it fails to parse the
     /// graph instead of running the branches in sequence.
     PreParallel,
+    /// [`Self::PreParallel`] with ONE norm, whose output both branches
+    /// read:
+    ///
+    /// ```text
+    /// n = ln_1(x);  h = x + attn(n) + mlp(n)
+    /// ```
+    ///
+    /// Transcribed from `GPTJBlock.forward`. One pre-norm and nothing else
+    /// is what a stack that lost its second norm also ships, so the family
+    /// declares it (`larql_models::config::BlockForm::shared_branch_norm`)
+    /// and the estate has to agree.
+    PreParallelShared,
     /// One norm: the pre-mixer norm of a mixer-only (pure-SSM) layer.
     /// There is no FFN and no attention to wrap, so neither existing
     /// placement describes it — and reading a one-norm layer as a broken

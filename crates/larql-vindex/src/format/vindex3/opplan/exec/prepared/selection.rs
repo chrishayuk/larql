@@ -372,6 +372,9 @@ pub struct PreparedOperands {
     /// the plan's embedding declares one; present exactly when
     /// `embed_table` is.
     pub(super) position_table: Option<Vec<f32>>,
+    /// The norm on every looked-up row, when the plan's embedding declares
+    /// one; present only when `embed_table` is.
+    pub(super) embedding_norm: Option<super::embedding_norm::PreparedEmbeddingNorm>,
     /// Plan index of `layers[0]`, so a sliced image can still address
     /// the plan's per-layer ops and the KV state's layer rows.
     pub(super) first_layer: usize,
@@ -380,6 +383,8 @@ pub struct PreparedOperands {
     pub(super) routed_experts: Option<super::super::routed_experts::PreparedRoutedExperts>,
     pub(super) final_norm: Option<PreparedNorm>,
     pub(super) output: Option<(OutputOp, LoadedWeight)>,
+    /// Present when `output` is and its plan declares one.
+    pub(super) head_bias: Option<super::head_bias::HeadBias>,
     /// One pinned realization per planned operand this image executes,
     /// in the plan's order — the record the trace reads.
     pub(super) realizations: Vec<RealizationRecord>,
@@ -406,6 +411,8 @@ pub struct SelectedOutputHead {
     pub(super) hidden: usize,
     pub(super) multiplier: Option<f64>,
     pub(super) softcapping: Option<f32>,
+    /// The gathered rows' biases; set by the image that owns them.
+    pub(super) bias: Option<super::head_bias::HeadBias>,
 }
 
 pub(super) enum SelectedProjection {
@@ -540,6 +547,7 @@ impl SelectedOutputHead {
             hidden,
             multiplier,
             softcapping,
+            bias: None,
         })
     }
 

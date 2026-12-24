@@ -269,6 +269,37 @@ pub fn norm_placement_evidence<'a>(
     }
 }
 
+/// The evidence for a block whose branches share one norm: the pre-attention
+/// norm and no other. Read only for a family that declares such a block;
+/// for every other a single norm is an estate that lost its second
+/// ([`norm_placement_evidence`]).
+pub fn shared_norm_placement_evidence<'a>(
+    relative_names: impl Iterator<Item = &'a str>,
+) -> Result<NormPlacement, String> {
+    let mut shared = false;
+    for name in relative_names {
+        match classify_stack_tensor(name).map(|(_, role)| role) {
+            Some(OperandRole::PreAttentionNorm) => shared = true,
+            Some(
+                other @ (OperandRole::PostAttentionNorm
+                | OperandRole::PreFfnNorm
+                | OperandRole::PostFfnNorm),
+            ) => {
+                return Err(format!(
+                    "the family declares one norm shared by both branches, and `{name}` is a \
+                     second one ({other:?})"
+                ))
+            }
+            _ => {}
+        }
+    }
+    if shared {
+        Ok(NormPlacement::PreParallelShared)
+    } else {
+        Err("stack carries no per-layer norm operands".to_string())
+    }
+}
+
 /// The placement a stack runs: what its operands show, under the block the
 /// family declares.
 ///
@@ -281,6 +312,19 @@ pub fn declared_norm_placement(
     form: &larql_models::config::BlockForm,
 ) -> Result<NormPlacement, String> {
     use larql_models::config::{NormTarget, SublayerOrder};
+    if form.shared_branch_norm {
+        return match (form.order, form.norm_target) {
+            (SublayerOrder::Parallel, NormTarget::Branch)
+                if evidence == NormPlacement::PreParallelShared =>
+            {
+                Ok(evidence)
+            }
+            _ => Err(format!(
+                "a norm shared by both branches is judged only for a parallel block that \
+                 normalises its branches, with that one norm: {form:?} over {evidence:?}"
+            )),
+        };
+    }
     let declared = match (form.order, form.norm_target) {
         (SublayerOrder::Sequential, NormTarget::Branch) => return Ok(evidence),
         (SublayerOrder::Sequential, NormTarget::Carrier) => NormPlacement::PostResidual,

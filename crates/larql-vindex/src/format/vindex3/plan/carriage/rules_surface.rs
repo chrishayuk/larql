@@ -175,6 +175,35 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
         probe: Some(probe_parallel_residual),
     },
     CarriageRule {
+        leaf: "do_layer_norm_before",
+        reaches: Carriage::Lowered,
+        site: "ExecutionSurface.norm.placement (NormPlacement::{PreOnly,PostResidual}) → LayerPlan.{pre_attention_norm,carrier_norms}",
+        probe: Some(probe_norms_before),
+    },
+    CarriageRule {
+        leaf: "_remove_final_layer_norm",
+        reaches: Carriage::Lowered,
+        site: "ExecutionSurface.norm.final_site → ComponentOpPlan.final_norm",
+        probe: Some(probe_final_norm_removed),
+    },
+    CarriageRule {
+        leaf: "word_embed_proj_dim",
+        reaches: Carriage::Represented,
+        // OPT-350M embeds tokens at 512 and projects them to 1024 and back.
+        // No object or operator exists for either projection, so the only
+        // width with a home is the stack's own.
+        site: "Component.hidden_size — no projection between embedding and stack exists; only `hidden_size` is representable",
+        probe: Some(probe_embedding_width),
+    },
+    CarriageRule {
+        leaf: "enable_bias",
+        reaches: Carriage::Represented,
+        // One key over attention and FFN. The FFN half is held by closure,
+        // which demands or refuses the stored biases on both.
+        site: "ExecutionSurface.{attention.attention_bias, ffn.bias} → AttentionOp.{q,k,v,o}_bias, FfnOp.{up,down}_bias (closure-paired)",
+        probe: Some(probe_every_projection_biased),
+    },
+    CarriageRule {
         leaf: "hidden_activation",
         reaches: Carriage::Lowered,
         site: "ExecutionSurface.ffn.activation → FfnOp.activation",
@@ -444,7 +473,8 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
         reaches: Carriage::Lowered,
         // GPT-2's serving bound, and on this lineage the learned position
         // table's row count: the input position encoding carries it, and
-        // closure holds the stored table to it.
+        // closure holds the stored table to it. GPT-J spells the bound this
+        // way over a rotary, where no op reads it.
         site: "ExecutionSurface.head.input_position.max_positions → EmbeddingOp.position.max_positions",
         probe: Some(probe_input_position_rows),
     },

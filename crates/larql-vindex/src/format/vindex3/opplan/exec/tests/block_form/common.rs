@@ -10,6 +10,7 @@ use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
 use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
 use crate::format::vindex3::opplan::{plan_component_ops, ComponentOpPlan};
+use crate::format::vindex3::plan::plan_system;
 use larql_models::inventory::{build_inventory, ArchitectureInventory};
 
 pub(super) const COMPONENT: &str = "target";
@@ -71,6 +72,21 @@ pub(super) fn refusal<M>(write: impl FnOnce(&std::path::Path) -> M) -> String {
     encode_system(&named(checkpoint.path()), container.path())
         .unwrap_err()
         .to_string()
+}
+
+/// The declarations that block a miniature's plan, each under its own name.
+pub(super) fn blockers<M>(write: impl FnOnce(&std::path::Path) -> M) -> Vec<String> {
+    let checkpoint = tempfile::tempdir().unwrap();
+    write(checkpoint.path());
+    let system = plan_system(&named(checkpoint.path()));
+    assert!(!system.admissible, "nothing blocks this plan");
+    system
+        .artifacts
+        .iter()
+        .flat_map(|artifact| &artifact.findings)
+        .filter(|finding| finding.blocks())
+        .map(|finding| finding.subject.clone())
+        .collect()
 }
 
 impl<M> Encoded<M> {

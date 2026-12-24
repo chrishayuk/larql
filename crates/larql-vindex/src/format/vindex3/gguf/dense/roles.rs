@@ -110,6 +110,25 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
             }
         }
     }
+    // The target states no input position table, so a file without it would
+    // run every token at no position at all.
+    if let Some(position) = plan.embedding.as_ref().and_then(|e| e.position.as_ref()) {
+        return Err(RoleRefusal(format!(
+            "the embedding adds a {:?} position table — the dense GGUF lowering has no such input",
+            position.encoding
+        )));
+    }
+    if plan
+        .embedding
+        .as_ref()
+        .is_some_and(|e| e.norm_operands.is_some())
+    {
+        return Err(RoleRefusal(
+            "the embedding is normalised with a learned weight and bias — the dense GGUF lowering \
+             has no such input norm"
+                .to_string(),
+        ));
+    }
     if let Some(n) = &plan.final_norm {
         assign(
             &mut out,
@@ -122,6 +141,12 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
     // A tied head reads the embedding operand itself; it is the same
     // bytes, and the runtime ties when no `output.weight` is present.
     if let Some(o) = &plan.output {
+        if o.bias.is_some() {
+            return Err(RoleRefusal(
+                "the output head carries a bias — the dense GGUF lowering has no slot for it"
+                    .to_string(),
+            ));
+        }
         if embedding != Some(&o.projection) {
             assign(&mut out, &o.projection, DenseRole::OutputHead, None, 0.0);
         }

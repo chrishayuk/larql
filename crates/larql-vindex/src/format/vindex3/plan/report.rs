@@ -470,7 +470,19 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// `n_special` and `predict_special_tokens` are read by nothing upstream.
 /// Both families move from inadmissible to admissible; no other family's
 /// verdict moves.
-pub const PLANNER_SEMANTICS_VERSION: u32 = 26;
+///
+/// **27** — OPT is represented. A learned position table may start past
+/// rows no position reads (`row_offset`), and the block switches
+/// (`do_layer_norm_before`, `_remove_final_layer_norm`, `enable_bias`) and
+/// `word_embed_proj_dim` are read and carried. BLOOM is represented: ALiBi
+/// is a position policy, an embedding norm may carry a weight and a bias,
+/// and `n_embed` spells the hidden width. GPT-J is represented: a rotary may
+/// turn adjacent pairs over a declared width (`rotary_dim`), a parallel
+/// block's branches may share one norm (`PreParallelShared`), an output head
+/// may carry a bias, and the keys a family's model never reads are metadata.
+/// All three move from inadmissible to admissible; no other family's verdict
+/// moves.
+pub const PLANNER_SEMANTICS_VERSION: u32 = 27;
 
 /// Who judged a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

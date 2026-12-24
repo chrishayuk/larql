@@ -23,12 +23,15 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | Checkpoint | HF f32 | Reference | Production (CPU) | Metal (interpreter) | Metal (lowered f16) | Tokens | Attention, lens | Transplant | Head ablation | Edge patch |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `allenai/OLMo-2-0425-1B` @ a1847dff | - | refused | 2.4e-04 (to 300) | 3.2e-02 (to 300) | refused | pass | pass | pass | pass | refused |
+| `bigscience/bloom-560m` @ ac2ae5fa | 1.7e-03 | 1.7e-03 (to 300, over its gate) | 6.9e-04 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-160m` @ 50f5173d | 4.8e-02 | 1.1e-02 (to 300, over its gate) | 3.1e-02 (to 300) | refused | 1.8e-02 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-1b` @ f73d7dcc | - | 6.1e-05 (to 8) | 1.2e-04 (to 300) | refused | 1.5e-04 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-410m` @ 9879c9b5 | 7.4e-03 | 1.8e-03 (to 64, over its gate) | 5.9e-03 (to 300) | refused | 6.2e-03 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-70m` @ a39f36b1 | 1.6e-02 | 1.4e-02 (to 300, over its gate) | 1.8e-02 (to 300) | refused | 2.0e-02 (to 300) | pass | pass | pass | pass | pass |
+| `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `google/gemma-3-1b-it` @ dcc83ea8 | - | 1.4e-04 (to 64) | 2.7e-04 (to 528) | 2.8e-04 (to 528) | 3.2e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-270m` @ 9b0cfec8 | 5.6e-03 | 2.1e-04 (to 300) | 1.5e-04 (to 528) | 2.8e-04 (to 528) | 1.9e-03 (to 528) | pass | pass | pass | pass | pass |
+| `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | - | 7.5e-05 (to 8) | 2.2e-04 (to 300) | 2.7e-04 (to 300) | 2.3e-04 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M` @ 93efa2f0 | 2.3e-04 | 2.1e-04 (to 300) | 9.2e-05 (to 300) | 4.1e-05 (to 300) | 6.0e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M-Instruct` @ 12fd25f7 | 8.6e-05 | 7.2e-05 (to 64) | 3.1e-05 (to 300) | 3.4e-05 (to 300) | 2.8e-05 (to 300) | pass | pass | pass | pass | pass |
@@ -91,6 +94,14 @@ Those of step 143000 equal `main`, which stores them as f16.
   Face's f32.** Against a float64 forward at 300 tokens, Hugging Face's f32 is
   off by 4.8e-2 on 160M and LARQL's `reference` by 1.1e-2. On 410M the figures
   are 7.4e-3 and 3.7e-3, and on 70M 1.6e-2 and 1.4e-2. The gate is unchanged.
+- **BLOOM 560M is over the `reference` gate for the same reason.** Its logits
+  reach 439, and Hugging Face's own f32 forward is off by 1.7e-3 at 300 tokens.
+  A float64 forward whose output head alone is summed as `reference` sums it is
+  off by 1.2e-3 at 64. `production` is within 7e-4.
+- **GPT-J has only a tiny random checkpoint here**, on which both gates are too
+  loose to catch a mistake. [Its admission](opt-bloom-gptj-admission.md#parity-on-the-real-checkpoints)
+  gives what the measured differences do and do not rule out. GPT-J 6B has not
+  been run.
 - **OLMo 2** is refused by `reference` and by the lowered Metal arms, which have
   no execution for a Q/K norm over the full projection.
 - **Qwen3.5** is refused by both Metal arms: its output gate is read from a fused

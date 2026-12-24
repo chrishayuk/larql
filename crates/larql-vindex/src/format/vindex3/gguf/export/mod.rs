@@ -84,6 +84,11 @@ fn roles_from_plan(plan: &ComponentOpPlan) -> Result<RoleMap, VindexError> {
         put(&n.weight, "final norm", None);
     }
     if let Some(o) = &plan.output {
+        if o.bias.is_some() {
+            return Err(err(
+                "export: the output head carries a bias, which qwen35 does not express".to_string(),
+            ));
+        }
         put(&o.projection, "output head", None);
     }
     for layer in &plan.layers {

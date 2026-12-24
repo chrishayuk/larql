@@ -137,6 +137,14 @@ pub enum PositionPolicy {
         rotary_fraction: f64,
         basis: RotaryFrequencyBasis,
     },
+    /// Rotary on the first `rotary_dim` dimensions of each head, in ADJACENT
+    /// pairs `(2i, 2i + 1)` (GPT-J's `rotate_every_two`), at
+    /// `theta^(-2i / rotary_dim)`. Every other rotary here pairs `i` with
+    /// `i + width / 2`; the angles agree and the dimensions they turn do
+    /// not, so this is a variant and not a setting of
+    /// [`Self::PartialRope`]. The width is a count because that is what the
+    /// checkpoint declares.
+    InterleavedRope { theta: f64, rotary_dim: usize },
     /// Multi-axis rotary ("M-RoPE", Qwen-VL family): the rotary frequency
     /// slots are divided between three position axes — time, height,
     /// width — so one head can carry a token's position in a 3-D grid.
@@ -198,6 +206,13 @@ pub enum PositionPolicy {
     /// instead of inventing a rotation, and so execution refuses
     /// explicitly rather than running the wrong operator.
     Relative { d_rel: usize, extent: usize },
+    /// ALiBi (BLOOM): each head's scores lose [`alibi_slope`] per position
+    /// of distance, before the softmax. Nothing rotates and nothing joins
+    /// the residual stream. It carries no parameter: the slopes are a
+    /// function of the head count the layer already states.
+    ///
+    /// [`alibi_slope`]: super::alibi_slope
+    Alibi,
     /// No positional encoding — the layer attends position-agnostically.
     None,
 }
@@ -215,19 +230,45 @@ pub enum PositionPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InputPositionEncoding {
-    /// `h0[p] = embed(token[p]) + table[p]` for a learned `[max_positions,
-    /// hidden]` table. A position at or beyond `max_positions` has no row
-    /// and must refuse, never wrap.
-    LearnedAbsolute { max_positions: usize },
+    /// `h0[p] = embed(token[p]) + table[p + row_offset]` for a learned
+    /// `[max_positions + row_offset, hidden]` table. A position at or beyond
+    /// `max_positions` has no row and must refuse, never wrap.
+    LearnedAbsolute {
+        max_positions: usize,
+        /// Leading rows no position reads (OPT's two, kept for padding).
+        /// Written only when there are any. A reader that predates the
+        /// field sizes the table at `max_positions` rows and refuses the
+        /// longer one, so it cannot read position 0 off the wrong row.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        row_offset: usize,
+    },
 }
 
 impl InputPositionEncoding {
-    /// Rows the table must carry.
+    /// Positions the encoding covers: the first one it has no row for.
     pub fn max_positions(self) -> usize {
         match self {
-            Self::LearnedAbsolute { max_positions } => max_positions,
+            Self::LearnedAbsolute { max_positions, .. } => max_positions,
         }
     }
+
+    /// Rows of the stored table that precede position 0's.
+    pub fn row_offset(self) -> usize {
+        match self {
+            Self::LearnedAbsolute { row_offset, .. } => row_offset,
+        }
+    }
+
+    /// Rows the stored table must carry. Saturating: a declaration too
+    /// large to count matches no stored shape, which is the refusal.
+    pub fn table_rows(self) -> usize {
+        self.max_positions().saturating_add(self.row_offset())
+    }
+}
+
+/// `skip_serializing_if` for a count whose zero is the plain form.
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// Axis index (0 = t, 1 = h, 2 = w) each frequency slot draws its
@@ -353,9 +394,10 @@ impl PositionPolicy {
             | Self::Yarn { theta, .. }
             | Self::Llama3 { theta, .. }
             | Self::PartialRope { theta, .. }
+            | Self::InterleavedRope { theta, .. }
             | Self::MRope { theta, .. } => Some(theta),
-            // A relative scheme has no base: it does not rotate.
-            Self::Relative { .. } | Self::None => None,
+            // Neither a relative scheme nor ALiBi rotates: no base.
+            Self::Relative { .. } | Self::Alibi | Self::None => None,
         }
     }
 
@@ -371,12 +413,15 @@ impl PositionPolicy {
                 rotary_fraction, ..
             } => Some(rotary_fraction),
             // Llama-3 and linear scaling adjust the frequencies of a FULL
-            // rotary; they state nothing about a rotated fraction.
+            // rotary; they state nothing about a rotated fraction. The
+            // interleaved rotary states a width, not a share.
             Self::Rope { .. }
             | Self::Linear { .. }
             | Self::Yarn { .. }
             | Self::Llama3 { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -411,6 +456,8 @@ impl PositionPolicy {
             }
             | Self::Rope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -431,6 +478,8 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -446,6 +495,8 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -463,6 +514,8 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -483,13 +536,15 @@ impl PositionPolicy {
             | Self::Llama3 { .. }
             | Self::PartialRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
 
     /// Whether the layer rotates at all (plain or scaled).
     pub fn is_rotary(self) -> bool {
-        !matches!(self, Self::None)
+        !matches!(self, Self::None | Self::Alibi)
     }
 }
 

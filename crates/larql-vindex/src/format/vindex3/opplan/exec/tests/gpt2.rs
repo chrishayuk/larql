@@ -201,7 +201,8 @@ fn a_learned_position_table_with_no_rope_declaration_is_never_graded_rope() {
     assert_eq!(
         head.input_position,
         Some(InputPositionEncoding::LearnedAbsolute {
-            max_positions: GPT2_POSITIONS
+            max_positions: GPT2_POSITIONS,
+            row_offset: 0,
         })
     );
     assert!(plan

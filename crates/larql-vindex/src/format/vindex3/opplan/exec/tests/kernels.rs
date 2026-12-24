@@ -3,7 +3,7 @@
 use larql_models::config::{Activation, NormType};
 
 use crate::format::vindex3::opplan::exec::kernels::{
-    activate, matvec, norm, rope_rotate, sigmoid, softcap, softmax,
+    activate, matvec, norm, rope_rotate, rope_rotate_adjacent, sigmoid, softcap, softmax,
 };
 
 #[test]
@@ -108,4 +108,26 @@ fn softcap_saturates_at_the_cap() {
     assert!(softcap(1000.0, 20.0) > 19.9);
     assert!((softcap(0.1, 20.0) - 0.1).abs() < 1e-4);
     assert!(softcap(-1000.0, 20.0) >= -20.0);
+}
+
+/// Adjacent pairs turn; the rest of each head, and everything at position
+/// zero, stays. A width past the head is refused, not sliced.
+#[test]
+fn an_interleaved_rotary_turns_adjacent_pairs_of_each_head() {
+    const HEAD: usize = 4;
+    let rows: Vec<f32> = (1..=2 * HEAD).map(|v| v as f32).collect();
+    let quarter_turn = [std::f64::consts::FRAC_PI_2];
+    let mut turned = rows.clone();
+    rope_rotate_adjacent(&mut turned, HEAD, 1, &quarter_turn).unwrap();
+    for (head, was) in turned.chunks(HEAD).zip(rows.chunks(HEAD)) {
+        assert!((head[0] + was[1]).abs() < 1e-6 && (head[1] - was[0]).abs() < 1e-6);
+        assert_eq!(head[2..], was[2..]);
+    }
+    let mut still = rows.clone();
+    rope_rotate_adjacent(&mut still, HEAD, 0, &quarter_turn).unwrap();
+    assert_eq!(still, rows);
+    let err = rope_rotate_adjacent(&mut still, HEAD, 1, &[1.0; HEAD])
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("does not fit a 4-wide head"), "{err}");
 }

@@ -330,6 +330,7 @@ pub fn resolve_with_tensor_evidence(
         residual_topology: residual_topology.as_ref().ok().copied(),
         residual_topology_refusal: residual_topology.err(),
         head_reuses_embedding: arch.output_head_reuses_embedding(),
+        head_bias: arch.output_head_bias(),
     };
     let topology = ResolvedTopology {
         context_length: cfg.max_position_embeddings,

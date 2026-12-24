@@ -120,13 +120,15 @@ fn every_bos_shape_encodes_to_its_expected_ids() {
 }
 
 /// The families whose tokenizer adds no BOS by default, in registry order.
-const FAMILIES_WITHOUT_BOS: [&str; 4] = ["gpt2", "gpt_neo", "gpt_neox", "openai-gpt"];
+const FAMILIES_WITHOUT_BOS: [&str; 6] =
+    ["gpt2", "gpt_neo", "gpt_neox", "openai-gpt", "bloom", "gptj"];
 
 /// GPT-2's lineage: `GPT2Tokenizer` adds no BOS unless `add_bos_token`
 /// says so, and GPT-2 Small's `tokenizer_config.json` says nothing — so a
 /// raw prompt is the text's own ids, as Hugging Face encodes it, although
-/// the config declares a BOS id (50256). GPT-NeoX's tokenizer shares the
-/// default, and GPT-1's has no BOS token.
+/// the config declares a BOS id (50256). GPT-J uses the same tokenizer,
+/// GPT-NeoX's shares the default, GPT-1's has no BOS token, and BLOOM's declares one it never
+/// adds.
 #[test]
 fn a_gpt2_lineage_family_adds_no_bos_unless_its_tokenizer_config_says_so() {
     for family in FAMILIES_WITHOUT_BOS {

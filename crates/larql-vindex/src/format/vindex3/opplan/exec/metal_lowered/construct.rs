@@ -3,12 +3,13 @@
 use crate::error::VindexError;
 use crate::format::vindex3::opplan::exec::backend::WeightFormats;
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
+use crate::format::vindex3::opplan::exec::prepared::rows_by_position;
 use crate::format::vindex3::opplan::exec::weights::LoadedWeight;
 use crate::format::vindex3::opplan::{ComponentOpPlan, PositionTableOp};
 use larql_compute::backend::MatMul;
 use larql_compute_metal::lowering::DeviceBuffer;
 use larql_compute_metal::MetalBackend;
-use larql_models::config::{InputPositionEncoding, PositionPolicy};
+use larql_models::config::PositionPolicy;
 use resident::{
     optional_norm, post_norm, resident_attn, resident_matrix, resident_vector, rope_inv_freq_table,
     rope_table_key, Ablation, LookupTable,
@@ -455,14 +456,6 @@ fn position_table(
     gathered: bool,
 ) -> Result<LookupTable, VindexError> {
     let PositionTableOp { encoding, table } = op;
-    let InputPositionEncoding::LearnedAbsolute { max_positions } = *encoding;
-    let table = store.load(table)?;
-    if table.len() != max_positions * hidden {
-        return Err(VindexError::Parse(format!(
-            "the learned input position table holds {} values, not the declared \
-             {max_positions} rows of {hidden}",
-            table.len()
-        )));
-    }
+    let table = rows_by_position(*encoding, store.load(table)?, hidden)?;
     Ok(LookupTable::new(gpu, table, hidden, gathered))
 }

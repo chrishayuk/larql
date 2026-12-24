@@ -603,7 +603,7 @@ fn tiny_ffn<'a>(gate: bool, activation: Activation, policy: ExpertGatePolicy) ->
 }
 
 /// The production FFN refuses what `larql-compute` has no kernel for —
-/// a non-SiLU activation, gated or not, and the clamped-GLU gate policy —
+/// a gated activation other than its two, and the clamped-GLU gate policy —
 /// naming the shape and the activation or policy, and runs the ungated
 /// SiLU it does have.
 #[test]
@@ -618,11 +618,11 @@ fn the_production_ffn_refuses_unkernelled_variants_and_runs_ungated_silu() {
         "{err}"
     );
     let err = backend
-        .ffn(tiny_ffn(false, Activation::Relu, ExpertGatePolicy::Gated))
+        .ffn(tiny_ffn(true, Activation::Relu, ExpertGatePolicy::Gated))
         .unwrap_err()
         .to_string();
     assert!(
-        err.contains("ungated-FFN kernel for activation Relu"),
+        err.contains("gated-FFN kernel for activation Relu"),
         "{err}"
     );
     let clamped = ExpertGatePolicy::ClampedGlu {

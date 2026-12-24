@@ -150,6 +150,9 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
                 GroupClass::PositionEmbedding => text_component
                     .clone()
                     .map(|c| (c, ObjectKind::PositionEmbedding)),
+                GroupClass::EmbeddingNorm => text_component
+                    .clone()
+                    .map(|c| (c, ObjectKind::EmbeddingNorm)),
                 GroupClass::Head => text_component.clone().map(|c| (c, ObjectKind::OutputHead)),
                 GroupClass::Norm => text_component.clone().map(|c| (c, ObjectKind::FinalNorm)),
                 GroupClass::Stack => text_component

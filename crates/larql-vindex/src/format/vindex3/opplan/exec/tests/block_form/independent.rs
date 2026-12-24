@@ -66,6 +66,18 @@ fn erf(x: f64) -> f64 {
 /// Causal softmax attention over `[position][head * head_dim + d]` rows,
 /// scores divided by `sqrt(head_dim)`.
 pub(super) fn attend(q: &Rows, k: &Rows, v: &Rows, head_dim: usize) -> Rows {
+    attend_biased(q, k, v, head_dim, |_, _, _| 0.0)
+}
+
+/// [`attend`] with `bias(head, query_position, key_position)` added to each
+/// divided score.
+pub(super) fn attend_biased(
+    q: &Rows,
+    k: &Rows,
+    v: &Rows,
+    head_dim: usize,
+    bias: impl Fn(usize, usize, usize) -> f64,
+) -> Rows {
     let width = q[0].len();
     let mut out = vec![vec![0.0; width]; q.len()];
     for (p, row) in out.iter_mut().enumerate() {
@@ -74,7 +86,7 @@ pub(super) fn attend(q: &Rows, k: &Rows, v: &Rows, head_dim: usize) -> Rows {
             let scores: Vec<f64> = (0..=p)
                 .map(|j| {
                     let dot: f64 = head.clone().map(|d| q[p][d] * k[j][d]).sum();
-                    dot / (head_dim as f64).sqrt()
+                    dot / (head_dim as f64).sqrt() + bias(at / head_dim, p, j)
                 })
                 .collect();
             let max = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -100,6 +112,27 @@ pub(super) fn rotate(rows: &mut Rows, head_dim: usize, rotated: usize, base: f64
                 let (a, b) = (head[f], head[f + half]);
                 head[f] = a * angle.cos() - b * angle.sin();
                 head[f + half] = b * angle.cos() + a * angle.sin();
+            }
+        }
+    }
+}
+
+/// GPT-J's `rotate_every_two` on the leading `rotated` dimensions of each
+/// head: dimension `2f` pairs with `2f + 1`, at frequencies over `basis`.
+pub(super) fn rotate_adjacent(
+    rows: &mut Rows,
+    head_dim: usize,
+    rotated: usize,
+    basis: usize,
+    base: f64,
+) {
+    for (p, row) in rows.iter_mut().enumerate() {
+        for head in row.chunks_mut(head_dim) {
+            for f in 0..rotated / 2 {
+                let angle = p as f64 / base.powf(2.0 * f as f64 / basis as f64);
+                let (a, b) = (head[2 * f], head[2 * f + 1]);
+                head[2 * f] = a * angle.cos() - b * angle.sin();
+                head[2 * f + 1] = b * angle.cos() + a * angle.sin();
             }
         }
     }

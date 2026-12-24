@@ -313,9 +313,13 @@ impl LayerPlan {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EmbeddingOp {
     pub table: OperandRef,
-    /// Weightless normalisation of the looked-up row. `None` = absent.
+    /// Normalisation of the looked-up row. `None` = absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub norm: Option<larql_models::config::EmbeddingNorm>,
+    /// The operands of a [`Self::norm`] that declares itself affine;
+    /// `None` = it has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub norm_operands: Option<AffineOperands>,
     /// The embedding-scale operation. `None` = the op is absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scale: Option<f32>,
@@ -328,11 +332,18 @@ pub struct EmbeddingOp {
     pub position: Option<PositionTableOp>,
 }
 
+/// A norm's learned weight and bias.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AffineOperands {
+    pub weight: OperandRef,
+    pub bias: OperandRef,
+}
+
 /// A learned absolute position table and the encoding it implements.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PositionTableOp {
     pub encoding: larql_models::config::InputPositionEncoding,
-    /// `[max_positions, hidden]`.
+    /// `[encoding.table_rows(), hidden]`.
     pub table: OperandRef,
 }
 
@@ -340,6 +351,10 @@ pub struct PositionTableOp {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OutputOp {
     pub projection: OperandRef,
+    /// `[vocab]`, added to the logits. `None` = the op is absent. Closure
+    /// refuses it beside `multiplier` or `softcapping`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bias: Option<OperandRef>,
     /// The output-multiplier operation. `None` = the op is absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub multiplier: Option<f64>,

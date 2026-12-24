@@ -203,6 +203,15 @@ pub const EXECUTION_SEMANTIC_KEYS: &[&str] = &[
     "rotary_emb_base",
     "rotary_pct",
     "use_parallel_residual",
+    // OPT: whether the norms precede their branches, whether the stack
+    // drops its final norm, its one-key projection bias, and the token
+    // table's width, which decides whether two projections exist.
+    "do_layer_norm_before",
+    "_remove_final_layer_norm",
+    "enable_bias",
+    "word_embed_proj_dim",
+    // GPT-J: the rotated width of each head, as a count.
+    "rotary_dim",
     "n_positions",
     "scale_attn_weights",
     "scale_attn_by_inverse_layer_idx",
@@ -396,8 +405,12 @@ pub const TENSOR_SEMANTIC_KEYS: &[&str] = &[
     // GPT-2 aliases of shape fields above (`hidden_size`, `num_hidden_layers`,
     // `intermediate_size`, `num_attention_heads` respectively).
     "n_embd",
+    // BLOOM's spelling of `hidden_size`.
+    "n_embed",
     "n_layer",
     "n_inner",
+    // OPT's spelling of `intermediate_size`.
+    "ffn_dim",
     "n_head",
     // GPT-Neo's spelling of `num_hidden_layers` (`num_heads` is already
     // classified below).

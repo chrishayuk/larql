@@ -363,17 +363,19 @@ pub fn attach_stack_evidence(
                 }
                 _ => false,
             });
-    let evidence = if mixer_only {
-        super::super::roles::mixer_norm_placement_evidence(relative.iter().map(String::as_str))
-    } else {
-        super::super::roles::norm_placement_evidence(relative.iter().map(String::as_str))
-    };
     let form = inventory
         .resolved
         .execution
         .as_ref()
         .map(|e| e.block_form)
         .unwrap_or_default();
+    let evidence = if mixer_only {
+        super::super::roles::mixer_norm_placement_evidence(relative.iter().map(String::as_str))
+    } else if form.shared_branch_norm {
+        super::super::roles::shared_norm_placement_evidence(relative.iter().map(String::as_str))
+    } else {
+        super::super::roles::norm_placement_evidence(relative.iter().map(String::as_str))
+    };
     let evidence =
         evidence.and_then(|found| super::super::roles::declared_norm_placement(found, &form));
     match evidence {
@@ -434,6 +436,7 @@ pub fn head_from_resolved(inventory: &ArchitectureInventory) -> Result<HeadSurfa
         output_multiplier: execution.output_multiplier,
         final_logit_softcapping: execution.final_logit_softcapping,
         head_reuses_embedding: execution.head_reuses_embedding,
+        bias: execution.head_bias,
         input_position: execution.input_position,
     })
 }

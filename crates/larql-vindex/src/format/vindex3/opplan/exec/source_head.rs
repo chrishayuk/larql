@@ -26,6 +26,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use larql_models::config::PositionPolicy;
+
 use super::super::ComponentOpPlan;
 use super::head_replay::replay_softmax_source_head;
 use super::intervene::{vector_sha256, VectorProvenance};
@@ -97,6 +99,13 @@ impl SourceHead {
             return Err(VindexError::Parse(format!(
                 "source-head replay: layer {} declares attention sinks, which the replay does \
                  not model",
+                self.layer
+            )));
+        }
+        if op.position == PositionPolicy::Alibi {
+            return Err(VindexError::Parse(format!(
+                "source-head replay: layer {} biases its scores by distance (ALiBi), which the \
+                 replay does not model",
                 self.layer
             )));
         }

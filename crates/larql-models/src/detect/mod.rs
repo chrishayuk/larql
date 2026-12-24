@@ -90,6 +90,12 @@ pub fn detect_architecture_validated(
     validate_detected_architecture(arch)
 }
 
+/// The keys `model_type`'s config class stores and its model never reads
+/// ([`registry::ConfigDefaults::unread_keys`]).
+pub(crate) fn keys_family_never_reads(model_type: &str) -> &'static [&'static str] {
+    find_architecture(model_type).map_or(&[], |entry| entry.config_defaults.unread_keys)
+}
+
 /// Detect architecture from an already-parsed `config.json` value.
 ///
 /// Infallible by design: callers building an in-memory config for tests
