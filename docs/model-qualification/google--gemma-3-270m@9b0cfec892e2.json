@@ -2,8 +2,8 @@
  "schema": "model-qualification/1",
  "repo": "google/gemma-3-270m",
  "revision": "9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1",
- "started": "2026-12-24T04:20:51.820685+00:00",
- "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
+ "started": "2026-12-24T14:50:09.423759+00:00",
+ "larql": "larql 0.7.0 (commit b66af7b7defa6d78a810151ac2acb6548d8d361b, aarch64-apple-darwin)",
  "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
@@ -16,7 +16,7 @@
   },
   "parity": {
    "reference": {
-    "status": "PASS",
+    "status": "FAIL",
     "cases": {
      "n8": {
       "positions": 8,
@@ -38,12 +38,17 @@
       "median_abs_logprob": 5.7093982848144265e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
+     },
+     "past_window": {
+      "positions": 528,
+      "max_abs_logprob": 0.005685930583723575,
+      "median_abs_logprob": 8.735082439059738e-05,
+      "top1_agree": 528,
+      "top1_wrong_beyond_tie": []
      }
     },
-    "skipped": [
-     "past_window"
-    ],
-    "max_abs_logprob": 0.00021134616203255518
+    "skipped": [],
+    "max_abs_logprob": 0.005685930583723575
    },
    "production-stored": {
     "status": "PASS",
@@ -189,33 +194,33 @@
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 425.0,
-    "peak_memory_bytes": 2777549920,
-    "load_average_1m": 40.33349609375
+    "steady_ms_per_token": 272.0,
+    "peak_memory_bytes": 2773634120,
+    "load_average_1m": 12.05419921875
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 26.0,
-    "peak_memory_bytes": 2441464232,
-    "load_average_1m": 40.33349609375
+    "steady_ms_per_token": 14.0,
+    "peak_memory_bytes": 2438334864,
+    "load_average_1m": 12.05419921875
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 34.0,
-    "peak_memory_bytes": 2441447848,
-    "load_average_1m": 40.33349609375
+    "steady_ms_per_token": 14.0,
+    "peak_memory_bytes": 2439055760,
+    "load_average_1m": 12.05419921875
    },
    "metal-device": {
     "status": "PASS",
-    "steady_ms_per_token": 26.0,
-    "peak_memory_bytes": 2421623256,
-    "load_average_1m": 40.947265625
+    "steady_ms_per_token": 22.0,
+    "peak_memory_bytes": 2423114224,
+    "load_average_1m": 11.6494140625
    },
    "metal-lowered-f16": {
     "status": "PASS",
-    "steady_ms_per_token": 2.76,
-    "peak_memory_bytes": 2416609776,
-    "load_average_1m": 40.947265625
+    "steady_ms_per_token": 3.21,
+    "peak_memory_bytes": 2414774768,
+    "load_average_1m": 11.6494140625
    }
   },
   "tokens": {
