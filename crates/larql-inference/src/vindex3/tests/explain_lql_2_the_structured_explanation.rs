@@ -68,6 +68,46 @@ fn explain_changes_when_the_plan_changes() {
         .is_none());
 }
 
+/// GPT-1 norms the residual after each add and has no final norm;
+/// GPT-NeoX's FFN reads the residual that entered the layer. The listing
+/// says so, in execution order.
+#[test]
+fn explain_lists_the_ops_of_the_declared_block() {
+    use larql_vindex::format::vindex3::fixtures_gpt_neox::miniature_gpt_neox;
+    use larql_vindex::format::vindex3::fixtures_openai_gpt::miniature_openai_gpt;
+    let explained = |write: fn(&Path)| {
+        let container = container_with(write);
+        let runtime =
+            Vindex3Runtime::open(container.path(), COMPONENT, ReferenceBackend::new()).unwrap();
+        super::super::ExplainPlan::from_runtime(&runtime)
+    };
+    let normed = explained(|dir| {
+        miniature_openai_gpt(dir);
+    });
+    let branch = |op: &'static str| [op, "residual_add", "residual_norm"];
+    assert_eq!(
+        normed.layers[0].ops,
+        [branch("attention"), branch("ffn")].concat()
+    );
+    assert!(!normed.final_norm);
+    let parallel = explained(|dir| {
+        miniature_gpt_neox(dir);
+    });
+    assert_eq!(
+        parallel.layers[0].ops,
+        [
+            "pre_attention_norm",
+            "attention",
+            "residual_add",
+            "entering_residual",
+            "pre_ffn_norm",
+            "ffn",
+            "residual_add",
+        ]
+    );
+    assert!(parallel.final_norm);
+}
+
 /// Provenance closure: the coordinates the explanation quotes are
 /// sufficient, alone, to reach the exact bytes execution loads — the
 /// explain chain and the execution chain cannot name different

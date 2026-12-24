@@ -311,6 +311,7 @@ mod tests {
             attention_bias: None,
             qkv_bias: None,
             declares_rotary: false,
+            use_parallel_residual: None,
             scale_attn_weights: None,
             scale_attn_by_inverse_layer_idx: None,
             reorder_and_upcast_attn: None,

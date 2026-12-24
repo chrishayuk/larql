@@ -1,6 +1,7 @@
 //! Norm weights are required, not optional: a layer run without one computes a
 //! different model and nothing downstream can tell.
 
+use crate::config::FinalNorm;
 use crate::detect::ModelError;
 use crate::weights::ModelWeights;
 
@@ -24,7 +25,7 @@ impl ModelWeights {
                 keys
             })
             .collect();
-        if !required.is_empty() {
+        if !required.is_empty() && arch.block_form().final_norm == FinalNorm::Present {
             required.push(arch.final_norm_key().to_string());
         }
         let missing: Vec<String> = required
@@ -119,6 +120,34 @@ mod tests {
             assert!(err.to_string().contains(&key), "{err}");
             weights.require_declared_norms(&|k| k == key).unwrap();
         }
+    }
+
+    /// A family that declares no final norm is not held to one; its block
+    /// norms still are.
+    #[test]
+    fn a_family_without_a_final_norm_needs_none() {
+        let mut weights = make_test_weights();
+        let projection = weights.tensors[&weights.arch.attn_q_key(0)].clone();
+        weights.arch = crate::detect::detect_from_json(&serde_json::json!({
+            "model_type": "openai-gpt", "n_embd": weights.hidden_size, "n_head": 2,
+            "n_layer": weights.num_layers, "n_positions": 32,
+        }));
+        weights.vectors.clear();
+        for layer in 0..weights.num_layers {
+            weights
+                .tensors
+                .insert(weights.arch.attn_q_key(layer), projection.clone());
+            for key in [
+                weights.arch.input_layernorm_key(layer),
+                weights.arch.post_attention_layernorm_key(layer),
+            ] {
+                weights.vectors.insert(key, vec![1.0; weights.hidden_size]);
+            }
+        }
+        weights.require_declared_norms(KEEP_ALL).unwrap();
+        let key = weights.arch.post_attention_layernorm_key(0);
+        weights.vectors.remove(&key).expect("just inserted");
+        weights.require_declared_norms(KEEP_ALL).unwrap_err();
     }
 
     #[test]

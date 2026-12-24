@@ -582,7 +582,7 @@ impl StepObserver for SiteCapture {
                     Some(record.layer),
                     record.position,
                     0,
-                    record.after,
+                    record.normalised.unwrap_or(record.after),
                 );
             }
         }

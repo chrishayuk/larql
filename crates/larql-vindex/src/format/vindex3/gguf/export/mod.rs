@@ -88,6 +88,12 @@ fn roles_from_plan(plan: &ComponentOpPlan) -> Result<RoleMap, VindexError> {
     }
     for layer in &plan.layers {
         let l = Some(layer.layer);
+        if let Some(departure) = layer.block_departure() {
+            return Err(err(format!(
+                "export: layer {} {departure}, which qwen35 does not express",
+                layer.layer
+            )));
+        }
         // A post-norm stack carries no `input_layernorm`. The target
         // spells exactly two trunk norms per layer and a post-norm stack
         // fills both with its wrap norms below, so there is nothing to

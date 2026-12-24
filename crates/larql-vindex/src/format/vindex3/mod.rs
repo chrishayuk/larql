@@ -51,9 +51,11 @@ pub mod encode;
 pub mod fixtures;
 pub mod fixtures_gpt2;
 pub mod fixtures_gpt_neo;
+pub mod fixtures_gpt_neox;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod fixtures_hyper_connection;
 pub mod fixtures_kimi;
+pub mod fixtures_openai_gpt;
 pub mod fixtures_qwen;
 pub mod fixtures_routed;
 pub mod gguf;

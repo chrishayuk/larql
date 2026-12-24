@@ -159,6 +159,11 @@ fn resolve_site<'p>(
             "attention-head replay layer {layer} is not softmax"
         ))
     })?;
+    if let Some(departure) = layer_plan.block_departure() {
+        return Err(VindexError::Parse(format!(
+            "attention-head replay v1 replays a residual add, and layer {layer} {departure}"
+        )));
+    }
     if op.output_gate.is_some() || op.o_bias.is_some() {
         return Err(VindexError::Parse(
             "attention-head replay v1 does not admit output gating or output bias".into(),

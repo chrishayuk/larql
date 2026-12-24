@@ -115,13 +115,17 @@ const GROUP_PATTERNS: &[(GroupClass, &[&str])] = &[
         ],
     ),
     // A learned absolute position table — before the token-embedding
-    // fragments, so GPT-2's `wpe` is never merged into `wte`'s object.
-    (GroupClass::PositionEmbedding, &["wpe"]),
+    // fragments, so GPT-2's `wpe` (GPT-1's `positions_embed`) is never
+    // merged into `wte`'s object.
+    (GroupClass::PositionEmbedding, &["wpe", "positions_embed"]),
     (
         GroupClass::Embedding,
         &[
             "embed_tokens",
             "wte",
+            // GPT-1, and GPT-NeoX (whose head is `embed_out`).
+            "tokens_embed",
+            "embed_in",
             "token_embd",
             "embedding",
             // Inkling-Small: `model.llm.embed` / `model.llm.unembed`.
@@ -134,7 +138,7 @@ const GROUP_PATTERNS: &[(GroupClass, &[&str])] = &[
     ),
     (
         GroupClass::Head,
-        &["lm_head", "output.weight", "llm.unembed"],
+        &["lm_head", "output.weight", "llm.unembed", "embed_out"],
     ),
     // The attention-residual exit's pair, and it MUST precede the
     // generic `norm` fragment below. `output_attn_res_norm` contains

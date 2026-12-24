@@ -86,6 +86,9 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
         residual_scale: _,
         hyper_connection,
         attention_residual,
+        // Refused by `refuse_unlowered_glue`, through `block_departure`.
+        sublayer_order: _,
+        carrier_norms: _,
         // The planner's closure count, not an operation.
         operands_accounted: _,
         operands_present: _,

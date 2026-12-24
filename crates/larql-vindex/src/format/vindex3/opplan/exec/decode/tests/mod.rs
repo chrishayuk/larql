@@ -30,6 +30,7 @@ fn context() -> SiteContext<'static> {
         mutation: Mutation::None,
         intervention: None,
         layer_scale: None,
+        carrier_norm: None,
     }
 }
 

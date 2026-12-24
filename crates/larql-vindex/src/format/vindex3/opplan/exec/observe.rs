@@ -146,6 +146,9 @@ pub enum CarrierTransition {
         site: SublayerSite,
         kind: InterventionKind,
     },
+    /// The whole carrier replaced by its norm, after this site's write
+    /// (post-residual placement: `h = norm(h + branch(h))`).
+    Normalise { site: SublayerSite },
     /// The whole carrier multiplied by the layer scalar, after the FFN
     /// site's write.
     Scale,
@@ -167,9 +170,10 @@ pub enum HistoryWriteMode {
 /// `after` is the carrier once the add has landed. `before` is not
 /// carried: the add is in place, and copying the carrier first would
 /// cost the unobserved path what observation must not. A consumer
-/// chains instead — a write's `before` is the previous write's `after`
-/// (times `layer_scale` where the previous write carried one), and the
-/// first link is [`StepObserver::entering_carrier`].
+/// chains instead — a write's `before` is what the previous write left,
+/// [`Self::leaving`] (its `after`, normalised or scaled where the
+/// program does either), and the first link is
+/// [`StepObserver::entering_carrier`].
 ///
 /// At an intervened site (V3-INTERVENE-1, the `Intervened` event
 /// precedes this record) `delta` is `after − before`: the rounded write
@@ -194,6 +198,25 @@ pub struct CarrierWriteRecord<'a> {
     /// batch path's `post_layer`, captured after the scale, is
     /// comparable.
     pub layer_scale: Option<f32>,
+    /// The carrier once the block's own norm has replaced it, on a
+    /// component whose norms act on the carrier (post-residual placement);
+    /// `None` where no norm does. `after` stays the sum the write
+    /// produced, so `before + delta == after` holds on every record, and a
+    /// consumer that chains from `after` on such a component is chaining
+    /// from a vector the next operation never reads.
+    pub normalised: Option<&'a [f32]>,
+}
+
+impl<'a> CarrierWriteRecord<'a> {
+    /// The carrier the next operation reads: `after`, once this layer's
+    /// carrier norm and layer scalar have acted on it.
+    pub fn leaving(&self) -> std::borrow::Cow<'a, [f32]> {
+        let carrier = self.normalised.unwrap_or(self.after);
+        match self.layer_scale {
+            Some(scale) => carrier.iter().map(|v| v * scale).collect(),
+            None => carrier.into(),
+        }
+    }
 }
 
 /// Where in a layer an activation was taken.

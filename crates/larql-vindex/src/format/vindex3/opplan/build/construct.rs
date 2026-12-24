@@ -6,8 +6,8 @@ use super::super::super::encode::segment::SegmentTensor;
 use super::super::super::graph::surface::MoeSurface;
 use super::super::super::graph::{LogicalObject, NormPlacement, ObjectKind, OperandRole};
 use super::super::{
-    AttentionOp, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp, ComponentOpPlan,
-    EmbeddingOp, ExpertBank, FfnOp, GateOp, GatedDeltaOp, HcSiteOp, HybridFfnOp,
+    AttentionOp, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp, CarrierNormsOp,
+    ComponentOpPlan, EmbeddingOp, ExpertBank, FfnOp, GateOp, GatedDeltaOp, HcSiteOp, HybridFfnOp,
     HyperConnectionHeadOp, HyperConnectionLayerOp, KdaOp, KdaOutputGate, LatentBranchOp,
     LatentNormOp, LayerAttention, LayerFfn, LayerPlan, Mamba2Op, MlaOp, MlaQueryProjection, NormOp,
     OperandRef, OutputOp, PackedProjection, PositionTableOp, QkNormOp, RoutedFfnOp,
@@ -15,6 +15,7 @@ use super::super::{
 };
 use larql_models::config::ExpertFormat;
 use larql_models::config::MoeRouterKind;
+use larql_models::config::SublayerOrder;
 use std::collections::BTreeMap;
 
 use super::super::super::graph::component::Component;
@@ -135,6 +136,8 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             layers.push(LayerPlan {
                 declared_norm_eps: surface.norm.pre.eps,
                 layer,
+                sublayer_order: SublayerOrder::Sequential,
+                carrier_norms: None,
                 pre_attention_norm: Some(norm_op(
                     surface.norm.pre,
                     &stack_id,
@@ -189,6 +192,8 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             layers.push(LayerPlan {
                 declared_norm_eps: surface.norm.pre.eps,
                 layer,
+                sublayer_order: SublayerOrder::Sequential,
+                carrier_norms: None,
                 pre_attention_norm: Some(norm_op(
                     surface.norm.pre,
                     &stack_id,
@@ -260,7 +265,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
         // means the site does not exist, and the operand is not there to
         // be fetched — a post-norm stack ships neither.
         let pre_attn_role = match placement {
-            NormPlacement::PostOnly => None,
+            NormPlacement::PostOnly | NormPlacement::PostResidual => None,
             _ => Some(OperandRole::PreAttentionNorm),
         };
         let (post_attention_norm, pre_ffn_role, post_ffn_norm) = match placement {
@@ -282,11 +287,24 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
                     Some(trunk_norm(spec, OperandRole::PostFfnNorm)),
                 )
             }
-            NormPlacement::PreOnly => (None, Some(OperandRole::PostAttentionNorm), None),
+            NormPlacement::PreOnly | NormPlacement::PreParallel => {
+                (None, Some(OperandRole::PostAttentionNorm), None)
+            }
+            // No branch norm at all; the carrier's two are built below.
+            NormPlacement::PostResidual => (None, None, None),
             NormPlacement::PreMixer => panic!(
                 "layer {layer} carries transformer operands under a mixer-only norm \
                  placement; closure should have refused this before the plan was built"
             ),
+        };
+        // The same two operands a pre-norm stack ships, on the carrier.
+        let carrier_norms = (placement == NormPlacement::PostResidual).then(|| CarrierNormsOp {
+            attention: trunk_norm(surface.norm.pre, OperandRole::PreAttentionNorm),
+            ffn: trunk_norm(surface.norm.pre, OperandRole::PostAttentionNorm),
+        });
+        let sublayer_order = match placement {
+            NormPlacement::PreParallel => SublayerOrder::Parallel,
+            _ => SublayerOrder::Sequential,
         };
         let bank_slot = bank_by_layer.get(&layer);
         let bank_id = tables
@@ -706,6 +724,8 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             pre_ffn_norm: pre_ffn_role.map(|role| trunk_norm(surface.norm.pre, role)),
             ffn: Some(ffn),
             post_ffn_norm,
+            carrier_norms,
+            sublayer_order,
             layer_scale,
             hyper_connection: hyper_connection_sites,
             attention_residual: attention_residual_sites,

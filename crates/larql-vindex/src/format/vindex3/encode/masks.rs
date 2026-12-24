@@ -14,6 +14,9 @@
 //!               layer, i - window < j <= i on a sliding one
 //! mask fill     a scalar at or below MASK_FILL_CEILING (-1e3), whose
 //!               softmax weight underflows to exactly zero in f32
+//! rotary freqs  [rotary_dim / 2], equal to theta^(-2i / rotary_dim) for
+//!               the layer's declared base and rotary width, within the
+//!               rounding of the dtype it was saved in
 //! ```
 //!
 //! A buffer that disagrees refuses the encode by name. Nothing is ever
@@ -30,6 +33,7 @@ use super::source::TensorSource;
 use crate::error::VindexError;
 use crate::format::vindex3::graph::policy::{AttentionLayerPolicy, AttentionSpan};
 use crate::format::vindex3::graph::{ComponentRole, SystemGraph};
+use larql_models::config::{PositionPolicy, RotaryFrequencyBasis};
 
 /// A fill at or below this makes a masked score's weight exactly zero:
 /// `exp(-1e3)` underflows f32 (and f64) whatever the visible scores are.
@@ -52,13 +56,17 @@ pub fn check_excluded_buffers(
         let source = sources.get(artifact.as_str()).ok_or_else(|| {
             VindexError::Parse(format!("no payload source for artifact `{artifact}`"))
         })?;
-        let table = graph
+        let component = graph
             .components
             .iter()
-            .find(|c| &c.source_artifact == artifact && c.role == ComponentRole::PrimaryText)
-            .and_then(|c| c.attention.as_ref());
+            .find(|c| &c.source_artifact == artifact && c.role == ComponentRole::PrimaryText);
+        let table = component.and_then(|c| c.attention.as_ref());
+        let head_dim = component
+            .and_then(|c| c.execution.as_ref())
+            .and_then(|e| e.attention.as_ref())
+            .map(|a| a.head_dim);
         for buffer in &inventory.tensors.excluded {
-            check_one(buffer, table.map(Vec::as_slice), *source).map_err(|e| {
+            check_one(buffer, table.map(Vec::as_slice), head_dim, *source).map_err(|e| {
                 VindexError::Parse(format!("refusing to exclude `{}`: {e}", buffer.name))
             })?;
             checked += 1;
@@ -70,6 +78,7 @@ pub fn check_excluded_buffers(
 fn check_one(
     buffer: &ExcludedTensor,
     table: Option<&[AttentionLayerPolicy]>,
+    head_dim: Option<usize>,
     source: &dyn TensorSource,
 ) -> Result<(), String> {
     let mut bytes = Vec::new();
@@ -89,6 +98,15 @@ fn check_one(
                 other.len()
             )),
         },
+        BufferKind::RotaryFrequencies => {
+            let layer = layer_of(&buffer.name)
+                .ok_or("the buffer names no layer, so no declared rotation can answer for it")?;
+            let policy = table
+                .and_then(|t| t.get(layer))
+                .ok_or_else(|| format!("layer {layer} has no declared position policy"))?;
+            let head_dim = head_dim.ok_or("the component declares no head width")?;
+            check_rotary(layer, &policy.position, head_dim, &buffer.dtype, &values)
+        }
         BufferKind::CausalMask => {
             let n = match buffer.shape.as_slice() {
                 [1, 1, a, b] if a == b => *a,
@@ -126,6 +144,73 @@ fn check_one(
             Ok(())
         }
     }
+}
+
+/// Stored inverse frequencies against the declared rotation. They are never
+/// an operand: executing a copy rounded to F16 would rotate by angles the
+/// reference, which recomputes them, never uses.
+fn check_rotary(
+    layer: usize,
+    position: &PositionPolicy,
+    head_dim: usize,
+    dtype: &str,
+    values: &[f32],
+) -> Result<(), String> {
+    let (theta, width) = match position {
+        PositionPolicy::Rope { theta } => (*theta, head_dim),
+        PositionPolicy::PartialRope {
+            theta,
+            rotary_fraction,
+            basis: RotaryFrequencyBasis::RotaryWidth,
+        } => (*theta, (head_dim as f64 * rotary_fraction) as usize),
+        other => {
+            return Err(format!(
+                "layer {layer}'s position policy {other:?} has no frequency form to check against"
+            ))
+        }
+    };
+    if values.len() != width / 2 {
+        return Err(format!(
+            "layer {layer}: {} stored frequencies, the declared rotation of {width} dimensions \
+             has {}",
+            values.len(),
+            width / 2
+        ));
+    }
+    for (i, stored) in values.iter().enumerate() {
+        let (relative, absolute) = rounding(dtype, *stored)?;
+        let declared = theta.powf(-2.0 * i as f64 / width as f64);
+        let error = (f64::from(*stored) - declared).abs();
+        // NaN compares false, so it must not read as agreement.
+        if error.is_nan() || error > declared * relative + absolute {
+            return Err(format!(
+                "layer {layer}: stored frequency {i} is {stored}, the declared base {theta} over \
+                 {width} dimensions gives {declared}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The (relative, absolute) error a stored value may carry: one rounding
+/// into `dtype`, the absolute part covering its subnormals, or one into
+/// bf16 when the value is a bf16 one. A model trained in bf16 keeps that
+/// rounding through any later save (Pythia 1B's F16 buffers). F32 is
+/// allowed a few units: the reference computes the power in f32, not this
+/// f64.
+fn rounding(dtype: &str, stored: f32) -> Result<(f64, f64), String> {
+    const F32_UNITS: f64 = 8.0;
+    /// The f32 bits a bf16 value leaves zero.
+    const BELOW_BF16: u32 = 0xFFFF;
+    let single = F32_UNITS * f64::from(f32::EPSILON);
+    let (relative, absolute) = match dtype {
+        "F32" | "BF16" => (single, 0.0),
+        "F16" => (2f64.powi(-11) + single, 2f64.powi(-25)),
+        other => return Err(format!("dtype {other} is not a frequency dtype")),
+    };
+    let is_bf16 = stored.to_bits() & BELOW_BF16 == 0;
+    let bf16 = if is_bf16 { 2f64.powi(-8) } else { 0.0 };
+    Ok((relative + bf16, absolute))
 }
 
 /// The first all-digit segment of a tensor name: its layer.

@@ -18,10 +18,11 @@ use serde::{Deserialize, Serialize};
 use super::bound::{check_position, Bound};
 use super::capture::origin;
 use super::names::{CaptureData, NamedCapture};
-use super::runner::{Residuals, RunSpec};
+use super::runner::{Residuals, RunSpec, Write};
 use crate::ast::{Prompt, SiteEdit, SiteExpr, SitePoint, SiteRef, SiteValue, SublayerName};
 use crate::error::LqlError;
 use crate::executor::Session;
+use larql_models::config::SublayerOrder;
 
 /// A site's mean input or write, as `EXPORT CAPTURE` writes it: one entry, its `point` naming `<site>.<point>`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -98,19 +99,25 @@ fn check_site(bound: &Bound<'_>, at: &SiteRef) -> Result<(), LqlError> {
 }
 
 /// The value of a point at a position, read from a run that kept the residual there.
-fn point_value(residual: &Residuals, at: &SiteRef, position: usize) -> Option<Vec<f32>> {
+fn point_value(
+    residual: &Residuals,
+    at: &SiteRef,
+    position: usize,
+    order: SublayerOrder,
+) -> Option<Vec<f32>> {
     let write = |layer: usize, site: SublayerSite| residual.writes.get(&(layer, site, position));
     match (at.site, at.point) {
         (site, SitePoint::Write) => write(at.layer, sublayer(site)).map(|w| w.delta.clone()),
-        (SublayerName::Ffn, SitePoint::Input) => {
-            write(at.layer, SublayerSite::Attention).map(|w| w.after.clone())
+        (SublayerName::Ffn, SitePoint::Input) if order == SublayerOrder::Sequential => {
+            write(at.layer, SublayerSite::Attention).map(Write::leaving)
         }
-        (SublayerName::Attention, SitePoint::Input) => match at.layer.checked_sub(1) {
+        // A parallel block's FFN reads what its attention reads: the residual entering the layer.
+        (_, SitePoint::Input) => match at.layer.checked_sub(1) {
             None => residual.embedding.get(&position).cloned(),
             // The layer before ends at its FFN write, or at its attention write when it has no FFN.
             Some(before) => write(before, SublayerSite::Ffn)
                 .or_else(|| write(before, SublayerSite::Attention))
-                .map(|w| w.layer_output()),
+                .map(Write::leaving),
         },
     }
 }
@@ -132,6 +139,7 @@ impl Session {
         let (sum, positions) = {
             let bound = self.v3_bound("CAPTURE SITE")?;
             check_site(&bound, target)?;
+            let order = bound.runtime.plan().layers[target.layer].sublayer_order;
             let mut sum: Vec<f64> = Vec::new();
             let mut positions = 0usize;
             for prompt in prompts {
@@ -143,8 +151,8 @@ impl Session {
                 let outcome = bound.run(&ids, &spec)?;
                 let mut prompt_sum: Vec<f64> = Vec::new();
                 for position in 0..ids.len() {
-                    let value =
-                        point_value(&outcome.residual, target, position).ok_or_else(|| {
+                    let value = point_value(&outcome.residual, target, position, order)
+                        .ok_or_else(|| {
                             LqlError::Execution(format!(
                                 "the run never reported {} at position {position}",
                                 target.label()

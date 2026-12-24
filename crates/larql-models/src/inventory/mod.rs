@@ -20,6 +20,7 @@
 pub mod components;
 pub mod config_keys;
 pub mod derive;
+pub mod execution_parts;
 pub mod interfaces;
 pub mod report;
 pub mod representation;
@@ -69,8 +70,10 @@ pub fn build_inventory(model_dir: &Path) -> Result<ArchitectureInventory, ModelE
     let mut tensor_inventory = tensors::scan_tensors(model_dir)?;
     // Storage layout first: every reader below — the resolution's tensor
     // evidence included — sees canonical operands.
+    let declared = crate::detect::detect_from_json(&config);
     derive::apply_source_layout(
-        &crate::detect::detect_from_json(&config).source_layout(),
+        &declared.source_layout(),
+        declared.config().num_q_heads,
         &mut tensor_inventory,
     );
     let (detection, topology) =

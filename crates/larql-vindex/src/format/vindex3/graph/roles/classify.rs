@@ -269,6 +269,36 @@ pub fn norm_placement_evidence<'a>(
     }
 }
 
+/// The placement a stack runs: what its operands show, under the block the
+/// family declares.
+///
+/// Two block forms ship exactly the two-norm estate, so evidence alone
+/// reads them as [`NormPlacement::PreOnly`]. The declaration names them,
+/// and the estate must then BE the two-norm one: a declared form over any
+/// other norm set is refused, never fitted.
+pub fn declared_norm_placement(
+    evidence: NormPlacement,
+    form: &larql_models::config::BlockForm,
+) -> Result<NormPlacement, String> {
+    use larql_models::config::{NormTarget, SublayerOrder};
+    let declared = match (form.order, form.norm_target) {
+        (SublayerOrder::Sequential, NormTarget::Branch) => return Ok(evidence),
+        (SublayerOrder::Sequential, NormTarget::Carrier) => NormPlacement::PostResidual,
+        (SublayerOrder::Parallel, NormTarget::Branch) => NormPlacement::PreParallel,
+        (SublayerOrder::Parallel, NormTarget::Carrier) => {
+            return Err(
+                "a parallel block whose norms act on the carrier has no judged form".to_string(),
+            )
+        }
+    };
+    if evidence != NormPlacement::PreOnly {
+        return Err(format!(
+            "the family declares {declared:?}, a two-norm block, and the operands show {evidence:?}"
+        ));
+    }
+    Ok(declared)
+}
+
 /// Norm placement for a **mixer-only** (pure-SSM) stack, from its own
 /// evidence: the single pre-mixer norm per layer, and no transformer
 /// wrap norms beside it.

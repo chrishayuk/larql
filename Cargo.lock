@@ -2200,6 +2200,7 @@ dependencies = [
  "larql-execution",
  "larql-models",
  "libc",
+ "libm",
  "memmap2",
  "ndarray",
  "openblas-src",

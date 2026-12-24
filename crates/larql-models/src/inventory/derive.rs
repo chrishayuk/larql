@@ -16,7 +16,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::SourceLayout;
+use crate::config::{BufferKind, FusedOrder, FusedProjection, SourceLayout};
 
 use super::report::{TensorFact, TensorGroup, TensorInventory};
 
@@ -24,12 +24,53 @@ use super::report::{TensorFact, TensorGroup, TensorInventory};
 const WEIGHT_LEAF: &str = "weight";
 const BIAS_LEAF: &str = "bias";
 
-/// A contiguous range of one axis of the stored tensor.
+/// A repeating run: `block` elements taken every `stride`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockStride {
+    pub block: usize,
+    pub stride: usize,
+}
+
+/// `len` indices of one axis of the stored tensor: contiguous from
+/// `start`, or in equal blocks at a fixed stride.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AxisSlice {
     pub axis: usize,
     pub start: usize,
     pub len: usize,
+    /// `None` = contiguous, which is what every record written before
+    /// this field existed meant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocks: Option<BlockStride>,
+}
+
+impl AxisSlice {
+    /// The stored index of the slice's `k`th element. Meaningful only for
+    /// a slice [`Self::end`] accepts.
+    fn stored(&self, k: usize) -> usize {
+        match self.blocks {
+            None => self.start + k,
+            Some(b) => self.start + (k / b.block) * b.stride + k % b.block,
+        }
+    }
+
+    /// One past the last stored index, or `None` when the record is
+    /// malformed (a zero or overlapping block, a partial block, overflow).
+    fn end(&self) -> Option<usize> {
+        let span = match self.blocks {
+            None => self.len,
+            Some(b) => {
+                if b.block == 0 || b.stride < b.block || !self.len.is_multiple_of(b.block) {
+                    return None;
+                }
+                match self.len / b.block {
+                    0 => 0,
+                    n => (n - 1).checked_mul(b.stride)?.checked_add(b.block)?,
+                }
+            }
+        };
+        self.start.checked_add(span)
+    }
 }
 
 /// How one inventory tensor's bytes are produced from a stored tensor:
@@ -57,7 +98,7 @@ pub struct ExcludedTensor {
     pub reason: String,
     /// The contract its stored contents must meet; the encoder checks it
     /// against the declared span and refuses on any disagreement.
-    pub kind: crate::config::BufferKind,
+    pub kind: BufferKind,
 }
 
 /// Bytes per element of a safetensors dtype this module can permute.
@@ -88,13 +129,15 @@ fn split_layer(name: &str) -> Option<(&str, &str)> {
 
 /// Apply `layout` to a scanned inventory in place: input-major weights
 /// are transposed, fused projections split, named buffers excluded.
+/// `heads` is the declared attention head count, which a
+/// [`FusedOrder::PerHead`] projection is split by.
 ///
 /// A tensor whose shape does not fit the declaration (a fused width not
 /// divisible by its parts, a weight that is not 2-D, a buffer that is not
 /// a 4-D mask) is left exactly as stored, so it reaches operand closure
 /// as itself and refuses there by name rather than being guessed into
 /// shape here.
-pub fn apply_source_layout(layout: &SourceLayout, inventory: &mut TensorInventory) {
+pub fn apply_source_layout(layout: &SourceLayout, heads: usize, inventory: &mut TensorInventory) {
     if layout.is_canonical() {
         return;
     }
@@ -125,7 +168,7 @@ pub fn apply_source_layout(layout: &SourceLayout, inventory: &mut TensorInventor
         };
         let input_major = layout.input_major.contains(&module);
         match layout.fused.iter().find(|f| f.module == module) {
-            Some(fused) => match split_fused(&tensor, prefix, leaf, fused, input_major) {
+            Some(fused) => match split_fused(&tensor, prefix, leaf, fused, input_major, heads) {
                 Some(parts) => out.extend(parts),
                 None => out.push(tensor),
             },
@@ -143,13 +186,15 @@ pub fn apply_source_layout(layout: &SourceLayout, inventory: &mut TensorInventor
     inventory.groups = regroup(&inventory.tensors);
 }
 
-/// A causal mask is `[1, 1, n, n]` and a fill a scalar; anything else
+/// A causal mask is `[1, 1, n, n]`, a fill a scalar and rotary
+/// frequencies a vector; anything else
 /// under the same name is not the buffer the family declared, and stays
 /// an operand so closure refuses it by name.
-fn buffer_shape_fits(kind: crate::config::BufferKind, shape: &[usize]) -> bool {
+fn buffer_shape_fits(kind: BufferKind, shape: &[usize]) -> bool {
     match kind {
-        crate::config::BufferKind::CausalMask => matches!(shape, [1, 1, a, b] if a == b),
-        crate::config::BufferKind::MaskFill => shape.is_empty() || shape == [1],
+        BufferKind::CausalMask => matches!(shape, [1, 1, a, b] if a == b),
+        BufferKind::MaskFill => shape.is_empty() || shape == [1],
+        BufferKind::RotaryFrequencies => shape.len() == 1,
     }
 }
 
@@ -183,8 +228,9 @@ fn split_fused(
     tensor: &TensorFact,
     prefix: &str,
     leaf: &str,
-    fused: &crate::config::FusedProjection,
+    fused: &FusedProjection,
     input_major: bool,
+    heads: usize,
 ) -> Option<Vec<TensorFact>> {
     let parts = fused.parts.len();
     if parts == 0 {
@@ -203,6 +249,24 @@ fn split_fused(
         return None;
     }
     let width = total / parts;
+    // Where part `i` starts, and how it repeats.
+    let (step, blocks) = match fused.order {
+        FusedOrder::Blocks => (width, None),
+        FusedOrder::PerHead => {
+            if heads == 0 || !width.is_multiple_of(heads) {
+                return None;
+            }
+            let head = width / heads;
+            let stride = head * parts;
+            (
+                head,
+                Some(BlockStride {
+                    block: head,
+                    stride,
+                }),
+            )
+        }
+    };
     fused
         .parts
         .iter()
@@ -224,8 +288,9 @@ fn split_fused(
                     source_shape: tensor.shape.clone(),
                     slice: Some(AxisSlice {
                         axis,
-                        start: i * width,
+                        start: i * step,
                         len: width,
+                        blocks,
                     }),
                     transpose,
                 }),
@@ -288,27 +353,32 @@ pub fn derive_bytes(
             ))
         }
     };
-    let (r0, nr, c0, nc) = match derivation.slice {
-        None => (0, rows, 0, cols),
-        Some(AxisSlice { axis, start, len }) => {
-            let axis = if shape.len() == 1 { 1 } else { axis };
+    // Which stored rows and columns the derived tensor reads, in order.
+    let (row_slice, col_slice) = match derivation.slice {
+        None => (None, None),
+        Some(slice) => {
+            let axis = if shape.len() == 1 { 1 } else { slice.axis };
             let bound = if axis == 0 { rows } else { cols };
-            if start.checked_add(len).is_none_or(|end| end > bound) {
+            if slice.end().is_none_or(|end| end > bound) {
                 return Err(format!(
                     "`{}`: slice outside axis {axis}",
                     derivation.source
                 ));
             }
             if axis == 0 {
-                (start, len, 0, cols)
+                (Some(slice), None)
             } else {
-                (0, rows, start, len)
+                (None, Some(slice))
             }
         }
     };
+    let nr = row_slice.map_or(rows, |s| s.len);
+    let nc = col_slice.map_or(cols, |s| s.len);
     let mut out = Vec::with_capacity(nr * nc * elem);
     let at = |r: usize, c: usize| {
-        let i = ((r0 + r) * cols + (c0 + c)) * elem;
+        let r = row_slice.map_or(r, |s| s.stored(r));
+        let c = col_slice.map_or(c, |s| s.stored(c));
+        let i = (r * cols + c) * elem;
         &source[i..i + elem]
     };
     if derivation.transpose {

@@ -42,6 +42,7 @@ fn callbacks_pair_once_and_ffn_boundary_does_not_invent_a_write() {
         delta: &[1., 2., 3.],
         after: &[2., 3., 4.],
         layer_scale: None,
+        normalised: None,
     });
     r.event(StepEvent::CarrierWrite {
         layer: 0,

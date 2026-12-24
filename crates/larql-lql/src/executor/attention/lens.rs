@@ -55,8 +55,13 @@ impl Session {
                     .into(),
             ));
         }
+        // A program without a final norm reads the residual straight through the head.
+        let read_through = match bound.runtime.plan().final_norm {
+            Some(_) => "final norm + output head",
+            None => "output head",
+        };
         let mut out = vec![format!(
-            "lens at {at} {} (final norm + output head, {LENS_METHOD}):",
+            "lens at {at} {} ({read_through}, {LENS_METHOD}):",
             bound.label(ids[at])
         )];
         let mut rows: Vec<Value> = Vec::new();

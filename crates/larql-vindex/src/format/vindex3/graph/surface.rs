@@ -339,6 +339,16 @@ pub struct NormSurface {
     /// by name. Additive within GRAPH_SCHEMA 6.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bias: Option<bool>,
+    /// Whether the stack ends in a norm. GPT-1's does not: its head reads
+    /// the last block's output. Declared by the family, because a missing
+    /// final norm and a lost one look the same in the operand estate; a
+    /// norm tensor shipped beside a declared absence fails closure.
+    #[serde(default, skip_serializing_if = "final_norm_present")]
+    pub final_site: larql_models::config::FinalNorm,
+}
+
+fn final_norm_present(site: &larql_models::config::FinalNorm) -> bool {
+    *site == larql_models::config::FinalNorm::Present
 }
 
 /// What embedding lookup and the output head read. Present iff the

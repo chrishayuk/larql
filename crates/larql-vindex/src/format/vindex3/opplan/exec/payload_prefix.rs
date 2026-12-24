@@ -28,12 +28,7 @@ impl StepObserver for LastCarrier {
         self.0 = values.to_vec();
     }
     fn carrier_write(&mut self, record: CarrierWriteRecord<'_>) {
-        self.0 = record.after.to_vec();
-        if let Some(scale) = record.layer_scale {
-            for v in &mut self.0 {
-                *v *= scale;
-            }
-        }
+        self.0 = record.leaving().into_owned();
     }
 }
 

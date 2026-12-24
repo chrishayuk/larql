@@ -57,13 +57,13 @@ pub(super) fn site_vector(
     let write = |s: SublayerSite| residual.writes.get(&(layer, s, at));
     match site {
         ResidualSite::Embedding => residual.embedding.get(&at).cloned(),
-        ResidualSite::PostAttention => write(SublayerSite::Attention).map(|w| w.after.clone()),
+        ResidualSite::PostAttention => write(SublayerSite::Attention).map(Write::leaving),
         ResidualSite::AttentionWrite => write(SublayerSite::Attention).map(|w| w.delta.clone()),
         ResidualSite::FfnWrite => write(SublayerSite::Ffn).map(|w| w.delta.clone()),
         // Per head: read from the run's decomposition, not from one vector.
         ResidualSite::AttentionHeadWrite => None,
-        // What the next layer reads: the FFN write's `after`, times the layer scale where the program applies one.
-        ResidualSite::Residual => write(SublayerSite::Ffn).map(Write::layer_output),
+        // What the next layer reads: the FFN write's `after`, normalised and scaled where the program does either.
+        ResidualSite::Residual => write(SublayerSite::Ffn).map(Write::leaving),
     }
 }
 

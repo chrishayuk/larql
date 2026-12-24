@@ -1,7 +1,9 @@
 //! The [`Norms`] slice of [`super::ModelArchitecture`].
 
 use super::TensorKeys;
-use crate::config::{EmbeddingNorm, NormSpec, NormType, PostNormEps, QkNormScope};
+use crate::config::{
+    BlockForm, EmbeddingNorm, NormSpec, NormType, PostNormEps, QkNormScope, SublayerOrder,
+};
 
 /// Normalisation: kind, weight offsets, epsilons, placement and biases.
 pub trait Norms: TensorKeys {
@@ -75,6 +77,24 @@ pub trait Norms: TensorKeys {
     /// (Gemma 2/3 style with 4 norms per layer) vs standard pre-norm only.
     fn has_post_norms(&self) -> bool {
         false
+    }
+
+    /// The block's program: whether the FFN reads the carrier before or
+    /// after the attention write, whether the norms act on the branches or
+    /// on the carrier itself, and whether a final norm runs at all.
+    ///
+    /// The branch order is a config fact (`use_parallel_residual`) and is
+    /// read here for every family; the other two no config key states, so
+    /// a family whose block differs overrides this and says so. None of
+    /// the three can be recovered from the tensors.
+    fn block_form(&self) -> BlockForm {
+        BlockForm {
+            order: match self.config().use_parallel_residual {
+                Some(true) => SublayerOrder::Parallel,
+                Some(false) | None => SublayerOrder::Sequential,
+            },
+            ..BlockForm::default()
+        }
     }
 
     /// Whether to apply parameter-free RMSNorm to V states before attention.

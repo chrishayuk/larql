@@ -180,6 +180,7 @@ pub fn surface_from_nested(
             // defines its own.
             placement: None,
             bias: None,
+            final_site: larql_models::config::FinalNorm::Present,
         },
         head: None,
         // No perception tower has declared a residual-scale operation.

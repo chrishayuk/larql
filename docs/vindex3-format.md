@@ -542,6 +542,13 @@ while shipping four norms per layer):
   `NormOp.bias`, `FfnOp.{up,down}_bias`; the reference and production
   backends add them (the up bias before the activation), the device and
   Metal-lowered backends refuse them by name.
+- **The block's form is a declaration.** GPT-1 norms the residual stream
+  itself after each add (`NormPlacement::PostResidual`) and ends without a
+  final norm (`NormSurface.final_site`); GPT-NeoX runs attention and the
+  FFN off the same entering residual (`NormPlacement::PreParallel`).
+  Neither is visible in the tensors, which match GPT-2's. The reference
+  and production backends run both; the Metal-lowered backend, GGUF
+  export, head replay and dense-FFN reconciliation refuse them by name.
 - **Attention biases come in three declared forms**: all four
   projections (`attention_bias`, GPT-OSS and GPT-2), Q/K/V only
   (`qkv_bias`, Qwen2), and the output projection only (`output_bias`,

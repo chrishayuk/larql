@@ -291,6 +291,10 @@ pub struct ModelConfig {
     /// a declaration: a family that adds learned absolute positions at
     /// the input must never be graded rotary off that default.
     pub declares_rotary: bool,
+    /// Whether both branches read the carrier that entered the layer
+    /// (`use_parallel_residual`, GPT-NeoX's lineage). `None` = the config
+    /// is silent and the family default answers.
+    pub use_parallel_residual: Option<bool>,
     /// Whether attention scores are scaled by `1/sqrt(head_dim)`
     /// (`scale_attn_weights`, GPT-2's lineage). `None` = silent, which in
     /// every config class that defines the key means `true`; `Some(false)`

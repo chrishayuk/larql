@@ -7,7 +7,7 @@ use backend::PlanBackend;
 use hyper_connection::{Bundle, Mutation, SinkhornSplit, SiteReduction};
 use larql_models::config::HyperConnection;
 use observe::{CarrierForm, CarrierTransition, HcSite, HistoryWriteMode};
-use prepared::{PreparedAttnResSite, PreparedHcSite};
+use prepared::{PreparedAttnResSite, PreparedHcSite, PreparedNorm};
 use std::borrow::Cow;
 use weights::LoadedWeight;
 
@@ -51,16 +51,36 @@ pub(super) struct AttnResBatchEntry {
 
 /// Which site a batch record belongs to, and under which control.
 #[derive(Clone, Copy)]
-pub(super) struct BatchSiteContext {
+pub(super) struct BatchSiteContext<'p> {
     pub(super) layer: usize,
     pub(super) site: HcSite,
     pub(super) mutation: Mutation,
     /// Carried onto the site's [`CarrierWritePlane`]; the executor
     /// applies it after the FFN site returns.
     pub(super) layer_scale: Option<f32>,
+    /// The norm that replaces every row after this site's write, on a
+    /// post-residual layer; applied here, as decode's `leave_site` does.
+    pub(super) carrier_norm: Option<&'p PreparedNorm>,
     /// The provider's position when the traversal began: batch row `i`
     /// is absolute position `base + i` (RESIDUAL-BUS-2 A2).
     pub(super) base: usize,
+}
+
+/// Closure refuses a carrier-normed block under any other topology;
+/// reaching this is an executor bug, not a model.
+pub(super) fn carrier_norm_off_single_stream(layer: usize) -> VindexError {
+    VindexError::Parse(format!(
+        "layer {layer} normalises its carrier on a component whose residual is not one vector; \
+         closure should have refused it"
+    ))
+}
+
+/// The same invariant for a parallel block.
+pub(super) fn parallel_off_single_stream(layer: usize) -> VindexError {
+    VindexError::Parse(format!(
+        "layer {layer} runs its branches in parallel on a component whose residual is not one \
+         vector; closure should have refused it"
+    ))
 }
 
 /// Which site of which layer is being entered, and the operands that
@@ -337,9 +357,12 @@ pub(super) fn leave_batch_site<B: PlanBackend + ?Sized>(
     deltas: Vec<Vec<f32>>,
     reductions: Option<Vec<SiteReduction>>,
     attn_res: Option<AttnResBatchEntry>,
-    context: BatchSiteContext,
+    context: BatchSiteContext<'_>,
     sink: &mut dyn FnMut(PlaneEvent) -> Result<(), VindexError>,
 ) -> Result<(), VindexError> {
+    if context.carrier_norm.is_some() && !matches!(h, Plane::Rows(_)) {
+        return Err(carrier_norm_off_single_stream(context.layer));
+    }
     // Each branch row updates ONLY its originating history. The delta at
     // index i is the branch's output for position i, and it goes into
     // position i's own state — never into a shared one, and never into
@@ -414,6 +437,11 @@ pub(super) fn leave_batch_site<B: PlanBackend + ?Sized>(
                 rows.len(),
                 CarrierTransition::Add { site: context.site },
             )?;
+            let normalised: Option<Vec<Vec<f32>>> = context.carrier_norm.map(|norm| {
+                rows.par_iter()
+                    .map(|row| norm.apply(backend, row))
+                    .collect()
+            });
             sink(PlaneEvent::CarrierWrite(CarrierWritePlane {
                 layer: context.layer,
                 site: context.site,
@@ -421,7 +449,20 @@ pub(super) fn leave_batch_site<B: PlanBackend + ?Sized>(
                 deltas: &deltas,
                 after: rows,
                 layer_scale: context.layer_scale,
-            }))
+                normalised: normalised.as_deref(),
+            }))?;
+            let Some(normalised) = normalised else {
+                return Ok(());
+            };
+            *rows = normalised;
+            each_position(
+                sink,
+                context.layer,
+                context.base,
+                CarrierForm::Single,
+                rows.len(),
+                CarrierTransition::Normalise { site: context.site },
+            )
         }
         (Plane::Bundles(bundles), Some(reductions)) => {
             if context.mutation == Mutation::SwapPositionsBeforeUpdate && bundles.len() >= 2 {

@@ -57,6 +57,12 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
     }
     for layer in &plan.layers {
         let l = Some(layer.layer);
+        if let Some(departure) = layer.block_departure() {
+            return Err(RoleRefusal(format!(
+                "layer {} {departure} — the dense GGUF lowering has no such block",
+                layer.layer
+            )));
+        }
         for (norm, role) in [
             (&layer.pre_attention_norm, DenseRole::PreAttentionNorm),
             (&layer.post_attention_norm, DenseRole::PostAttentionNorm),

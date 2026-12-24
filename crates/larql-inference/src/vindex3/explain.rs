@@ -189,32 +189,52 @@ fn explain_layer(
     // layer and the single pre-mixer norm on a mixer-only one — one
     // program position, named for what the layer runs.
     let mixer_only = layer.ffn.is_none();
-    let mut ops = vec![
+    let mut ops: Vec<String> = Vec::new();
+    // Absent where the branch reads the residual unnormalised.
+    if layer.pre_attention_norm.is_some() {
+        ops.push(
+            if mixer_only {
+                "pre_mixer_norm"
+            } else {
+                "pre_attention_norm"
+            }
+            .into(),
+        );
+    }
+    ops.push(
         if mixer_only {
-            "pre_mixer_norm".to_string()
+            "mamba2_mixer"
         } else {
-            "pre_attention_norm".to_string()
-        },
-        if mixer_only {
-            "mamba2_mixer".to_string()
-        } else {
-            "attention".to_string()
-        },
-    ];
+            "attention"
+        }
+        .into(),
+    );
     if layer.post_attention_norm.is_some() {
         ops.push("post_attention_norm".into());
     }
     ops.push("residual_add".into());
+    if layer.carrier_norms.is_some() {
+        ops.push("residual_norm".into());
+    }
     // A mixer-only layer's program ends at its one residual add: no FFN
     // exists, and listing absent ops would be the presentation-side twin
     // of the fabrication schema 6 removed.
     if !mixer_only {
-        ops.push("pre_ffn_norm".into());
+        // A parallel block's FFN reads the residual that entered the layer.
+        if layer.sublayer_order == larql_models::config::SublayerOrder::Parallel {
+            ops.push("entering_residual".into());
+        }
+        if layer.pre_ffn_norm.is_some() {
+            ops.push("pre_ffn_norm".into());
+        }
         ops.push("ffn".into());
         if layer.post_ffn_norm.is_some() {
             ops.push("post_ffn_norm".into());
         }
         ops.push("residual_add".into());
+        if layer.carrier_norms.is_some() {
+            ops.push("residual_norm".into());
+        }
     }
     if layer.layer_scale.is_some() {
         ops.push("layer_scale".into());

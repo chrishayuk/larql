@@ -325,6 +325,9 @@ pub struct CarrierWritePlane<'a> {
     /// declares one. `after` is pre-scale, as on decode's record (V3-OBS-1
     /// C5).
     pub layer_scale: Option<f32>,
+    /// Each row once the block's carrier norm has replaced it, as on
+    /// decode's record; `None` where no norm acts on the carrier.
+    pub normalised: Option<&'a [Vec<f32>]>,
 }
 
 /// Where an interrupted execution restarts.

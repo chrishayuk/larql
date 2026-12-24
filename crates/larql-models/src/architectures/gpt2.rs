@@ -12,8 +12,8 @@
 //! `mlp.down_proj.weight`, …), so this arch only overrides behavior flags.
 
 use crate::config::{
-    Activation, ActivationDeclaration, BufferKind, FfnType, FusedProjection, ModelArchitecture,
-    ModelConfig, NonParameterBuffer, NormType, SourceLayout,
+    Activation, ActivationDeclaration, BufferKind, FfnType, FusedOrder, FusedProjection,
+    ModelArchitecture, ModelConfig, NonParameterBuffer, NormType, SourceLayout,
 };
 use crate::detect::LayerBandSplit;
 use crate::tensor_keys::attn_bias;
@@ -115,6 +115,7 @@ const GPT2_SOURCE_LAYOUT: SourceLayout = SourceLayout {
     fused: &[FusedProjection {
         module: "attn.c_attn",
         parts: &["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj"],
+        order: FusedOrder::Blocks,
     }],
     buffers: &[
         NonParameterBuffer {

@@ -50,6 +50,17 @@ impl Activation {
             .map(|&(_, activation)| activation)
     }
 
+    /// Resolve a word from GPT-1's own activation table, which `afn`
+    /// names (`ACT_FNS` in `transformers.models.openai`). Not
+    /// [`Self::from_hf_name`]: `"gelu"` is the tanh approximation here and
+    /// the exact function there.
+    pub fn from_afn_name(name: &str) -> Option<Self> {
+        AFN_ACTIVATION_NAMES
+            .iter()
+            .find(|(afn, _)| name == *afn)
+            .map(|&(_, activation)| activation)
+    }
+
     /// Which of the two implemented gate/up FFN kernel families this
     /// activation dispatches to on the CPU walk / kquant paths:
     /// `true` = gelu-tanh, `false` = SiLU.
@@ -78,6 +89,14 @@ impl Activation {
         }
     }
 }
+
+/// GPT-1's `ACT_FNS`. See [`Activation::from_afn_name`].
+const AFN_ACTIVATION_NAMES: &[(&str, Activation)] = &[
+    ("relu", Activation::Relu),
+    ("silu", Activation::Silu),
+    ("gelu", Activation::GeluTanh),
+    ("swish", Activation::Silu),
+];
 
 /// HF spellings that name the FFN SHAPE together with its nonlinearity —
 /// Falcon's `activation: "swiglu"` is "gated, SiLU on the gate" in one

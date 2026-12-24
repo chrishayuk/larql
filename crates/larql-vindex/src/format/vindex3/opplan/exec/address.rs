@@ -54,6 +54,7 @@ impl CarrierTransition {
             Self::Add { site }
             | Self::HcUpdate { site }
             | Self::HistoryWrite { site, .. }
+            | Self::Normalise { site }
             | Self::Intervene { site, .. } => Some(site),
             Self::Enter | Self::Scale | Self::HistorySnapshot | Self::HistoryReset => None,
         }
