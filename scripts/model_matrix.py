@@ -5,8 +5,10 @@ usage:
 
 RECORD_DIR holds the JSON records scripts/model_qualification.py writes. Every
 cell comes from a record: a number is the largest absolute log-probability
-difference from Hugging Face f32 over the whole vocabulary, "refused" means
-LARQL declined by name, and "-" means the claim was not measured.
+difference from the Hugging Face forward over the whole vocabulary. "HF f32" is
+that forward's own error in f32 against itself in f64, where the record has it;
+an engine cannot be expected to beat it by much. "refused" means LARQL declined
+by name, and "-" means the claim was not measured.
 """
 
 import json
@@ -37,13 +39,17 @@ def load(path: Path) -> dict:
 def parity_cell(stage: dict | None) -> str:
     if not stage:
         return NOT_MEASURED
-    if stage["status"] != "PASS":
-        return stage["status"].lower()
     worst = stage.get("max_abs_logprob")
     if worst is None:
-        return "pass"
-    lengths = [int(name[1:]) for name in stage["cases"] if name[1:].isdigit()]
-    return f"{worst:.1e} (to {max(lengths)})" if lengths else f"{worst:.1e}"
+        return stage["status"].lower()
+    longest = max(case["positions"] for case in stage["cases"].values())
+    over = "" if stage["status"] == "PASS" else ", over its gate"
+    return f"{worst:.1e} (to {longest}{over})"
+
+
+def hf_f32_cell(record: dict) -> str:
+    errors = record.get("hf_f32_max_abs_logprob")
+    return f"{max(errors.values()):.1e}" if errors else NOT_MEASURED
 
 
 def row(record: dict) -> list[str]:
@@ -51,6 +57,7 @@ def row(record: dict) -> list[str]:
     parity = stages.get("parity", {})
     return [
         f"`{record['repo']}` @ {record['revision'][:8]}",
+        hf_f32_cell(record),
         *(parity_cell(parity.get(arm)) for arm, _ in ARMS),
         *(stages.get(name, {}).get("status", NOT_MEASURED).lower() for name, _ in CLAIMS),
     ]
@@ -64,7 +71,7 @@ def main() -> int:
     if not records:
         print(f"no records in {sys.argv[1]}", file=sys.stderr)
         return 1
-    header = ["Checkpoint", *(t for _, t in ARMS), *(t for _, t in CLAIMS)]
+    header = ["Checkpoint", "HF f32", *(t for _, t in ARMS), *(t for _, t in CLAIMS)]
     print("| " + " | ".join(header) + " |")
     print("|" + "---|" * len(header))
     for record in sorted(records, key=lambda r: r["repo"].lower()):

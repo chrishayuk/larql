@@ -168,6 +168,18 @@ def parity(larql: Path, container: Path, ids: dict, oracle: dict, work: Path, ar
     return out
 
 
+def forward(source: Path, text, ids: dict, dtype) -> dict:
+    text.dtype = dtype
+    model, info = AutoModelForCausalLM.from_pretrained(source, config=text, dtype=dtype,
+                                                       attn_implementation="eager", output_loading_info=True)
+    if info["missing_keys"] or info["mismatched_keys"]:
+        raise SystemExit(f"the oracle did not load: {info}")
+    if {p.dtype for p in model.parameters()} != {dtype}:
+        raise SystemExit(f"the oracle is not {dtype}")
+    with torch.no_grad():
+        return {k: model.eval()(torch.tensor([v]), use_cache=False).logits[0].double().numpy() for k, v in ids.items()}
+
+
 class Lql:
     def __init__(self, larql: Path, container: Path):
         self.larql, self.container = larql, container
@@ -283,7 +295,7 @@ def main() -> None:
     record = {"schema": SCHEMA, "repo": args.repo, "revision": args.revision,
               "started": datetime.now(timezone.utc).isoformat(),
               "larql": run([args.larql, "--version"]).stdout.strip(),
-              "oracle": f"transformers {transformers.__version__} f32 eager, torch {torch.__version__}",
+              "oracle": f"transformers {transformers.__version__} f64 eager, torch {torch.__version__}",
               "source_conversion": conversion, "stages": {}}
     stages = record["stages"]
 
@@ -314,16 +326,13 @@ def main() -> None:
     # A composite checkpoint's text sub-config carries its own dtype, which
     # wins over the argument: asked for f32, Qwen3.5 loads as bf16.
     text = getattr(config, "text_config", None) or config
-    text.dtype = torch.float32
-    model, info = AutoModelForCausalLM.from_pretrained(source, config=text, dtype=torch.float32,
-                                                       attn_implementation="eager", output_loading_info=True)
-    if info["missing_keys"] or info["mismatched_keys"]:
-        raise SystemExit(f"the oracle did not load: {info}")
-    if {p.dtype for p in model.parameters()} != {torch.float32}:
-        raise SystemExit("the oracle is not f32")
-    with torch.no_grad():
-        oracle = {k: model.eval()(torch.tensor([v]), use_cache=False).logits[0].float().numpy() for k, v in ids.items()}
-    del model
+    oracle = forward(source, text, ids, torch.float64)
+    f32 = forward(source, text, ids, torch.float32)
+    # What Hugging Face's own f32 forward is off by, so a reader can tell an
+    # engine's error from the arithmetic's.
+    record["hf_f32_max_abs_logprob"] = {
+        k: float(np.abs(m.log_softmax64(f32[k]) - m.log_softmax64(oracle[k])).max()) for k in ids}
+    del f32
     stages["parity"] = {arm: parity(args.larql, container, ids, oracle, args.work, arm, args.reference_max_length)
                         for arm in args.arms.split(",")}
     stages["performance"] = {arm: performance(args.larql, container, ids["n8"], arm)
