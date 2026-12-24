@@ -297,3 +297,28 @@ fn a_second_norm_is_refused() {
     let surface = "target.execution_surface";
     assert!(found.iter().any(|key| key == surface), "{found:?}");
 }
+
+/// The bias is held resident beside the head, counted, and one value per
+/// logit or nothing.
+#[test]
+fn the_heads_bias_is_counted_and_must_fit_the_vocabulary() {
+    let mut run = encoded(miniature_gptj);
+    let backend = ProductionBackend::new();
+    let glue = |plan: &_| {
+        PreparedOperands::load(plan, &run.store, &backend, ExecutionSlice::Full)
+            .map(|prepared| prepared.residency_census().glue.widened_f32)
+    };
+    let mut plan = run.plan.clone();
+    let output = plan.output.as_mut().unwrap();
+    let bias = output.bias.take();
+    let bias_bytes = GPTJ_VOCAB * std::mem::size_of::<f32>();
+    assert_eq!(glue(&run.plan).unwrap(), glue(&plan).unwrap() + bias_bytes);
+
+    let short = run.plan.layers[0].pre_attention_norm.clone().unwrap().bias;
+    assert!(bias.is_some() && short.is_some());
+    run.plan.output.as_mut().unwrap().bias = short;
+    let loaded = PreparedOperands::load(&run.plan, &run.store, &backend, ExecutionSlice::Full);
+    let err = loaded.err().unwrap().to_string();
+    let words = format!("bias holds {GPTJ_HIDDEN} values for {GPTJ_VOCAB} logits");
+    assert!(err.contains(&words), "{err}");
+}

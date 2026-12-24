@@ -5,8 +5,10 @@ use super::common::{encoded, Encoded};
 use crate::format::vindex3::fixtures_bloom::miniature_bloom;
 use crate::format::vindex3::fixtures_gpt_neox::miniature_gpt_neox;
 use crate::format::vindex3::fixtures_gptj::miniature_gptj;
+use crate::format::vindex3::fixtures_kimi::hybrid_kda_mla_f32_model;
 use crate::format::vindex3::fixtures_openai_gpt::miniature_openai_gpt;
 use crate::format::vindex3::fixtures_opt::miniature_opt;
+use crate::format::vindex3::fixtures_routed::miniature_routed;
 use crate::format::vindex3::gguf::dense::roles::assign_roles;
 use crate::format::vindex3::opplan::exec::head_replay::replay_attention_heads;
 use crate::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
@@ -71,4 +73,19 @@ fn a_head_bias_is_refused_by_name() {
     }
     let err = assign_roles(&run.plan).unwrap_err().to_string();
     assert!(err.contains("the output head carries a bias"), "{err}");
+}
+
+/// The GGUF lowering binds dense FFNs under softmax attention, and names
+/// whatever else a layer carries.
+#[test]
+fn a_layer_the_dense_gguf_has_no_roles_for_is_refused_by_name() {
+    let refused = |plan: &_| assign_roles(plan).unwrap_err().to_string();
+    let mut routed = encoded(miniature_routed).plan;
+    let why = refused(&routed);
+    assert!(why.contains("layer 0 has a routed FFN"), "{why}");
+    routed.layers[0].ffn = None;
+    let why = refused(&routed);
+    assert!(why.contains("layer 0 has no FFN"), "{why}");
+    let why = refused(&encoded(hybrid_kda_mla_f32_model).plan);
+    assert!(why.contains("binds softmax attention only"), "{why}");
 }

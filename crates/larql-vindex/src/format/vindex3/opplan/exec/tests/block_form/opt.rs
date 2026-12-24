@@ -8,6 +8,7 @@ use crate::format::vindex3::fixtures_opt::{
     OPT_INNER, OPT_POSITIONS, OPT_ROW_OFFSET, OPT_TOKENS,
 };
 use crate::format::vindex3::graph::NormPlacement;
+use crate::format::vindex3::opplan::exec::prepared::{ExecutionSlice, PreparedOperands};
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
 use crate::format::vindex3::plan::plan_system;
 use larql_models::config::{FinalNorm, InputPositionEncoding};
@@ -285,4 +286,21 @@ fn a_final_norm_the_config_says_is_removed_is_refused() {
         )
     });
     assert!(err.contains("declares no final norm"), "{err}");
+}
+
+/// A table whose rows are not the declared count is refused when it is
+/// loaded, not read from the wrong row.
+#[test]
+fn a_table_that_disagrees_with_its_declaration_is_refused_at_load() {
+    let mut run = encoded(miniature_opt);
+    let position = run.plan.embedding.as_mut().unwrap().position.as_mut();
+    position.unwrap().encoding = InputPositionEncoding::LearnedAbsolute {
+        max_positions: OPT_POSITIONS,
+        row_offset: 0,
+    };
+    let backend = ProductionBackend::new();
+    let loaded = PreparedOperands::load(&run.plan, &run.store, &backend, ExecutionSlice::Full);
+    let err = loaded.err().unwrap().to_string();
+    let words = format!("not the declared {OPT_POSITIONS} rows");
+    assert!(err.contains(&words), "{err}");
 }
