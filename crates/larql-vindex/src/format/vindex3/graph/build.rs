@@ -125,6 +125,9 @@ const GROUP_PATTERNS: &[(GroupClass, &[&str])] = &[
     // A norm of the token embeddings, before the fragments of both words:
     // read as either, it would join the token table or the final norm.
     (GroupClass::EmbeddingNorm, &["word_embeddings_layernorm"]),
+    // OPT-350M's projections between the token width and the stack's.
+    (GroupClass::InputProjection, &["project_in"]),
+    (GroupClass::OutputProjection, &["project_out"]),
     (
         GroupClass::Embedding,
         &[
@@ -210,6 +213,8 @@ enum GroupClass {
     Embedding,
     PositionEmbedding,
     EmbeddingNorm,
+    InputProjection,
+    OutputProjection,
     Head,
     Norm,
     Stack,

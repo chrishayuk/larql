@@ -324,12 +324,31 @@ pub struct EmbeddingOp {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scale: Option<f32>,
     pub vocab_size: usize,
+    /// `[hidden, embedding]`, applied to the scaled row before its position
+    /// row is added. `None` = the table is at the stack's width.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub projection: Option<OperandRef>,
     /// The learned input position table added to every looked-up row,
     /// AFTER its scale and norm: `h0[p] = embed(token[p]) + table[p]`.
     /// Present iff the head surface declares an input position encoding.
     /// Absent from the serialised op otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<PositionTableOp>,
+}
+
+impl EmbeddingOp {
+    /// Width of one row of the token table.
+    pub fn table_width(&self) -> usize {
+        self.table.shape[1]
+    }
+
+    /// Width of the residual stream the embedded row enters.
+    pub fn stream_width(&self) -> usize {
+        match &self.projection {
+            Some(projection) => projection.shape[0],
+            None => self.table_width(),
+        }
+    }
 }
 
 /// A norm's learned weight and bias.
@@ -351,6 +370,10 @@ pub struct PositionTableOp {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OutputOp {
     pub projection: OperandRef,
+    /// `[embedding, hidden]`, applied to the normed carrier before
+    /// `projection`. `None` = the head reads the carrier directly.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_projection: Option<OperandRef>,
     /// `[vocab]`, added to the logits. `None` = the op is absent. Closure
     /// refuses it beside `multiplier` or `softcapping`.
     #[serde(skip_serializing_if = "Option::is_none")]

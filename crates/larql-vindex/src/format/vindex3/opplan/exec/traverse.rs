@@ -47,7 +47,7 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             plan.component
         ))
     })?;
-    let hidden = embedding.table.shape[1];
+    let hidden = embedding.stream_width();
     let topology = ops.hyper_connection();
     // The declared block period, `None` on every other topology — the
     // ONE fact the attention-residual schedule needs, and the same fact
@@ -236,13 +236,11 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             })?;
             let mut h: Vec<Vec<f32>> = tokens
                 .iter()
-                .map(|&t| backend.embed(table, hidden, t, embedding.scale))
-                .collect();
-            // The declared embedding norm, then the learned input position
-            // row — at each row's ABSOLUTE position, so a batch continuing
+                .map(|&t| ops.lookup_token(backend, table, t, embedding.scale))
+                .collect::<Result<_, _>>()?;
+            // The learned input position row — at each row's ABSOLUTE position, so a batch continuing
             // a provider's sequence reads the rows it actually occupies.
             for (offset, row) in h.iter_mut().enumerate() {
-                ops.normalise_embedding(backend, row);
                 ops.add_input_position(backend, row, base + offset)?;
             }
             // The embedding enters a hyper-connected stack replicated

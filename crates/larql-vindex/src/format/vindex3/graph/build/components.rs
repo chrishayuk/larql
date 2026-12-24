@@ -153,6 +153,12 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
                 GroupClass::EmbeddingNorm => text_component
                     .clone()
                     .map(|c| (c, ObjectKind::EmbeddingNorm)),
+                GroupClass::InputProjection => text_component
+                    .clone()
+                    .map(|c| (c, ObjectKind::InputProjection)),
+                GroupClass::OutputProjection => text_component
+                    .clone()
+                    .map(|c| (c, ObjectKind::OutputProjection)),
                 GroupClass::Head => text_component.clone().map(|c| (c, ObjectKind::OutputHead)),
                 GroupClass::Norm => text_component.clone().map(|c| (c, ObjectKind::FinalNorm)),
                 GroupClass::Stack => text_component

@@ -7,6 +7,7 @@ use super::super::experts::FfnOperands;
 use super::super::operands::OperandSource;
 use super::super::weights::load_weight;
 use super::super::AttentionOperands;
+use super::width_projection::WidthProjection;
 use crate::error::VindexError;
 use crate::format::vindex3::opplan::planned::Operation;
 use larql_models::config::ResidualTopology;
@@ -81,7 +82,7 @@ impl PreparedOperands {
                 plan.component
             ))
         })?;
-        let hidden = embedding.table.shape[1];
+        let hidden = embedding.stream_width();
         if matches!(slice, ExecutionSlice::DenseFfns { .. }) {
             let dense_ffns = super::super::dense_ffn::PreparedDenseFfns::load(
                 plan,
@@ -100,10 +101,12 @@ impl PreparedOperands {
                 embed_table: None,
                 position_table: None,
                 embedding_norm: None,
+                input_projection: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
                 head_bias: None,
+                output_projection: None,
                 registry: store.registry(),
                 realizations,
                 topology: plan.residual_topology,
@@ -134,10 +137,12 @@ impl PreparedOperands {
                 embed_table: None,
                 position_table: None,
                 embedding_norm: None,
+                input_projection: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
                 head_bias: None,
+                output_projection: None,
                 registry: store.registry(),
                 realizations,
                 topology: plan.residual_topology,
@@ -165,6 +170,11 @@ impl PreparedOperands {
         };
         let embedding_norm = if whole {
             super::embedding_norm::PreparedEmbeddingNorm::load(embedding, store)?
+        } else {
+            None
+        };
+        let input_projection = if whole {
+            WidthProjection::load(embedding.projection.as_ref(), store)?
         } else {
             None
         };
@@ -357,6 +367,11 @@ impl PreparedOperands {
             None => None,
         };
 
+        let output_projection = match &output {
+            Some((op, _)) => WidthProjection::load(op.input_projection.as_ref(), store)?,
+            None => None,
+        };
+
         // The head's reduction belongs to the stack's END: a whole-stack
         // image of a hyper-connected component must carry one, and a
         // layer-range image must not consult one — the per-layer contract
@@ -383,11 +398,13 @@ impl PreparedOperands {
             embed_table,
             position_table,
             embedding_norm,
+            input_projection,
             first_layer,
             layers,
             final_norm,
             output,
             head_bias,
+            output_projection,
             registry: store.registry(),
             realizations,
             topology,

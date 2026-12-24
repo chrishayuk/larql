@@ -92,6 +92,8 @@ fn implies_head_ops(kind: ObjectKind) -> bool {
         ObjectKind::Embedding
             | ObjectKind::PositionEmbedding
             | ObjectKind::EmbeddingNorm
+            | ObjectKind::InputProjection
+            | ObjectKind::OutputProjection
             | ObjectKind::OutputHead
     )
 }

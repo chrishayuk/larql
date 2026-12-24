@@ -375,6 +375,9 @@ pub struct PreparedOperands {
     /// The norm on every looked-up row, when the plan's embedding declares
     /// one; present only when `embed_table` is.
     pub(super) embedding_norm: Option<super::embedding_norm::PreparedEmbeddingNorm>,
+    /// Token width to the stack's, when the plan's embedding declares it;
+    /// present only when `embed_table` is.
+    pub(super) input_projection: Option<super::width_projection::WidthProjection>,
     /// Plan index of `layers[0]`, so a sliced image can still address
     /// the plan's per-layer ops and the KV state's layer rows.
     pub(super) first_layer: usize,
@@ -385,6 +388,9 @@ pub struct PreparedOperands {
     pub(super) output: Option<(OutputOp, LoadedWeight)>,
     /// Present when `output` is and its plan declares one.
     pub(super) head_bias: Option<super::head_bias::HeadBias>,
+    /// The stack's width to the head's, when the plan's output declares it;
+    /// present only when `output` is.
+    pub(super) output_projection: Option<super::width_projection::WidthProjection>,
     /// One pinned realization per planned operand this image executes,
     /// in the plan's order — the record the trace reads.
     pub(super) realizations: Vec<RealizationRecord>,

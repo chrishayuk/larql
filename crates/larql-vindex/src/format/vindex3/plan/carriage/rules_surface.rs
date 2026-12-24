@@ -188,11 +188,9 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
     },
     CarriageRule {
         leaf: "word_embed_proj_dim",
-        reaches: Carriage::Represented,
+        reaches: Carriage::Lowered,
         // OPT-350M embeds tokens at 512 and projects them to 1024 and back.
-        // No object or operator exists for either projection, so the only
-        // width with a home is the stack's own.
-        site: "Component.hidden_size — no projection between embedding and stack exists; only `hidden_size` is representable",
+        site: "ExecutionSurface.head.projected_width → EmbeddingOp.projection, OutputOp.input_projection (closure-paired)",
         probe: Some(probe_embedding_width),
     },
     CarriageRule {

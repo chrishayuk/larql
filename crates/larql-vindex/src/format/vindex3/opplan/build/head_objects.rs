@@ -42,6 +42,13 @@ pub(super) struct InputOperands {
     pub position: Option<(InputPositionEncoding, String, SegmentTensor)>,
     /// The embedding norm's object, weight and bias.
     pub norm: Option<(String, SegmentTensor, SegmentTensor)>,
+    pub projections: Option<WidthProjections>,
+}
+
+/// One operand per side of the stack, by object id.
+pub(super) struct WidthProjections {
+    pub input: (String, SegmentTensor),
+    pub output: (String, SegmentTensor),
 }
 
 pub(super) fn input_operands(
@@ -56,10 +63,71 @@ pub(super) fn input_operands(
     let affine = head
         .and_then(|h| h.embedding_norm)
         .is_some_and(|n| n.affine);
+    let width = head.and_then(|h| h.projected_width);
     InputOperands {
+        projections: width_projections(width, surface, tables, component, hidden, defects),
         position: position_table(position, tables, component, hidden, defects),
         norm: embedding_norm(affine, tables, component, hidden, defects),
     }
+}
+
+/// The projections between the token width and the stack's: both present
+/// iff the head surface declares a width of its own, each exactly one
+/// tensor. OPT is the one reference, and it neither scales nor norms its
+/// token rows, so a scale or a norm beside them has no known order.
+fn width_projections(
+    width: Option<usize>,
+    surface: &ExecutionSurface,
+    tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
+    component: &str,
+    hidden: usize,
+    defects: &mut Vec<ClosureDefect>,
+) -> Option<WidthProjections> {
+    let scaled_or_normed = surface
+        .head
+        .as_ref()
+        .is_some_and(|h| h.embed_scale.is_some() || h.embedding_norm.is_some());
+    if width.is_some() && scaled_or_normed {
+        defects.push(ClosureDefect::ContradictoryDeclaration {
+            component: component.to_string(),
+            detail: "a projected embedding width is declared beside an embedding scale or norm, \
+                     and no reference orders them"
+                .to_string(),
+        });
+    }
+    let mut side = |kind: ObjectKind, shape: fn(usize, usize) -> [usize; 2]| {
+        let detail = match (width, tables.get(&kind)) {
+            (None, None) => return None,
+            (Some(width), Some((object, tensors))) => {
+                if let [tensor] = tensors.as_slice() {
+                    hold_shape(object, tensor, &shape(width, hidden), defects);
+                    return Some((object.id.clone(), tensor.clone()));
+                }
+                format!("expected exactly 1 tensor, found {}", tensors.len())
+            }
+            (Some(width), None) => format!(
+                "the head surface declares a token width of {width} against a stack of {hidden}, \
+                 and the component owns no {} object",
+                kind.name()
+            ),
+            (None, Some(_)) => "the projection is present and the head surface declares no token \
+                                width of its own — it would be read by nothing"
+                .to_string(),
+        };
+        defects.push(ClosureDefect::ObjectShape {
+            object: format!("{component}.{}", kind.name()),
+            detail,
+        });
+        None
+    };
+    let input = side(ObjectKind::InputProjection, |width, hidden| [hidden, width]);
+    let output = side(ObjectKind::OutputProjection, |width, hidden| {
+        [width, hidden]
+    });
+    Some(WidthProjections {
+        input: input?,
+        output: output?,
+    })
 }
 
 /// The embedding norm's weight and bias: present iff the head surface

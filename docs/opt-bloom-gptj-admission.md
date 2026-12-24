@@ -19,8 +19,12 @@ Read from the configs of `facebook/opt-125m` and `facebook/opt-350m`, the
 
 The 350M checkpoint alone sets `do_layer_norm_before: false` and
 `word_embed_proj_dim: 512` against a hidden width of 1024. The first is
-GPT-1's block and runs. The second needs `project_in` and `project_out`,
-which LARQL has no operator for, so the plan refuses it.
+GPT-1's block. The second brings two unbiased projections: `project_in`
+takes a token row to 1024 before its position row is added, and
+`project_out` takes the stack's output to 512 before the tied head. The head
+surface declares the token width (`projected_width`), and the plan carries
+the matrices as `EmbeddingOp.projection` and `OutputOp.input_projection`.
+The miniature runs; the real 350M checkpoint has not been run.
 
 ## OPT: ways to be silently wrong, and what stops each
 
@@ -35,20 +39,19 @@ times further away than the parity tolerance.
 | ReLU run as a GELU | the declared activation is judged; control |
 | The 350M block run as a pre-norm one | `do_layer_norm_before` read and probed; control |
 | Biases dropped, or assumed | `enable_bias` read; closure holds the shipped tensors to it |
-| The embedding projections ignored | `word_embed_proj_dim` read and refused when it differs from the hidden width |
+| The embedding projections ignored | `word_embed_proj_dim` read and carried; closure requires both matrices when it differs from the hidden width, and refuses them when it does not |
+| One projection read, transposed, for both | control |
 
 A reader that predates `row_offset` expects `max_positions` rows, finds two
 more, and refuses the container.
 
 ## OPT: refusals
 
-- The plan names the key: `word_embed_proj_dim` other than `hidden_size`,
-  `layer_norm_elementwise_affine: false`, and an activation LARQL does not
+- The plan names the key: `layer_norm_elementwise_affine: false`, and an activation LARQL does not
   know.
 - Lowered Metal: "the lowering has no ungated kernel for activation Relu".
-- `opt-350m`'s config: "word_embed_proj_dim — parsed, but VINDEX3 carries a
-  different value at Component.hidden_size", and no placement rule owns
-  `project_in` or `project_out`.
+- With a projected token width: WALK and DESCRIBE, whose tokens and features
+  sit on opposite sides of the projection, and lowered Metal.
 - GGUF export, attention-head replay, and `INSERT ... MODE COMPOSE`.
 
 ## BLOOM: reference semantics

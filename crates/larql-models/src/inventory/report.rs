@@ -545,6 +545,12 @@ pub struct ResolvedExecution {
     /// ([`ModelArchitecture::output_head_bias`](crate::config::ModelArchitecture::output_head_bias)).
     #[serde(default)]
     pub head_bias: bool,
+    /// Width of the token table and the output head when a projection
+    /// joins each to the stack
+    /// (`ModelArchitecture::projected_embedding_width`). `None` = both are
+    /// at the stack's own width and no projection exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projected_embedding_width: Option<usize>,
 }
 
 /// Counts over [`ResolvedTopology::layers`].

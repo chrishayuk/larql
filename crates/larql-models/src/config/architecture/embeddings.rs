@@ -5,6 +5,13 @@ use super::{LatentAttention, IDENTITY_SCALE};
 /// Embedding and output scaling: PLE, embedding/logit scales, residual
 /// multipliers and final softcaps.
 pub trait Embeddings: LatentAttention {
+    /// Width of the token table and of the output head, when a learned
+    /// projection joins each to a stack of another width. `None` = both
+    /// are `hidden_size` wide and nothing sits between.
+    fn projected_embedding_width(&self) -> Option<usize> {
+        None
+    }
+
     /// The embedding-scale *operation*, when the model has one.
     /// Gemma: sqrt(hidden_size), Granite: `embedding_multiplier`.
     ///

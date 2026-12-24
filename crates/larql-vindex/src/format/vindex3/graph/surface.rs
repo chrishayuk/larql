@@ -391,6 +391,14 @@ pub struct HeadSurface {
     /// object to hold one tensor, finds two and refuses the container.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bias: bool,
+    /// Width of the token table and of the head when it is not the stack's
+    /// own (OPT-350M: 512 against 1024). Each is then joined to the stack by
+    /// a learned projection, which closure requires; without the
+    /// declaration closure refuses one. Written only when set. A reader that
+    /// predates it does not know the projections' object kinds and fails to
+    /// parse the graph.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projected_width: Option<usize>,
     /// How position enters at the input: a learned absolute table whose
     /// row `p` is added to the token embedding at position `p` (GPT-2's
     /// `wpe`). `None` = nothing is added at the input — which is a claim,

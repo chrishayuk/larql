@@ -486,7 +486,9 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// **28** — Gemma 1's `hidden_act: "gelu"` is read as the tanh form its
 /// authors run, and the surface records the word it replaced
 /// (`legacy_activation_word`). The original 2B and 7B move from inadmissible
-/// to admissible; `hidden_activation: "gelu"` is still refused.
+/// to admissible; `hidden_activation: "gelu"` is still refused. A token
+/// table narrower than the stack is represented, with the projection on each
+/// side of it (`projected_width`): OPT-350M becomes admissible.
 pub const PLANNER_SEMANTICS_VERSION: u32 = 28;
 
 /// Who judged a plan.

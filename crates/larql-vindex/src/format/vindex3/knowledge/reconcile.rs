@@ -341,8 +341,8 @@ impl DenseFfnLayerView {
 fn plan_hidden(plan: &ComponentOpPlan) -> Result<usize, VindexError> {
     plan.embedding
         .as_ref()
-        .and_then(|embedding| embedding.table.shape.get(1))
-        .copied()
+        .filter(|embedding| embedding.table.shape.len() == 2)
+        .map(|embedding| embedding.stream_width())
         .ok_or_else(|| {
             VindexError::Parse("plan embedding does not declare hidden size".to_string())
         })

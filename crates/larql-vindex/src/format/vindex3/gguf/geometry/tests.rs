@@ -263,6 +263,7 @@ fn model_geometry_comes_from_the_surface_and_names_what_it_lacks() {
         final_logit_softcapping: None,
         head_reuses_embedding: false,
         bias: false,
+        projected_width: None,
         input_position: None,
     });
     surface.attention.as_mut().unwrap().output_gate = Some(AttentionGateSpec {

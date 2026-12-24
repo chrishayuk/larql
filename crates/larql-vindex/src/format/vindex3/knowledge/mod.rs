@@ -120,7 +120,14 @@ impl KnowledgeView {
                 "component carries no embedding op — role `embedding` is unbound".to_string(),
             )
         })?;
-        let hidden = embedding_op.table.shape[1];
+        if embedding_op.projection.is_some() {
+            return Err(VindexError::Parse(
+                "the token table is projected to the stack's width — features read one side of \
+                 that projection and tokens the other, and the browse roles bind neither"
+                    .to_string(),
+            ));
+        }
+        let hidden = embedding_op.table_width();
         let embedding = matrix(store, &embedding_op.table)?;
         let embed_scale = embedding_op.scale.unwrap_or(1.0);
 
