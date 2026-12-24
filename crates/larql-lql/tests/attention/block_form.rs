@@ -79,3 +79,17 @@ fn only_a_parallel_ffn_already_reads_the_attention_input() {
         assert_ne!(score(s, MANY, ""), score(s, MANY, edit))
     });
 }
+
+/// The lens names only what it reads through: GPT-1 has no final norm.
+#[test]
+fn the_lens_names_a_final_norm_only_where_the_program_has_one() {
+    for (write, through) in [
+        (gpt1 as fn(&Path), "(output head, "),
+        (neox, "(final norm + output head, "),
+    ] {
+        with_session(write, |s| {
+            let lines = run(s, &format!("LENS {MANY} TOP 1;"));
+            assert!(lines[0].contains(through), "{lines:?}");
+        });
+    }
+}
