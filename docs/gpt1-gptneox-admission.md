@@ -68,6 +68,23 @@ Prompts are 12 and 300 tokens and four short of the context limit (508 or
 each other. The scalar reference executor was run on the 12-token prompt
 only; its worst error is 4.1e-3, on Pythia 70M, where HF's own is 3.1e-3.
 
+## Interventions on the real checkpoints
+
+Five `INFER` runs of "The capital of France is", each compared with the same
+edit made by a hook in Hugging Face's float64 forward: no edit, `WITH ZERO`
+and `WITH OUTPUT` on L3H1, `WITH RESIDUAL` leaving layer 2, and `WITH SITE
+ffn.write LAYER 3 ZERO`. The replacement values were captured from "The
+capital of Italy is". The error is the largest over LARQL's top 50 tokens in
+any of the five runs; the top token always agreed.
+
+| Model | Largest log-probability error |
+|---|---|
+| GPT-1 | 1.2e-6 |
+| Pythia 70M | 6.4e-4 |
+| Pythia 160M | 8.5e-4 |
+| Pythia 410M | 1.2e-4 |
+| Pythia 1B | 7.2e-6 |
+
 ## Pythia trajectories
 
 - Each repository has 154 step revisions plus `main`. On 70M, `step143000` and
