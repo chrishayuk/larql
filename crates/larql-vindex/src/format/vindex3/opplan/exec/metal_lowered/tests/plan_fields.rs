@@ -130,6 +130,10 @@ fn whole_plan_facts_are_refused() {
                     proj: operand,
                 })
             }),
+            ("a bias on the logits", |p| {
+                let operand = any_operand(p);
+                p.output.as_mut().unwrap().bias = Some(operand);
+            }),
             ("the embedding norm declares a LayerNorm", |p| {
                 p.embedding.as_mut().unwrap().norm = Some(EmbeddingNorm {
                     kind: NormType::LayerNorm,
@@ -174,6 +178,13 @@ fn layer_and_attention_facts_are_refused() {
                     p.layers[L].post_ffn_norm = p.layers[L].pre_ffn_norm.clone();
                 },
             ),
+            ("an interleaved rotary: adjacent pairs over 4", |p| {
+                p.layers[L].attention.softmax_mut().unwrap().position =
+                    PositionPolicy::InterleavedRope {
+                        theta: 10_000.0,
+                        rotary_dim: 4,
+                    };
+            }),
             ("ALiBi: a per-head distance bias", |p| {
                 p.layers[L].attention.softmax_mut().unwrap().position = PositionPolicy::Alibi;
             }),

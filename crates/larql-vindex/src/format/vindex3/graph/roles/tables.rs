@@ -33,7 +33,8 @@ impl NormPlacement {
             | Self::PreMixer
             | Self::PostOnly
             | Self::PostResidual
-            | Self::PreParallel => None,
+            | Self::PreParallel
+            | Self::PreParallelShared => None,
         }
     }
 }
@@ -178,6 +179,21 @@ pub(super) const ROLE_TABLE: &[(&str, OperandRole)] = &[
     ("fc1.bias", OperandRole::FfnUpBias),
     ("fc2.weight", OperandRole::FfnDown),
     ("fc2.bias", OperandRole::FfnDownBias),
+    // GPT-J (`GPTJBlock`): GPT-2's `ln_1` above, and no `ln_2`. Every
+    // attention projection is unbiased, so a bias here is refused for the
+    // op it implies.
+    ("attn.q_proj.weight", OperandRole::AttnQ),
+    ("attn.k_proj.weight", OperandRole::AttnK),
+    ("attn.v_proj.weight", OperandRole::AttnV),
+    ("attn.out_proj.weight", OperandRole::AttnO),
+    ("attn.q_proj.bias", OperandRole::AttnQBias),
+    ("attn.k_proj.bias", OperandRole::AttnKBias),
+    ("attn.v_proj.bias", OperandRole::AttnVBias),
+    ("attn.out_proj.bias", OperandRole::AttnOBias),
+    ("mlp.fc_in.weight", OperandRole::FfnUp),
+    ("mlp.fc_in.bias", OperandRole::FfnUpBias),
+    ("mlp.fc_out.weight", OperandRole::FfnDown),
+    ("mlp.fc_out.bias", OperandRole::FfnDownBias),
     // GPT-Neo's attention (`GPTNeoSelfAttention`, under `attn.attention`):
     // separate unbiased Q/K/V and a biased output projection. The Q/K/V
     // bias spellings are classified so a checkpoint shipping one is

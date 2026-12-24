@@ -64,6 +64,12 @@ pub fn layer_rope_plan(
                     .to_string(),
             ))
         }
+        PositionPolicy::InterleavedRope { rotary_dim, .. } => {
+            return Err(refuse(format!(
+                "an interleaved rotary (adjacent pairs over {rotary_dim} dimensions) is declared \
+                 but not implemented on this path"
+            )))
+        }
         PositionPolicy::Rope { theta }
         | PositionPolicy::Linear { theta, .. }
         | PositionPolicy::Llama3 { theta, .. }

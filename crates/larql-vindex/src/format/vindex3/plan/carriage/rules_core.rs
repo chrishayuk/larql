@@ -76,6 +76,13 @@ pub(super) const STRUCTURE_RULES: &[CarriageRule] = &[
         site: "Component.attention[].position (PositionPolicy::PartialRope.rotary_fraction) → AttentionOp.position",
         probe: Some(probe_rotary_pct),
     },
+    // GPT-J's rotated width, a count of dimensions.
+    CarriageRule {
+        leaf: "rotary_dim",
+        reaches: Carriage::Lowered,
+        site: "Component.attention[].position (PositionPolicy::InterleavedRope.rotary_dim) → AttentionOp.position",
+        probe: Some(probe_rotary_dim),
+    },
     CarriageRule {
         leaf: "layer_rope_theta",
         reaches: Carriage::Lowered,

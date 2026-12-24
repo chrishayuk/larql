@@ -63,6 +63,7 @@ pub(super) use accessors::past_position_table;
 pub(super) use position_table::rows_by_position;
 mod census;
 mod embedding_norm;
+mod head_bias;
 mod mixers;
 mod mla;
 mod observation;

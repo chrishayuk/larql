@@ -49,7 +49,7 @@ pub(super) struct ClosedComponent<'a> {
     pub(super) embedding_tensor: Option<(String, SegmentTensor)>,
     pub(super) final_norm_tensor: Option<(String, SegmentTensor, Option<SegmentTensor>)>,
     pub(super) input: InputOperands,
-    pub(super) head_tensor: Option<(String, SegmentTensor)>,
+    pub(super) head_tensor: Option<(String, SegmentTensor, Option<SegmentTensor>)>,
     pub(super) hc_head_tensors: Option<(String, SegmentTensor, SegmentTensor, SegmentTensor)>,
     pub(super) attn_res_exit_tensors: Option<(String, SegmentTensor, SegmentTensor)>,
 }
@@ -286,6 +286,8 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             NormPlacement::PreOnly | NormPlacement::PreParallel => {
                 (None, Some(OperandRole::PostAttentionNorm), None)
             }
+            // Both branches read the one pre-attention norm.
+            NormPlacement::PreParallelShared => (None, Some(OperandRole::PreAttentionNorm), None),
             // No branch norm at all; the carrier's two are built below.
             NormPlacement::PostResidual => (None, None, None),
             NormPlacement::PreMixer => panic!(
@@ -299,7 +301,9 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             ffn: trunk_norm(surface.norm.pre, OperandRole::PostAttentionNorm),
         });
         let sublayer_order = match placement {
-            NormPlacement::PreParallel => SublayerOrder::Parallel,
+            NormPlacement::PreParallel | NormPlacement::PreParallelShared => {
+                SublayerOrder::Parallel
+            }
             _ => SublayerOrder::Sequential,
         };
         let bank_slot = bank_by_layer.get(&layer);
@@ -768,8 +772,9 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             bias: bias.map(|b| operand(&object, &b)),
             ..norm_op(surface.norm.final_norm, &object, &weight)
         }),
-        output: head_tensor.map(|(object, tensor)| OutputOp {
+        output: head_tensor.map(|(object, tensor, bias)| OutputOp {
             projection: operand(&object, &tensor),
+            bias: bias.map(|b| operand(&object, &b)),
             multiplier: surface.head.as_ref().and_then(|h| h.output_multiplier),
             softcapping: surface
                 .head

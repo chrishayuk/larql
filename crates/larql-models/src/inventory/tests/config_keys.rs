@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::inventory::config_keys::{classify_config, find_interfaces};
+use crate::inventory::config_keys::{classify_config, find_interfaces, mark_unread};
 use crate::inventory::report::KeyStatus;
 
 fn status_of(facts: &[crate::inventory::ConfigKeyFact], path: &str) -> KeyStatus {
@@ -249,5 +249,29 @@ fn label_map_containers_are_metadata_to_every_leaf() {
             .find(|f| f.path == path)
             .unwrap_or_else(|| panic!("{path}"));
         assert_eq!(fact.status, KeyStatus::Metadata, "{path}");
+    }
+}
+
+/// A key the family never reads is metadata where the text model's config
+/// lives, at the root or nested, and nowhere else.
+#[test]
+fn a_key_the_family_never_reads_is_metadata_in_the_text_config_alone() {
+    let config = json!({
+        "hidden_act": "gelu",
+        "text_config": { "hidden_act": "gelu" },
+        "vision_config": { "hidden_act": "gelu" },
+        "vocab_size": 8
+    });
+    let before = classify_config(&config, &Default::default());
+    let mut facts = before.clone();
+    mark_unread(&mut facts, &["hidden_act"]);
+    assert_eq!(status_of(&facts, "hidden_act"), KeyStatus::Metadata);
+    assert_eq!(
+        status_of(&facts, "text_config.hidden_act"),
+        KeyStatus::Metadata
+    );
+    for untouched in ["vision_config.hidden_act", "vocab_size"] {
+        assert_eq!(status_of(&facts, untouched), status_of(&before, untouched));
+        assert_ne!(status_of(&facts, untouched), KeyStatus::Metadata);
     }
 }

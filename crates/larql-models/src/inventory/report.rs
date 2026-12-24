@@ -537,6 +537,10 @@ pub struct ResolvedExecution {
     /// reading, not a silent claim either way.
     #[serde(default)]
     pub head_reuses_embedding: bool,
+    /// Whether the output head carries a bias
+    /// ([`ModelArchitecture::output_head_bias`](crate::config::ModelArchitecture::output_head_bias)).
+    #[serde(default)]
+    pub head_bias: bool,
 }
 
 /// Counts over [`ResolvedTopology::layers`].

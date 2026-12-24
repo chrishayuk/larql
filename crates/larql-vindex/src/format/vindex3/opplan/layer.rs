@@ -351,6 +351,10 @@ pub struct PositionTableOp {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OutputOp {
     pub projection: OperandRef,
+    /// `[vocab]`, added to the logits. `None` = the op is absent. Closure
+    /// refuses it beside `multiplier` or `softcapping`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bias: Option<OperandRef>,
     /// The output-multiplier operation. `None` = the op is absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub multiplier: Option<f64>,

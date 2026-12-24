@@ -7,6 +7,7 @@ use larql_compute_metal::MetalBackend;
 
 use super::{miniature, Miniature};
 use crate::format::vindex3::fixtures_bloom::{miniature_bloom, BLOOM_TOKENS};
+use crate::format::vindex3::fixtures_gptj::{miniature_gptj, GPTJ_TOKENS};
 use crate::format::vindex3::fixtures_opt::{
     miniature_opt, miniature_opt_with, OptForm, OptMiniature, OPT_TOKENS,
 };
@@ -94,4 +95,21 @@ fn bloom_is_refused_by_name_on_both_arms() {
     run.plan.embedding.as_mut().unwrap().norm = None;
     let why = run.refused();
     assert!(why.contains("ALiBi"), "{why}");
+}
+
+/// The lowering stops at GPT-J's biased head; with that gone, at its
+/// rotary, whose pairs the kernel would take from the wrong places.
+#[test]
+fn gptj_is_refused_by_name_on_both_arms() {
+    let mut run = miniature(miniature_gptj);
+    let why = run.refused();
+    assert!(why.contains("a bias on the logits"), "{why}");
+    let why = interpreter_refusal(&run, &GPTJ_TOKENS);
+    assert!(
+        why.contains("FFN projection biases are not lowered"),
+        "{why}"
+    );
+    run.plan.output.as_mut().unwrap().bias = None;
+    let why = run.refused();
+    assert!(why.contains("an interleaved rotary"), "{why}");
 }

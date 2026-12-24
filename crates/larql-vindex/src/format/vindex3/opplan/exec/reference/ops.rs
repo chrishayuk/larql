@@ -6,8 +6,9 @@ use super::super::backend::{
 };
 use super::super::kernels::{
     gather_fused_half_mutated, linear_frequencies, llama3_frequencies, matvec, mrope_rotate, norm,
-    partial_rotary_frequencies, partial_rotary_slice, rope_rotate, rope_rotate_scaled, sigmoid,
-    softcap, softmax, softmax_with_sink, yarn_frequencies, FusedHalf, GateMutation,
+    partial_rotary_frequencies, partial_rotary_slice, rope_rotate, rope_rotate_adjacent,
+    rope_rotate_scaled, sigmoid, softcap, softmax, softmax_with_sink, yarn_frequencies, FusedHalf,
+    GateMutation,
 };
 use super::super::observe::{AttentionHeadRecord, UnpositionedQk};
 use crate::error::VindexError;
@@ -230,6 +231,13 @@ impl ReferenceBackend {
                     "relative position (d_rel {d_rel}, extent {extent}) is represented but not \
                      executable: no backend implements it"
                 )))
+            }
+            PositionPolicy::InterleavedRope { theta, rotary_dim } => {
+                let inv_freq: Vec<f64> = (0..rotary_dim / 2)
+                    .map(|i| theta.powf(-2.0 * i as f64 / rotary_dim as f64))
+                    .collect();
+                rope_rotate_adjacent(&mut q, head_dim, position, &inv_freq)?;
+                rope_rotate_adjacent(&mut k, head_dim, position, &inv_freq)?;
             }
             // ALiBi acts on the scores ([`DistanceBias`]), not on Q and K.
             PositionPolicy::Alibi | PositionPolicy::None => {}

@@ -18,6 +18,7 @@ use crate::architectures::gpt2::{Gpt2Arch, GPT2_LAYER_BANDS};
 use crate::architectures::gpt_neo::GptNeoArch;
 use crate::architectures::gpt_neox::GptNeoxArch;
 use crate::architectures::gpt_oss::GptOssArch;
+use crate::architectures::gptj::{GptJArch, GPTJ_UNREAD_KEYS};
 use crate::architectures::granite::{granite_gguf_config, GraniteArch};
 use crate::architectures::kimi::KimiLinearArch;
 use crate::architectures::kimi_k3::KimiK3Arch;
@@ -67,6 +68,7 @@ const GEMMA1_CONFIG_DEFAULTS: ConfigDefaults = ConfigDefaults {
     layer_count_key: None,
     head_count_key: None,
     tokenizer_adds_bos: None,
+    unread_keys: &[],
 };
 
 /// `transformers` `Gemma2Config` class defaults.
@@ -79,6 +81,7 @@ const GEMMA2_CONFIG_DEFAULTS: ConfigDefaults = ConfigDefaults {
     layer_count_key: None,
     head_count_key: None,
     tokenizer_adds_bos: None,
+    unread_keys: &[],
 };
 
 /// `transformers` `Gemma3TextConfig` class defaults; Gemma 4 inherits them.
@@ -373,6 +376,24 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
             // The tokenizer's post-processor adds nothing, although the
             // config declares a BOS id.
             tokenizer_adds_bos: Some(false),
+            ..ConfigDefaults::STANDARD
+        },
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "gptj",
+        patterns: &[ModelTypeMatch::Exact("gptj")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(GptJArch::from_config(c)),
+        config_defaults: ConfigDefaults {
+            intermediate_size: IntermediateSize::HiddenMultiple(4),
+            // GPT-J's tokenizer is `GPT2Tokenizer`.
+            tokenizer_adds_bos: Some(false),
+            unread_keys: GPTJ_UNREAD_KEYS,
             ..ConfigDefaults::STANDARD
         },
         gguf: GgufTranslation::NONE,

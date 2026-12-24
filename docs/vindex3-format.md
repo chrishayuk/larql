@@ -549,8 +549,9 @@ while shipping four norms per layer):
   the ordinary block with a position table that starts two rows in
   (`InputPositionEncoding::LearnedAbsolute.row_offset`), and BLOOM the
   ordinary block with ALiBi (`PositionPolicy::Alibi`) and a norm with
-  operands on the token embedding (`EmbeddingNorm.affine`).
-  Neither is visible in the tensors, which match GPT-2's. The reference
+  operands on the token embedding (`EmbeddingNorm.affine`). GPT-J's
+  parallel branches share one norm (`NormPlacement::PreParallelShared`).
+  The first two are not visible in the tensors, which match GPT-2's. The reference
   and production backends run both; the Metal-lowered backend, GGUF
   export, head replay and dense-FFN reconciliation refuse them by name.
 - **Attention biases come in three declared forms**: all four

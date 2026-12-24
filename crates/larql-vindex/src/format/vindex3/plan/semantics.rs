@@ -210,6 +210,8 @@ pub const EXECUTION_SEMANTIC_KEYS: &[&str] = &[
     "_remove_final_layer_norm",
     "enable_bias",
     "word_embed_proj_dim",
+    // GPT-J: the rotated width of each head, as a count.
+    "rotary_dim",
     "n_positions",
     "scale_attn_weights",
     "scale_attn_by_inverse_layer_idx",

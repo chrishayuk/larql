@@ -137,6 +137,14 @@ pub enum PositionPolicy {
         rotary_fraction: f64,
         basis: RotaryFrequencyBasis,
     },
+    /// Rotary on the first `rotary_dim` dimensions of each head, in ADJACENT
+    /// pairs `(2i, 2i + 1)` (GPT-J's `rotate_every_two`), at
+    /// `theta^(-2i / rotary_dim)`. Every other rotary here pairs `i` with
+    /// `i + width / 2`; the angles agree and the dimensions they turn do
+    /// not, so this is a variant and not a setting of
+    /// [`Self::PartialRope`]. The width is a count because that is what the
+    /// checkpoint declares.
+    InterleavedRope { theta: f64, rotary_dim: usize },
     /// Multi-axis rotary ("M-RoPE", Qwen-VL family): the rotary frequency
     /// slots are divided between three position axes — time, height,
     /// width — so one head can carry a token's position in a 3-D grid.
@@ -386,6 +394,7 @@ impl PositionPolicy {
             | Self::Yarn { theta, .. }
             | Self::Llama3 { theta, .. }
             | Self::PartialRope { theta, .. }
+            | Self::InterleavedRope { theta, .. }
             | Self::MRope { theta, .. } => Some(theta),
             // Neither a relative scheme nor ALiBi rotates: no base.
             Self::Relative { .. } | Self::Alibi | Self::None => None,
@@ -404,12 +413,14 @@ impl PositionPolicy {
                 rotary_fraction, ..
             } => Some(rotary_fraction),
             // Llama-3 and linear scaling adjust the frequencies of a FULL
-            // rotary; they state nothing about a rotated fraction.
+            // rotary; they state nothing about a rotated fraction. The
+            // interleaved rotary states a width, not a share.
             Self::Rope { .. }
             | Self::Linear { .. }
             | Self::Yarn { .. }
             | Self::Llama3 { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
             | Self::Alibi
             | Self::None => None,
         }
@@ -445,6 +456,7 @@ impl PositionPolicy {
             }
             | Self::Rope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
             | Self::Alibi
             | Self::None => None,
         }
@@ -466,6 +478,7 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
             | Self::Alibi
             | Self::None => None,
         }
@@ -482,6 +495,7 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
             | Self::Alibi
             | Self::None => None,
         }
@@ -500,6 +514,7 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
             | Self::Alibi
             | Self::None => None,
         }
@@ -521,6 +536,7 @@ impl PositionPolicy {
             | Self::Llama3 { .. }
             | Self::PartialRope { .. }
             | Self::Relative { .. }
+            | Self::InterleavedRope { .. }
             | Self::Alibi
             | Self::None => None,
         }

@@ -403,6 +403,9 @@ impl PreparedOperands {
         if let Some(norm) = &self.final_norm {
             census.glue.widened_f32 += std::mem::size_of_val(&norm.weight[..]);
         }
+        if let Some(bias) = &self.head_bias {
+            census.glue.widened_f32 += bias.bytes();
+        }
         if let Some(head) = &self.hyper_connection_head {
             census.glue.widened_f32 += head.glue_bytes();
         }

@@ -184,6 +184,8 @@ pub const CONSUMED_LEAF_KEYS: &[&str] = &[
     "_remove_final_layer_norm",
     "enable_bias",
     "word_embed_proj_dim",
+    // GPT-J: how many dimensions of each head rotate.
+    "rotary_dim",
     "scale_attn_weights",
     "scale_attn_by_inverse_layer_idx",
     "reorder_and_upcast_attn",
@@ -462,6 +464,9 @@ pub const METADATA_LEAF_KEYS: &[&str] = &[
 /// under them can move a forward pass.
 pub const METADATA_CONTAINER_KEYS: &[&str] = &["id2label", "label2id"];
 
+/// Where a multimodal config nests its text model.
+const TEXT_CONFIG_PREFIX: &str = "text_config.";
+
 /// Config fields that declare a cross-component interface. The one known
 /// occupant is the DFlash-style drafter contract: `target_layer_ids` names
 /// the target-model hidden states the drafter consumes. Data-driven — the
@@ -484,6 +489,21 @@ pub fn classify_config(
     flatten_into(config, String::new(), true, extra_consumed, &mut facts);
     facts.sort_by(|a, b| a.path.cmp(&b.path));
     facts
+}
+
+/// File the keys this checkpoint's family never reads as metadata, in the
+/// containers the text model's config lives in. Another component's own
+/// block keeps its classification.
+pub fn mark_unread(facts: &mut [ConfigKeyFact], keys: &[&str]) {
+    for fact in facts {
+        let leaf = fact
+            .path
+            .strip_prefix(TEXT_CONFIG_PREFIX)
+            .unwrap_or(&fact.path);
+        if keys.contains(&leaf) {
+            fact.status = KeyStatus::Metadata;
+        }
+    }
 }
 
 /// Interface declarations found anywhere in the config, sorted by path.

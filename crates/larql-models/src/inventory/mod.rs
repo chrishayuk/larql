@@ -105,7 +105,11 @@ pub fn build_inventory(model_dir: &Path) -> Result<ArchitectureInventory, ModelE
         recorded_reads.extend(r.consumed_paths);
         r.interface
     });
-    let config_facts = config_keys::classify_config(&config, &recorded_reads);
+    let mut config_facts = config_keys::classify_config(&config, &recorded_reads);
+    config_keys::mark_unread(
+        &mut config_facts,
+        crate::detect::keys_family_never_reads(&identity.model_type),
+    );
     let interfaces = config_keys::find_interfaces(&config_facts);
     // The architecture names its expert banks in its own key namespace
     // (post-strip: `layers.3.mlp.experts`); the graph binds source names.

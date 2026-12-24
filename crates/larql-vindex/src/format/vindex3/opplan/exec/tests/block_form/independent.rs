@@ -117,6 +117,27 @@ pub(super) fn rotate(rows: &mut Rows, head_dim: usize, rotated: usize, base: f64
     }
 }
 
+/// GPT-J's `rotate_every_two` on the leading `rotated` dimensions of each
+/// head: dimension `2f` pairs with `2f + 1`, at frequencies over `basis`.
+pub(super) fn rotate_adjacent(
+    rows: &mut Rows,
+    head_dim: usize,
+    rotated: usize,
+    basis: usize,
+    base: f64,
+) {
+    for (p, row) in rows.iter_mut().enumerate() {
+        for head in row.chunks_mut(head_dim) {
+            for f in 0..rotated / 2 {
+                let angle = p as f64 / base.powf(2.0 * f as f64 / basis as f64);
+                let (a, b) = (head[2 * f], head[2 * f + 1]);
+                head[2 * f] = a * angle.cos() - b * angle.sin();
+                head[2 * f + 1] = b * angle.cos() + a * angle.sin();
+            }
+        }
+    }
+}
+
 pub(super) fn add(x: &mut [f64], delta: &[f64]) {
     x.iter_mut().zip(delta).for_each(|(x, d)| *x += d);
 }

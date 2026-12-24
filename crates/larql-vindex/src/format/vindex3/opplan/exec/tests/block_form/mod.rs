@@ -13,6 +13,7 @@ mod bloom;
 mod common;
 mod contradictions;
 mod gpt1;
+mod gptj;
 mod independent;
 mod neox;
 mod opt;

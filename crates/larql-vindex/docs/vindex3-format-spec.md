@@ -1304,6 +1304,18 @@ a bias. The object kind `embedding_norm` holds those two tensors. A reader
 that predates them does not know the policy or the object kind and fails to
 parse the graph.
 
+### 17.9 Within schema 6 — GPT-J's rotary, shared norm and head bias (2026-12)
+
+`PositionPolicy::InterleavedRope { theta, rotary_dim }` rotates adjacent
+pairs `(2i, 2i + 1)` of the first `rotary_dim` dimensions of each head, at
+`theta^(-2i / rotary_dim)`. `NormPlacement::PreParallelShared` is
+`PreParallel` with one norm that both branches read; the op plan's
+`pre_attention_norm` and `pre_ffn_norm` then name the same tensors.
+`HeadSurface.bias`, serialised only when true, says the output head object
+holds a `[vocab]` bias beside its weight. A reader that predates the first
+two fails to parse the graph; one that predates the third alone finds two
+tensors where it expects one and refuses.
+
 ## 18. Operations, observation, and the independent reader
 
 ### 18.1 The operations surface

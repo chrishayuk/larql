@@ -53,6 +53,7 @@ pub mod fixtures_bloom;
 pub mod fixtures_gpt2;
 pub mod fixtures_gpt_neo;
 pub mod fixtures_gpt_neox;
+pub mod fixtures_gptj;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod fixtures_hyper_connection;
 pub mod fixtures_kimi;

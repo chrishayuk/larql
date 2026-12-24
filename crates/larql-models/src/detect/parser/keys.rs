@@ -1,5 +1,9 @@
 //! Config key aliases and typed field readers for the parser.
 
+use std::borrow::Cow;
+
+use super::CONFIG_KEY_TEXT_CONFIG;
+
 // Different model families use different JSON keys for the same concept.
 // Ordering is priority: first match wins.
 
@@ -44,6 +48,30 @@ pub(super) const ROUTER_ACTIVATION_KEYS: &[&str] = &["scoring_func", "moe_router
 /// Expert-group count: `n_group` (DeepSeek, GLM-5.3-Flash) or
 /// `num_expert_group` (Kimi Linear).
 pub(super) const EXPERT_GROUP_KEYS: &[&str] = &["n_group", "num_expert_group"];
+
+/// The config without `keys`, at the root and in the nested text config;
+/// the config itself when there are none to drop.
+pub(super) fn without_keys<'a>(
+    config: &'a serde_json::Value,
+    keys: &[&str],
+) -> Cow<'a, serde_json::Value> {
+    if keys.is_empty() {
+        return Cow::Borrowed(config);
+    }
+    let mut read = config.clone();
+    for key in keys {
+        if let Some(root) = read.as_object_mut() {
+            root.remove(*key);
+            if let Some(text) = root
+                .get_mut(CONFIG_KEY_TEXT_CONFIG)
+                .and_then(serde_json::Value::as_object_mut)
+            {
+                text.remove(*key);
+            }
+        }
+    }
+    Cow::Owned(read)
+}
 
 /// Return the first `u64` found under any of `keys` in `config`.
 pub(super) fn field_u64(config: &serde_json::Value, keys: &[&str]) -> Option<u64> {

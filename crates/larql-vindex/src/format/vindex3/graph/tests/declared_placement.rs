@@ -2,7 +2,8 @@
 //! it refuses. Also the mixer-only evidence, which has its own reader.
 
 use crate::format::vindex3::graph::roles::{
-    declared_norm_placement, mixer_norm_placement_evidence, NormPlacement,
+    declared_norm_placement, mixer_norm_placement_evidence, shared_norm_placement_evidence,
+    NormPlacement,
 };
 use larql_models::config::{BlockForm, NormTarget, SublayerOrder};
 
@@ -60,6 +61,37 @@ fn a_parallel_block_with_carrier_norms_is_refused() {
     )
     .unwrap_err();
     assert!(refused.contains("no judged form"), "{refused}");
+}
+
+/// One norm is a complete estate only for the family that declares it.
+#[test]
+fn a_shared_norm_is_read_only_where_it_is_declared() {
+    let evidence = |names: &[&str]| shared_norm_placement_evidence(names.iter().copied());
+    let shared = |order, norm_target| BlockForm {
+        shared_branch_norm: true,
+        ..form(order, norm_target)
+    };
+    let one = evidence(&["0.ln_1.weight", "0.ln_1.bias", "0.attn.q_proj.weight"]).unwrap();
+    assert_eq!(one, NormPlacement::PreParallelShared);
+    let parallel = shared(SublayerOrder::Parallel, NormTarget::Branch);
+    assert_eq!(declared_norm_placement(one, &parallel), Ok(one));
+
+    let second = evidence(&["0.ln_1.weight", "0.ln_2.weight"]).unwrap_err();
+    assert!(
+        second.contains("`0.ln_2.weight` is a second one"),
+        "{second}"
+    );
+    let none = evidence(&["0.attn.q_proj.weight"]).unwrap_err();
+    assert!(none.contains("no per-layer norm operands"), "{none}");
+
+    for (evidence, form) in [
+        (one, shared(SublayerOrder::Sequential, NormTarget::Branch)),
+        (one, shared(SublayerOrder::Parallel, NormTarget::Carrier)),
+        (NormPlacement::PreOnly, parallel),
+    ] {
+        let refused = declared_norm_placement(evidence, &form).unwrap_err();
+        assert!(refused.contains("shared by both branches"), "{refused}");
+    }
 }
 
 #[test]

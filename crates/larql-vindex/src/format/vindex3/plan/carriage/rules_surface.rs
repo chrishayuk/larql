@@ -473,7 +473,8 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
         reaches: Carriage::Lowered,
         // GPT-2's serving bound, and on this lineage the learned position
         // table's row count: the input position encoding carries it, and
-        // closure holds the stored table to it.
+        // closure holds the stored table to it. GPT-J spells the bound this
+        // way over a rotary, where no op reads it.
         site: "ExecutionSurface.head.input_position.max_positions → EmbeddingOp.position.max_positions",
         probe: Some(probe_input_position_rows),
     },

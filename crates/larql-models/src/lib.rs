@@ -48,6 +48,7 @@ pub use architectures::gpt2::Gpt2Arch;
 pub use architectures::gpt_neo::GptNeoArch;
 pub use architectures::gpt_neox::GptNeoxArch;
 pub use architectures::gpt_oss::GptOssArch;
+pub use architectures::gptj::GptJArch;
 pub use architectures::granite::GraniteArch;
 pub use architectures::llama::LlamaArch;
 pub use architectures::mistral::MistralArch;

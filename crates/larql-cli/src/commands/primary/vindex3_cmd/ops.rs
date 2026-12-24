@@ -138,8 +138,9 @@ pub(super) fn run_ops(args: OpsArgs) -> Result<(), Box<dyn std::error::Error>> {
         }
         if let Some(output) = &plan.output {
             println!(
-                "output: {} multiplier {}{}",
+                "output: {}{} multiplier {}{}",
                 output.projection.object,
+                if output.bias.is_some() { " +bias" } else { "" },
                 scalar(output.multiplier),
                 output
                     .softcapping

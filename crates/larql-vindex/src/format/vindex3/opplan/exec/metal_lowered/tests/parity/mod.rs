@@ -43,20 +43,24 @@ struct Miniature {
     _container: tempfile::TempDir,
 }
 
-/// Round every f32 a checkpoint shard stores to its nearest f16 value.
+/// Round every f32 tensor a checkpoint shard stores to its nearest f16
+/// values. A stored mask is bytes, and stays as written.
 fn round_to_f16(shard: &Path) {
     let mut bytes = std::fs::read(shard).unwrap();
-    let header = u64::from_le_bytes(bytes[..8].try_into().unwrap()) as usize;
-    let data = &mut bytes[8 + header..];
-    let values: Vec<f32> = data
-        .as_chunks()
-        .0
-        .iter()
-        .map(|b| f32::from_le_bytes(*b))
-        .collect();
-    let rounded = decode_f16(&encode_f16(&values));
-    for (slot, value) in data.as_chunks_mut().0.iter_mut().zip(rounded) {
-        *slot = value.to_le_bytes();
+    let (length, rest) = bytes.split_at_mut(8);
+    let header = u64::from_le_bytes(length.try_into().unwrap()) as usize;
+    let (header, data) = rest.split_at_mut(header);
+    let header: serde_json::Value = serde_json::from_slice(header).unwrap();
+    for tensor in header.as_object().unwrap().values() {
+        if tensor["dtype"] != "F32" {
+            continue;
+        }
+        let at = |end: usize| tensor["data_offsets"][end].as_u64().unwrap() as usize;
+        let slots = data[at(0)..at(1)].as_chunks_mut().0;
+        let values: Vec<f32> = slots.iter().map(|b| f32::from_le_bytes(*b)).collect();
+        for (slot, value) in slots.iter_mut().zip(decode_f16(&encode_f16(&values))) {
+            *slot = value.to_le_bytes();
+        }
     }
     std::fs::write(shard, bytes).unwrap();
 }

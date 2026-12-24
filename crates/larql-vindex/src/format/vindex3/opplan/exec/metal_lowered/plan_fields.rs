@@ -77,10 +77,18 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
     }
     if let Some(OutputOp {
         projection: _,
+        bias,
         multiplier: _,
         softcapping: _,
     }) = output
-    {}
+    {
+        if bias.is_some() {
+            return Err(refusal(
+                "the output head",
+                "a bias on the logits, which the head step does not add",
+            ));
+        }
+    }
     layers.iter().try_for_each(refuse_layer)
 }
 
@@ -219,6 +227,15 @@ fn refuse_attention(at: &str, op: &AttentionOp) -> Result<(), VindexError> {
     } = op;
     if let PositionPolicy::Relative { .. } = position {
         return Err(refusal(at, &format!("a relative position: {position:?}")));
+    }
+    if let PositionPolicy::InterleavedRope { rotary_dim, .. } = position {
+        return Err(refusal(
+            at,
+            &format!(
+                "an interleaved rotary: adjacent pairs over {rotary_dim} dimensions, where the \
+                 kernel pairs across half the width"
+            ),
+        ));
     }
     if *position == PositionPolicy::Alibi {
         return Err(refusal(at, "ALiBi: a per-head distance bias on the scores"));

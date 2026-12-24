@@ -9,7 +9,7 @@
 //! emitting `Mismatched` (blocking) or `Representable` (checked and equal).
 
 use larql_models::config::PositionPolicy;
-use larql_models::inventory::{ArchitectureInventory, ConfigKeyFact};
+use larql_models::inventory::{ArchitectureInventory, ConfigKeyFact, KeyStatus};
 use serde_json::Value;
 
 use super::super::graph::policy::{
@@ -86,14 +86,18 @@ const SCALAR_CHECKS: &[(&str, ResolvedScalar)] = &[
 ];
 
 /// Declared value for a leaf name: `text_config.<leaf>` wins over a root
-/// `<leaf>` (multimodal nesting mirrors the parser's own preference).
+/// `<leaf>` (multimodal nesting mirrors the parser's own preference). A key
+/// the family never reads is metadata, and declares nothing.
 fn declared(facts: &[ConfigKeyFact], leaf: &str) -> Option<(String, Value)> {
     const TEXT_PREFIX: &str = "text_config.";
     let nested = format!("{TEXT_PREFIX}{leaf}");
-    facts
-        .iter()
-        .find(|f| f.path == nested)
-        .or_else(|| facts.iter().find(|f| f.path == leaf))
+    let at = |path: &str| {
+        facts
+            .iter()
+            .find(|f| f.path == path && f.status != KeyStatus::Metadata)
+    };
+    at(&nested)
+        .or_else(|| at(leaf))
         .map(|f| (f.path.clone(), f.value.clone()))
 }
 

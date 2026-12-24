@@ -11,11 +11,12 @@ use super::super::super::graph::surface::ExecutionSurface;
 use super::super::super::graph::{LogicalObject, NormPlacement, ObjectKind};
 use super::super::ClosureDefect;
 
-/// Three disagreements, each a defect: a final norm shipped by a stack that
+/// Four disagreements, each a defect: a final norm shipped by a stack that
 /// declares it has none; a carrier-normed or parallel block under a
-/// residual that is not one vector; and ALiBi beside another change to the
-/// attention scores. No reference runs either of the last two, so nothing
-/// says which of the pair would act first.
+/// residual that is not one vector; a rotated width the head cannot hold; and
+/// ALiBi beside another change to the
+/// attention scores. No reference runs that
+/// pair, so nothing says which would act first.
 pub(super) fn block_form_defects(
     surface: &ExecutionSurface,
     component: &Component,
@@ -51,11 +52,28 @@ pub(super) fn block_form_defects(
                 .to_string(),
         });
     }
+    let head_dim = surface.attention.as_ref().map_or(0, |a| a.head_dim);
+    if let Some(width) = component
+        .attention
+        .iter()
+        .flat_map(|table| table.iter())
+        .find_map(|l| unrotatable_width(l.position, head_dim))
+    {
+        defects.push(ClosureDefect::ContradictoryDeclaration {
+            component: component.id.clone(),
+            detail: format!(
+                "an interleaved rotary over {width} dimensions of a {head_dim}-wide head: the \
+                 width must be even, at least one pair, and within the head"
+            ),
+        });
+    }
     let one_vector = matches!(surface.residual_topology, ResidualTopology::SingleStream);
     if !one_vector
         && matches!(
             placement,
-            NormPlacement::PostResidual | NormPlacement::PreParallel
+            NormPlacement::PostResidual
+                | NormPlacement::PreParallel
+                | NormPlacement::PreParallelShared
         )
     {
         defects.push(ClosureDefect::ContradictoryDeclaration {
@@ -67,4 +85,12 @@ pub(super) fn block_form_defects(
             ),
         });
     }
+}
+
+/// An interleaved rotary's width when no head of `head_dim` can rotate it.
+fn unrotatable_width(position: PositionPolicy, head_dim: usize) -> Option<usize> {
+    let PositionPolicy::InterleavedRope { rotary_dim, .. } = position else {
+        return None;
+    };
+    (rotary_dim == 0 || rotary_dim % 2 != 0 || rotary_dim > head_dim).then_some(rotary_dim)
 }

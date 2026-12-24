@@ -306,6 +306,10 @@ pub struct ModelConfig {
     /// (`word_embed_proj_dim`, OPT). Nothing here executes the projections
     /// such a table needs; the plan refuses any other width.
     pub word_embed_proj_dim: Option<usize>,
+    /// Leading dimensions of each head that rotate (`rotary_dim`, GPT-J).
+    /// `None` = the config is silent and the family default answers; a
+    /// declared `null` is `Some(0)`, a width no rotary has.
+    pub rotary_dim: Option<usize>,
     /// Whether attention scores are scaled by `1/sqrt(head_dim)`
     /// (`scale_attn_weights`, GPT-2's lineage). `None` = silent, which in
     /// every config class that defines the key means `true`; `Some(false)`

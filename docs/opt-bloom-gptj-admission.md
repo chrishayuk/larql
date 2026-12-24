@@ -1,6 +1,6 @@
 # OPT, BLOOM and GPT-J admission
 
-Status: OPT and BLOOM are implemented on the CPU backends. Precedent:
+Status: OPT, BLOOM and GPT-J are implemented on the CPU backends. Precedent:
 [GPT-1 and GPT-NeoX](gpt1-gptneox-admission.md).
 
 ## OPT: reference semantics
@@ -110,6 +110,62 @@ reads none of them: `attention_softmax_in_fp32`, `bias_dropout_fusion`,
 `masked_softmax_fusion`, `offset_alibi`, `skip_bias_add` and
 `skip_bias_add_qkv`.
 
+## GPT-J: reference semantics
+
+Read from the config and tensors of
+`hf-internal-testing/tiny-random-GPTJForCausalLM`, and transformers 5.5.0
+(`modeling_gptj.py`). The 24 GB `EleutherAI/gpt-j-6B` has not been
+downloaded or run.
+
+| | GPT-J |
+|---|---|
+| Block | `n = ln_1(x)`, then `x + attn(n) + mlp(n)`: parallel, one norm |
+| Position | the first `rotary_dim` dimensions of each head rotate in adjacent pairs, base 10,000. No key states the pairing or the base |
+| Q, K, V, output | separate and unbiased |
+| FFN | `activation_function` (tanh GELU by default), width `n_inner` or `4 * n_embd`, biased |
+| Output head | untied, with a bias |
+
+A GPT-J config may carry keys another family reads and GPT-J does not. The
+tiny checkpoint declares `hidden_act: gelu` and `intermediate_size: 37`
+beside `activation_function: gelu_new` and an FFN 128 wide. The registry
+lists those keys per family (`ConfigDefaults::unread_keys`). The parser skips
+them and the plan files them as metadata.
+
+## GPT-J: ways to be silently wrong, and what stops each
+
+Controls are in `opplan/exec/tests/block_form/gptj.rs`.
+
+| Mistake | What stops it |
+|---|---|
+| Pairs taken across half the width, as every other rotary here does | `PositionPolicy::InterleavedRope`, its own variant; control |
+| The whole head rotated, or frequencies taken over the head's width | `rotary_dim` read, carried and probed; controls |
+| No position at all | control |
+| The FFN run after the attention, or without its norm | `NormPlacement::PreParallelShared`; controls |
+| A stack that lost its second norm read as a shared-norm block | one norm is accepted only from a family that declares it |
+| The head's bias dropped | closure requires both tensors when the bias is declared, and refuses the second when it is not; control |
+| The bias dropped by a lens or a gathered head | one addition serves every readout; test |
+| `hidden_act` run in place of `activation_function` | `unread_keys`; control |
+
+A reader that predates these facts cannot parse the placement or the position
+policy, and refuses the container.
+
+## GPT-J: refusals
+
+- A `rotary_dim` that is null, zero, odd or wider than the head: "the width
+  must be even, at least one pair, and within the head".
+- A declared `rope_theta` other than 10,000, by name: the reference ignores
+  it.
+- A second norm in a layer, a head missing its weight or bias (a tied head
+  among them), and a head bias beside an output multiplier or logit softcap.
+- Lowered Metal: "a bias on the logits, which the head step does not add",
+  then "an interleaved rotary: adjacent pairs over N dimensions".
+- The Metal interpreter: "FFN projection biases are not lowered on this
+  backend; run the reference or production backend".
+- GGUF export and attention-head replay (parallel branches, then the head's
+  bias), and `INSERT ... MODE COMPOSE`.
+- The V2 path: "an interleaved rotary (adjacent pairs over N dimensions) is
+  declared but not implemented on this path".
+
 ## Parity on the real checkpoints
 
 `scripts/model_qualification.py` against Hugging Face float64. Each number is
@@ -122,6 +178,8 @@ position. The records are in [model-qualification/](model-qualification/).
 | OPT 125M | `production` | 7.9e-6 | 7.9e-6 | 1.6e-5 | 1.2e-4 |
 | BLOOM 560M | `reference` | 8.5e-4 | **1.1e-3** | **1.7e-3** | 1.7e-3 |
 | BLOOM 560M | `production` | 1.2e-4 | 1.2e-4 | 6.9e-4 | 1.7e-3 |
+| tiny random GPT-J | `reference` | 1.4e-7 | 1.5e-7 | 2.1e-7 | 1.9e-7 |
+| tiny random GPT-J | `production` | 8.8e-8 | 9.1e-8 | 1.2e-7 | 1.9e-7 |
 
 The top token agrees at every position of every run.
 
@@ -140,6 +198,20 @@ accumulator. Compared with the float64 forward at 64 tokens:
 At 8 tokens, `reference` stays within 3e-6 relative of the float64 residual
 after each layer the comparison covers (0 to 23 of 24).
 
-OPT's repository ships a pickle and no `tokenizer.json`. The driver converts the
-first with `weights_only=True` and has transformers build the second; LARQL
-itself reads only safetensors.
+**The GPT-J checkpoint is weak evidence.** Its weights are random and small, so
+its outputs are close to uniform and the 1e-3 gate would pass a wrong forward.
+Making one mistake at a time in the Hugging Face float64 model, at 64 tokens:
+
+| Mistake | Moves the log-probabilities by |
+|---|---|
+| no rotary | 1.9e-3 |
+| pairs taken across half the width | 1.2e-3 |
+| the exact GELU | 5.8e-6 |
+| the head's bias dropped | 0: the stored bias is all zeros |
+
+The measured 2e-7 rules out the first three. Only the miniature's controls test
+the head's bias. A trained GPT-J has not been run.
+
+OPT's repository ships a pickle and no `tokenizer.json`, and the tiny GPT-J a
+pickle. The driver converts a pickle with `weights_only=True` and has
+transformers build a missing tokenizer; LARQL itself reads only safetensors.

@@ -4,6 +4,7 @@
 use super::common::{encoded, Encoded};
 use crate::format::vindex3::fixtures_bloom::miniature_bloom;
 use crate::format::vindex3::fixtures_gpt_neox::miniature_gpt_neox;
+use crate::format::vindex3::fixtures_gptj::miniature_gptj;
 use crate::format::vindex3::fixtures_openai_gpt::miniature_openai_gpt;
 use crate::format::vindex3::fixtures_opt::miniature_opt;
 use crate::format::vindex3::gguf::dense::roles::assign_roles;
@@ -57,4 +58,17 @@ fn a_biased_block_with_its_own_input_operator_is_refused_by_name() {
 #[test]
 fn parallel_branches_are_refused_by_name() {
     refuse_by_name(&encoded(miniature_gpt_neox), "in parallel");
+    refuse_by_name(&encoded(miniature_gptj), "in parallel");
+}
+
+/// With the block made an ordinary one, the head's bias still stops the
+/// GGUF export.
+#[test]
+fn a_head_bias_is_refused_by_name() {
+    let mut run = encoded(miniature_gptj);
+    for layer in &mut run.plan.layers {
+        layer.sublayer_order = Default::default();
+    }
+    let err = assign_roles(&run.plan).unwrap_err().to_string();
+    assert!(err.contains("the output head carries a bias"), "{err}");
 }

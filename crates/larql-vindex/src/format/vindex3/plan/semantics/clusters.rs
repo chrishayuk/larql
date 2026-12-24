@@ -85,6 +85,7 @@ pub(super) const CLUSTER_KEYS: &[(SemanticCluster, &[&str])] = &[
             "long_mscale",
             "partial_rotary_factor",
             "rotary_pct",
+            "rotary_dim",
             "rotary_emb_base",
             "rope_interleave",
             "rope_local_base_freq",

@@ -131,6 +131,7 @@ impl TestMoeArch {
                 do_layer_norm_before: None,
                 remove_final_layer_norm: None,
                 word_embed_proj_dim: None,
+                rotary_dim: None,
                 scale_attn_weights: None,
                 scale_attn_by_inverse_layer_idx: None,
                 reorder_and_upcast_attn: None,

@@ -109,10 +109,11 @@ impl Session {
         match &explain.output {
             Some(head) => {
                 out.push(format!(
-                    "  output_head: present  vocab {}{}{}",
+                    "  output_head: present  vocab {}{}{}{}",
                     head.vocab,
                     if head.multiplied { "  multiplied" } else { "" },
                     if head.softcapped { "  softcapped" } else { "" },
+                    if head.biased { "  biased" } else { "" },
                 ));
             }
             None => out.push("  output_head: absent".into()),

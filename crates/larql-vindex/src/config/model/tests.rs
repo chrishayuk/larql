@@ -136,6 +136,9 @@ fn model_config_persists_every_forward_affecting_field() {
         "do_layer_norm_before",
         "remove_final_layer_norm",
         "word_embed_proj_dim",
+        // GPT-J's rotated width. It reaches VINDEX3 as the layer's position
+        // policy; no legacy forward pass rotates adjacent pairs.
+        "rotary_dim",
         "scale_attn_weights",
         "scale_attn_by_inverse_layer_idx",
         "reorder_and_upcast_attn",

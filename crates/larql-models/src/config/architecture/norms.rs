@@ -84,9 +84,9 @@ pub trait Norms: TensorKeys {
     /// on the carrier itself, and whether a final norm runs at all.
     ///
     /// The branch order is a config fact (`use_parallel_residual`) and is
-    /// read here for every family; the other two no config key states, so
+    /// read here for every family; the others no config key states, so
     /// a family whose block differs overrides this and says so. None of
-    /// the three can be recovered from the tensors.
+    /// them can be recovered from the tensors.
     fn block_form(&self) -> BlockForm {
         BlockForm {
             order: match self.config().use_parallel_residual {

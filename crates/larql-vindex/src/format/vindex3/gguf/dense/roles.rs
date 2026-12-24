@@ -141,6 +141,12 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
     // A tied head reads the embedding operand itself; it is the same
     // bytes, and the runtime ties when no `output.weight` is present.
     if let Some(o) = &plan.output {
+        if o.bias.is_some() {
+            return Err(RoleRefusal(
+                "the output head carries a bias — the dense GGUF lowering has no slot for it"
+                    .to_string(),
+            ));
+        }
         if embedding != Some(&o.projection) {
             assign(&mut out, &o.projection, DenseRole::OutputHead, None, 0.0);
         }

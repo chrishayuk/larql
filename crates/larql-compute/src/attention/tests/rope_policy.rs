@@ -136,6 +136,27 @@ fn relative_position_is_refused_by_name() {
     assert_eq!(layer.to_string(), text);
 }
 
+/// Neither BLOOM's score bias nor GPT-J's adjacent pairs is a frequency
+/// plan this path could run.
+#[test]
+fn position_schemes_without_a_rotate_half_plan_are_refused_by_name() {
+    for (model_type, words) in [
+        ("bloom", "ALiBi"),
+        ("gptj", "adjacent pairs over 64 dimensions"),
+    ] {
+        let arch = detect_from_json(&serde_json::json!({
+            "model_type": model_type,
+            "n_embd": 1024,
+            "n_layer": 2,
+            "n_head": 16,
+        }));
+        let text = layer_rope_plan(&*arch, 1, HEAD_DIM)
+            .unwrap_err()
+            .to_string();
+        assert!(text.contains("layer 1") && text.contains(words), "{text}");
+    }
+}
+
 #[test]
 fn a_routing_refusal_keeps_its_own_words() {
     let routing = crate::UnsupportedRouting {

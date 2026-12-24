@@ -31,6 +31,7 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `google/gemma-3-1b-it` @ dcc83ea8 | - | 1.4e-04 (to 64) | 2.7e-04 (to 528) | 2.8e-04 (to 528) | 3.2e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-270m` @ 9b0cfec8 | - | 9.4e-05 (to 64) | 5.6e-03 (to 528) | 5.3e-03 (to 528) | 7.6e-03 (to 528) | pass | pass | pass | pass | pass |
+| `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | - | 7.5e-05 (to 8) | 2.2e-04 (to 300) | 2.7e-04 (to 300) | 2.3e-04 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M` @ 93efa2f0 | - | 7.0e-05 (to 64) | 2.5e-04 (to 300) | 2.2e-04 (to 300) | 2.4e-04 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M-Instruct` @ 12fd25f7 | - | 7.1e-05 (to 64) | 9.1e-05 (to 300) | 8.8e-05 (to 300) | 9.0e-05 (to 300) | pass | pass | pass | pass | pass |
@@ -70,6 +71,10 @@ is due a rerun. GPT-1 is not in the table yet. Its parity is in
   reach 439, and Hugging Face's own f32 forward is off by 1.7e-3 at 300 tokens.
   A float64 forward whose output head alone is summed as `reference` sums it is
   off by 1.2e-3 at 64. `production` is within 7e-4.
+- **GPT-J has only a tiny random checkpoint here**, on which both gates are too
+  loose to catch a mistake. [Its admission](opt-bloom-gptj-admission.md#parity-on-the-real-checkpoints)
+  gives what the measured differences do and do not rule out. GPT-J 6B has not
+  been run.
 - **OLMo 2** is refused by `reference` and by the lowered Metal arms, which have
   no execution for a Q/K norm over the full projection.
 - **Qwen3.5** is refused by both Metal arms: its output gate is read from a fused

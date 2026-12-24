@@ -26,7 +26,7 @@ use larql_compute::residual::{rms_norm_heads_no_weight_eps, rms_norm_qk_eps};
 
 use super::backend::{AttentionCall, Nvfp4Activation, QkNormCall};
 use super::cpu::physical::KQuantExecution;
-use super::kernels::{mrope_rotate_scaled, rope_rotate, rope_rotate_scaled};
+use super::kernels::{mrope_rotate_scaled, rope_rotate, rope_rotate_adjacent, rope_rotate_scaled};
 use super::timing::{timed, OpClass};
 use larql_compute::attention::rope::{
     rope_freq_plan, rope_freq_plan_proportional, RopeFreqScaling,
@@ -402,6 +402,19 @@ pub(super) fn condition_qk_in_place_keeping(
                 "relative position (d_rel {d_rel}, extent {extent}) is represented but not \
                  executable: no backend implements it"
             )))
+        }
+        // The served planner's frequencies over the rotated width, applied
+        // to adjacent pairs.
+        PositionPolicy::InterleavedRope { theta, rotary_dim } => {
+            let plan = rope_freq_plan(
+                rotary_dim,
+                FULL_ROTARY,
+                theta,
+                NO_POSITION_DIVISOR,
+                RopeFreqScaling::None,
+            );
+            rope_rotate_adjacent(q, head_dim, position, &plan.inv_freq)?;
+            rope_rotate_adjacent(k, head_dim, position, &plan.inv_freq)?;
         }
         // ALiBi acts on the scores (`aggregate_head`), not on Q and K.
         PositionPolicy::Alibi | PositionPolicy::None => {}

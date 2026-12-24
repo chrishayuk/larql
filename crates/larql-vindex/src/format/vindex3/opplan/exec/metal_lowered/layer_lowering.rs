@@ -126,10 +126,11 @@ impl<'a> LoweredSession<'a> {
                     // lowers to `None` — no rotation — and the executor
                     // refuses rather than running it unpositioned, so the
                     // absence is never mistaken for NoPE downstream.
-                    // ALiBi likewise: `refuse_unread_fields` stops it first.
-                    PositionPolicy::Relative { .. } | PositionPolicy::Alibi => {
-                        LoweredPosition::None
-                    }
+                    // ALiBi and the interleaved rotary likewise:
+                    // `refuse_unread_fields` stops them first.
+                    PositionPolicy::Relative { .. }
+                    | PositionPolicy::InterleavedRope { .. }
+                    | PositionPolicy::Alibi => LoweredPosition::None,
                     PositionPolicy::None => LoweredPosition::None,
                     // The proportional table (zeros above the fraction)
                     // rides this layer's own inv_freq at unit amplitude.
