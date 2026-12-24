@@ -359,8 +359,10 @@ larql lql 'USE "hf://larql/pythia-160m";
 
 This is one prompt, chosen to show the statement. It isn't a benchmark, and the
 same ids are different text in GPT-1's vocabulary. The other statements above
-work on these models too. On a Mac, `metal-lowered-f16` runs them on the GPU;
-plain `metal-lowered` is not accurate enough for them. How closely each one
+work on these models too. They run on the CPU by default, and `larql run --metal`
+refuses them by name. On a Mac, the lower-level
+`larql vindex3 exec --backend metal-lowered-f16` runs them on the GPU from token
+ids; plain `metal-lowered` is not accurate enough for them. How closely each one
 matches Hugging Face is in [model qualification](docs/model-qualification.md)
 and the [admission record](docs/gpt1-gptneox-admission.md).
 
