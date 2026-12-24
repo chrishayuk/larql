@@ -30,6 +30,7 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `EleutherAI/pythia-70m` @ a39f36b1 | 1.6e-02 | 1.4e-02 (to 300, over its gate) | 1.8e-02 (to 300) | 1.9e-02 (to 300) | 2.0e-02 (to 300) | pass | pass | pass | pass | pass |
 | `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | 1.1e-05 (to 300) | refused | pass | pass | pass | pass | pass |
 | `facebook/opt-350m` @ 08ab08cc | 5.2e-05 | 5.8e-05 (to 300) | 1.3e-05 (to 300) | 1.3e-05 (to 300) | not run | pass | pass | pass | pass | pass |
+| `google/gemma-2b` @ 9cf48e52 | 6.7e-04 | 5.0e-04 (to 64) | 1.1e-04 (to 300) | 5.9e-05 (to 300) | not run | pass | pass | pass | pass | pass |
 | `google/gemma-1.1-2b-it` @ d750f5ec | 7.4e-04 | 6.1e-04 (to 300) | 1.1e-04 (to 300) | 5.0e-05 (to 300) | 5.2e-05 (to 300) | pass | pass | pass | pass | pass |
 | `google/gemma-2-2b` @ c5ebcd40 | 1.3e-04 | 1.6e-04 (to 300) | 3.9e-05 (to 300) | 2.1e-02 (to 300) | 2.1e-02 (to 300) | pass | pass | pass | pass | pass |
 | `google/gemma-2-2b-it` @ 299a8560 | 3.7e-04 | 2.3e-04 (to 300) | 6.2e-05 (to 300) | 8.2e-05 (to 300) | 1.0e-04 (to 300) | pass | pass | pass | pass | pass |
@@ -57,6 +58,12 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `roneneldan/TinyStories-33M` @ 2ad0a164 | 1.1e-04 | 1.2e-04 (to 300) | 3.4e-05 (to 300) | 2.6e-02 (to 300) | 2.6e-02 (to 300) | pass | pass | pass | pass | pass |
 | `roneneldan/TinyStories-8M` @ 8612e3b1 | 8.9e-05 | 7.7e-05 (to 64) | 3.9e-05 (to 300) | 1.9e-02 (to 300) | 1.9e-02 (to 300) | pass | pass | pass | pass | pass |
 | `TinyLlama/TinyLlama-1.1B-Chat-v1.0` @ fe8a4ea1 | 1.9e-04 | 1.9e-04 (to 8) | 2.4e-05 (to 300) | 3.8e-05 (to 300) | 3.5e-05 (to 300) | pass | pass | pass | pass | pass |
+
+`google/gemma-2b` was compared with Hugging Face running the tanh form of GELU.
+Its config says `gelu`, which Google's code and current Hugging Face code run as
+tanh and Hugging Face 5.5, the version used here, runs as the exact form.
+Against the exact form the same container is 9.8e-02 away
+(`--reference-activation gelu`).
 
 The Pythia-70M training steps have records too, and are below.
 

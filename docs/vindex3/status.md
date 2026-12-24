@@ -90,7 +90,8 @@ it. "Not established" means no such evidence was found — not that it fails.
 | `kimi_k3` | Kimi-K3 | RED in sweep | Operator closure tests only | MLA q-LoRA, MLA output gate and full-rank KDA gate refused on device | `opplan/tests/k3_*`; `device_refusal.rs` |
 | `deepseek_v4` | V4-Flash | AMBER | Hyper-connection miniature only | Not established | `fixtures_hyper_connection.rs` |
 | `gemma2`, `mistral`, `mixtral`, `olmo2`, `olmoe`, `exaone4`, `starcoder2`, `glm_moe_dsa`, `glm5_next` | various | Sweep verdicts vary by checkpoint (see conformance README) | Not established | Not established | conformance README |
-| `gemma`, `lfm2`, `deepseek`, `bitnet`, `muse_glimmer`, `tinymodel`, `moss_tts_realtime` | — | RED, miniature-only or not swept | Not established on a real model | Not established | `table.rs`; conformance README |
+| `gemma` | gemma-2b, gemma-1.1-2b-it | Admitted, encoded, verified. `hidden_act: gelu` is read as the tanh form | gemma-2b against HF f64 running tanh: `production` ≤1.1e-4 at 300 tokens, `reference` ≤5.0e-4 at 64 (HF's own f32: 6.7e-4) | Interpreter `metal` ≤5.9e-5 at 300 tokens | [model qualification](../model-qualification.md) |
+| `lfm2`, `deepseek`, `bitnet`, `muse_glimmer`, `tinymodel`, `moss_tts_realtime` | — | RED, miniature-only or not swept | Not established on a real model | Not established | `table.rs`; conformance README |
 
 Release binaries: Metal backends exist only in the macOS archive's `larql`
 (built with `larql-cli/gpu`). Linux and Windows archives are CPU-only, and the
