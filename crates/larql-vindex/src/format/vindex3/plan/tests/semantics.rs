@@ -284,6 +284,29 @@ fn a_nested_section_owns_its_keys_whatever_the_leaf_is_called() {
     );
 }
 
+/// SmolLM2-Instruct ships transformers.js's cache dtypes. The section is
+/// matched whole and at the root: a look-alike name, a nested copy or its
+/// bare leaves are still nobody's.
+#[test]
+fn a_foreign_runtimes_section_is_inert_only_as_that_section() {
+    use crate::format::vindex3::plan::semantics::in_foreign_runtime_section;
+    for path in [
+        "transformers.js_config",
+        "transformers.js_config.kv_cache_dtype.fp16",
+    ] {
+        assert!(in_foreign_runtime_section(path), "{path}");
+    }
+    for path in [
+        "transformers.js_config_extra.fp16",
+        "text_config.transformers.js_config.fp16",
+        "kv_cache_dtype.fp16",
+        "fp16",
+    ] {
+        assert!(!in_foreign_runtime_section(path), "{path}");
+    }
+    assert_eq!(classify_key("fp16"), SemanticClass::Unknown);
+}
+
 #[test]
 fn an_unjudged_subject_stays_unclustered_rather_than_joining_a_neighbour() {
     use crate::format::vindex3::plan::semantics::{cluster_for, SemanticCluster};

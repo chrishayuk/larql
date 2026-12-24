@@ -384,7 +384,7 @@ pub(super) fn config_key_findings(
                 // Read by nothing: the original G1 finding. Carriage is
                 // moot — a fact no parser read cannot be carried anywhere.
                 KeyStatus::Unconsumed => {
-                    let class = unconsumed_class(leaf, &fact.value, inventory);
+                    let class = unconsumed_class(&fact.path, leaf, &fact.value, inventory);
                     Finding {
                         category: FindingCategory::Unrepresented,
                         class,
@@ -430,10 +430,14 @@ pub(super) fn config_key_findings(
 /// same config — otherwise the alias is the only carrier of the fact and
 /// grades `Unknown`, which blocks.
 pub(super) fn unconsumed_class(
+    path: &str,
     leaf: &str,
     value: &serde_json::Value,
     inventory: &ArchitectureInventory,
 ) -> SemanticClass {
+    if semantics::in_foreign_runtime_section(path) {
+        return SemanticClass::MetadataOnly;
+    }
     let class = semantics::classify_key_at(leaf, value);
     if class != SemanticClass::Alias {
         return class;
