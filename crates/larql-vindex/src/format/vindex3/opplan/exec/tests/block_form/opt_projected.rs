@@ -7,6 +7,8 @@ use crate::format::vindex3::fixtures_opt::{
     miniature_opt_with, OptForm, OptMiniature, OPT_HIDDEN, OPT_INNER, OPT_TOKENS, OPT_VOCAB,
 };
 use crate::format::vindex3::knowledge::KnowledgeView;
+use crate::format::vindex3::opplan::exec::execute_plan;
+use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
 use serde_json::json;
 
 const NARROW: usize = OPT_HIDDEN / 2;
@@ -141,4 +143,44 @@ fn the_browse_view_reads_each_side_through_its_own_projection() {
         .unwrap();
     let meta = view.feature_meta(0, 0).unwrap();
     assert_eq!(meta.top_token_id, best as u32);
+}
+
+/// A projection reads one width and writes the other, so its operand is a
+/// matrix or the plan is refused.
+#[test]
+fn a_projection_that_is_not_a_matrix_is_refused() {
+    let mut run = run();
+    let embedding = run.plan.embedding.as_mut().unwrap();
+    embedding.projection.as_mut().unwrap().shape = vec![OPT_HIDDEN, NARROW, 1];
+    let refused = execute_plan(&run.plan, &run.store, &OPT_TOKENS, &ReferenceBackend).unwrap_err();
+    assert!(
+        refused.to_string().contains("must be a matrix"),
+        "{refused}"
+    );
+}
+
+/// What the image holds includes the two matrices, widened like the other
+/// operands outside the layers.
+#[test]
+fn the_residency_census_counts_both_projections() {
+    let glue = |run: &Encoded<OptMiniature>| {
+        run.session(&ReferenceBackend)
+            .residency_census()
+            .glue
+            .widened_f32
+    };
+    let level = encoded(|dir| {
+        let form = OptForm {
+            token_width: OPT_HIDDEN,
+            projections: false,
+            final_norm: false,
+            ..with_config(json!({
+                "do_layer_norm_before": false,
+                "word_embed_proj_dim": OPT_HIDDEN,
+            }))
+        };
+        miniature_opt_with(dir, form)
+    });
+    let both = 2 * NARROW * OPT_HIDDEN * std::mem::size_of::<f32>();
+    assert_eq!(glue(&run()), glue(&level) + both);
 }
