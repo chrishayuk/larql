@@ -7,6 +7,7 @@
 //! row-major `[out, in]` weights, no BLAS, no SIMD: semantic fidelity is
 //! the only job.
 
+use crate::error::VindexError;
 use larql_models::config::{mrope_axis_table, Activation, NormType};
 
 /// `y[o] = Σ_i w[o*in + i] * x[i]` — weight stored `[out, in]` row-major.
@@ -176,6 +177,35 @@ pub fn rope_rotate_scaled(head: &mut [f32], position: usize, inv_freq: &[f64], a
         head[i] = x0 * cos_t - x1 * sin_t;
         head[half + i] = x0 * sin_t + x1 * cos_t;
     }
+}
+
+/// Rotate ADJACENT pairs `(2i, 2i + 1)` of the leading
+/// `2 * inv_freq.len()` dimensions of every head in `rows`
+/// (GPT-J's `rotate_every_two`); the rest of each head is untouched.
+/// [`rope_rotate_scaled`] turns the same angles over different pairs.
+pub fn rope_rotate_adjacent(
+    rows: &mut [f32],
+    head_dim: usize,
+    position: usize,
+    inv_freq: &[f64],
+) -> Result<(), VindexError> {
+    const PAIR: usize = 2;
+    let width = inv_freq.len() * PAIR;
+    if width > head_dim {
+        return Err(VindexError::Parse(format!(
+            "an interleaved rotary over {width} dimensions does not fit a {head_dim}-wide head"
+        )));
+    }
+    for head in rows.chunks_exact_mut(head_dim) {
+        for (pair, inv_freq) in head[..width].chunks_exact_mut(PAIR).zip(inv_freq) {
+            let angle = position as f64 * inv_freq;
+            let (sin_t, cos_t) = (angle.sin() as f32, angle.cos() as f32);
+            let (x0, x1) = (pair[0], pair[1]);
+            pair[0] = x0 * cos_t - x1 * sin_t;
+            pair[1] = x1 * cos_t + x0 * sin_t;
+        }
+    }
+    Ok(())
 }
 
 /// A partial rotary's per-pair inverse frequencies over the whole head,

@@ -3,6 +3,7 @@
 //! architecture is built, and what it supports.
 
 use crate::architectures::bitnet::BitnetArch;
+use crate::architectures::bloom::BloomArch;
 use crate::architectures::deepseek::DeepSeekArch;
 use crate::architectures::deepseek_v4::DeepSeekV4Arch;
 use crate::architectures::exaone4::Exaone4Arch;
@@ -17,6 +18,7 @@ use crate::architectures::gpt2::{Gpt2Arch, GPT2_LAYER_BANDS};
 use crate::architectures::gpt_neo::GptNeoArch;
 use crate::architectures::gpt_neox::GptNeoxArch;
 use crate::architectures::gpt_oss::GptOssArch;
+use crate::architectures::gptj::{GptJArch, GPTJ_UNREAD_KEYS};
 use crate::architectures::granite::{granite_gguf_config, GraniteArch};
 use crate::architectures::kimi::KimiLinearArch;
 use crate::architectures::kimi_k3::KimiK3Arch;
@@ -29,6 +31,7 @@ use crate::architectures::muse_glimmer::MuseGlimmerArch;
 use crate::architectures::olmo2::Olmo2Arch;
 use crate::architectures::olmoe::OlmoeArch;
 use crate::architectures::openai_gpt::OpenAiGptArch;
+use crate::architectures::opt::OptArch;
 use crate::architectures::qwen::{QwenArch, QWEN_LAYER_BANDS};
 use crate::architectures::starcoder2::StarCoder2Arch;
 use crate::architectures::tinymodel::TinyModelArch;
@@ -65,6 +68,7 @@ const GEMMA1_CONFIG_DEFAULTS: ConfigDefaults = ConfigDefaults {
     layer_count_key: None,
     head_count_key: None,
     tokenizer_adds_bos: None,
+    unread_keys: &[],
 };
 
 /// `transformers` `Gemma2Config` class defaults.
@@ -77,6 +81,7 @@ const GEMMA2_CONFIG_DEFAULTS: ConfigDefaults = ConfigDefaults {
     layer_count_key: None,
     head_count_key: None,
     tokenizer_adds_bos: None,
+    unread_keys: &[],
 };
 
 /// `transformers` `Gemma3TextConfig` class defaults; Gemma 4 inherits them.
@@ -337,6 +342,58 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
             intermediate_size: IntermediateSize::HiddenMultiple(GPT2_FFN_HIDDEN_MULTIPLE),
             // `OpenAIGPTTokenizer` has no BOS token at all.
             tokenizer_adds_bos: Some(false),
+            ..ConfigDefaults::STANDARD
+        },
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "opt",
+        patterns: &[ModelTypeMatch::Exact("opt")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(OptArch::from_config(c)),
+        // OPT's tokenizer prepends `</s>`, its declared BOS, so the prompt
+        // rule every other family is served by is the right one here.
+        config_defaults: ConfigDefaults::STANDARD,
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "bloom",
+        patterns: &[ModelTypeMatch::Exact("bloom")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(BloomArch::from_config(c)),
+        config_defaults: ConfigDefaults {
+            // `BloomMLP` is `4 * hidden_size` wide and reads no key; the
+            // released configs write `n_inner: null`.
+            intermediate_size: IntermediateSize::HiddenMultiple(4),
+            // The tokenizer's post-processor adds nothing, although the
+            // config declares a BOS id.
+            tokenizer_adds_bos: Some(false),
+            ..ConfigDefaults::STANDARD
+        },
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "gptj",
+        patterns: &[ModelTypeMatch::Exact("gptj")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(GptJArch::from_config(c)),
+        config_defaults: ConfigDefaults {
+            intermediate_size: IntermediateSize::HiddenMultiple(4),
+            // GPT-J's tokenizer is `GPT2Tokenizer`.
+            tokenizer_adds_bos: Some(false),
+            unread_keys: GPTJ_UNREAD_KEYS,
             ..ConfigDefaults::STANDARD
         },
         gguf: GgufTranslation::NONE,

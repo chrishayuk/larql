@@ -65,6 +65,9 @@ pub(super) fn required_roles(ops: &LayerOps) -> Vec<OperandRole> {
     // checkpoint correctly never shipped.
     let mut roles = if ops.placement == NormPlacement::PostOnly {
         vec![OperandRole::PostAttentionNorm]
+    } else if ops.placement == NormPlacement::PreParallelShared {
+        // One norm, read by both branches.
+        vec![OperandRole::PreAttentionNorm]
     } else {
         vec![
             OperandRole::PreAttentionNorm,
@@ -186,6 +189,7 @@ pub(super) fn required_roles(ops: &LayerOps) -> Vec<OperandRole> {
         NormPlacement::PostOnly => roles.push(OperandRole::PostFfnNorm),
         NormPlacement::PreOnly
         | NormPlacement::PreParallel
+        | NormPlacement::PreParallelShared
         | NormPlacement::PostResidual
         | NormPlacement::PreMixer => {}
     }

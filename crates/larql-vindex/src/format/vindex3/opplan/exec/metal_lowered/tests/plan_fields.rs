@@ -14,9 +14,9 @@ use crate::format::vindex3::fixtures::dense_f32_model;
 use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::exec::tests::gemma4::{closure, encoded, miniature_gemma4};
 use crate::format::vindex3::opplan::{
-    plan_component_ops, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp,
-    CarrierNormsOp, ComponentOpPlan, HybridFfnOp, LayerFfn, NormOp, OperandRef, QkNormOp,
-    RoutedFfnOp, SharedExpertOp,
+    plan_component_ops, AffineOperands, AttentionResidualExitOp, AttentionResidualLayerOp,
+    AttnResSiteOp, CarrierNormsOp, ComponentOpPlan, HybridFfnOp, LayerFfn, NormOp, OperandRef,
+    QkNormOp, RoutedFfnOp, SharedExpertOp,
 };
 
 /// The layer every per-layer mutation lands on; not 0, so a refusal that
@@ -130,11 +130,29 @@ fn whole_plan_facts_are_refused() {
                     proj: operand,
                 })
             }),
+            ("a bias on the logits", |p| {
+                let operand = any_operand(p);
+                p.output.as_mut().unwrap().bias = Some(operand);
+            }),
             ("the embedding norm declares a LayerNorm", |p| {
                 p.embedding.as_mut().unwrap().norm = Some(EmbeddingNorm {
                     kind: NormType::LayerNorm,
                     eps: OTHER_EPS,
+                    affine: false,
                 })
+            }),
+            ("a learned weight and bias", |p| {
+                let operand = any_operand(p);
+                let embedding = p.embedding.as_mut().unwrap();
+                embedding.norm = Some(EmbeddingNorm {
+                    kind: NormType::RmsNorm,
+                    eps: OTHER_EPS,
+                    affine: true,
+                });
+                embedding.norm_operands = Some(AffineOperands {
+                    weight: operand.clone(),
+                    bias: operand,
+                });
             }),
         ],
     );
@@ -160,6 +178,16 @@ fn layer_and_attention_facts_are_refused() {
                     p.layers[L].post_ffn_norm = p.layers[L].pre_ffn_norm.clone();
                 },
             ),
+            ("an interleaved rotary: adjacent pairs over 4", |p| {
+                p.layers[L].attention.softmax_mut().unwrap().position =
+                    PositionPolicy::InterleavedRope {
+                        theta: 10_000.0,
+                        rotary_dim: 4,
+                    };
+            }),
+            ("ALiBi: a per-head distance bias", |p| {
+                p.layers[L].attention.softmax_mut().unwrap().position = PositionPolicy::Alibi;
+            }),
             ("a rotary block of width 1, which rotates nothing", |p| {
                 let op = p.layers[L].attention.softmax_mut().unwrap();
                 op.position = PositionPolicy::PartialRope {

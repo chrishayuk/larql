@@ -39,6 +39,18 @@ pub(super) fn run_ops(args: OpsArgs) -> Result<(), Box<dyn std::error::Error>> {
                 embedding.vocab_size,
                 scalar(embedding.scale)
             );
+            if let Some(norm) = &embedding.norm {
+                println!(
+                    "embedding norm: {:?} eps {}{}",
+                    norm.kind,
+                    norm.eps,
+                    if norm.affine {
+                        ", with weight and bias"
+                    } else {
+                        ""
+                    }
+                );
+            }
             if let Some(position) = &embedding.position {
                 println!(
                     "input position: {:?} from {}",
@@ -126,8 +138,9 @@ pub(super) fn run_ops(args: OpsArgs) -> Result<(), Box<dyn std::error::Error>> {
         }
         if let Some(output) = &plan.output {
             println!(
-                "output: {} multiplier {}{}",
+                "output: {}{} multiplier {}{}",
                 output.projection.object,
+                if output.bias.is_some() { " +bias" } else { "" },
                 scalar(output.multiplier),
                 output
                     .softcapping

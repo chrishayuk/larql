@@ -243,10 +243,18 @@ pub(super) fn absent_op(role: OperandRole, ops: &LayerOps) -> Option<&'static st
         | OperandRole::PostFfnNormBias
             if matches!(
                 ops.placement,
-                NormPlacement::PreOnly | NormPlacement::PreParallel | NormPlacement::PostResidual
+                NormPlacement::PreOnly
+                    | NormPlacement::PreParallel
+                    | NormPlacement::PreParallelShared
+                    | NormPlacement::PostResidual
             ) =>
         {
             Some("four-norm placement")
+        }
+        OperandRole::PostAttentionNorm | OperandRole::PostAttentionNormBias
+            if ops.placement == NormPlacement::PreParallelShared =>
+        {
+            Some("a second branch norm (the declared block shares one between its branches)")
         }
         // Paired the other way: a post-norm stack refuses the two
         // pre-sublayer norms, so a checkpoint shipping one under this

@@ -545,8 +545,13 @@ while shipping four norms per layer):
 - **The block's form is a declaration.** GPT-1 norms the residual stream
   itself after each add (`NormPlacement::PostResidual`) and ends without a
   final norm (`NormSurface.final_site`); GPT-NeoX runs attention and the
-  FFN off the same entering residual (`NormPlacement::PreParallel`).
-  Neither is visible in the tensors, which match GPT-2's. The reference
+  FFN off the same entering residual (`NormPlacement::PreParallel`). OPT is
+  the ordinary block with a position table that starts two rows in
+  (`InputPositionEncoding::LearnedAbsolute.row_offset`), and BLOOM the
+  ordinary block with ALiBi (`PositionPolicy::Alibi`) and a norm with
+  operands on the token embedding (`EmbeddingNorm.affine`). GPT-J's
+  parallel branches share one norm (`NormPlacement::PreParallelShared`).
+  The first two are not visible in the tensors, which match GPT-2's. The reference
   and production backends run both; the Metal-lowered backend, GGUF
   export, head replay and dense-FFN reconciliation refuse them by name.
 - **Attention biases come in three declared forms**: all four

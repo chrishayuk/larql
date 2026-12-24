@@ -6,12 +6,12 @@ use super::super::super::encode::segment::SegmentTensor;
 use super::super::super::graph::surface::MoeSurface;
 use super::super::super::graph::{LogicalObject, NormPlacement, ObjectKind, OperandRole};
 use super::super::{
-    AttentionOp, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp, CarrierNormsOp,
-    ComponentOpPlan, EmbeddingOp, ExpertBank, FfnOp, GateOp, GatedDeltaOp, HcSiteOp, HybridFfnOp,
-    HyperConnectionHeadOp, HyperConnectionLayerOp, KdaOp, KdaOutputGate, LatentBranchOp,
-    LatentNormOp, LayerAttention, LayerFfn, LayerPlan, Mamba2Op, MlaOp, MlaQueryProjection, NormOp,
-    OperandRef, OutputOp, PackedProjection, PositionTableOp, QkNormOp, RoutedFfnOp,
-    SharedExpertBranchGateOp, SharedExpertOp, SinkOp,
+    AffineOperands, AttentionOp, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp,
+    CarrierNormsOp, ComponentOpPlan, EmbeddingOp, ExpertBank, FfnOp, GateOp, GatedDeltaOp,
+    HcSiteOp, HybridFfnOp, HyperConnectionHeadOp, HyperConnectionLayerOp, KdaOp, KdaOutputGate,
+    LatentBranchOp, LatentNormOp, LayerAttention, LayerFfn, LayerPlan, Mamba2Op, MlaOp,
+    MlaQueryProjection, NormOp, OperandRef, OutputOp, PackedProjection, PositionTableOp, QkNormOp,
+    RoutedFfnOp, SharedExpertBranchGateOp, SharedExpertOp, SinkOp,
 };
 use larql_models::config::ExpertFormat;
 use larql_models::config::MoeRouterKind;
@@ -48,12 +48,8 @@ pub(super) struct ClosedComponent<'a> {
     pub(super) vocab: Option<usize>,
     pub(super) embedding_tensor: Option<(String, SegmentTensor)>,
     pub(super) final_norm_tensor: Option<(String, SegmentTensor, Option<SegmentTensor>)>,
-    pub(super) position_tensor: Option<(
-        larql_models::config::InputPositionEncoding,
-        String,
-        SegmentTensor,
-    )>,
-    pub(super) head_tensor: Option<(String, SegmentTensor)>,
+    pub(super) input: InputOperands,
+    pub(super) head_tensor: Option<(String, SegmentTensor, Option<SegmentTensor>)>,
     pub(super) hc_head_tensors: Option<(String, SegmentTensor, SegmentTensor, SegmentTensor)>,
     pub(super) attn_res_exit_tensors: Option<(String, SegmentTensor, SegmentTensor)>,
 }
@@ -79,7 +75,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
         vocab,
         embedding_tensor,
         final_norm_tensor,
-        position_tensor,
+        input,
         head_tensor,
         hc_head_tensors,
         attn_res_exit_tensors,
@@ -290,6 +286,8 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             NormPlacement::PreOnly | NormPlacement::PreParallel => {
                 (None, Some(OperandRole::PostAttentionNorm), None)
             }
+            // Both branches read the one pre-attention norm.
+            NormPlacement::PreParallelShared => (None, Some(OperandRole::PreAttentionNorm), None),
             // No branch norm at all; the carrier's two are built below.
             NormPlacement::PostResidual => (None, None, None),
             NormPlacement::PreMixer => panic!(
@@ -303,7 +301,9 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             ffn: trunk_norm(surface.norm.pre, OperandRole::PostAttentionNorm),
         });
         let sublayer_order = match placement {
-            NormPlacement::PreParallel => SublayerOrder::Parallel,
+            NormPlacement::PreParallel | NormPlacement::PreParallelShared => {
+                SublayerOrder::Parallel
+            }
             _ => SublayerOrder::Sequential,
         };
         let bank_slot = bank_by_layer.get(&layer);
@@ -756,18 +756,25 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             norm: surface.head.as_ref().and_then(|h| h.embedding_norm),
             scale: surface.head.as_ref().and_then(|h| h.embed_scale),
             vocab_size: vocab.unwrap_or(0),
-            position: position_tensor.map(|(encoding, object, tensor)| PositionTableOp {
-                encoding,
-                table: operand(&object, &tensor),
+            norm_operands: input.norm.map(|(object, weight, bias)| AffineOperands {
+                weight: operand(&object, &weight),
+                bias: operand(&object, &bias),
             }),
+            position: input
+                .position
+                .map(|(encoding, object, tensor)| PositionTableOp {
+                    encoding,
+                    table: operand(&object, &tensor),
+                }),
         }),
         layers,
         final_norm: final_norm_tensor.map(|(object, weight, bias)| NormOp {
             bias: bias.map(|b| operand(&object, &b)),
             ..norm_op(surface.norm.final_norm, &object, &weight)
         }),
-        output: head_tensor.map(|(object, tensor)| OutputOp {
+        output: head_tensor.map(|(object, tensor, bias)| OutputOp {
             projection: operand(&object, &tensor),
+            bias: bias.map(|b| operand(&object, &b)),
             multiplier: surface.head.as_ref().and_then(|h| h.output_multiplier),
             softcapping: surface
                 .head

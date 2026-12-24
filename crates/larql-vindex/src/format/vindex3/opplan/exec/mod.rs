@@ -20,6 +20,7 @@
 
 pub mod accounting;
 pub mod address;
+mod alibi;
 pub mod attention_residual;
 pub mod attested_fidelity;
 pub mod backend;

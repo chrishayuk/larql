@@ -1,0 +1,465 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "bigscience/bloom-560m",
+ "revision": "ac2ae5fab2ce3f9f40dc79b5ca9f637430d24971",
+ "started": "2026-12-24T07:18:57.613334+00:00",
+ "larql": "larql 0.7.0 (commit undeclared, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": null,
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.final_norm@F16                       0.000 GB  2 tensors  sha256 bbb8c3233b17\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "FAIL",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.0008481705215750424,
+      "median_abs_logprob": 0.000811929606789441,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0010985032099455339,
+      "median_abs_logprob": 0.0008465367895444942,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0017298733622226337,
+      "median_abs_logprob": 0.0009164384897459854,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0017298733622226337
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00011982467506754801,
+      "median_abs_logprob": 8.42582149980231e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0001246431262096337,
+      "median_abs_logprob": 8.244931172285419e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0006913280071216832,
+      "median_abs_logprob": 0.00011046385649571278,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0006913280071216832
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00011982467506754801,
+      "median_abs_logprob": 8.42582149980231e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0001246431262096337,
+      "median_abs_logprob": 8.244931172285419e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0006913280071216832,
+      "median_abs_logprob": 0.00011046385649571278,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0006913280071216832
+   },
+   "metal-device": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00010177198184635472,
+      "median_abs_logprob": 6.536468481499469e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0002047970872922633,
+      "median_abs_logprob": 6.56470648472407e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0006314248976764247,
+      "median_abs_logprob": 0.00010675679829574847,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0006314248976764247
+   },
+   "metal-lowered-f16": {
+    "status": "REFUSED",
+    "case": "n8",
+    "reason": "Error: parse error: the embedding norm declares a LayerNorm (the kernel is RMS), which the Metal lowering does not express; run this container on the `production` backend instead"
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 380.0,
+    "peak_memory_bytes": 4070756984,
+    "load_average_1m": 4.66162109375
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 29.0,
+    "peak_memory_bytes": 4074934976,
+    "load_average_1m": 4.66162109375
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 29.0,
+    "peak_memory_bytes": 4073820840,
+    "load_average_1m": 4.9287109375
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 25.0,
+    "peak_memory_bytes": 3904982448,
+    "load_average_1m": 4.9287109375
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    2175,
+    9213,
+    461,
+    7138,
+    632
+   ],
+   "hf": [
+    2175,
+    9213,
+    461,
+    7138,
+    632
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L6H0",
+     "index": 0,
+     "layer": 6,
+     "score": 0.9989890601899889
+    },
+    {
+     "head": "L6H2",
+     "index": 2,
+     "layer": 6,
+     "score": 0.9955339378780789
+    },
+    {
+     "head": "L5H0",
+     "index": 0,
+     "layer": 5,
+     "score": 0.9658784627914428
+    },
+    {
+     "head": "L7H0",
+     "index": 0,
+     "layer": 7,
+     "score": 0.8588346944914924
+    },
+    {
+     "head": "L17H0",
+     "index": 0,
+     "layer": 17,
+     "score": 0.735979523923662
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 632,
+      "logprob": -3.660716174636036e-11,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 632,
+      "logprob": -2.7785631573351566e-09,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 632,
+      "logprob": -1.1017016277037328e-07,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 632,
+      "logprob": -1.406499450240517e-06,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 4,
+     "top": {
+      "id": 632,
+      "logprob": -0.00016800954401219315,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 5,
+     "top": {
+      "id": 58805,
+      "logprob": -0.05843095470046933,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 6,
+     "top": {
+      "id": 58805,
+      "logprob": -1.998792788526771e-05,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 7,
+     "top": {
+      "id": 58805,
+      "logprob": -2.605074129746754e-06,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 8,
+     "top": {
+      "id": 58805,
+      "logprob": -4.0619171670641663e-07,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 9,
+     "top": {
+      "id": 58805,
+      "logprob": -1.600333536089238e-05,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 10,
+     "top": {
+      "id": 58805,
+      "logprob": -7.493101558964099e-05,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 11,
+     "top": {
+      "id": 58805,
+      "logprob": -0.000153931472098634,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 12,
+     "top": {
+      "id": 58805,
+      "logprob": -6.867699077872658e-05,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 13,
+     "top": {
+      "id": 58805,
+      "logprob": -8.438701608781685e-05,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 14,
+     "top": {
+      "id": 58805,
+      "logprob": -0.0012970225218111864,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 15,
+     "top": {
+      "id": 58805,
+      "logprob": -0.011243027299855157,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 16,
+     "top": {
+      "id": 58805,
+      "logprob": -0.01295445923719285,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 17,
+     "top": {
+      "id": 58805,
+      "logprob": -0.00625110879462909,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 18,
+     "top": {
+      "id": 58805,
+      "logprob": -0.23630740348716017,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 19,
+     "top": {
+      "id": 58805,
+      "logprob": -0.053940218173124777,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 20,
+     "top": {
+      "id": 58805,
+      "logprob": -0.6022471137935668,
+      "token": "n\u2019t"
+     }
+    },
+    {
+     "layer": 21,
+     "top": {
+      "id": 9316,
+      "logprob": -1.0570886444374423,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 22,
+     "top": {
+      "id": 9316,
+      "logprob": -1.2802060501227857,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 23,
+     "top": {
+      "id": 9316,
+      "logprob": -1.4769305361820102,
+      "token": " Paris"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "32295": -2.2847439891543786,
+    "368": -2.3142850047793786,
+    "267": -2.9633938914981286,
+    "31938": -3.2070157176700036,
+    "361": -3.2932583934512536
+   },
+   "transplanted": {
+    "32295": -2.2847439891543786,
+    "368": -2.3142850047793786,
+    "267": -2.9633938914981286,
+    "31938": -3.2070157176700036,
+    "361": -3.2932583934512536
+   },
+   "untouched": {
+    "9316": -1.4769305361820102,
+    "368": -2.15271178618201,
+    "31938": -3.202669061572635,
+    "267": -3.20324889555701,
+    "361": -3.74200621977576
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L6H0",
+   "untouched": {
+    "9316": -1.4769305361820102,
+    "368": -2.15271178618201,
+    "31938": -3.202669061572635,
+    "267": -3.20324889555701,
+    "361": -3.74200621977576
+   },
+   "ablated": {
+    "9316": -1.4374204281425023,
+    "368": -2.1796079281425023,
+    "31938": -3.2114987972831273,
+    "267": -3.2494931820487523,
+    "361": -3.7454648617362523
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L6H0",
+   "score": 0.9989890601899889,
+   "max_abs_logprob_on_shared_top": 4.025651315942014e-05,
+   "shared_top": 5,
+   "top1_kept": true
+  }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 0.000848666366806583,
+  "n64": 0.0011899698311985674,
+  "n300": 0.0016501655357785694
+ }
+}

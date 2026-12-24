@@ -50,6 +50,11 @@ pub struct ConfigDefaults {
     /// = no family judgment, and a declared BOS id is prepended — the rule
     /// every other family is served by.
     pub tokenizer_adds_bos: Option<bool>,
+    /// Keys the family's config class stores and its model never reads,
+    /// though another family's does. The parser skips them, so they cannot
+    /// answer for the key the model does read, and the inventory files them
+    /// as metadata rather than holding the model to them.
+    pub unread_keys: &'static [&'static str],
 }
 
 impl ConfigDefaults {
@@ -64,5 +69,6 @@ impl ConfigDefaults {
         layer_count_key: None,
         head_count_key: None,
         tokenizer_adds_bos: None,
+        unread_keys: &[],
     };
 }

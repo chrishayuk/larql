@@ -89,9 +89,33 @@
     "max_abs_logprob": 6.456828504042278e-05
    },
    "metal-device": {
-    "status": "REFUSED",
-    "case": "n8",
-    "reason": "weights resident in 2.5 s \u2014 layers 0..48 of 48 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.0031202235967882075,
+      "median_abs_logprob": 0.002266107247871574,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.006239777769291521,
+      "median_abs_logprob": 0.002681359534266292,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.034948938383664085,
+      "median_abs_logprob": 0.00431065266580255,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.034948938383664085,
+    "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)"
    },
    "metal-lowered-f16": {
     "status": "PASS",
@@ -146,6 +170,13 @@
     "steady_ms_per_token": 23.53,
     "peak_memory_bytes": 4685582824,
     "load_average_1m": 20.75732421875
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 69.0,
+    "peak_memory_bytes": 4380217616,
+    "load_average_1m": 12.07958984375,
+    "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)"
    }
   },
   "tokens": {

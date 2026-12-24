@@ -55,6 +55,12 @@ pub trait TensorKeys: ArchitectureCore {
         !self.has_lm_head() || self.config().tie_word_embeddings != Some(false)
     }
 
+    /// Whether the output head adds a learned bias to each logit. No key
+    /// states it, and a head that ships one nothing declares is refused.
+    fn output_head_bias(&self) -> bool {
+        false
+    }
+
     /// Learned positional-embedding tensor key, when the architecture uses
     /// absolute learned position embeddings added to the token embedding at
     /// the input (GPT-2). Architectures that use rotary or no positional

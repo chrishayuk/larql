@@ -123,6 +123,8 @@ pub struct ExplainOutput {
     pub vocab: usize,
     pub multiplied: bool,
     pub softcapped: bool,
+    /// Whether a learned bias is added to the logits.
+    pub biased: bool,
     pub projection: ExplainOperand,
 }
 
@@ -175,6 +177,7 @@ impl ExplainPlan {
                 vocab: op.projection.shape.first().copied().unwrap_or(0),
                 multiplied: op.multiplier.is_some(),
                 softcapped: op.softcapping.is_some(),
+                biased: op.bias.is_some(),
                 projection: operand("projection", &op.projection),
             }),
         }

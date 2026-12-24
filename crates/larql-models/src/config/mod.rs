@@ -20,6 +20,7 @@
 //! [`architecture`]'s header for why that ordering is load-bearing.
 
 pub mod activation;
+pub mod alibi;
 pub mod architecture;
 pub mod attention_gate;
 pub mod attention_sinks;
@@ -47,6 +48,7 @@ pub use activation::{
     ffn_shape_from_hf_name, ffn_shape_hf_name, hf_combine_name, Activation, ActivationDeclaration,
     FfnType, SITU_NAME,
 };
+pub use alibi::alibi_slope;
 pub use architecture::{
     default_position_policy_for_layer, prelude as architecture_prelude,
     score_scale_from_query_pre_attn_scalar, ArchitectureCore, Attention, Embeddings, FeedForward,

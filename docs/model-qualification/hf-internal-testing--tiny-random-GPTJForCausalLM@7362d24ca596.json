@@ -1,0 +1,325 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "hf-internal-testing/tiny-random-GPTJForCausalLM",
+ "revision": "7362d24ca596daa0c15c0caad7407413599c78d4",
+ "started": "2026-12-24T07:24:06.292961+00:00",
+ "larql": "larql 0.7.0 (commit undeclared, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": "converted from pytorch_model.bin (weights_only); LARQL reads safetensors only",
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.output_head@F32                      0.000 GB  2 tensors  sha256 f10cace63a9a\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 1.4167306794377055e-07,
+      "median_abs_logprob": 1.1518188625103676e-07,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 1.5415328835644004e-07,
+      "median_abs_logprob": 1.1016310752509639e-07,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 2.0626384245048257e-07,
+      "median_abs_logprob": 1.0962403917957886e-07,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 2.0626384245048257e-07
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 8.833007925090897e-08,
+      "median_abs_logprob": 6.599397028850262e-08,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 9.112809706834923e-08,
+      "median_abs_logprob": 6.439861444107464e-08,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.1638068553310177e-07,
+      "median_abs_logprob": 6.499429527906386e-08,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.1638068553310177e-07
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 8.833007925090897e-08,
+      "median_abs_logprob": 6.599397028850262e-08,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 9.112809706834923e-08,
+      "median_abs_logprob": 6.439861444107464e-08,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.1638068553310177e-07,
+      "median_abs_logprob": 6.499429527906386e-08,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.1638068553310177e-07
+   },
+   "metal-device": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00021800382225656278,
+      "median_abs_logprob": 0.000176698664436703,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0002266723291022288,
+      "median_abs_logprob": 0.00014344933142140803,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00023549025825797543,
+      "median_abs_logprob": 0.0001413498681337444,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.00023549025825797543
+   },
+   "metal-lowered-f16": {
+    "status": "REFUSED",
+    "case": "n8",
+    "reason": "Error: parse error: the output head declares a bias on the logits, which the head step does not add, which the Metal lowering does not express; run this container on the `production` backend instead"
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 0.0,
+    "peak_memory_bytes": 7569960,
+    "load_average_1m": 3.1943359375
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 0.0,
+    "peak_memory_bytes": 7651880,
+    "load_average_1m": 3.1943359375
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 0.0,
+    "peak_memory_bytes": 7619136,
+    "load_average_1m": 3.1943359375
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 3.0,
+    "peak_memory_bytes": 188105520,
+    "load_average_1m": 3.1943359375
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    52,
+    258,
+    275,
+    485,
+    274,
+    285,
+    281,
+    367,
+    539,
+    361,
+    364
+   ],
+   "hf": [
+    52,
+    258,
+    275,
+    485,
+    274,
+    285,
+    281,
+    367,
+    539,
+    361,
+    364
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L2H3",
+     "index": 3,
+     "layer": 2,
+     "score": 0.04729734070133418
+    },
+    {
+     "head": "L0H0",
+     "index": 0,
+     "layer": 0,
+     "score": 0.0472643059781856
+    },
+    {
+     "head": "L0H3",
+     "index": 3,
+     "layer": 0,
+     "score": 0.047174577122657664
+    },
+    {
+     "head": "L1H0",
+     "index": 0,
+     "layer": 1,
+     "score": 0.04717426906184604
+    },
+    {
+     "head": "L2H1",
+     "index": 1,
+     "layer": 2,
+     "score": 0.04715104376535035
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 587,
+      "logprob": -6.576735128402458,
+      "token": "ations"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 975,
+      "logprob": -6.596234768574911,
+      "token": "ool"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 327,
+      "logprob": -6.541479133586419,
+      "token": "ly"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 327,
+      "logprob": -6.527976502635247,
+      "token": "ly"
+     }
+    },
+    {
+     "layer": 4,
+     "top": {
+      "id": 327,
+      "logprob": -6.550186046009397,
+      "token": "ly"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "361": -6.542296529127756,
+    "327": -6.548471689535776,
+    "120": -6.599220544411341,
+    "363": -6.603661418272654,
+    "432": -6.608479708744684
+   },
+   "transplanted": {
+    "361": -6.542296529127756,
+    "327": -6.548471689535776,
+    "120": -6.599220544411341,
+    "363": -6.603661418272654,
+    "432": -6.608479708744684
+   },
+   "untouched": {
+    "327": -6.550186046009397,
+    "361": -6.590098508243894,
+    "120": -6.5949328323653695,
+    "363": -6.595157124643659,
+    "432": -6.614216067438459
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L2H3",
+   "untouched": {
+    "327": -6.550186046009397,
+    "361": -6.590098508243894,
+    "120": -6.5949328323653695,
+    "363": -6.595157124643659,
+    "432": -6.614216067438459
+   },
+   "ablated": {
+    "327": -6.545187302435409,
+    "120": -6.590651549900542,
+    "361": -6.592783310020934,
+    "363": -6.607325859869491,
+    "432": -6.620215215290557
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L2H3",
+   "score": 0.04729734070133418,
+   "max_abs_logprob_on_shared_top": 0.026873285918282974,
+   "shared_top": 4,
+   "top1_kept": true
+  }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 1.6582609774218326e-07,
+  "n64": 1.9401665252161138e-07,
+  "n300": 1.9401665252161138e-07
+ }
+}

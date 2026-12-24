@@ -99,9 +99,11 @@ impl PreparedOperands {
                 hidden,
                 embed_table: None,
                 position_table: None,
+                embedding_norm: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
+                head_bias: None,
                 registry: store.registry(),
                 realizations,
                 topology: plan.residual_topology,
@@ -131,9 +133,11 @@ impl PreparedOperands {
                 hidden,
                 embed_table: None,
                 position_table: None,
+                embedding_norm: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
+                head_bias: None,
                 registry: store.registry(),
                 realizations,
                 topology: plan.residual_topology,
@@ -152,8 +156,17 @@ impl PreparedOperands {
             None
         };
         let position_table = match (&embedding.position, whole) {
-            (Some(position), true) => Some(store.load(&position.table)?),
+            (Some(position), true) => Some(super::position_table::rows_by_position(
+                position.encoding,
+                store.load(&position.table)?,
+                hidden,
+            )?),
             _ => None,
+        };
+        let embedding_norm = if whole {
+            super::embedding_norm::PreparedEmbeddingNorm::load(embedding, store)?
+        } else {
+            None
         };
         let topology = plan.residual_topology;
         let hyper_connection = match topology {
@@ -339,6 +352,11 @@ impl PreparedOperands {
             None
         };
 
+        let head_bias = match &output {
+            Some((op, _)) => super::head_bias::HeadBias::load(op, store)?,
+            None => None,
+        };
+
         // The head's reduction belongs to the stack's END: a whole-stack
         // image of a hyper-connected component must carry one, and a
         // layer-range image must not consult one — the per-layer contract
@@ -364,10 +382,12 @@ impl PreparedOperands {
             hidden,
             embed_table,
             position_table,
+            embedding_norm,
             first_layer,
             layers,
             final_norm,
             output,
+            head_bias,
             registry: store.registry(),
             realizations,
             topology,

@@ -2,7 +2,7 @@
 
 use super::super::ComponentOpPlan;
 use crate::error::VindexError;
-use backend::{NormCall, PlanBackend};
+use backend::PlanBackend;
 use exit_demand::ExitDemand;
 use hyper_connection::{Bundle, Mutation};
 use kv::KvState;
@@ -238,27 +238,11 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
                 .iter()
                 .map(|&t| backend.embed(table, hidden, t, embedding.scale))
                 .collect();
-            // The judged embedding normalisation, when the plan carries
-            // one. It is weightless — no operand, hence the empty weight
-            // slice — and it runs *after* any embedding scale, matching
-            // the upstream order in which the scale belongs to the table
-            // and the norm to the lookup.
-            if let Some(norm) = embedding.norm {
-                for row in h.iter_mut() {
-                    *row = backend.norm(NormCall {
-                        kind: norm.kind,
-                        x: row,
-                        weight: &[],
-                        bias: &[],
-                        weight_offset: 0.0,
-                        eps: norm.eps,
-                    });
-                }
-            }
-            // The learned input position row, after the scale and norm —
-            // at each row's ABSOLUTE position, so a batch continuing a
-            // provider's sequence reads the rows it actually occupies.
+            // The declared embedding norm, then the learned input position
+            // row — at each row's ABSOLUTE position, so a batch continuing
+            // a provider's sequence reads the rows it actually occupies.
             for (offset, row) in h.iter_mut().enumerate() {
+                ops.normalise_embedding(backend, row);
                 ops.add_input_position(backend, row, base + offset)?;
             }
             // The embedding enters a hyper-connected stack replicated

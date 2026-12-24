@@ -44,7 +44,7 @@
 use std::sync::Mutex;
 
 use larql_compute::backend::MatMul;
-use larql_models::config::{Activation, GateActivation, GateCombine, GatePlacement, GateSource};
+use larql_models::config::{GateActivation, GateCombine, GatePlacement, GateSource};
 
 use super::super::planned::Operation;
 use super::backend::{
@@ -53,22 +53,20 @@ use super::backend::{
     RoutedFfnCall, WeightFormat, WeightFormats, WeightSlice,
 };
 use super::production::{
-    add_expert_bias, add_output_bias, aggregate_heads, condition_projections, expert_inner,
-    router_input, select_experts, ProductionBackend, FUSED_BRANCHES,
+    add_bias_in_place, add_expert_bias, add_output_bias, aggregate_heads, condition_projections,
+    expert_inner, ffn_activation, refuse_gated_up_bias, router_input, select_experts,
+    ProductionBackend, FUSED_BRANCHES,
 };
 use crate::error::VindexError;
-use larql_compute::cpu::ops::geglu::{geglu_silu_alloc, silu};
 use ndarray::ArrayView2;
 use rayon::prelude::*;
 
 use super::lowering::{LoweringError, LoweringIdentity, LoweringRegistry};
-use super::production::unsupported_activation;
 use super::realization::{
     class_of, common_selection, resident_profile, RealizationBackend, RealizationForm,
     RealizationId, RefusalKind, RepresentationFacts, Selection, SelectionReason, SelectionRefusal,
 };
 use crate::format::vindex3::opplan::planned::PlannedOperand;
-use larql_compute::ffn::gelu_tanh;
 
 /// The provider's family ([`PlanBackend::identity`]): the plan's matrix
 /// work on an injected [`MatMul`] device, production CPU glue between.
@@ -704,14 +702,8 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
 
     fn ffn(&self, call: FfnCall<'_>) -> Result<Vec<f32>, VindexError> {
         super::production::require_executable_gate("device", call.gate_policy)?;
-        if call.up_bias.is_some() || call.down_bias.is_some() {
-            return Err(VindexError::Parse(
-                "device backend: FFN projection biases are not lowered on this backend; \
-                 run the reference or production backend"
-                    .to_string(),
-            ));
-        }
-        let inner = match call.gate {
+        refuse_gated_up_bias("device", call.gate.is_some(), call.up_bias)?;
+        let (gate, mut up) = match call.gate {
             Some(gate_weight) => {
                 // Up and gate read the same input: one submission.
                 let mut pair = self.gemv_multi(
@@ -723,39 +715,22 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
                 )?;
                 let gate = pair.pop().expect("two matrices in, two vectors out");
                 let up = pair.pop().expect("two matrices in, two vectors out");
-                // A non-plain gate policy owns the whole combine; the
-                // nonlinearity beside it is inert (K3-ACT-1). Checked
-                // first so the two are never applied together.
-                if let larql_models::ExpertGatePolicy::SituGlu { beta, linear_beta } =
-                    call.gate_policy
-                {
-                    let rule = larql_compute::MoeGateRule::SituGlu { beta, linear_beta };
-                    gate.iter()
-                        .zip(&up)
-                        .map(|(g, u)| rule.combine(*g, *u))
-                        .collect()
-                } else {
-                    match call.activation {
-                        Activation::Silu => geglu_silu_alloc(&gate, &up),
-                        Activation::GeluTanh => gate
-                            .iter()
-                            .zip(&up)
-                            .map(|(g, u)| gelu_tanh(*g) * u)
-                            .collect(),
-                        other => return Err(unsupported_activation("gated", other)),
-                    }
-                }
+                (Some(gate), up)
             }
-            None => {
-                let up = self.gemv(call.up, call.intermediate, call.hidden, call.x)?;
-                match call.activation {
-                    Activation::Silu => up.iter().map(|u| silu(*u)).collect(),
-                    Activation::GeluTanh => up.iter().map(|u| gelu_tanh(*u)).collect(),
-                    other => return Err(unsupported_activation("ungated", other)),
-                }
-            }
+            None => (
+                None,
+                self.gemv(call.up, call.intermediate, call.hidden, call.x)?,
+            ),
         };
-        self.gemv(call.down, call.hidden, call.intermediate, &inner)
+        if let Some(bias) = call.up_bias {
+            add_bias_in_place(&mut up, bias);
+        }
+        let inner = ffn_activation(gate.as_deref(), &up, call.activation, call.gate_policy)?;
+        let mut out = self.gemv(call.down, call.hidden, call.intermediate, &inner)?;
+        if let Some(bias) = call.down_bias {
+            add_bias_in_place(&mut out, bias);
+        }
+        Ok(out)
     }
 
     fn output_head(

@@ -32,7 +32,10 @@ fn gpt2_rotates_nothing_and_adds_a_learned_table_at_the_input() {
     }
     assert_eq!(
         arch.input_position_encoding(),
-        Some(InputPositionEncoding::LearnedAbsolute { max_positions: 128 })
+        Some(InputPositionEncoding::LearnedAbsolute {
+            max_positions: 128,
+            row_offset: 0
+        })
     );
     // A declared base is still read: the guard is the declaration.
     let declared = gpt2(serde_json::json!({ "rope_theta": 10000.0 }));

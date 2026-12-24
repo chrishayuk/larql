@@ -295,6 +295,21 @@ pub struct ModelConfig {
     /// (`use_parallel_residual`, GPT-NeoX's lineage). `None` = the config
     /// is silent and the family default answers.
     pub use_parallel_residual: Option<bool>,
+    /// Whether each norm acts on its branch's input (`true`) or on the
+    /// carrier after the residual add (`do_layer_norm_before`, OPT).
+    /// `None` = the config is silent and the family default answers.
+    pub do_layer_norm_before: Option<bool>,
+    /// Whether a pre-norm stack ends without its final norm
+    /// (`_remove_final_layer_norm`, OPT).
+    pub remove_final_layer_norm: Option<bool>,
+    /// Width of the token embedding when it differs from `hidden_size`
+    /// (`word_embed_proj_dim`, OPT). Nothing here executes the projections
+    /// such a table needs; the plan refuses any other width.
+    pub word_embed_proj_dim: Option<usize>,
+    /// Leading dimensions of each head that rotate (`rotary_dim`, GPT-J).
+    /// `None` = the config is silent and the family default answers; a
+    /// declared `null` is `Some(0)`, a width no rotary has.
+    pub rotary_dim: Option<usize>,
     /// Whether attention scores are scaled by `1/sqrt(head_dim)`
     /// (`scale_attn_weights`, GPT-2's lineage). `None` = silent, which in
     /// every config class that defines the key means `true`; `Some(false)`

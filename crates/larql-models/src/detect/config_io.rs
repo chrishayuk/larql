@@ -34,16 +34,19 @@ pub(super) const CONFIG_KEY_LANGUAGE_CONFIG: &str = "language_config";
 // `n_inner`); modern HF Llama-style configs use the canonical names below.
 // The parser reads from either via the alias lists.
 
-/// Aliases for `hidden_size`. GPT-2 family uses `n_embd`.
-pub(super) const CONFIG_KEY_HIDDEN_SIZE_ALIASES: &[&str] = &["hidden_size", "n_embd", "d_model"];
+/// Aliases for `hidden_size`. GPT-2 family uses `n_embd`, BLOOM `n_embed`.
+pub(super) const CONFIG_KEY_HIDDEN_SIZE_ALIASES: &[&str] =
+    &["hidden_size", "n_embd", "n_embed", "d_model"];
 
 /// Aliases for `num_hidden_layers`. GPT-2 family uses `n_layer`.
 pub(super) const CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES: &[&str] = &["num_hidden_layers", "n_layer"];
 
 /// Aliases for `intermediate_size`. GPT-2 sometimes sets `n_inner`; when it
 /// doesn't, the parser fills in `4 * hidden_size` for `gpt2` model_type
-/// (HF's model-side fallback in `GPT2Config.n_inner`).
-pub(super) const CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES: &[&str] = &["intermediate_size", "n_inner"];
+/// (HF's model-side fallback in `GPT2Config.n_inner`). OPT spells it
+/// `ffn_dim`.
+pub(super) const CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES: &[&str] =
+    &["intermediate_size", "n_inner", "ffn_dim"];
 /// A DERIVED checkpoint's per-layer dense-FFN width (E30 static shards):
 /// one entry per layer, each the row count of that layer's `gate_proj` /
 /// `up_proj` and the column count of its `down_proj`. LARQL's own key —

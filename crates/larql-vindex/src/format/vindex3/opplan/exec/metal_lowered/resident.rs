@@ -397,7 +397,10 @@ pub(super) fn rope_table_key(position: &PositionPolicy, head_dim: usize) -> Opti
         // consumes it. `None` here means "no table", which is the truthful
         // answer for a policy that does not rotate; execution refuses
         // separately rather than running unpositioned.
-        PositionPolicy::Relative { .. } | PositionPolicy::None => None,
+        PositionPolicy::Relative { .. }
+        | PositionPolicy::InterleavedRope { .. }
+        | PositionPolicy::Alibi
+        | PositionPolicy::None => None,
     }
 }
 
@@ -435,7 +438,12 @@ pub(super) fn rope_inv_freq_table(position: &PositionPolicy, head_dim: usize) ->
             .map(|f| *f as f32)
             .collect()
         }
-        PositionPolicy::Relative { .. } | PositionPolicy::None => Vec::new(),
+        // The interleaved rotary is refused before a table is asked for:
+        // this kernel would turn the wrong pairs with it.
+        PositionPolicy::Relative { .. }
+        | PositionPolicy::InterleavedRope { .. }
+        | PositionPolicy::Alibi
+        | PositionPolicy::None => Vec::new(),
         // Head-width basis: the interpreter's own table (zeros above the
         // fraction → identity rotation on those pairs).
         PositionPolicy::PartialRope {

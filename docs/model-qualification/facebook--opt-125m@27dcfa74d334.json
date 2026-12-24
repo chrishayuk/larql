@@ -1,0 +1,371 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "facebook/opt-125m",
+ "revision": "27dcfa74d334bc871f3234de431e71c6eeba5dd6",
+ "started": "2026-12-24T07:17:33.882803+00:00",
+ "larql": "larql 0.7.0 (commit undeclared, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": "converted from pytorch_model.bin (weights_only); LARQL reads safetensors only; tokenizer.json written by transformers from the vocabulary files",
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.position_embedding@F16               0.003 GB  1 tensors  sha256 ae2e91c84de0\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00012582972312458196,
+      "median_abs_logprob": 1.7608854783190964e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.00012582972312458196,
+      "median_abs_logprob": 1.4898273251517935e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00012582972312458196,
+      "median_abs_logprob": 1.8849010663402055e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.00012582972312458196
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 7.880753631894777e-06,
+      "median_abs_logprob": 2.994724690452699e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 7.880753631894777e-06,
+      "median_abs_logprob": 3.0015301799579674e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.5998823279517183e-05,
+      "median_abs_logprob": 4.480920182459158e-06,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.5998823279517183e-05
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 7.880753631894777e-06,
+      "median_abs_logprob": 2.994724690452699e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 7.880753631894777e-06,
+      "median_abs_logprob": 3.0015301799579674e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.5998823279517183e-05,
+      "median_abs_logprob": 4.480920182459158e-06,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.5998823279517183e-05
+   },
+   "metal-device": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 6.389044612475914e-06,
+      "median_abs_logprob": 3.113510778973705e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 6.389044612475914e-06,
+      "median_abs_logprob": 3.0670768413898486e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.1249765687892932e-05,
+      "median_abs_logprob": 4.434526444718756e-06,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.1249765687892932e-05
+   },
+   "metal-lowered-f16": {
+    "status": "REFUSED",
+    "case": "n8",
+    "reason": "Error: parse error: layer 0: parse error: the lowering has no ungated kernel for activation Relu; refusing"
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 121.0,
+    "peak_memory_bytes": 920257952,
+    "load_average_1m": 10.30517578125
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 10.0,
+    "peak_memory_bytes": 920749496,
+    "load_average_1m": 10.30517578125
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 10.0,
+    "peak_memory_bytes": 920470944,
+    "load_average_1m": 10.1201171875
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 13.0,
+    "peak_memory_bytes": 847103368,
+    "load_average_1m": 10.1201171875
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    2,
+    133,
+    812,
+    9,
+    1470,
+    16
+   ],
+   "hf": [
+    2,
+    133,
+    812,
+    9,
+    1470,
+    16
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L0H8",
+     "index": 8,
+     "layer": 0,
+     "score": 0.8986928795659265
+    },
+    {
+     "head": "L0H6",
+     "index": 6,
+     "layer": 0,
+     "score": 0.630590881372607
+    },
+    {
+     "head": "L5H2",
+     "index": 2,
+     "layer": 5,
+     "score": 0.6017911013129146
+    },
+    {
+     "head": "L0H3",
+     "index": 3,
+     "layer": 0,
+     "score": 0.5593655715631538
+    },
+    {
+     "head": "L1H5",
+     "index": 5,
+     "layer": 1,
+     "score": 0.5076428052297858
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 16,
+      "logprob": -0.0006074647648866005,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 16,
+      "logprob": -0.002153799156136671,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 16,
+      "logprob": -0.0056291691612635475,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 16,
+      "logprob": -0.008536252618675633,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 4,
+     "top": {
+      "id": 16,
+      "logprob": -0.04383929872233061,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 5,
+     "top": {
+      "id": 16,
+      "logprob": -0.7182144454423369,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 6,
+     "top": {
+      "id": 16,
+      "logprob": -1.979768201330561,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 7,
+     "top": {
+      "id": 45,
+      "logprob": -1.5807408690740914,
+      "token": " not"
+     }
+    },
+    {
+     "layer": 8,
+     "top": {
+      "id": 45,
+      "logprob": -1.6699896774000358,
+      "token": " not"
+     }
+    },
+    {
+     "layer": 9,
+     "top": {
+      "id": 45,
+      "logprob": -1.8174106179655798,
+      "token": " not"
+     }
+    },
+    {
+     "layer": 10,
+     "top": {
+      "id": 10,
+      "logprob": -2.321237213570001,
+      "token": " a"
+     }
+    },
+    {
+     "layer": 11,
+     "top": {
+      "id": 5,
+      "logprob": -2.4219887245080898,
+      "token": " the"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "5": -2.5045792516290284,
+    "10": -2.590184872966919,
+    "45": -3.3569776471673585,
+    "11": -3.48272818885437,
+    "145": -3.6656095441400147
+   },
+   "transplanted": {
+    "5": -2.5045792516290284,
+    "10": -2.590184872966919,
+    "45": -3.3569776471673585,
+    "11": -3.48272818885437,
+    "145": -3.6656095441400147
+   },
+   "untouched": {
+    "5": -2.4219887245080898,
+    "10": -2.5779092300317714,
+    "45": -3.267128704824252,
+    "11": -3.4732182014368007,
+    "145": -3.8323419082544277
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L0H8",
+   "untouched": {
+    "5": -2.4219887245080898,
+    "10": -2.5779092300317714,
+    "45": -3.267128704824252,
+    "11": -3.4732182014368007,
+    "145": -3.8323419082544277
+   },
+   "ablated": {
+    "5": -2.4240397041911237,
+    "10": -2.5981958931559674,
+    "45": -3.241559845792686,
+    "11": -3.4222062653178327,
+    "145": -3.895337921964561
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L0H8",
+   "score": 0.8986928795659265,
+   "max_abs_logprob_on_shared_top": 0.037043786623437214,
+   "shared_top": 5,
+   "top1_kept": true
+  }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 0.00012035338267324391,
+  "n64": 0.00012035338267324391,
+  "n300": 0.00012035338267324391
+ }
+}

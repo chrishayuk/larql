@@ -278,6 +278,7 @@ pub fn plan_component_ops(
         NormPlacement::PreOnly
         | NormPlacement::PreMixer
         | NormPlacement::PreParallel
+        | NormPlacement::PreParallelShared
         | NormPlacement::PostResidual => None,
         // A post-norm stack runs TWO norms whose epsilon nothing else
         // supplies, exactly as a four-norm stack does — and it has no
@@ -323,6 +324,7 @@ pub fn plan_component_ops(
                 | ObjectKind::ExpertBank
                 | ObjectKind::Embedding
                 | ObjectKind::PositionEmbedding
+                | ObjectKind::EmbeddingNorm
                 | ObjectKind::FinalNorm
                 | ObjectKind::OutputHead
                 | ObjectKind::HyperConnectionHead
@@ -667,34 +669,16 @@ pub fn plan_component_ops(
         _ => single(ObjectKind::FinalNorm, Some(vec![hidden]), &mut defects)
             .map(|(object, weight)| (object, weight, None)),
     };
-    // The learned input position table: present iff the head surface
-    // declares one, with exactly the declared row count.
-    let input_position = surface.head.as_ref().and_then(|h| h.input_position);
-    let position_tensor =
-        position_table(input_position, &tables, &component.id, hidden, &mut defects);
-    // No standalone `OutputHead` object is placed for a checkpoint that
-    // ships no separate `lm_head`-named tensor group at all — the near-
-    // universal tied-embeddings convention, not a missing object. Reusing
-    // the embedding object's own tensor reference is judged here, from
-    // `surface.head_reuses_embedding` alone (see [`ModelArchitecture::
-    // output_head_reuses_embedding`](larql_models::config::ModelArchitecture::output_head_reuses_embedding)):
-    // the container never gets a second copy of the matrix, and a
-    // checkpoint that explicitly declared `tie_word_embeddings: false`
-    // and still has no head tensor stays `None` here — a lost tensor, not
-    // a tied one, so it must not silently reuse the embedding.
-    let head_tensor = single(
-        ObjectKind::OutputHead,
-        vocab.map(|v| vec![v, hidden]),
+    // What the head surface declares between the token lookup and layer 0.
+    let input = input_operands(surface, &tables, &component.id, hidden, &mut defects);
+    let head_tensor = output_head(
+        surface.head.as_ref(),
+        &tables,
+        &component.id,
+        hidden,
+        embedding_tensor.as_ref(),
         &mut defects,
-    )
-    .or_else(|| {
-        surface
-            .head
-            .as_ref()
-            .is_some_and(|h| h.head_reuses_embedding)
-            .then(|| embedding_tensor.clone())
-            .flatten()
-    });
+    );
     // The primary text model generates: a declared vocabulary with no head
     // (no tensor, no declared embedding reuse) is a closure defect here,
     // not a refusal first met at scoring time (#743).
@@ -768,7 +752,7 @@ pub fn plan_component_ops(
         vocab,
         embedding_tensor,
         final_norm_tensor,
-        position_tensor,
+        input,
         head_tensor,
         hc_head_tensors,
         attn_res_exit_tensors,

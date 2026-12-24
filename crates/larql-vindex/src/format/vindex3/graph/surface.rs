@@ -379,6 +379,11 @@ pub struct HeadSurface {
     /// surface alone, with no re-interpretation of the source checkpoint.
     #[serde(default)]
     pub head_reuses_embedding: bool,
+    /// Whether the head adds a learned bias to each logit (GPT-J). Written
+    /// only when it does. A reader that predates the field expects the head
+    /// object to hold one tensor, finds two and refuses the container.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bias: bool,
     /// How position enters at the input: a learned absolute table whose
     /// row `p` is added to the token embedding at position `p` (GPT-2's
     /// `wpe`). `None` = nothing is added at the input — which is a claim,

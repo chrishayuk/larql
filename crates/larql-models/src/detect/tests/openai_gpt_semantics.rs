@@ -37,7 +37,10 @@ fn gpt1_reads_its_topology_and_learned_positions() {
     assert_eq!(arch.position_policy_for_layer(0), PositionPolicy::None);
     assert_eq!(
         arch.input_position_encoding(),
-        Some(InputPositionEncoding::LearnedAbsolute { max_positions: 512 })
+        Some(InputPositionEncoding::LearnedAbsolute {
+            max_positions: 512,
+            row_offset: 0
+        })
     );
 }
 

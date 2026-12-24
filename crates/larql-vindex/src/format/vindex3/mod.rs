@@ -49,13 +49,16 @@ pub mod encode;
 /// integration tests can encode a real container without duplicating
 /// the frozen fixture geometry the executor's parity gates certify.
 pub mod fixtures;
+pub mod fixtures_bloom;
 pub mod fixtures_gpt2;
 pub mod fixtures_gpt_neo;
 pub mod fixtures_gpt_neox;
+pub mod fixtures_gptj;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod fixtures_hyper_connection;
 pub mod fixtures_kimi;
 pub mod fixtures_openai_gpt;
+pub mod fixtures_opt;
 pub mod fixtures_qwen;
 pub mod fixtures_routed;
 pub mod gguf;

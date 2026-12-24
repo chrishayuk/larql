@@ -38,6 +38,7 @@ pub use multimodal::{
 };
 pub use validation::{ConfigValidationError, ConfigValidationResult};
 
+pub use architectures::bloom::BloomArch;
 pub use architectures::deepseek::DeepSeekArch;
 pub use architectures::gemma2::Gemma2Arch;
 pub use architectures::gemma3::Gemma3Arch;
@@ -47,12 +48,14 @@ pub use architectures::gpt2::Gpt2Arch;
 pub use architectures::gpt_neo::GptNeoArch;
 pub use architectures::gpt_neox::GptNeoxArch;
 pub use architectures::gpt_oss::GptOssArch;
+pub use architectures::gptj::GptJArch;
 pub use architectures::granite::GraniteArch;
 pub use architectures::llama::LlamaArch;
 pub use architectures::mistral::MistralArch;
 pub use architectures::mixtral::MixtralArch;
 pub use architectures::moss_tts_realtime::MossTtsRealtimeArch;
 pub use architectures::openai_gpt::OpenAiGptArch;
+pub use architectures::opt::OptArch;
 pub use architectures::qwen::QwenArch;
 pub use architectures::starcoder2::StarCoder2Arch;
 pub use architectures::tinymodel::TinyModelArch;

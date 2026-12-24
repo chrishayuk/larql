@@ -1,12 +1,16 @@
 //! The site statements on the two blocks that are not sequential pre-norm: GPT-1, whose norms act on the residual
-//! stream itself, and GPT-NeoX, whose attention and FFN both read the residual that entered the layer.
+//! stream itself, and GPT-NeoX, whose attention and FFN both read the residual that entered the layer. OPT and
+//! BLOOM, sequential pre-norm blocks whose position is an offset table and ALiBi, run beside them.
 
 use std::path::Path;
 
 use larql_lql::{run_batch_json_in, Session};
 use larql_vindex::format::vindex3::fixtures::encode_fixture_container;
+use larql_vindex::format::vindex3::fixtures_bloom::miniature_bloom;
 use larql_vindex::format::vindex3::fixtures_gpt_neox::miniature_gpt_neox;
+use larql_vindex::format::vindex3::fixtures_gptj::miniature_gptj;
 use larql_vindex::format::vindex3::fixtures_openai_gpt::miniature_openai_gpt;
+use larql_vindex::format::vindex3::fixtures_opt::miniature_opt;
 use serde_json::Value;
 
 use crate::support::{q, run};
@@ -33,6 +37,18 @@ fn gpt1(dir: &Path) {
     miniature_openai_gpt(dir);
 }
 
+fn opt(dir: &Path) {
+    miniature_opt(dir);
+}
+
+fn bloom(dir: &Path) {
+    miniature_bloom(dir);
+}
+
+fn gptj(dir: &Path) {
+    miniature_gptj(dir);
+}
+
 fn neox(dir: &Path) {
     miniature_gpt_neox(dir);
 }
@@ -50,8 +66,8 @@ fn score(s: &mut Session, prompt: &str, with: &str) -> Value {
 
 /// What `CAPTURE SITE` reads at each point is what the block reads or writes there: put back, it changes nothing.
 #[test]
-fn a_captured_site_put_back_is_the_run_itself_on_either_block() {
-    for write in [gpt1 as fn(&Path), neox] {
+fn a_captured_site_put_back_is_the_run_itself_on_every_block() {
+    for write in [gpt1 as fn(&Path), neox, opt, bloom, gptj] {
         with_session(write, |s| {
             let plain = score(s, ONE, "");
             for site in SITES {
@@ -72,9 +88,11 @@ fn a_captured_site_put_back_is_the_run_itself_on_either_block() {
 #[test]
 fn only_a_parallel_ffn_already_reads_the_attention_input() {
     let edit = " WITH SITE ffn.input LAYER 1 FROM attention.input LAYER 1";
-    with_session(neox, |s| {
-        assert_eq!(score(s, MANY, ""), score(s, MANY, edit))
-    });
+    for parallel in [neox as fn(&Path), gptj] {
+        with_session(parallel, |s| {
+            assert_eq!(score(s, MANY, ""), score(s, MANY, edit))
+        });
+    }
     with_session(gpt1, |s| {
         assert_ne!(score(s, MANY, ""), score(s, MANY, edit))
     });
