@@ -185,11 +185,9 @@ pub(super) fn run_inspect(args: InspectArgs) -> Result<(), Box<dyn std::error::E
     }
 }
 
-/// Artifact display name: the file/directory stem.
+/// Artifact display name, by the rule encode names a container with.
 pub(super) fn artifact_name(path: &Path) -> String {
-    path.file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.display().to_string())
+    larql_vindex::format::vindex3::artifact::local_name(path)
 }
 
 /// Load one artifact: a `.json` file deserialises as a saved inventory;

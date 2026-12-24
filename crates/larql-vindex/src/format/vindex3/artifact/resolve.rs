@@ -173,10 +173,16 @@ pub fn resolve(spec: &Path) -> Result<ResolvedArtifact, VindexError> {
     })
 }
 
-/// A local artifact's name: the path stem, the rule encode has always used.
-fn local_name(path: &Path) -> String {
-    path.file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
+/// A local artifact's name: an inventory file's stem, or a checkpoint
+/// directory's whole name. A directory has no extension to drop — taking the
+/// stem named `smollm2-1.7b` `smollm2-1`.
+pub fn local_name(path: &Path) -> String {
+    let name = if path.extension().is_some_and(|ext| ext == INVENTORY_EXT) {
+        path.file_stem()
+    } else {
+        path.file_name()
+    };
+    name.map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.display().to_string())
 }
 

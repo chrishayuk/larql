@@ -43,6 +43,7 @@ use larql_models::inventory::ArchitectureInventory;
 use serde::Serialize;
 
 use super::inspect::inspect_container;
+use super::plan::capability::Capability;
 use super::plan::plan_system;
 use crate::error::VindexError;
 
@@ -212,11 +213,22 @@ pub fn verify_system(
     named: &[(String, ArchitectureInventory)],
     container: &Path,
 ) -> Result<SystemVerification, VindexError> {
+    verify_system_for(named, container, None)
+}
+
+/// [`verify_system`] with admission judged as `encode --capability` judged
+/// it: a container admitted for one capability is held to that closure, not
+/// to completeness it never claimed. Every payload is compared either way.
+pub fn verify_system_for(
+    named: &[(String, ArchitectureInventory)],
+    container: &Path,
+    scope: Option<Capability>,
+) -> Result<SystemVerification, VindexError> {
     let plan = plan_system(named);
     let inspection = inspect_container(container, false)?;
 
-    let mut checks = semantic::declared_vs_resolved(&plan);
-    checks.extend(semantic::resolved_vs_graph(named, &plan.graph));
+    let mut checks = semantic::declared_vs_resolved(&plan, scope);
+    checks.extend(semantic::resolved_vs_graph(named, &plan.graph, scope));
     checks.extend(semantic::graph_vs_encoded(&plan.graph, &inspection.graph));
 
     let (payloads, table_checks) =
