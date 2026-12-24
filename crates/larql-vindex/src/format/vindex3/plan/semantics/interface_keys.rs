@@ -358,6 +358,8 @@ pub const GENERATION_POLICY_KEYS: &[&str] = &[
     "return_dict_in_generate",
     "num_logits_to_keep",
     "use_cache",
+    // `use_cache` before transformers renamed it (GPT-2 XL still has it).
+    "output_past",
     // Legacy per-task default blocks (`task_specific_params.*`) and the
     // GPT-2-era sequence-classification head knobs, which describe a head
     // no text-generation container builds.
