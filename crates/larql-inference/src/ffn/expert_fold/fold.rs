@@ -207,7 +207,7 @@ pub fn fold_experts_q8k_prenormed(
 /// The block format `layer`'s expert store declares. A store loaded without a
 /// tag predates them and is Q4_K. `None` for a format there is no decoder for:
 /// no expert can run, which the caller sees as a shortfall.
-fn per_layer_format(weights: &ModelWeights, layer: usize) -> Option<QuantFormat> {
+pub fn per_layer_format(weights: &ModelWeights, layer: usize) -> Option<QuantFormat> {
     let Some(tag) = weights.per_layer_ffn_format_tag(layer) else {
         return Some(QuantFormat::Q4_K);
     };

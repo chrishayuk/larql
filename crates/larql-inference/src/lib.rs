@@ -194,10 +194,7 @@ pub fn default_compute_backend() -> Box<dyn larql_compute::ComputeBackend> {
 pub fn activation_from_arch(
     arch: &dyn larql_models::ModelArchitecture,
 ) -> larql_compute::Activation {
-    match arch.activation() {
-        larql_models::Activation::GeluTanh => larql_compute::Activation::GeluTanh,
-        _ => larql_compute::Activation::Silu,
-    }
+    arch.activation().into()
 }
 
 // Re-export essentials at crate root.

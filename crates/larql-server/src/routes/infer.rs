@@ -448,16 +448,18 @@ mod tests {
     /// the whole HTTP handler.  See `BUG-infer-deadlock.md` §4.3.
     ///
     /// We can't run a real forward pass in a unit test, but we can
-    /// drive the same lock pattern against `SessionManager` and
-    /// assert that 8 concurrent readers complete in parallel rather
-    /// than serially — i.e. their wall-time is ~one slow op, not
-    /// ~eight.
+    /// drive the same lock pattern against `SessionManager`: every
+    /// caller takes its guard and keeps it until all of them hold one.
+    /// A writer guard would admit the first and block the rest.
     #[test]
     fn sessions_reader_does_not_serialize_concurrent_callers() {
         use crate::session::SessionManager;
-        use std::sync::Arc;
-        use std::time::Duration;
-        use std::time::Instant;
+        use std::sync::{mpsc, Arc, Barrier};
+        use std::time::{Duration, Instant};
+
+        const CALLERS: usize = 8;
+        /// Only a deadlock takes this long.
+        const STUCK: Duration = Duration::from_secs(30);
 
         let mgr = Arc::new(SessionManager::new(60));
 
@@ -468,36 +470,23 @@ mod tests {
             mgr.bind_in_guard(&mut sessions, "test-sid", "m-test", Instant::now());
         }
 
-        // Eight threads simulating run_infer's sessioned branch:
-        // take the reader, sleep 100 ms (proxy for a forward pass),
-        // drop.  If we mistakenly used a *writer* (the buggy
-        // pre-fix code) the wall time would be 8 * 100 ms = 800 ms.
-        // With reader, it should be ~100 ms.
-        let start = Instant::now();
-        let mut handles = Vec::new();
-        for _ in 0..8 {
-            let mgr = Arc::clone(&mgr);
-            handles.push(std::thread::spawn(move || {
+        let together = Arc::new(Barrier::new(CALLERS));
+        let (done, finished) = mpsc::channel();
+        for _ in 0..CALLERS {
+            let (mgr, together, done) = (Arc::clone(&mgr), Arc::clone(&together), done.clone());
+            std::thread::spawn(move || {
                 let sessions = mgr.sessions_blocking_read();
                 let _patched = sessions.get("test-sid").and_then(|s| s.patched());
-                std::thread::sleep(Duration::from_millis(100));
+                together.wait();
                 drop(sessions);
-            }));
+                let _ = done.send(());
+            });
         }
-        for h in handles {
-            let _ = h.join();
+        for caller in 0..CALLERS {
+            finished
+                .recv_timeout(STUCK)
+                .unwrap_or_else(|e| panic!("caller {caller} never got its guard: {e}"));
         }
-        let wall = start.elapsed();
-
-        // Generous bound: real serialization would be 800 ms; even
-        // perfect parallelism plus thread spawn jitter sits well
-        // under 400 ms on any host that runs the test suite.
-        assert!(
-            wall < Duration::from_millis(400),
-            "sessions reader serialized concurrent callers (took {:?}); \
-             expected ~100 ms parallel, observed near 800 ms-style serialisation",
-            wall
-        );
     }
 
     #[test]
@@ -555,64 +544,22 @@ mod tests {
     /// and the next request must succeed without waiting for the
     /// timed-out one to finish.
     ///
-    /// We simulate `run_infer` by feeding `run_infer_with_timeout`
-    /// a deliberately slow blocking task (substituted for the real
-    /// inference path; the test exercises the timeout machinery,
-    /// not the inference kernel).  Asserts:
-    ///   - the timeout fires within ~2x the configured timeout,
-    ///   - the returned ServerError is `Timeout` (→ 504),
-    ///   - a fresh blocking task started after the timeout returns
-    ///     normally (the handler is not wedged).
+    /// The simulated inference blocks until this test releases it, which it
+    /// does last. Both answers therefore arrive while it is still running,
+    /// however slow the machine is; no wall-clock limit is needed.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn timeout_drops_handler_without_blocking_subsequent_requests() {
-        use std::time::Duration;
-        use std::time::Instant;
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        let stuck = tokio::task::spawn_blocking(move || released.recv().is_ok());
 
-        // Simulate the inference path with a sleep.  We're not
-        // calling run_infer here — we're testing the timeout
-        // wrapper directly via tokio::time::timeout against
-        // spawn_blocking.
-        let started = Instant::now();
-        let slow_handle = tokio::task::spawn_blocking(|| -> Result<i32, ServerError> {
-            std::thread::sleep(Duration::from_millis(800));
-            Ok(42)
-        });
+        let timed_out = tokio::time::timeout(std::time::Duration::from_millis(20), stuck).await;
+        assert!(timed_out.is_err(), "the inference cannot have finished");
 
-        let timeout = Duration::from_millis(100);
-        let result: Result<i32, ServerError> =
-            match tokio::time::timeout(timeout, slow_handle).await {
-                Ok(_) => Err(ServerError::Internal(
-                    "task should have timed out".to_string(),
-                )),
-                Err(_) => Err(ServerError::Timeout(format!(
-                    "inference exceeded server-side timeout of {}ms",
-                    timeout.as_millis(),
-                ))),
-            };
-        let elapsed = started.elapsed();
+        // The handler is not wedged: a fresh blocking task completes.
+        let next = tokio::task::spawn_blocking(|| 7).await;
+        assert_eq!(next.expect("task joined"), 7);
 
-        assert!(
-            matches!(result, Err(ServerError::Timeout(_))),
-            "got {result:?}"
-        );
-        // Timeout returned within ~2x the budget, not after the
-        // 800 ms simulated inference completed.
-        assert!(
-            elapsed < Duration::from_millis(300),
-            "timeout fired late: {elapsed:?}"
-        );
-
-        // Now confirm the handler is not wedged: a fresh blocking
-        // task started after the timeout completes normally.
-        let next_started = Instant::now();
-        let fast_handle = tokio::task::spawn_blocking(|| 7);
-        let value = fast_handle.await.expect("task joined");
-        assert_eq!(value, 7);
-        assert!(
-            next_started.elapsed() < Duration::from_millis(200),
-            "subsequent task delayed: {:?}",
-            next_started.elapsed()
-        );
+        release.send(()).expect("the inference is still waiting");
     }
 
     /// Timeout = 0 disables the timeout: a slow blocking task
