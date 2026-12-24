@@ -148,7 +148,7 @@ fn link_two_reports_unmatchable_components_directly() {
     let plan = crate::format::vindex3::plan::plan_system(&system.named);
 
     let orphan_rows =
-        crate::format::vindex3::verify_system::semantic::resolved_vs_graph(&[], &plan.graph);
+        crate::format::vindex3::verify_system::semantic::resolved_vs_graph(&[], &plan.graph, None);
     assert!(orphan_rows
         .iter()
         .all(|c| !c.pass && c.subject.ends_with(".source_artifact")));
@@ -157,8 +157,11 @@ fn link_two_reports_unmatchable_components_directly() {
     for nested in &mut renamed[0].1.nested_components {
         nested.name = "camera".to_string();
     }
-    let rows =
-        crate::format::vindex3::verify_system::semantic::resolved_vs_graph(&renamed, &plan.graph);
+    let rows = crate::format::vindex3::verify_system::semantic::resolved_vs_graph(
+        &renamed,
+        &plan.graph,
+        None,
+    );
     let vision = rows
         .iter()
         .find(|c| c.subject == "vision.topology")

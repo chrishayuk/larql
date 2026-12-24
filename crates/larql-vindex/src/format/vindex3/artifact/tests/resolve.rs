@@ -268,3 +268,12 @@ fn a_repo_with_no_commit_can_be_described_but_not_encoded() {
     assert_eq!(pinned.commit(), Some(MOCK_COMMIT));
     pinned.payloads().unwrap();
 }
+
+/// A dot in a model's name is not an extension.
+#[test]
+fn a_checkpoint_directory_keeps_the_dots_in_its_name() {
+    use crate::format::vindex3::artifact::local_name;
+    use std::path::Path;
+    assert_eq!(local_name(Path::new("models/smollm2-1.7b")), "smollm2-1.7b");
+    assert_eq!(local_name(Path::new("saved/inventory.json")), "inventory");
+}

@@ -578,6 +578,12 @@ pub struct VerifyArgs {
     /// Print the full report as JSON instead of the summary.
     #[arg(long)]
     pub json: bool,
+
+    /// Judge admission on ONE capability's execution closure, for a
+    /// container written with the same `encode --capability`. Every
+    /// payload is still compared with the source.
+    #[arg(long, value_enum)]
+    pub capability: Option<EncodeCapability>,
 }
 
 #[derive(Args)]
