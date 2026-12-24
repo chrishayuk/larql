@@ -19,6 +19,8 @@ use serde_json::{json, Value};
 
 use super::{Authority, EquivalenceCheck};
 use crate::format::vindex3::graph::{Component, ComponentRole, SystemGraph};
+use crate::format::vindex3::plan::admission::admit;
+use crate::format::vindex3::plan::capability::Capability;
 use crate::format::vindex3::plan::{FindingCategory, SystemPlan};
 
 /// Span spellings the inventory's resolved table uses.
@@ -26,21 +28,31 @@ const ATTENTION_SLIDING: &str = "sliding";
 const ATTENTION_FULL: &str = "full";
 
 /// Link 1: the plan's declared-vs-resolved value comparison, as check rows.
-pub fn declared_vs_resolved(plan: &SystemPlan) -> Vec<EquivalenceCheck> {
+///
+/// `scope` is the capability admission is judged for, as at encode.
+pub fn declared_vs_resolved(plan: &SystemPlan, scope: Option<Capability>) -> Vec<EquivalenceCheck> {
+    let (pass, blocking) = match (admit(plan, scope), scope) {
+        (Ok(status), _) => (true, status.map_or(plan.summary.blocking, |s| s.blocking)),
+        (Err(_), Some(capability)) => (
+            false,
+            plan.capabilities
+                .iter()
+                .find(|c| c.capability == capability)
+                .map_or(plan.summary.blocking, |s| s.blocking),
+        ),
+        (Err(_), None) => (false, plan.summary.blocking),
+    };
     let mut checks = vec![EquivalenceCheck {
         left: Authority::Declared,
         right: Authority::Resolved,
         subject: "plan.admissible".to_string(),
-        left_value: json!(plan.summary.blocking),
+        left_value: json!(blocking),
         right_value: json!(0),
-        pass: plan.admissible,
-        detail: if plan.admissible {
+        pass,
+        detail: if pass {
             "the encode gate still holds against today's source".to_string()
         } else {
-            format!(
-                "{} blocking finding(s) — the source no longer plans admissible",
-                plan.summary.blocking
-            )
+            format!("{blocking} blocking finding(s) — the source no longer plans admissible")
         },
     }];
     for artifact in &plan.artifacts {
@@ -69,6 +81,7 @@ pub fn declared_vs_resolved(plan: &SystemPlan) -> Vec<EquivalenceCheck> {
 pub fn resolved_vs_graph(
     named: &[(String, ArchitectureInventory)],
     graph: &SystemGraph,
+    scope: Option<Capability>,
 ) -> Vec<EquivalenceCheck> {
     let mut checks = Vec::new();
     for component in &graph.components {
@@ -91,7 +104,7 @@ pub fn resolved_vs_graph(
             checks.push(text_topology(component, inventory));
             checks.push(attention_policy(component, inventory));
         }
-        checks.push(execution_surface(component, inventory, graph));
+        checks.push(execution_surface(component, inventory, graph, scope));
     }
     checks
 }
@@ -105,6 +118,7 @@ fn execution_surface(
     component: &Component,
     inventory: &ArchitectureInventory,
     graph: &SystemGraph,
+    scope: Option<Capability>,
 ) -> EquivalenceCheck {
     use crate::format::vindex3::graph::surface;
     use crate::format::vindex3::graph::ObjectKind;
@@ -152,12 +166,21 @@ fn execution_surface(
         .as_ref()
         .and_then(|s| serde_json::to_value(s).ok())
         .unwrap_or(Value::Null);
-    let pass = left != Value::Null && left == right;
+    // A perception tower text generation never runs may have no surface, as
+    // long as the graph claims none either.
+    let unclaimed = scope == Some(Capability::TextGeneration)
+        && component.role == ComponentRole::Perception
+        && left == Value::Null
+        && right == Value::Null;
+    let pass = unclaimed || (left != Value::Null && left == right);
     EquivalenceCheck {
         left: Authority::Resolved,
         right: Authority::Graph,
         subject: format!("{}.execution_surface", component.id),
         detail: match detail_left {
+            Some(missing) if unclaimed => {
+                format!("no surface on either side, outside text generation — missing: {missing}")
+            }
             Some(missing) => {
                 format!("surface not derivable from today's source — missing: {missing}")
             }

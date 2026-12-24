@@ -3,6 +3,7 @@
 //! trusted (see `feedback_controls_before_parity`).
 
 mod payload;
+mod scope;
 mod semantic;
 
 use larql_models::inventory::ArchitectureInventory;

@@ -96,10 +96,7 @@ pub fn encode_checkpoint(checkpoint: &Path, out: &Path) -> Result<CheckpointEnco
             checkpoint.display()
         ))
     })?;
-    let artifact = checkpoint
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "artifact".to_string());
+    let artifact = crate::format::vindex3::artifact::local_name(checkpoint);
     let named = [(artifact.clone(), inventory)];
 
     let plan = plan_system(&named);

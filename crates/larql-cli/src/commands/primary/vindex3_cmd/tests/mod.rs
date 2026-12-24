@@ -217,6 +217,7 @@ fn verify_round_trips_an_encoded_fixture() {
         artifacts: vec![dir.path().to_path_buf()],
         container: out,
         json: true,
+        capability: None,
     }))
     .expect("an untouched encode must verify");
 }
@@ -237,6 +238,7 @@ fn verify_accepts_a_container_that_carries_a_file_the_source_cannot_check() {
         artifacts: vec![dir.path().to_path_buf()],
         container: out,
         json: false,
+        capability: None,
     }))
     .expect("an uncompared sidecar is reported, not a failure");
 }
@@ -265,6 +267,7 @@ fn verify_exits_nonzero_on_a_corrupted_container() {
         artifacts: vec![dir.path().to_path_buf()],
         container: out,
         json: false,
+        capability: None,
     }))
     .unwrap_err();
     assert!(err.to_string().contains("NOT verified"), "{err}");
@@ -379,6 +382,7 @@ fn verify_prints_semantic_failures_on_a_tampered_graph() {
         artifacts: vec![dir.path().to_path_buf()],
         container: out,
         json: false,
+        capability: None,
     }))
     .unwrap_err();
     assert!(err.to_string().contains("NOT verified"), "{err}");
