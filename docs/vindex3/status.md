@@ -21,8 +21,22 @@ owns the versioned format contract; its byte-level ABI remains candidate.
 | Intervene | `observe --intervene` supports declared carrier changes and in-kernel CPU softmax head counterfactuals; backend/operator scope is explicit |
 | Graph walks | Active transition-support research; its prediction, attribution and executability claims have separate gates |
 | Integrity | New containers record `system_graph_sha256` in `index.json` (encode, `represent`, `COMPILE`); inspection, verification and execution refuse a mismatched or malformed digest and never repair it. Containers without the field stay readable and are reported as *not covered*. The independent verifier accepts weight-edited containers with and without the digest and refuses one whose digest was dropped, changed or added (PR #944) |
-| Continuation identity | Saved server K/V state resumes only on the prepared load that wrote it; otherwise refused as `model_changed` with a fresh prefill. Per load and per process; `ExecutionIdentity` does not yet cover ordered edits, CPU features or settings read outside the executor (PR #945; [runtime §4.1](../vindex3-runtime.md#41-three-identities-and-what-each-one-settles)) |
+| Continuation identity | Saved server K/V state resumes only on the prepared load that wrote it; otherwise refused as `model_changed` with a fresh prefill. Per load and per process; `ExecutionIdentity` names ordered edits, the platform, the BLAS linkage and the CPU features the kernels choose between, and a backend that does not declare its settings covered is refused reuse (PRs #945, #954; [runtime §4.1](../vindex3-runtime.md#41-three-identities-and-what-each-one-settles)) |
 | V2 / LQL | Existing extraction, query, patch and compilation surfaces remain supported; generation selection is deliberate. A staged retirement of VINDEX2 is proposed, not scheduled ([VINDEX2 retirement](../vindex2-retirement.md), PR #941) |
+
+## Changes since v0.6.1
+
+The [v0.7.0 release notes](../releases/v0.7.0.md) carry the full list with
+limitations.
+
+| Change | What it means for users | PR |
+|---|---|---|
+| GPT-1 and GPT-NeoX (Pythia) | Two new block layouts, declared in the container's graph; five hosted models; CPU only | #967 |
+| Hosted containers on first use | `larql run`, `serve` and `USE` on an `hf://` VINDEX3 repo fetch the whole container; before, they failed until `larql pull` had run | v0.7.0 release pull request |
+| Container writers | Outputs are staged and published only once checked; `represent` onto its own output no longer empties the source | #966 |
+| Full review | Silent fallbacks and ignored clauses became refusals; some outputs changed on purpose | #968 |
+| Resident LQL | `--resident-memory` keeps prepared weights between statements; off by default | #955 |
+| Execution identity | Names ordered edits and the host's arithmetic; reuse it can't vouch for is refused | #954 |
 
 ## Changes since v0.5.0
 
@@ -78,9 +92,7 @@ CPU (`.github/workflows/release.yml`).
 
 ## In-progress research (not capabilities)
 
-These are not merged and are not part of the current surface: **resident LQL
-execution** (each LQL statement still loads the model afresh, PR #926 aside),
-**REUSE-002** incremental execution, a **batched Shannon scorer**, and **QLM
+These are not merged and are not part of the current surface: **REUSE-002** incremental execution, a **batched Shannon scorer**, and **QLM
 interoperability**. The resident-execution design and its prerequisites are in
 the [hardening inventory](../engine-hardening-inventory.md) §5.1.
 

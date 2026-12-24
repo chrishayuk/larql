@@ -327,6 +327,43 @@ and key experiment as a script with pinned output. Statement design:
 [residual](crates/larql-lql/docs/residual-statements.md),
 [sites](crates/larql-lql/docs/site-interventions.md).
 
+## GPT-1 and Pythia: watching induction arrive with scale
+
+[GPT-1](https://huggingface.co/larql/openai-gpt) and four sizes of Pythia
+([70M](https://huggingface.co/larql/pythia-70m),
+[160M](https://huggingface.co/larql/pythia-160m),
+[410M](https://huggingface.co/larql/pythia-410m),
+[1B](https://huggingface.co/larql/pythia-1b)) are hosted as VINDEX3 containers.
+They are base models: they continue text and don't answer questions.
+
+```bash
+larql run hf://larql/pythia-160m "The capital of France is" --max-tokens 6
+```
+
+`INDUCTION` shows a model a block of tokens twice and reports how well it
+predicts the second copy, and which heads look back to the first:
+
+```bash
+larql lql 'USE "hf://larql/pythia-160m";
+  LET repeat = TOKENS (30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859,30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859);
+  INDUCTION repeat TOP 3;'
+```
+
+| Model | p(next token), first copy | p(next token), second copy | Strongest induction head |
+|---|---|---|---|
+| GPT-1 | 1.5e-06 | 2.2e-04 | L8H8, 0.421 |
+| Pythia 70M | 1.4e-06 | 5.2e-03 | L3H6, 0.774 |
+| Pythia 160M | 2.9e-06 | 0.35 | L4H6, 0.952 |
+| Pythia 410M | 3.0e-06 | 0.60 | L8H6, 0.975 |
+| Pythia 1B | 3.9e-06 | 0.76 | L4H4, 0.913 |
+
+This is one prompt, chosen to show the statement. It isn't a benchmark, and the
+same ids are different text in GPT-1's vocabulary. The other statements above
+work on these models too. They run on the CPU only: the Metal
+backends refuse both block layouts by name. How closely they match Hugging
+Face, interventions included, is in the
+[admission record](docs/gpt1-gptneox-admission.md).
+
 ## What is production, experimental and research
 
 **Production** means merged, in the release binaries, tested, and documented
@@ -347,7 +384,8 @@ is not a capability of this release.
 | | `larql shannon` corpus scoring and arithmetic coding: runs the dense forward pass over Hugging Face checkpoints, not over VINDEX3 containers |
 | | Rust/Python hook API (capture, ablation, steering, patching) on the dense forward pass over Hugging Face checkpoints and VINDEX2 `.vindex` files, not VINDEX3 ([mech-interp surface](docs/mech-interp.md)) |
 | | Multimodal (`run --image`), layer and FFN workers ([status](docs/vindex3/status.md)) |
-| **Research** | Not capabilities of this release: resident LQL execution (keeping a model loaded between statements), incremental reuse of unedited computation, batched Shannon scoring, QLM interoperability, adaptive sparse execution, hybrid models. See the [hardening inventory](docs/engine-hardening-inventory.md) and the [research record](docs/README.md#formats-specs-and-research-records) |
+| | Resident LQL execution: `larql lql --resident-memory <BYTES>` keeps a container's prepared weights between statements, within that budget; off by default ([#955](https://github.com/chrishayuk/larql/pull/955)) |
+| **Research** | Not capabilities of this release: incremental reuse of unedited computation, batched Shannon scoring, QLM interoperability, adaptive sparse execution, hybrid models. See the [hardening inventory](docs/engine-hardening-inventory.md) and the [research record](docs/README.md#formats-specs-and-research-records) |
 
 VINDEX2 `.vindex` files still open, run, serve, patch and compile. New work uses
 VINDEX3, and the [consolidation plan](docs/vindex2-retirement.md) lists what
