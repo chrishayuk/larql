@@ -97,7 +97,22 @@ fn hf_repo(
 ///
 /// Files are cached in the HuggingFace cache directory (~/.cache/huggingface/).
 /// Only downloads files that don't already exist locally.
+///
+/// A VINDEX2 repo resolves to its metadata; the tensors are left for later. A
+/// VINDEX3 container has no such split and cannot be opened without its graph
+/// and segments, so it is fetched whole unless every file its index names is
+/// already here.
 pub fn resolve_hf_vindex(hf_path: &str) -> Result<PathBuf, VindexError> {
+    resolve_hf_vindex_reporting(hf_path, |_| NoDownloadProgress)
+}
+
+/// [`resolve_hf_vindex`], with `progress` driven when a VINDEX3 container has
+/// to be fetched.
+pub fn resolve_hf_vindex_reporting<F, P>(hf_path: &str, progress: F) -> Result<PathBuf, VindexError>
+where
+    F: FnMut(&str) -> P,
+    P: DownloadProgress,
+{
     let path = hf_path
         .strip_prefix("hf://")
         .ok_or_else(|| VindexError::Parse(format!("not an hf:// path: {hf_path}")))?;
@@ -145,6 +160,13 @@ pub fn resolve_hf_vindex(hf_path: &str) -> Result<PathBuf, VindexError> {
         .parent()
         .ok_or_else(|| VindexError::Parse("cannot determine vindex directory".into()))?
         .to_path_buf();
+
+    if detect_generation(&vindex_dir)? == ContainerGeneration::V3 {
+        if payloads::named_files_present(&vindex_dir)? {
+            return Ok(vindex_dir);
+        }
+        return resolve_hf_vindex_with_progress(hf_path, progress);
+    }
 
     // Download METADATA-only by default. Big tensor files
     // (`gate_vectors.bin`, `embeddings.bin`) are deferred — `larql show`
