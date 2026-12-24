@@ -6,7 +6,7 @@ output are float64 could still accumulate in float32. These probes measure
 that, on the same backend and thread settings as the forward, after it:
 
 - accumulating ops (`mm`, `bmm`, `addmm`, `sum`, `mean`, `cumsum`, `cumprod`,
-  `_softmax`, `_log_softmax`, and 1-d `convolution`) are probed at every
+  `_softmax`, `_log_softmax`, `native_layer_norm` and 1-d `convolution`) are probed at every
   distinct shape and stride the forward used, so the kernel path (BLAS
   blocking, vectorised reduction) is the one the forward took;
 - elementwise transcendental ops (`exp`, `rsqrt`, `cos`, `gelu`, `softplus`, `pow`, ...)
@@ -180,6 +180,9 @@ def signature(name: str, args: tuple, kwargs: dict):
     if name in ("aten.cumsum.default", "aten.cumprod.default", "aten._softmax.default",
                 "aten._log_softmax.default"):
         return {"x": layout(args[0]), "dim": int(args[1])}
+    if name == "aten.native_layer_norm.default":
+        return {"x": layout(args[0]), "normalized_shape": [int(n) for n in args[1]], "weight": args[2] is not None,
+                "bias": args[3] is not None, "eps": float(args[4])}
     if name == "aten.convolution.default":
         return {"x": layout(args[0]), "w": layout(args[1]), "bias": layout(args[2]) if args[2] is not None else None,
                 "stride": list(args[3]), "padding": list(args[4]), "dilation": list(args[5]),
@@ -193,7 +196,7 @@ def signature(name: str, args: tuple, kwargs: dict):
         return {"base": float(args[0])}
     if name == "aten.gelu.default":
         return {"approximate": kwargs.get("approximate", args[1] if len(args) > 1 else "none")}
-    if name == "aten.mul.Scalar":
+    if name in ("aten.mul.Scalar", "aten.rsub.Scalar"):
         return {"scalar_operand": 1, "scalar": float(args[1])}
     if name in ("prims.add.default", "prims.mul.default"):
         scalar = [i for i, a in enumerate(args[:2]) if isinstance(a, (int, float)) and not isinstance(a, bool)]
@@ -373,6 +376,31 @@ def _softmax(op, sig: dict, log: bool) -> dict:
                   {"reduction_length": k, "layout_reproduced": ok})
 
 
+def _native_layer_norm(op, sig: dict) -> dict:
+    """One seeded row, repeated over the observed shape, against a `math.fsum`
+    float64 reference. The row's mean is far from 0 relative to float32, so a
+    float32 accumulator, operand or scale all miss the bound."""
+    shape, k = sig["x"][0], sig["normalized_shape"][-1]
+    if sig["normalized_shape"] != [shape[-1]] or not (sig["weight"] and sig["bias"]):
+        return {"comparison": MIXED, "pass": False, "detail": "only a last-dimension layer norm with weight and bias is probed"}
+    if k < 2:
+        return _no_accumulation(k)
+    rng = np.random.default_rng(PROBE_SEED)
+    row, w, b = (rng.uniform(lo, BASIC_RANGE, k) for lo in (-1.0, 0.5, -BASIC_RANGE))
+    mean = math.fsum(row) / k
+    scale = 1.0 / math.sqrt(math.fsum((v - mean) ** 2 for v in row) / k + sig["eps"])
+    ref = torch.tensor([(v - mean) * scale * wi + bi for v, wi, bi in zip(row, w, b)], dtype=torch.float64)
+    x, ok = _pattern(sig["x"], 0.0, 0.0, [])
+    x.copy_(torch.from_numpy(row))
+
+    def output(*args):
+        out = op(*args)
+        return out[0] if isinstance(out, tuple) else out  # (output, mean, reciprocal std)
+
+    return _judge(output, (x, [k], torch.from_numpy(w), torch.from_numpy(b), sig["eps"]), {}, ref.expand(shape), MIXED,
+                  {"reduction_length": k, "layout_reproduced": ok})
+
+
 def _conv_valid(sig: dict, t_out: int) -> np.ndarray:
     """`[t_out, K]`: whether tap k of output t reads the input (not padding)."""
     t_in, k = sig["x"][0][-1], sig["w"][0][-1]
@@ -514,6 +542,8 @@ _BASIC = {
     # Forward-mode AD tangent formulas (#897): pow's 2 x t, rsqrt's -0.5 r^3 t, softmax's in-place division.
     "aten.mul.Scalar": (2, np.multiply),
     "aten.div_.Tensor": (2, np.divide),
+    # `scalar - tensor` (GPT-1's `1 - b` over its causal mask).
+    "aten.rsub.Scalar": (2, lambda x, scalar: np.subtract(scalar, x)),
     # The primitives torch._refs lowers add and mul to. In the forward-AD trace they run only on meta tensors
     # (the ZeroTensor kernels' shape inference: op_audit.SHAPE_INFERENCE_OPS); on data they are probed here.
     "prims.add.default": (2, np.add),
@@ -556,6 +586,7 @@ _ACCUMULATING = {
     "aten._softmax.default": lambda op, s: _softmax(op, s, log=False),
     "aten._log_softmax.default": lambda op, s: _softmax(op, s, log=True),
     "aten.convolution.default": _convolution,
+    "aten.native_layer_norm.default": _native_layer_norm,
 }
 
 #: Every probed op, by class.

@@ -38,7 +38,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prec_diag import evidence as ev  # noqa: E402
 from prec_diag import f64_accuracy as fa  # noqa: E402
 from prec_diag import f64_accuracy_v2 as f2  # noqa: E402
-from prec_diag import families as fam  # noqa: E402
 from prec_diag import hf_oracle as ho  # noqa: E402
 from prec_diag import op_audit as oa  # noqa: E402
 from prec_diag import op_audit_backfill as backfill  # noqa: E402
@@ -178,6 +177,11 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(r["unclassified"], {"aten.atan2.default": 1})
 
 
+def first(out):
+    """The value an op computes (`native_layer_norm` also returns its mean and reciprocal std)."""
+    return out[0] if isinstance(out, tuple) else out
+
+
 class Probes(unittest.TestCase):
     """Each probe on the real ATen kernel passes and discriminates; the same
     probe on a deliberately float32 kernel fails."""
@@ -201,6 +205,10 @@ class Probes(unittest.TestCase):
         "aten.convolution.default": {"x": [[1, 12, 70], [840, 1, 12]], "w": [[12, 1, 4], [4, 4, 1]], "bias": None,
                                      "stride": [1], "padding": [3], "dilation": [1], "transposed": False,
                                      "output_padding": [0], "groups": 12},
+        # GPT-NeoX and GPT-1: a layer norm over the last dimension, and GPT-1's `1 - b` over its causal mask.
+        "aten.native_layer_norm.default": {"x": [[1, 5, 640], [3200, 640, 1]], "normalized_shape": [640],
+                                           "weight": True, "bias": True, "eps": 1e-5},
+        "aten.rsub.Scalar": {"scalar_operand": 1, "scalar": 1.0},
         # rsqrt's tangent in RMSNorm under forward AD: -0.5 * rsqrt^3 * t.
         "aten.mul.Scalar": {"scalar_operand": 1, "scalar": -0.5},
     }
@@ -222,7 +230,8 @@ class Probes(unittest.TestCase):
                 self.assertGreater(r["f32_counterfactual_error"], r["bound"])
 
     def test_the_exact_probes_are_bit_exact(self):
-        for name in op.CLASSES[op.ACCUMULATING] - {"aten._softmax.default", "aten._log_softmax.default"}:
+        for name in op.CLASSES[op.ACCUMULATING] - {"aten._softmax.default", "aten._log_softmax.default",
+                                                  "aten.native_layer_norm.default"}:
             self.assertEqual(op.probe(name, self.sig(name))["error"], 0.0, name)
 
     def test_a_float32_accumulator_fails_every_accumulating_probe(self):
@@ -231,7 +240,7 @@ class Probes(unittest.TestCase):
 
             def f32_kernel(*args, real=real, **kwargs):
                 f32 = [a.float() if isinstance(a, torch.Tensor) else a for a in args]
-                return real(*f32, **kwargs).double()
+                return first(real(*f32, **kwargs)).double()
 
             with self.subTest(name):
                 r = op.probe(name, self.sig(name), op=f32_kernel)
@@ -735,7 +744,7 @@ class Backfill(unittest.TestCase):
         self.assertIn(backfill.STATEMENT, self.md)
 
     def test_both_families_pass_and_the_unpatched_control_shows_the_gap(self):
-        self.assertEqual({s["family"] for s in self.report["subjects"]}, set(fam.FAMILIES))
+        self.assertEqual({s["family"] for s in self.report["subjects"]}, {"gemma3_text", "qwen3", "qwen3_5"})
         for s in self.report["subjects"]:
             self.assertTrue(s["operations"]["pass"], s["operations"]["problems"])
             self.assertTrue(s["existing_audit"]["parts_2_to_4_pass"])

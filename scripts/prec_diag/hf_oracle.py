@@ -1,8 +1,8 @@
 """PREC-DIAG-1 transformers-side oracle: arms A32, A32s, A32r, A64 (B1), and A32rec (diagnostic).
 
-Families (`families.py`): Gemma 3 text, Qwen3 dense (logits only) and
+Families (`families.py`): Gemma 3 text, Qwen3 dense (logits only),
 Qwen3.5 hybrid (logits only; its patches, witnesses and loader are in
-`hf_qwen3_5.py`). The family is the checkpoint's `model_type`; A64 patches
+`hf_qwen3_5.py`), and GPT-NeoX and GPT-1 (logits only; `hf_layernorm.py`). The family is the checkpoint's `model_type`; A64 patches
 that family's modeling file, and the audit's call counts are that family's,
 derived from the config.
 
@@ -102,6 +102,7 @@ from transformers import AutoConfig, AutoModelForCausalLM  # noqa: E402
 import oracle_loading  # noqa: E402
 from prec_diag import evidence as ev  # noqa: E402
 from prec_diag import families as fam  # noqa: E402
+from prec_diag import hf_layernorm as hln  # noqa: E402
 from prec_diag import hf_qwen3_5 as q35  # noqa: E402
 from prec_diag import op_audit as oa  # noqa: E402
 
@@ -168,6 +169,9 @@ class Family:
         elif name == "qwen3_5":
             self.module, self.norm_offset = Q35, 1.0
             self.rms_cls, self.rot_cls, self.emb_cls = Q35.Qwen3_5RMSNorm, Q35.Qwen3_5TextRotaryEmbedding, None
+        elif name in hln.MODULES:  # layer norms: no RMSNorm class, patches in hf_layernorm.py
+            self.module, self.norm_offset, self.rms_cls, self.emb_cls = hln.MODULES[name], None, None, None
+            self.rot_cls = hln.X.GPTNeoXRotaryEmbedding if name == hln.NEOX else None
         else:
             raise Refused(f"no oracle patches for family {name!r}")
 
@@ -195,10 +199,12 @@ class Family:
         """Layers that run softmax attention (and so apply rotary)."""
         if self.name == "qwen3_5":
             return q35.layer_types(config).count("full_attention")
-        return config.num_hidden_layers
+        return config.num_hidden_layers if self.rot_cls is not None else 0
 
     def rotary_width(self, config) -> int:
         """The rotated width per head (Qwen3.5: partial rotary)."""
+        if self.name in hln.MODULES:
+            return hln.rotary_width(config)
         return q35.rotary_dim(config) if self.name == "qwen3_5" else config.head_dim
 
     @property
@@ -207,6 +213,8 @@ class Family:
             return ("rmsnorm", "rotary", "softmax", "embedding")
         if self.name == "qwen3_5":
             return ("rmsnorm", "gated_rmsnorm", "rotary", "softmax", "gdn", "chunk_rule")
+        if self.name in hln.MODULES:
+            return tuple(hln.expected_calls(self.name, 0))
         return ("rmsnorm", "rotary", "softmax")
 
     def expected_calls(self, num_layers: int, layer_types: list[str] | None = None) -> dict:
@@ -220,6 +228,8 @@ class Family:
             if layer_types is None:
                 raise ValueError("qwen3_5 call counts need the config's layer types")
             return q35.expected_calls(num_layers, layer_types)
+        if self.name in hln.MODULES:
+            return hln.expected_calls(self.name, num_layers)
         return {"rmsnorm": 4 * num_layers + 1, "rotary": 1, "softmax": num_layers}
 
 
@@ -314,12 +324,17 @@ def load(ckpt: Path, arm: str, boundary: dict) -> tuple[torch.nn.Module, dict]:
     keys = []
     for f in checkpoint_files(ckpt):
         keys += oracle_loading.safetensors_header_keys(f)
+    unexpected, constants = info.get("unexpected_keys", []), None
+    if Family.of(ckpt).name in hln.MODULES:
+        unexpected, constants = hln.split_unexpected(ckpt, unexpected)
     facts = oracle_loading.loading_facts(
         model_class=type(model).__name__, expected_keys=model.state_dict().keys(), checkpoint_keys=keys,
-        missing=info.get("missing_keys", []), unexpected=info.get("unexpected_keys", []),
+        missing=info.get("missing_keys", []), unexpected=unexpected,
         mismatched=info.get("mismatched_keys", []),
         tie_word_embeddings=bool(getattr(config, "tie_word_embeddings", False)), key_mapping=None,
         boundary=boundary)
+    if constants is not None:
+        facts["checkpoint_constants"] = constants
     if facts["gate"] != "pass":
         raise Refused(f"loading gate: {facts['gate_problems']}")
     return model.to(dtype).eval(), facts
@@ -355,12 +370,13 @@ class SiteCapture:
         self.planes[key] = rows[self.positions].detach().numpy().copy()
 
     def __enter__(self):
-        m = self.model.model
         h = self._handles
-        self._orig_rotary = self.family.module.apply_rotary_pos_emb
-        self._install_rotary()
+        if self.family.rot_cls is not None:
+            self._orig_rotary = self.family.module.apply_rotary_pos_emb
+            self._install_rotary()
         if self.positions is None:
             return self
+        m = self.model.model
         h.append(m.embed_tokens.register_forward_hook(lambda mod, i, o: self._put("embedding", None, o[0])))
         h.append(m.norm.register_forward_hook(lambda mod, i, o: self._put("head_input", None, o[0])))
         for L, layer in enumerate(m.layers):
@@ -393,7 +409,8 @@ class SiteCapture:
     def __exit__(self, *exc):
         for handle in self._handles:
             handle.remove()
-        self.family.module.apply_rotary_pos_emb = self._orig_rotary
+        if self._orig_rotary is not None:
+            self.family.module.apply_rotary_pos_emb = self._orig_rotary
         return False
 
     def check_complete(self, num_layers: int, attention_layers: int | None = None) -> None:
@@ -530,6 +547,9 @@ def audit_parameters(model, ckpt: Path) -> dict:
     facts = composite_facts(ckpt)
     if facts is not None:
         return q35.audit_parameters(model, ckpt, facts)
+    family = Family.of(ckpt).name
+    if family in hln.MODULES:
+        return hln.audit_parameters(model, ckpt, family)
     problems, checked = [], 0
     stored = {}
     for f in checkpoint_files(ckpt):
@@ -564,6 +584,10 @@ def a64_patches(model, audit: A64Audit, skip: frozenset = frozenset()):
     """The family's f32 forcings, patched to f64. `skip` exists for the tests
     that prove the audit catches a missing patch; a real run passes none."""
     family = audit.family
+    if family.name in hln.MODULES:
+        with hln.a64_patches(model, audit, skip):
+            yield audit
+        return
     M = family.module
     saved = {"rms": family.rms_cls.forward, "rot": family.rot_cls.forward, "eager": M.eager_attention_forward}
     if family.emb_cls is not None:
@@ -862,6 +886,8 @@ def run(*, arm: str, ckpt: Path, ids: list[int], positions: list[int] | None, ou
             raise Refused(f"operation-level audit {op_audit!r} requested; this oracle implements {oa.SCHEMA!r}")
         if positions is not None and not family.facts["captures"]:
             raise Refused(f"site captures are not mapped for {family.name}")
+        if arm in fam.omitted_arms(family.name):
+            raise Refused(f"{arm}: {fam.omitted_arms(family.name)[arm]}")
         if arm in DIAGNOSTIC_ARMS and family.name != "qwen3_5":
             raise Refused(f"{arm} replaces the chunked gated delta rule; {family.name} has no recurrence")
         if arm in DIAGNOSTIC_ARMS and bind is not None:
