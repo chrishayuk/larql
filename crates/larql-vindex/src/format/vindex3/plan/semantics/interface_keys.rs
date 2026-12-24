@@ -80,6 +80,23 @@ pub const METADATA_KEYS: &[&str] = &[
     "cache_implementation",
 ];
 
+/// Root sections addressed to another runtime altogether. Everything inside
+/// one configures that runtime's own exports, so ownership is by section:
+/// its leaves (`fp16`, `q4f16`) name nothing on their own.
+///
+/// `transformers.js_config` is read by transformers.js alone: which dtype
+/// its ONNX session keeps the K/V cache in, per exported file.
+const FOREIGN_RUNTIME_SECTIONS: &[&str] = &["transformers.js_config"];
+
+/// Whether a flattened config path lies inside a section only another
+/// runtime reads.
+pub fn in_foreign_runtime_section(path: &str) -> bool {
+    FOREIGN_RUNTIME_SECTIONS.iter().any(|section| {
+        path.strip_prefix(section)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    })
+}
+
 /// Keys that parameterise *training* and are inert at inference. Each
 /// entry must name the training-time path it belongs to, because "we
 /// don't run that" is the entire justification for dropping it.
@@ -341,6 +358,8 @@ pub const GENERATION_POLICY_KEYS: &[&str] = &[
     "return_dict_in_generate",
     "num_logits_to_keep",
     "use_cache",
+    // `use_cache` before transformers renamed it (GPT-2 XL still has it).
+    "output_past",
     // Legacy per-task default blocks (`task_specific_params.*`) and the
     // GPT-2-era sequence-classification head knobs, which describe a head
     // no text-generation container builds.

@@ -26,6 +26,7 @@ use larql_compute_metal::lowering::attention::{
 };
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::LoweredMatrix;
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_models::quant::nvfp4;
 use larql_models::YarnRopeScaling;
 
@@ -313,7 +314,7 @@ fn run_lowered(
         o_bias: Some(&ob),
         sinks: with_sink.then_some(&sinks),
         qk_norm: None,
-        norm_weight: &norm_buf,
+        norm: Some(LoweredNorm::rms(&norm_buf, EPS, 0.0)),
         post_norm: None,
     };
     let s = AttnScratch {
@@ -333,8 +334,6 @@ fn run_lowered(
         num_q_heads: NUM_Q,
         num_kv_heads: NUM_KV,
         head_dim: HEAD_DIM,
-        norm_eps: EPS,
-        norm_weight_offset: 0.0,
         qk_norm_eps: EPS,
         parameter_free_q: false,
         parameter_free_k: false,

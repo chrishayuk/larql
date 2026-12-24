@@ -51,6 +51,8 @@ pub struct FfnKernels {
     // Standard (non-gated) FFN activations.
     pub silu_pipeline: ComputePipelineState,
     pub gelu_tanh_pipeline: ComputePipelineState,
+    /// Exact (erf) GELU — a different function from `gelu_tanh`.
+    pub gelu_exact_pipeline: ComputePipelineState,
 
     // Q4_K gate+up (production + three opt-in variants).
     pub q4k_ffn_gate_up_pipeline: KernelHandle,
@@ -112,6 +114,7 @@ impl FfnKernels {
 
             silu_pipeline: r::<shaders::activation::SiluKernel>(device, library),
             gelu_tanh_pipeline: r::<shaders::activation::GeluTanhKernel>(device, library),
+            gelu_exact_pipeline: r::<shaders::activation::GeluExactKernel>(device, library),
 
             q4k_ffn_gate_up_pipeline: h::<shaders::q4k_ffn_gate_up::Kernel>(device, library),
             q4k_ffn_gate_up_f16acc_pipeline: h::<shaders::q4k_ffn_gate_up_f16acc::Kernel>(

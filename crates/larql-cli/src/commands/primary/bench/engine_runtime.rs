@@ -78,12 +78,10 @@ pub(super) fn run_engine(
     // probe `backend.supports_quant(Q4_K)` would otherwise see a
     // CpuBackend that advertises support but silently falls back to
     // the slow CPU path on `decode_token`.
-    let want_metal = args.backends.contains("metal");
-    let compute_backend: Box<dyn larql_inference::ComputeBackend> = if want_metal {
-        larql_inference::default_compute_backend()
-    } else {
-        larql_inference::cpu_backend()
-    };
+    // An unavailable Metal device is an error here, never a CPU row under
+    // a Metal label.
+    let want_metal = args.backends.split(',').any(|b| b.trim() == "metal");
+    let compute_backend = crate::backend_select::backend_for_metal_flag(want_metal)?;
     let be = compute_backend.as_ref();
 
     let executor = if args.via_executor {

@@ -315,11 +315,8 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
                 for engine_name in EngineKind::split_specs(engine_list) {
                     match EngineKind::from_name(&engine_name) {
                         Some(kind) => {
-                            let backend = if want_metal {
-                                larql_inference::default_engine_backend()
-                            } else {
-                                larql_inference::cpu_engine_backend()
-                            };
+                            let backend =
+                                crate::backend_select::engine_backend_for_metal_flag(want_metal)?;
                             rows.push(run_engine(
                                 &mut weights,
                                 Some(&index),
@@ -360,11 +357,8 @@ pub fn run(mut args: BenchArgs) -> Result<(), Box<dyn std::error::Error>> {
             for engine_name in EngineKind::split_specs(engine_list) {
                 match EngineKind::from_name(&engine_name) {
                     Some(kind) => {
-                        let backend = if want_metal {
-                            larql_inference::default_engine_backend()
-                        } else {
-                            larql_inference::cpu_engine_backend()
-                        };
+                        let backend =
+                            crate::backend_select::engine_backend_for_metal_flag(want_metal)?;
                         rows.push(run_engine(
                             &mut weights,
                             None,

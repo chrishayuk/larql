@@ -1,0 +1,334 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "roneneldan/TinyStories-33M",
+ "revision": "2ad0a164221b7c4d21cac7c46aec74f6f98dbfc8",
+ "started": "2026-12-24T03:45:27.005284+00:00",
+ "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": "converted from pytorch_model.bin (weights_only); LARQL reads safetensors only",
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.position_embedding@F32               0.006 GB  1 tensors  sha256 78ddeb120b85\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 7.29364296176982e-05,
+      "median_abs_logprob": 4.267184388062617e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.00012319695399654051,
+      "median_abs_logprob": 6.110601902875601e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00012319695399654051,
+      "median_abs_logprob": 5.2566886495242215e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     },
+     "past_window": {
+      "positions": 272,
+      "max_abs_logprob": 0.00012319695399654051,
+      "median_abs_logprob": 5.3042966431604555e-05,
+      "top1_agree": 272,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.00012319695399654051
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 1.2696373790532789e-05,
+      "median_abs_logprob": 7.0223041070960335e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 2.535515082158213e-05,
+      "median_abs_logprob": 1.4558407970710618e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 3.3687667823301126e-05,
+      "median_abs_logprob": 1.5369230427886293e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     },
+     "past_window": {
+      "positions": 272,
+      "max_abs_logprob": 3.3687667823301126e-05,
+      "median_abs_logprob": 1.5345809829980794e-05,
+      "top1_agree": 272,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 3.3687667823301126e-05
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 1.2696373790532789e-05,
+      "median_abs_logprob": 7.0223041070960335e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 2.535515082158213e-05,
+      "median_abs_logprob": 1.4558407970710618e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 3.3687667823301126e-05,
+      "median_abs_logprob": 1.5369230427886293e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     },
+     "past_window": {
+      "positions": 272,
+      "max_abs_logprob": 3.3687667823301126e-05,
+      "median_abs_logprob": 1.5345809829980794e-05,
+      "top1_agree": 272,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 3.3687667823301126e-05
+   },
+   "metal-device": {
+    "status": "REFUSED",
+    "case": "n8",
+    "reason": "weights resident in 0.3 s \u2014 layers 0..4 of 4 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.011032796336227335,
+      "median_abs_logprob": 0.007996639422497509,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.02394044823051189,
+      "median_abs_logprob": 0.014084024534411377,
+      "top1_agree": 63,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.02603127101584235,
+      "median_abs_logprob": 0.01512600994633484,
+      "top1_agree": 299,
+      "top1_wrong_beyond_tie": []
+     },
+     "past_window": {
+      "positions": 272,
+      "max_abs_logprob": 0.02603127101584235,
+      "median_abs_logprob": 0.01512600994633484,
+      "top1_agree": 271,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.02603127101584235
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 104.0,
+    "peak_memory_bytes": 783222032,
+    "load_average_1m": 39.66943359375
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 4.0,
+    "peak_memory_bytes": 784532752,
+    "load_average_1m": 39.66943359375
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 5.0,
+    "peak_memory_bytes": 784336144,
+    "load_average_1m": 38.17431640625
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "steady_ms_per_token": 0.67,
+    "peak_memory_bytes": 962282936,
+    "load_average_1m": 38.17431640625
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    464,
+    3139,
+    286,
+    4881,
+    318
+   ],
+   "hf": [
+    464,
+    3139,
+    286,
+    4881,
+    318
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L0H15",
+     "index": 15,
+     "layer": 0,
+     "score": 0.7594704508249249
+    },
+    {
+     "head": "L0H8",
+     "index": 8,
+     "layer": 0,
+     "score": 0.3440518781703542
+    },
+    {
+     "head": "L1H11",
+     "index": 11,
+     "layer": 1,
+     "score": 0.3058226633843909
+    },
+    {
+     "head": "L1H6",
+     "index": 6,
+     "layer": 1,
+     "score": 0.2521125008216876
+    },
+    {
+     "head": "L0H9",
+     "index": 9,
+     "layer": 0,
+     "score": 0.24811267062614206
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 407,
+      "logprob": -1.4349585616814977,
+      "token": " not"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 991,
+      "logprob": -1.1046880629558924,
+      "token": " still"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 635,
+      "logprob": -1.543192348178497,
+      "token": " also"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 257,
+      "logprob": -1.4492233390193494,
+      "token": " a"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "3794": -1.4006164571356656,
+    "845": -2.533211519391525,
+    "635": -2.590528299481857,
+    "257": -2.618040849835861,
+    "1444": -2.9988792440009
+   },
+   "transplanted": {
+    "3794": -1.4006164571356656,
+    "845": -2.533211519391525,
+    "635": -2.590528299481857,
+    "257": -2.618040849835861,
+    "1444": -2.9988792440009
+   },
+   "untouched": {
+    "257": -1.4492233390193494,
+    "262": -2.6722181434016736,
+    "523": -2.70118695443683,
+    "845": -2.9276683921199353,
+    "1444": -3.407601177154115
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L0H15",
+   "untouched": {
+    "257": -1.4492233390193494,
+    "262": -2.6722181434016736,
+    "523": -2.70118695443683,
+    "845": -2.9276683921199353,
+    "1444": -3.407601177154115
+   },
+   "ablated": {
+    "257": -0.8177082151223924,
+    "1444": -2.148519715671709,
+    "262": -3.514725884800127,
+    "11": -3.5150110334207323,
+    "4171": -3.7147161573220995
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L0H15",
+   "score": 0.7594704508249249,
+   "max_abs_logprob_on_shared_top": 0.090744462439174,
+   "shared_top": 5,
+   "top1_kept": true
+  }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 6.198811968616269e-05,
+  "n64": 0.0001107133733988519,
+  "n300": 0.0001107133733988519,
+  "past_window": 0.0001107133733988519
+ }
+}

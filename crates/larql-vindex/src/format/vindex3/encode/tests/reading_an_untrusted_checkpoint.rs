@@ -20,6 +20,31 @@ fn a_shard_header_past_the_bound_is_refused_before_allocating() {
     assert!(err.contains("corrupt"), "{err}");
 }
 
+/// TinyStories ships only `pytorch_model.bin`: its config plans cleanly,
+/// and the encode must say why it stops rather than fail on closure.
+#[test]
+fn a_checkpoint_without_safetensors_is_refused_by_name() {
+    let source = tempfile::tempdir().unwrap();
+    known_dense(source.path());
+    for entry in std::fs::read_dir(source.path()).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "safetensors") {
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+    let inventory = larql_models::inventory::build_inventory(source.path()).unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let container = out.path().join("c.vindex3");
+    let err = encode_system(&[("pickled".to_string(), inventory)], &container)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("`pickled` has no safetensors tensors"),
+        "{err}"
+    );
+    assert!(!container.exists());
+}
+
 #[test]
 fn a_shard_header_that_is_not_an_object_is_refused() {
     let dir = tempfile::tempdir().unwrap();
