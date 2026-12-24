@@ -33,8 +33,21 @@ pub(crate) const HELP_GROUPS: &[HelpGroup] = &[
     HelpGroup {
         heading: "Commands",
         commands: &[
-            "run", "chat", "pull", "list", "show", "rm", "link", "serve", "repl", "lql", "vindex3",
-            "bench", "doctor", "help",
+            "run",
+            "chat",
+            "pull",
+            "list",
+            "show",
+            "rm",
+            "link",
+            "serve",
+            "speak-serve",
+            "repl",
+            "lql",
+            "vindex3",
+            "bench",
+            "doctor",
+            "help",
         ],
     },
     HelpGroup {
