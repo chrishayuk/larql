@@ -23,8 +23,7 @@ fn interpreter_refusal(run: &Miniature, tokens: &[u32]) -> String {
     let gpu = MetalBackend::new().expect("a Metal device and its shaders");
     let device = DevicePlanBackend::new(gpu, "metal-under-test", WeightFormat::F32);
     execute_plan(&run.plan, &run.store, tokens, &device)
-        .err()
-        .expect("must be refused")
+        .expect_err("must be refused")
         .to_string()
 }
 
