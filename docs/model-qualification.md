@@ -29,15 +29,22 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `EleutherAI/pythia-410m` @ 9879c9b5 | 7.4e-03 | 1.8e-03 (to 64, over its gate) | 5.9e-03 (to 300) | 7.7e-03 (to 300) | 6.2e-03 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-70m` @ a39f36b1 | 1.6e-02 | 1.4e-02 (to 300, over its gate) | 1.8e-02 (to 300) | 1.9e-02 (to 300) | 2.0e-02 (to 300) | pass | pass | pass | pass | pass |
 | `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | 1.1e-05 (to 300) | refused | pass | pass | pass | pass | pass |
+| `google/gemma-1.1-2b-it` @ d750f5ec | 7.4e-04 | 6.1e-04 (to 300) | 1.1e-04 (to 300) | 5.0e-05 (to 300) | 5.2e-05 (to 300) | pass | pass | pass | pass | pass |
+| `google/gemma-2-2b` @ c5ebcd40 | 1.3e-04 | 1.6e-04 (to 300) | 3.9e-05 (to 300) | 2.1e-02 (to 300) | 2.1e-02 (to 300) | pass | pass | pass | pass | pass |
+| `google/gemma-2-2b-it` @ 299a8560 | 3.7e-04 | 2.3e-04 (to 300) | 6.2e-05 (to 300) | 8.2e-05 (to 300) | 1.0e-04 (to 300) | pass | pass | pass | pass | pass |
 | `google/gemma-3-1b-it` @ dcc83ea8 | 2.7e-04 | 1.1e-04 (to 64) | 2.3e-04 (to 528) | 1.6e-04 (to 528) | 1.3e-04 (to 528) | pass | pass | pass | pass | pass |
-| `google/gemma-3-270m` @ 9b0cfec8 | 5.6e-03 | 2.1e-04 (to 300) | 1.5e-04 (to 528) | 2.8e-04 (to 528) | 1.9e-03 (to 528) | pass | pass | pass | pass | pass |
+| `google/gemma-3-1b-pt` @ fcf18a2a | 3.5e-04 | 2.7e-04 (to 528) | 6.7e-05 (to 528) | 7.6e-05 (to 528) | 1.7e-04 (to 528) | pass | pass | pass | pass | pass |
+| `google/gemma-3-270m` @ 9b0cfec8 | 5.6e-03 | 5.7e-03 (to 528, over its gate) | 1.5e-04 (to 528) | 2.8e-04 (to 528) | 1.9e-03 (to 528) | pass | pass | pass | pass | pass |
 | `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | 2.4e-04 (to 300) | refused | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | 2.4e-04 | 2.6e-04 (to 8) | 4.4e-05 (to 300) | 4.6e-05 (to 300) | 3.8e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M` @ 93efa2f0 | 2.3e-04 | 2.1e-04 (to 300) | 9.2e-05 (to 300) | 4.1e-05 (to 300) | 6.0e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M-Instruct` @ 12fd25f7 | 8.6e-05 | 7.2e-05 (to 64) | 3.1e-05 (to 300) | 3.4e-05 (to 300) | 2.8e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-360M` @ f8027fd0 | 1.6e-04 | 1.7e-04 (to 64) | 3.3e-05 (to 300) | 2.6e-05 (to 300) | 2.5e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-360M-Instruct` @ a10cc151 | 1.8e-04 | 7.6e-05 (to 64) | 5.3e-05 (to 300) | 5.7e-05 (to 300) | 5.4e-05 (to 300) | pass | pass | pass | pass | pass |
-| `meta-llama/Llama-3.2-1B` @ 4e20de36 | 1.2e-04 | 8.3e-05 (to 8) | 3.7e-05 (to 300) | 2.7e-05 (to 300) | 3.3e-05 (to 300) | pass | pass | pass | pass | pass |
+| `meta-llama/Llama-3.2-1B` @ 4e20de36 | 1.2e-04 | 1.1e-04 (to 300) | 3.7e-05 (to 300) | 2.7e-05 (to 300) | 3.3e-05 (to 300) | pass | pass | pass | pass | pass |
+| `meta-llama/Llama-3.2-1B-Instruct` @ 92131767 | 9.6e-05 | 1.0e-04 (to 300) | 4.0e-05 (to 300) | 3.7e-05 (to 300) | 4.9e-05 (to 300) | pass | pass | pass | pass | pass |
+| `meta-llama/Llama-3.2-3B` @ 13afe512 | 2.3e-04 | 1.4e-03 (to 300, over its gate) | 5.3e-04 (to 300) | 3.6e-04 (to 300) | 2.0e-04 (to 300) | pass | pass | pass | pass | pass |
+| `meta-llama/Llama-3.2-3B-Instruct` @ 0cb88a4f | 1.1e-03 | 6.1e-04 (to 300) | 3.2e-04 (to 300) | 2.8e-04 (to 300) | 3.9e-04 (to 300) | pass | pass | pass | pass | pass |
 | `openai-community/gpt2` @ 607a30d7 | 8.7e-04 | 8.7e-04 (to 300) | 1.7e-04 (to 300) | 1.3e-01 (to 300, over its gate) | 1.3e-01 (to 300, over its gate) | pass | pass | pass | pass | pass |
 | `openai-community/gpt2-large` @ 32b71b12 | 1.6e-04 | 6.0e-05 (to 8) | 2.2e-05 (to 300) | 1.8e-02 (to 300) | 1.8e-02 (to 300) | pass | pass | pass | pass | pass |
 | `openai-community/gpt2-medium` @ 6dcaa7a9 | 1.2e-03 | 4.2e-04 (to 64) | 2.0e-04 (to 300) | 4.0e-01 (to 300, over its gate) | 4.0e-01 (to 300, over its gate) | pass | pass | pass | pass | pass |
@@ -98,6 +105,14 @@ Those of step 143000 equal `main`, which stores them as f16.
   reach 439, and Hugging Face's own f32 forward is off by 1.7e-3 at 300 tokens.
   A float64 forward whose output head alone is summed as `reference` sums it is
   off by 1.2e-3 at 64. `production` is within 7e-4.
+- **Llama 3.2 3B base and Gemma 3 270M are over the `reference` gate**, at 1.4e-3
+  (300 tokens) and 5.7e-3 (528 tokens) against 1e-3. On Gemma 3 270M, Hugging
+  Face's own f32 is off by 5.6e-3. `production` is within 5.4e-4 on both.
+- **Compare Gemma 2 with Hugging Face's `eager` attention.** Its default `sdpa`
+  path does not apply the attention score capping the config declares, so its
+  text can differ. The driver here always uses `eager`.
+- **Gemma 4 E2B is not admitted.** Its per-layer inputs, shared KV layers and
+  double-width MLP have no VINDEX3 representation yet.
 - **GPT-J has only a tiny random checkpoint here**, on which both gates are too
   loose to catch a mistake. [Its admission](opt-bloom-gptj-admission.md#parity-on-the-real-checkpoints)
   gives what the measured differences do and do not rule out. GPT-J 6B has not

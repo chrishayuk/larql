@@ -1,0 +1,15 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "google/gemma-4-E2B-it",
+ "revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
+ "started": "2026-12-24T14:49:37.080201+00:00",
+ "larql": "larql 0.7.0 (commit b66af7b7defa6d78a810151ac2acb6548d8d361b, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": null,
+ "stages": {
+  "admission": {
+   "status": "REFUSED",
+   "reason": "  } | }"
+  }
+ }
+}

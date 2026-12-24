@@ -1,0 +1,528 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "meta-llama/Llama-3.2-3B",
+ "revision": "13afe5124825b4f3751f836b40dafda64c1ed062",
+ "started": "2026-12-24T14:11:27.827700+00:00",
+ "larql": "larql 0.7.0 (commit b66af7b7defa6d78a810151ac2acb6548d8d361b, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": null,
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.final_norm@BF16                      0.000 GB  1 tensors  sha256 60d43779cae0\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "FAIL",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 6.16957118424466e-05,
+      "median_abs_logprob": 3.479824038077339e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 9.203341445207514e-05,
+      "median_abs_logprob": 4.087469348590389e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0013743702349344744,
+      "median_abs_logprob": 5.4550001375330837e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0013743702349344744
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 1.4529867453205725e-05,
+      "median_abs_logprob": 7.260908537531918e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 1.4529867453205725e-05,
+      "median_abs_logprob": 7.913312578100573e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0005341862096770456,
+      "median_abs_logprob": 1.0977256689415071e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0005341862096770456
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 1.4529867453205725e-05,
+      "median_abs_logprob": 7.260908537531918e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 1.4529867453205725e-05,
+      "median_abs_logprob": 7.913312578100573e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0005341862096770456,
+      "median_abs_logprob": 1.0977256689415071e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0005341862096770456
+   },
+   "metal-device": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 8.681207397387425e-06,
+      "median_abs_logprob": 5.459466678736646e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 1.0951486661525678e-05,
+      "median_abs_logprob": 5.700720151935457e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0003606179160513534,
+      "median_abs_logprob": 1.0933836215087922e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0003606179160513534
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 9.238952372925269e-06,
+      "median_abs_logprob": 5.4601024555012145e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 9.29753663214683e-06,
+      "median_abs_logprob": 5.623136670962481e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00019591545728303572,
+      "median_abs_logprob": 8.878447228966024e-06,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.00019591545728303572
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 3682.0,
+    "peak_memory_bytes": 6782465824,
+    "load_average_1m": 14.86865234375
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 168.0,
+    "peak_memory_bytes": 11009532256,
+    "load_average_1m": 15.189453125
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 238.0,
+    "peak_memory_bytes": 11009679712,
+    "load_average_1m": 16.1748046875
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 158.0,
+    "peak_memory_bytes": 10656375112,
+    "load_average_1m": 16.63427734375
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "steady_ms_per_token": 48.1,
+    "peak_memory_bytes": 10649100616,
+    "load_average_1m": 18.66943359375
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    128000,
+    791,
+    6864,
+    315,
+    9822,
+    374
+   ],
+   "hf": [
+    128000,
+    791,
+    6864,
+    315,
+    9822,
+    374
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L0H1",
+     "index": 1,
+     "layer": 0,
+     "score": 0.6443609297275543
+    },
+    {
+     "head": "L13H6",
+     "index": 6,
+     "layer": 13,
+     "score": 0.5277049656618725
+    },
+    {
+     "head": "L0H0",
+     "index": 0,
+     "layer": 0,
+     "score": 0.3000211106687361
+    },
+    {
+     "head": "L1H15",
+     "index": 15,
+     "layer": 1,
+     "score": 0.2887938114052469
+    },
+    {
+     "head": "L9H8",
+     "index": 8,
+     "layer": 9,
+     "score": 0.1975279888138175
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 374,
+      "logprob": -0.0029887784195068434,
+      "token": " is"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 47527,
+      "logprob": -2.14979624423359,
+      "token": "/is"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 47527,
+      "logprob": -3.8144499028777297,
+      "token": "/is"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 110719,
+      "logprob": -5.234111808257094,
+      "token": "udur"
+     }
+    },
+    {
+     "layer": 4,
+     "top": {
+      "id": 9919,
+      "logprob": -6.091822372774512,
+      "token": " cities"
+     }
+    },
+    {
+     "layer": 5,
+     "top": {
+      "id": 43518,
+      "logprob": -4.727190690292002,
+      "token": "arah"
+     }
+    },
+    {
+     "layer": 6,
+     "top": {
+      "id": 45378,
+      "logprob": -5.742000885271558,
+      "token": "stadt"
+     }
+    },
+    {
+     "layer": 7,
+     "top": {
+      "id": 72313,
+      "logprob": -5.474556902929288,
+      "token": " Urb"
+     }
+    },
+    {
+     "layer": 8,
+     "top": {
+      "id": 17575,
+      "logprob": -5.802846534185786,
+      "token": " provision"
+     }
+    },
+    {
+     "layer": 9,
+     "top": {
+      "id": 14708,
+      "logprob": -5.527151669837071,
+      "token": " streets"
+     }
+    },
+    {
+     "layer": 10,
+     "top": {
+      "id": 6458,
+      "logprob": -4.794277437269731,
+      "token": "/w"
+     }
+    },
+    {
+     "layer": 11,
+     "top": {
+      "id": 6458,
+      "logprob": -5.493846585320394,
+      "token": "/w"
+     }
+    },
+    {
+     "layer": 12,
+     "top": {
+      "id": 7559,
+      "logprob": -4.540164836371332,
+      "token": " located"
+     }
+    },
+    {
+     "layer": 13,
+     "top": {
+      "id": 47527,
+      "logprob": -5.292855634294149,
+      "token": "/is"
+     }
+    },
+    {
+     "layer": 14,
+     "top": {
+      "id": 3363,
+      "logprob": -3.714155036283044,
+      "token": " city"
+     }
+    },
+    {
+     "layer": 15,
+     "top": {
+      "id": 7559,
+      "logprob": -3.6452797297690953,
+      "token": " located"
+     }
+    },
+    {
+     "layer": 16,
+     "top": {
+      "id": 7559,
+      "logprob": -2.8668437762983032,
+      "token": " located"
+     }
+    },
+    {
+     "layer": 17,
+     "top": {
+      "id": 7559,
+      "logprob": -0.7728401852637479,
+      "token": " located"
+     }
+    },
+    {
+     "layer": 18,
+     "top": {
+      "id": 7559,
+      "logprob": -1.1348863308490884,
+      "token": " located"
+     }
+    },
+    {
+     "layer": 19,
+     "top": {
+      "id": 12366,
+      "logprob": -0.8559024645776923,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 20,
+     "top": {
+      "id": 12366,
+      "logprob": -0.3841892557593809,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 21,
+     "top": {
+      "id": 12366,
+      "logprob": -0.07623885553374166,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 22,
+     "top": {
+      "id": 12366,
+      "logprob": -0.046475117197882554,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 23,
+     "top": {
+      "id": 12366,
+      "logprob": -0.03664140406185723,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 24,
+     "top": {
+      "id": 12366,
+      "logprob": -0.03363625895044464,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 25,
+     "top": {
+      "id": 12366,
+      "logprob": -0.04846776843416123,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 26,
+     "top": {
+      "id": 12366,
+      "logprob": -0.8327863156183319,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 27,
+     "top": {
+      "id": 12366,
+      "logprob": -1.4043450590103,
+      "token": " Paris"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "22463": -1.0875005527688586,
+    "279": -2.1476220890237414,
+    "264": -2.23684785806671,
+    "7559": -3.1425275608254992,
+    "832": -3.343405704136046
+   },
+   "transplanted": {
+    "22463": -1.0875005527688586,
+    "279": -2.1476220890237414,
+    "264": -2.23684785806671,
+    "7559": -3.1425275608254992,
+    "832": -3.343405704136046
+   },
+   "untouched": {
+    "12366": -1.4043450590103,
+    "279": -1.9946751829116671,
+    "264": -2.352655911061081,
+    "7559": -2.6097531553237765,
+    "1101": -3.017544293019089
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L0H1",
+   "untouched": {
+    "12366": -1.4043450590103,
+    "279": -1.9946751829116671,
+    "264": -2.352655911061081,
+    "7559": -2.6097531553237765,
+    "1101": -3.017544293019089
+   },
+   "ablated": {
+    "12366": -1.4208560225727176,
+    "279": -2.025710606312952,
+    "264": -2.4015193221332645,
+    "7559": -2.581992649769983,
+    "1101": -3.007817768788538
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L0H1",
+   "score": 0.6443609297275543,
+   "max_abs_logprob_on_shared_top": 0.44428038888081645,
+   "shared_top": 5,
+   "top1_kept": true
+  }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 5.1983774538300054e-05,
+  "n64": 8.385447391390244e-05,
+  "n300": 0.00022659342399578009
+ }
+}
