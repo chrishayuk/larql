@@ -4,9 +4,7 @@ use super::*;
 
 #[test]
 fn attn_fused_sink_rescales_each_head_uniformly() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5u32, 2u32, 2u32, 8u32);
     let plain = run_attn_fused(&device, &lib, t_len, num_q, num_kv, head_dim, None);
     let sinked = run_attn_fused(&device, &lib, t_len, num_q, num_kv, head_dim, Some(&SINKS));
@@ -22,9 +20,7 @@ fn attn_fused_sink_rescales_each_head_uniformly() {
 
 #[test]
 fn attn_fused_larger_sink_diverts_more_mass() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5u32, 2u32, 2u32, 8u32);
     let plain = run_attn_fused(&device, &lib, t_len, num_q, num_kv, head_dim, None);
     let small = run_attn_fused(
@@ -59,9 +55,7 @@ fn attn_fused_larger_sink_diverts_more_mass() {
 
 #[test]
 fn attn_fused_applies_each_heads_own_sink() {
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let (t_len, num_q, num_kv, head_dim) = (5u32, 2u32, 2u32, 8u32);
     let plain = run_attn_fused(&device, &lib, t_len, num_q, num_kv, head_dim, None);
     // Head 0 negligible, head 1 dominant.
@@ -92,9 +86,7 @@ fn attn_fused_applies_each_heads_own_sink() {
 fn attn_fused_without_sinks_is_unchanged_by_the_new_bindings() {
     // Two no-sink runs must agree exactly: the added bindings must not
     // perturb the default path.
-    let Some((device, lib)) = device_and_lib() else {
-        return;
-    };
+    let (device, lib) = device_and_lib();
     let a = run_attn_fused(&device, &lib, 5, 2, 2, 8, None);
     let b = run_attn_fused(&device, &lib, 5, 2, 2, 8, Some(&[-1e30, -1e30]));
     let diff = max_diff(&a, &b);

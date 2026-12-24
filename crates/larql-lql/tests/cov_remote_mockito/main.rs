@@ -89,6 +89,7 @@ fn sql_path(p: &std::path::Path) -> String {
     p.display().to_string().replace('\\', "\\\\")
 }
 
+mod clauses;
 mod connection_handshake;
 mod explain_infer_trace_predictions_first_at;
 mod help_statement;

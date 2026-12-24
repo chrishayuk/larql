@@ -13,6 +13,7 @@ pub mod generation;
 #[cfg(test)]
 mod generation_tests;
 pub mod huggingface;
+mod kquant_rows;
 pub mod le_floats;
 pub mod load;
 pub mod lyrw2;

@@ -12,7 +12,9 @@
 //! construction — and lives for the process, the same contract
 //! [`BufferCache::get_bytes`] already imposes on cached weight slices.
 
-use metal::{Buffer, MTLResourceOptions};
+use std::sync::OnceLock;
+
+use metal::Buffer;
 
 use super::{BufferCache, PAGE_SIZE};
 
@@ -34,6 +36,17 @@ use super::{BufferCache, PAGE_SIZE};
 /// be rewritten to change nothing.
 pub const WEIGHT_BINDING_ALIGN: usize = 4;
 
+/// `LARQL_RESOLVE_REGION=0` binds every weight through its own cached buffer
+/// instead of its registered region: the control arm for region binding.
+pub const ENV_RESOLVE_REGION: &str = "LARQL_RESOLVE_REGION";
+
+/// Read once: this is asked per weight binding, and a mid-run change would
+/// mix the two arms in one measurement.
+pub(super) fn region_resolution_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var(ENV_RESOLVE_REGION).as_deref() != Ok("0"))
+}
+
 /// One registered region: `[start, start + len)` in host memory, plus the
 /// no-copy Metal buffer that aliases it.
 pub(super) struct Region {
@@ -46,7 +59,8 @@ impl BufferCache {
     /// Register `region` for zero-copy sub-slice resolution.
     ///
     /// Returns `false` (and registers nothing) when the base pointer is
-    /// not page-aligned — the caller falls back to staged copies. Calling
+    /// not page-aligned, or when Metal cannot build a buffer that long
+    /// (`maxBufferLength`) — the caller falls back to staged copies. Calling
     /// again with an already-registered base is a cheap no-op.
     ///
     /// The Metal buffer length is `region.len` rounded UP to the page
@@ -71,12 +85,10 @@ impl BufferCache {
             return true;
         }
         let rounded = region.len().div_ceil(PAGE_SIZE) * PAGE_SIZE;
-        let buf = self.device.new_buffer_with_bytes_no_copy(
-            region.as_ptr() as *mut std::ffi::c_void,
-            rounded as u64,
-            MTLResourceOptions::StorageModeShared,
-            None,
-        );
+        let Some(buf) = self.try_no_copy(region.as_ptr() as *const std::ffi::c_void, rounded)
+        else {
+            return false;
+        };
         regions.push(Region {
             start,
             len: region.len(),

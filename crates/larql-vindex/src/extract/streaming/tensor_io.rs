@@ -7,8 +7,9 @@
 //!  - **safetensors**: HF-canonical layout, key already in HF form after
 //!    `normalize_key` strips the architecture-specific prefix.
 //!  - **GGUF**: llama.cpp blockwise quants (Q4_K, Q4_0, BF16, F32, …),
-//!    keyed by GGUF tensor name (`blk.L.attn_q.weight`) and mapped back
-//!    to HF form via [`larql_models::loading::gguf::normalize_gguf_key`].
+//!    keyed by GGUF tensor name (`blk.L.attn_q.weight`). Names, shapes and
+//!    the values llama.cpp's converter rewrote are put back to what the HF
+//!    checkpoint held, with the same rules as the in-memory loader.
 //!
 //! Types:
 //!  - [`MmapShard`] keeps a safetensors file handle + mmap alive.
@@ -19,7 +20,13 @@
 
 use std::collections::HashMap;
 use std::io::{BufWriter, Write};
+use std::path::Path;
 
+use larql_models::loading::gguf::{
+    normalize_gguf_key_for_arch, refuse_unloadable_tensors, restore_checkpoint_values, GgufFile,
+    GgufTensorInfo,
+};
+use larql_models::ModelArchitecture;
 use ndarray::Array2;
 
 use crate::error::VindexError;
@@ -34,8 +41,8 @@ pub(super) struct MmapShard {
 /// between mmap'd safetensors and mmap'd GGUF blockwise-quantised tensors.
 ///
 /// The MXFP4 raw-pair path (packed expert gate_up/down in DeepSeek-V4)
-/// is safetensors-only — GGUF stores the same expert tensors as standard
-/// blockwise quants (Q4_0/Q4_K/…) handled by `get_tensor_f32` directly.
+/// is safetensors-only — GGUF stacks a layer's experts into 3-D tensors,
+/// which opening the source refuses.
 pub(super) enum TensorSource {
     Safetensors {
         shards: Vec<MmapShard>,
@@ -49,31 +56,32 @@ pub(super) enum TensorSource {
 /// shard aware) plus one mmap per shard. Eager mmap is cheap (virtual
 /// address space, not RAM) so the OS only pages in tensors we touch.
 ///
-/// Holds the architecture config so `get_tensor_f32` can apply the same
-/// canonical orientation the in-memory loader runs via `orient_in_place`
-/// (GGUF stores ffn tensors in PyTorch shape which may be the transpose
-/// of the HF Linear convention — without correction, `tensor.shape()[0]`
-/// is `hidden_size` instead of `intermediate_size` and downstream
-/// matmul produces NaN).
+/// Holds the architecture, which says how each tensor was laid out and what
+/// the converter did to its values. No caller sees a GGUF tensor as stored:
+/// raw quantised bytes are never lent out, because a tensor whose rows or
+/// values were rewritten would carry the rewrite with it.
 pub(super) struct GgufTensorSource {
-    pub(super) gguf: larql_models::loading::gguf::GgufFile,
-    pub(super) shard_mmaps: Vec<memmap2::Mmap>,
-    /// hf_key (after `normalize_gguf_key`) → index into `gguf.tensor_infos`.
-    pub(super) index: HashMap<String, usize>,
-    /// Canonical hidden_size — used to orient ffn tensors to HF Linear shape.
-    hidden_size: usize,
-    /// Canonical intermediate_size (dense FFN). Some MoE architectures
-    /// have a separate `moe_intermediate_size` — that's handled at the
-    /// call site since the streaming pipeline matches the in-memory
-    /// loader's behavior of skipping 3D-packed expert tensors anyway.
-    intermediate_size: usize,
+    gguf: GgufFile,
+    shard_mmaps: Vec<memmap2::Mmap>,
+    /// Architecture key (prefix-stripped) → index into `gguf.tensor_infos`.
+    index: HashMap<String, usize>,
+    arch: Box<dyn ModelArchitecture>,
 }
 
 impl TensorSource {
-    /// Read a 2D tensor by HF-canonical key, dequantising to f32. Returns
-    /// `Ok(None)` if the key is absent, the tensor is not 2D, or the
-    /// dtype is unsupported by this code path (matching the safetensors
-    /// historical contract).
+    /// Whether the source holds a tensor under this (normalised) key.
+    pub(super) fn contains(&self, key: &str) -> bool {
+        match self {
+            TensorSource::Safetensors { index, .. } => index.contains_key(key),
+            TensorSource::Gguf(g) => g.index.contains_key(key),
+        }
+    }
+
+    /// Read a 2D tensor by HF-canonical key, dequantising to f32.
+    ///
+    /// `Ok(None)` means only that the key is absent. A tensor that is there
+    /// but is not 2D, or is in a dtype this path cannot decode, is an error:
+    /// answering "absent" for it dropped the tensor without a word.
     pub(super) fn get_tensor_f32(&self, key: &str) -> Result<Option<Array2<f32>>, VindexError> {
         match self {
             TensorSource::Safetensors { shards, index } => get_tensor_f32(shards, index, key),
@@ -81,17 +89,47 @@ impl TensorSource {
         }
     }
 
-    /// Borrow the safetensors backing data for raw-pair access (MXFP4
-    /// expert gate_up/down). Returns `None` for the GGUF variant — GGUF
-    /// has no MXFP4-packed format.
-    #[allow(clippy::type_complexity)]
-    pub(super) fn safetensors_view(
-        &self,
-    ) -> Option<(&[MmapShard], &HashMap<String, (usize, String)>)> {
+    /// [`Self::get_tensor_f32`] for a tensor the layer cannot do without.
+    pub(super) fn require_tensor_f32(&self, key: &str) -> Result<Array2<f32>, VindexError> {
+        self.get_tensor_f32(key)?
+            .ok_or_else(|| VindexError::MissingTensor(key.to_string()))
+    }
+
+    /// Read a 1D tensor (a bias), dequantising to f32. As for
+    /// [`Self::get_tensor_f32`], `Ok(None)` means only that it is absent.
+    pub(super) fn get_vector_f32(&self, key: &str) -> Result<Option<Vec<f32>>, VindexError> {
         match self {
-            TensorSource::Safetensors { shards, index } => Some((shards, index)),
-            TensorSource::Gguf(_) => None,
+            TensorSource::Safetensors { shards, index } => {
+                let Some(view) = find_view(shards, index, key)? else {
+                    return Ok(None);
+                };
+                require_rank(key, view.shape(), VECTOR_RANK)?;
+                decode_floats(key, &view).map(Some)
+            }
+            TensorSource::Gguf(g) => {
+                let Some(&i) = g.index.get(key) else {
+                    return Ok(None);
+                };
+                let info = &g.gguf.tensor_infos[i];
+                require_rank(key, info.dims(), VECTOR_RANK)?;
+                let mut values = g.read_floats(info)?;
+                g.restore(key, &[values.len()], &mut values)?;
+                Ok(Some(values))
+            }
         }
+    }
+
+    /// Borrow one tensor's raw bytes and shape (MXFP4 blocks / scales).
+    /// GGUF has no MXFP4-packed format, so nothing resolves there.
+    pub(super) fn require_raw(
+        &self,
+        key: &str,
+    ) -> Result<safetensors::tensor::TensorView<'_>, VindexError> {
+        let view = match self {
+            TensorSource::Safetensors { shards, index } => find_view(shards, index, key)?,
+            TensorSource::Gguf(_) => None,
+        };
+        view.ok_or_else(|| VindexError::MissingTensor(key.to_string()))
     }
 
     /// Borrow the safetensors shards as `&[u8]` slices, for callers that
@@ -117,25 +155,21 @@ impl TensorSource {
 }
 
 impl GgufTensorSource {
-    /// Build a `GgufTensorSource` from an already-opened `GgufFile`. The
-    /// caller is responsible for parsing the header (`GgufFile::open`);
-    /// this just mmaps each shard and builds the hf_key → tensor_info
-    /// index.
-    ///
-    /// `hidden_size` and `intermediate_size` come from the detected
-    /// architecture and drive the canonical FFN orientation applied
-    /// inside `get_tensor_f32` (mirrors `orient_in_place` in the
-    /// in-memory loader).
-    pub(super) fn from_gguf(
-        gguf: larql_models::loading::gguf::GgufFile,
-        hidden_size: usize,
-        intermediate_size: usize,
-    ) -> Result<Self, VindexError> {
+    /// Open the GGUF at `path` (and the rest of its split), refusing a file
+    /// that holds a tensor this build cannot place. Reads headers only.
+    pub(super) fn open(path: &Path) -> Result<Self, VindexError> {
+        let gguf = GgufFile::open(path)
+            .map_err(|e| VindexError::Parse(format!("open GGUF {}: {e}", path.display())))?;
+        let arch = architecture_of(&gguf)?;
+        refuse_unloadable_tensors(&gguf, &|_| false, &*arch)
+            .map_err(|e| VindexError::Parse(e.to_string()))?;
+
         let mut shard_mmaps: Vec<memmap2::Mmap> = Vec::with_capacity(gguf.shards.len());
         for shard in &gguf.shards {
             let file = std::fs::File::open(&shard.path)
                 .map_err(|e| VindexError::Parse(format!("open {}: {e}", shard.path.display())))?;
-            // SAFETY: shard files are owned, immutable input.
+            // SAFETY: the mapping is read-only and the shard is an input this
+            // process never writes.
             let mmap = unsafe { memmap2::Mmap::map(&file) }
                 .map_err(|e| VindexError::Parse(format!("mmap {}: {e}", shard.path.display())))?;
             shard_mmaps.push(mmap);
@@ -143,82 +177,103 @@ impl GgufTensorSource {
 
         let mut index: HashMap<String, usize> = HashMap::with_capacity(gguf.tensor_infos.len());
         for (i, info) in gguf.tensor_infos.iter().enumerate() {
-            let hf_key = larql_models::loading::gguf::normalize_gguf_key(info.name());
-            // First-write wins: if the same hf_key normalises twice (it
+            let key = normalize_gguf_key_for_arch(info.name(), gguf.architecture());
+            // First-write wins: if the same key normalises twice (it
             // shouldn't, but defensively), keep the earlier one rather
             // than silently flipping shard_idx on the caller.
-            index.entry(hf_key).or_insert(i);
+            index
+                .entry(normalize_key(&key, arch.key_prefixes_to_strip()))
+                .or_insert(i);
         }
 
         Ok(Self {
             gguf,
             shard_mmaps,
             index,
-            hidden_size,
-            intermediate_size,
+            arch,
         })
     }
 
-    /// Inspect a normalised HF key and return the canonical `(rows, cols)`
-    /// shape expected by downstream stages — or `None` for keys that are
-    /// already shape-correct as stored in GGUF (embed, lm_head, norms).
-    ///
-    /// The pattern matching mirrors `load_gguf`'s `orient_in_place` calls
-    /// for ffn_gate / ffn_up / ffn_down (+ MoE per-expert variants the
-    /// streaming path would reach if GGUF stored experts 2D — currently
-    /// they're 3D-packed and skipped here as in the in-memory loader).
-    fn expected_shape(&self, key: &str) -> Option<(usize, usize)> {
-        let h = self.hidden_size;
-        let m = self.intermediate_size;
-        if h == 0 || m == 0 {
-            return None;
-        }
-        // Order matters: check the more specific `down_proj` before
-        // generic `proj` to avoid the gate/up branches catching down.
-        if key.ends_with("down_proj.weight") || key.contains(".down_proj.") {
-            return Some((h, m));
-        }
-        if key.ends_with("gate_proj.weight")
-            || key.contains(".gate_proj.")
-            || key.ends_with("up_proj.weight")
-            || key.contains(".up_proj.")
-        {
-            return Some((m, h));
-        }
-        None
+    /// The architecture this file's metadata declares.
+    pub(super) fn detect_architecture(&self) -> Result<Box<dyn ModelArchitecture>, VindexError> {
+        architecture_of(&self.gguf)
     }
 
-    /// Transpose if the current shape is `(cols, rows)` instead of the
-    /// expected `(rows, cols)`. Mirror of `load_gguf::orient_in_place`.
-    fn orient(&self, arr: Array2<f32>, expected: (usize, usize)) -> Array2<f32> {
-        let (er, ec) = expected;
-        if er == ec {
-            return arr;
+    /// How many tensors the file holds, and across how many shards.
+    pub(super) fn counts(&self) -> (usize, usize) {
+        (self.gguf.tensor_infos.len(), self.gguf.shards.len())
+    }
+
+    /// Undo what the converter did to the values of `key`, which must be
+    /// dequantised and in the HF layout.
+    fn restore(&self, key: &str, shape: &[usize], values: &mut [f32]) -> Result<(), VindexError> {
+        restore_checkpoint_values(key, shape, values, self.gguf.architecture(), &*self.arch)
+            .map_err(|e| VindexError::Parse(e.to_string()))
+    }
+
+    /// The `(rows, columns)` the HF checkpoint stores `key` in, for the
+    /// tensors some converters write transposed. The same set, from the same
+    /// architecture facts, as the in-memory loader re-orients.
+    fn expected_shape(&self, key: &str) -> Option<(usize, usize)> {
+        let arch = &*self.arch;
+        let config = arch.config();
+        let hidden = config.hidden_size;
+        let is = |name: &str| normalize_key(name, arch.key_prefixes_to_strip()) == key;
+        if is(arch.embed_key()) {
+            return Some((config.vocab_size?, hidden));
         }
-        let s = arr.shape();
-        if s[0] == er && s[1] == ec {
-            return arr;
-        }
-        if s[0] == ec && s[1] == er {
-            let mut out = Array2::<f32>::zeros((er, ec));
-            out.assign(&arr.t());
-            return out;
-        }
-        // Shape doesn't match either orientation — return as-is and let
-        // the caller's shape check surface the mismatch.
-        arr
+        let layer = key.split('.').find_map(|part| part.parse::<usize>().ok())?;
+        let ffn = config.intermediate_size;
+        let head_dim = arch.head_dim_for_layer(layer);
+        let query = arch.num_q_heads_for_layer(layer) * head_dim;
+        let key_value = arch.num_kv_heads_for_layer(layer) * head_dim;
+        [
+            (arch.ffn_gate_key(layer), (ffn, hidden)),
+            (arch.ffn_up_key(layer), (ffn, hidden)),
+            (arch.ffn_down_key(layer), (hidden, ffn)),
+            (arch.attn_q_key(layer), (query, hidden)),
+            (arch.attn_k_key(layer), (key_value, hidden)),
+            (arch.attn_v_key(layer), (key_value, hidden)),
+            (arch.attn_o_key(layer), (hidden, query)),
+        ]
+        .into_iter()
+        .find_map(|(name, shape)| is(&name).then_some(shape))
     }
 
     fn get_tensor_f32(&self, key: &str) -> Result<Option<Array2<f32>>, VindexError> {
-        let info_idx = match self.index.get(key) {
-            Some(&i) => i,
-            None => return Ok(None),
-        };
-        let info = &self.gguf.tensor_infos[info_idx];
-        if info.n_dims() != 2 {
+        let Some(&i) = self.index.get(key) else {
             return Ok(None);
-        }
+        };
+        let info = &self.gguf.tensor_infos[i];
+        require_rank(key, info.dims(), MATRIX_RANK)?;
+        let floats = self.read_floats(info)?;
 
+        // GGUF dim ordering: dims[0] = columns (innermost/fastest),
+        // dims[1] = rows (outermost). Raw bytes are contiguous along
+        // dims[0], so reshaping to (rows, cols) = (dims[1], dims[0])
+        // gives ndarray's row-major layout matching the HF convention.
+        let (columns, rows) = (info.dims()[0] as usize, info.dims()[1] as usize);
+        let stored = Array2::from_shape_vec((rows, columns), floats)
+            .map_err(|e| VindexError::Parse(format!("gguf tensor {}: {e}", info.name())))?;
+
+        // Transposed only on an exact match; any other shape is the caller's
+        // to judge.
+        let mut tensor = match self.expected_shape(key) {
+            Some(expected) if expected != (rows, columns) && expected == (columns, rows) => {
+                stored.t().as_standard_layout().into_owned()
+            }
+            _ => stored,
+        };
+        let shape = [tensor.nrows(), tensor.ncols()];
+        let values = tensor
+            .as_slice_mut()
+            .expect("both arms above build a standard-layout array");
+        self.restore(key, &shape, values)?;
+        Ok(Some(tensor))
+    }
+
+    /// Dequantise one tensor's elements, in storage order.
+    fn read_floats(&self, info: &GgufTensorInfo) -> Result<Vec<f32>, VindexError> {
         let shard_idx = info.shard_idx();
         let mmap = &self.shard_mmaps[shard_idx];
         let data_offset = self.gguf.shards[shard_idx].data_offset;
@@ -230,18 +285,21 @@ impl GgufTensorSource {
             ))
         })?;
 
-        let dims = info.dims();
-        let n_elements: u64 = dims.iter().product();
-        let n_elements_usize = usize::try_from(n_elements).map_err(|_| {
-            VindexError::Parse(format!(
-                "gguf tensor {}: n_elements {n_elements} exceeds usize",
-                info.name(),
-            ))
-        })?;
+        let n_elements = info
+            .dims()
+            .iter()
+            .try_fold(1u64, |count, &dim| count.checked_mul(dim))
+            .and_then(|count| usize::try_from(count).ok())
+            .ok_or_else(|| {
+                VindexError::Parse(format!(
+                    "gguf tensor {}: element count of dims {:?} overflows",
+                    info.name(),
+                    info.dims(),
+                ))
+            })?;
 
-        let data_size =
-            larql_models::quant::ggml::tensor_data_size(info.tensor_type(), n_elements_usize)
-                .map_err(|e| VindexError::Parse(e.to_string()))?;
+        let data_size = larql_models::quant::ggml::tensor_data_size(info.tensor_type(), n_elements)
+            .map_err(|e| VindexError::Parse(e.to_string()))?;
         let abs_offset_usize = usize::try_from(abs_offset).map_err(|_| {
             VindexError::Parse(format!(
                 "gguf tensor {}: abs_offset {abs_offset} exceeds usize",
@@ -263,27 +321,17 @@ impl GgufTensorSource {
         }
 
         let raw = &mmap[abs_offset_usize..end];
-        let floats =
-            larql_models::quant::ggml::dequantize(raw, info.tensor_type(), n_elements_usize)
-                .map_err(|e| VindexError::Parse(e.to_string()))?;
-
-        // GGUF dim ordering: dims[0] = columns (innermost/fastest),
-        // dims[1] = rows (outermost). Raw bytes are contiguous along
-        // dims[0], so reshaping to (rows, cols) = (dims[1], dims[0])
-        // gives ndarray's row-major layout matching the HF convention.
-        let ne0 = dims[0] as usize;
-        let ne1 = dims[1] as usize;
-        let arr = Array2::from_shape_vec((ne1, ne0), floats)
-            .map_err(|e| VindexError::Parse(format!("gguf tensor {}: {e}", info.name())))?;
-
-        // Apply canonical orientation when the key is a known FFN
-        // tensor — matches `orient_in_place` in the in-memory loader.
-        let arr = match self.expected_shape(key) {
-            Some(expected) => self.orient(arr, expected),
-            None => arr,
-        };
-        Ok(Some(arr))
+        larql_models::quant::ggml::dequantize(raw, info.tensor_type(), n_elements)
+            .map_err(|e| VindexError::Parse(e.to_string()))
     }
+}
+
+/// The architecture a GGUF's metadata declares, refusing what the config
+/// cannot carry.
+fn architecture_of(gguf: &GgufFile) -> Result<Box<dyn ModelArchitecture>, VindexError> {
+    gguf.checked_config_json()
+        .and_then(|config| larql_models::detect_from_json_validated(&config))
+        .map_err(|e| VindexError::Parse(e.to_string()))
 }
 
 /// Sink for gate-vector bytes. With `--drop-gate-vectors` the writer
@@ -310,6 +358,60 @@ impl Write for GateSink {
     }
 }
 
+/// Rank of a weight matrix.
+const MATRIX_RANK: usize = 2;
+/// Rank of a bias.
+const VECTOR_RANK: usize = 1;
+
+fn require_rank<D: std::fmt::Debug>(
+    key: &str,
+    shape: &[D],
+    expected: usize,
+) -> Result<(), VindexError> {
+    if shape.len() == expected {
+        return Ok(());
+    }
+    Err(VindexError::Parse(format!(
+        "tensor {key} has shape {shape:?}; this extraction reads it as a rank-{expected} \
+         tensor and would otherwise drop it"
+    )))
+}
+
+/// Locate a tensor by its normalised key. `Ok(None)` when it is absent.
+fn find_view<'a>(
+    shards: &'a [MmapShard],
+    index: &HashMap<String, (usize, String)>,
+    key: &str,
+) -> Result<Option<safetensors::tensor::TensorView<'a>>, VindexError> {
+    let Some((shard_idx, tensor_name)) = index.get(key) else {
+        return Ok(None);
+    };
+    safetensors::SafeTensors::deserialize(&shards[*shard_idx].mmap)
+        .and_then(|st| st.tensor(tensor_name))
+        .map(Some)
+        .map_err(|e| VindexError::Parse(format!("tensor {key}: {e}")))
+}
+
+/// Decode a plain float tensor. Any other dtype is refused by name.
+fn decode_floats(
+    key: &str,
+    view: &safetensors::tensor::TensorView<'_>,
+) -> Result<Vec<f32>, VindexError> {
+    match view.dtype() {
+        safetensors::Dtype::F32 => Ok(view
+            .data()
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()),
+        safetensors::Dtype::F16 => Ok(crate::format::quant::half::decode_f16(view.data())),
+        safetensors::Dtype::BF16 => Ok(crate::format::quant::half::decode_bf16(view.data())),
+        other => Err(VindexError::UnsupportedDtype(format!(
+            "{other:?} for tensor {key}; extraction decodes F32, F16, BF16 and I8 weights \
+             paired with an F8_E8M0 scale"
+        ))),
+    }
+}
+
 /// Get a 2D tensor from mmap'd safetensors, dequantizing to f32.
 pub(super) fn get_tensor_f32(
     shards: &[MmapShard],
@@ -329,15 +431,13 @@ pub(super) fn get_tensor_f32(
         .map_err(|e| VindexError::Parse(e.to_string()))?;
 
     let shape = view.shape();
-    if shape.len() != 2 {
-        return Ok(None);
-    }
+    require_rank(key, shape, MATRIX_RANK)?;
 
     // MXFP4 (DeepSeek-V4 expert weights): the streaming extract has its own
     // f32 decoder separate from `larql-models::loading::safetensors`, so the
     // I8+F8_E8M0 pairing has to be detected here too. Without it,
     // `gate_vectors.bin` came out 0 bytes for V4 models because every layer's
-    // gate fell into the catch-all `_ => return Ok(None)` below.
+    // gate fell into the unsupported-dtype arm below.
     //
     // Detection contract: `.weight` tensor with `I8` dtype and a `.scale`
     // companion of dtype `F8_E8M0` whose row count matches and whose column
@@ -370,17 +470,7 @@ pub(super) fn get_tensor_f32(
         }
     }
 
-    let data = match view.dtype() {
-        safetensors::Dtype::F32 => view
-            .data()
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect(),
-        safetensors::Dtype::F16 => crate::format::quant::half::decode_f16(view.data()),
-        safetensors::Dtype::BF16 => crate::format::quant::half::decode_bf16(view.data()),
-        _ => return Ok(None), // skip non-float (and non-MXFP4) tensors
-    };
-
+    let data = decode_floats(key, &view)?;
     let arr = Array2::from_shape_vec((shape[0], shape[1]), data)
         .map_err(|e| VindexError::Parse(e.to_string()))?;
     Ok(Some(arr))
@@ -396,376 +486,4 @@ pub(super) fn normalize_key(key: &str, prefixes: &[&str]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashMap;
-    use std::io::Write;
-
-    // ── Synthetic safetensors fixture ─────────────────────────────────────
-    //
-    // Tests below want to drive `get_tensor_f32` against a real mmap'd
-    // safetensors file rather than mock the SafeTensors trait. The helper
-    // here builds a tempfile from a list of `(name, shape, dtype, bytes)`
-    // entries via `safetensors::tensor::serialize`, mmaps it, and yields
-    // a single-shard `(MmapShard, tensor_index)` pair the tests can hand
-    // to `get_tensor_f32` directly.
-
-    /// One tensor's raw payload, in the layout the safetensors crate
-    /// expects (little-endian floats / packed nibble bytes / etc.).
-    struct FixtureTensor {
-        name: String,
-        shape: Vec<usize>,
-        dtype: safetensors::Dtype,
-        bytes: Vec<u8>,
-    }
-
-    /// Write `tensors` to a fresh `.safetensors` file in `dir`, mmap it,
-    /// and return the `MmapShard` plus a `tensor_index` keyed by the
-    /// tensor names (single-shard fixtures use the same name for the
-    /// "logical key" and the safetensors-internal name).
-    fn write_fixture(
-        dir: &std::path::Path,
-        tensors: Vec<FixtureTensor>,
-    ) -> (Vec<MmapShard>, HashMap<String, (usize, String)>) {
-        let path = dir.join("fixture.safetensors");
-        let views: Vec<(String, safetensors::tensor::TensorView<'_>)> = tensors
-            .iter()
-            .map(|t| {
-                (
-                    t.name.clone(),
-                    safetensors::tensor::TensorView::new(t.dtype, t.shape.clone(), &t.bytes)
-                        .expect("invalid synthetic tensor view"),
-                )
-            })
-            .collect();
-        let bytes = safetensors::tensor::serialize(views, None)
-            .expect("synthetic fixture serialisation failed");
-        let mut f = std::fs::File::create(&path).expect("create fixture");
-        f.write_all(&bytes).expect("write fixture");
-        f.sync_all().ok();
-
-        let file = std::fs::File::open(&path).expect("reopen fixture");
-        let mmap = unsafe { memmap2::Mmap::map(&file).expect("mmap fixture") };
-        let mut index = HashMap::new();
-        for t in &tensors {
-            index.insert(t.name.clone(), (0_usize, t.name.clone()));
-        }
-        (vec![MmapShard { _file: file, mmap }], index)
-    }
-
-    fn f32_bytes(values: &[f32]) -> Vec<u8> {
-        values.iter().flat_map(|v| v.to_le_bytes()).collect()
-    }
-
-    fn f16_bytes(values: &[f32]) -> Vec<u8> {
-        crate::format::quant::half::encode_f16(values)
-    }
-
-    fn bf16_bytes(values: &[f32]) -> Vec<u8> {
-        crate::format::quant::half::encode_bf16(values)
-    }
-
-    // ── get_tensor_f32 ────────────────────────────────────────────────────
-
-    #[test]
-    fn get_tensor_f32_returns_none_when_key_missing() {
-        let dir = tempfile::tempdir().unwrap();
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "present.weight".to_string(),
-                shape: vec![2, 2],
-                dtype: safetensors::Dtype::F32,
-                bytes: f32_bytes(&[1.0, 2.0, 3.0, 4.0]),
-            }],
-        );
-        let out = get_tensor_f32(&shards, &index, "missing.key").unwrap();
-        assert!(out.is_none(), "missing logical key must return Ok(None)");
-    }
-
-    #[test]
-    fn get_tensor_f32_decodes_f32_tensor() {
-        let dir = tempfile::tempdir().unwrap();
-        let values = [0.5f32, -1.25, 3.0, -4.75];
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "w.f32".to_string(),
-                shape: vec![2, 2],
-                dtype: safetensors::Dtype::F32,
-                bytes: f32_bytes(&values),
-            }],
-        );
-        let arr = get_tensor_f32(&shards, &index, "w.f32").unwrap().unwrap();
-        assert_eq!(arr.shape(), &[2, 2]);
-        assert_eq!(arr.as_slice().unwrap(), values);
-    }
-
-    #[test]
-    fn get_tensor_f32_decodes_f16_tensor() {
-        let dir = tempfile::tempdir().unwrap();
-        // f16 representable values — exact round-trip through half::f16.
-        let values = [0.5f32, -1.0, 2.0, 0.0];
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "w.f16".to_string(),
-                shape: vec![2, 2],
-                dtype: safetensors::Dtype::F16,
-                bytes: f16_bytes(&values),
-            }],
-        );
-        let arr = get_tensor_f32(&shards, &index, "w.f16").unwrap().unwrap();
-        assert_eq!(arr.shape(), &[2, 2]);
-        for (got, want) in arr.as_slice().unwrap().iter().zip(values.iter()) {
-            assert!((got - want).abs() < 1e-3, "{got} != {want} (f16 rt)");
-        }
-    }
-
-    #[test]
-    fn get_tensor_f32_decodes_bf16_tensor() {
-        let dir = tempfile::tempdir().unwrap();
-        let values = [1.0f32, -2.0, 4.0, 0.5];
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "w.bf16".to_string(),
-                shape: vec![2, 2],
-                dtype: safetensors::Dtype::BF16,
-                bytes: bf16_bytes(&values),
-            }],
-        );
-        let arr = get_tensor_f32(&shards, &index, "w.bf16").unwrap().unwrap();
-        assert_eq!(arr.shape(), &[2, 2]);
-        for (got, want) in arr.as_slice().unwrap().iter().zip(values.iter()) {
-            assert!(
-                (got - want).abs() < 0.05,
-                "{got} != {want} (bf16 rt has 7-bit mantissa)"
-            );
-        }
-    }
-
-    #[test]
-    fn get_tensor_f32_returns_none_for_non_2d_tensor() {
-        // 1D tensors aren't supported by the streaming gate-vector path —
-        // it expects [num_features, hidden] matrices.
-        let dir = tempfile::tempdir().unwrap();
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "v".to_string(),
-                shape: vec![4],
-                dtype: safetensors::Dtype::F32,
-                bytes: f32_bytes(&[1.0, 2.0, 3.0, 4.0]),
-            }],
-        );
-        let out = get_tensor_f32(&shards, &index, "v").unwrap();
-        assert!(out.is_none(), "1D tensor must return Ok(None)");
-    }
-
-    #[test]
-    fn get_tensor_f32_returns_none_for_non_float_dtype() {
-        // I64 (or any other dtype the match arm doesn't list, with no
-        // I8+F8_E8M0 companion to trigger the MXFP4 path) falls into the
-        // catch-all `_ => return Ok(None)`.
-        let dir = tempfile::tempdir().unwrap();
-        let bytes: Vec<u8> = (0..32).collect(); // 4 i64 values
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "ids".to_string(),
-                shape: vec![2, 2],
-                dtype: safetensors::Dtype::I64,
-                bytes,
-            }],
-        );
-        let out = get_tensor_f32(&shards, &index, "ids").unwrap();
-        assert!(out.is_none(), "I64 dtype must return Ok(None)");
-    }
-
-    #[test]
-    fn get_tensor_f32_i8_without_scale_companion_returns_none() {
-        // I8 .weight without an I8+F8_E8M0 companion must fall through to
-        // the dtype match — and I8 isn't in {F32,F16,BF16}, so Ok(None).
-        let dir = tempfile::tempdir().unwrap();
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![FixtureTensor {
-                name: "experts.0.w1.weight".to_string(),
-                shape: vec![2, 16],
-                dtype: safetensors::Dtype::I8,
-                bytes: vec![0u8; 32],
-            }],
-        );
-        let out = get_tensor_f32(&shards, &index, "experts.0.w1.weight").unwrap();
-        assert!(
-            out.is_none(),
-            "I8 weight without F8_E8M0 scale must return Ok(None)"
-        );
-    }
-
-    #[test]
-    fn get_tensor_f32_i8_with_wrong_scale_dtype_falls_through() {
-        // The companion `.scale` exists but is BF16 instead of F8_E8M0 —
-        // the MXFP4 detector requires F8_E8M0 specifically. The detector
-        // should bail and the catch-all `_ => Ok(None)` fires.
-        let dir = tempfile::tempdir().unwrap();
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![
-                FixtureTensor {
-                    name: "experts.0.w1.weight".to_string(),
-                    shape: vec![2, 16],
-                    dtype: safetensors::Dtype::I8,
-                    bytes: vec![0u8; 32],
-                },
-                FixtureTensor {
-                    name: "experts.0.w1.scale".to_string(),
-                    shape: vec![2, 1],
-                    dtype: safetensors::Dtype::BF16,
-                    bytes: bf16_bytes(&[1.0, 1.0]),
-                },
-            ],
-        );
-        let out = get_tensor_f32(&shards, &index, "experts.0.w1.weight").unwrap();
-        assert!(out.is_none(), "BF16 scale companion must not trigger MXFP4");
-    }
-
-    #[test]
-    fn get_tensor_f32_i8_with_bad_scale_shape_falls_through() {
-        // Scale row count must match weight row count. Mismatch → bail.
-        let dir = tempfile::tempdir().unwrap();
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![
-                FixtureTensor {
-                    name: "experts.0.w1.weight".to_string(),
-                    shape: vec![2, 16],
-                    dtype: safetensors::Dtype::I8,
-                    bytes: vec![0u8; 32],
-                },
-                FixtureTensor {
-                    name: "experts.0.w1.scale".to_string(),
-                    shape: vec![3, 1], // rows=3, weight has rows=2 → mismatch
-                    dtype: safetensors::Dtype::F8_E8M0,
-                    bytes: vec![127u8; 3], // 2^0 = 1.0
-                },
-            ],
-        );
-        let out = get_tensor_f32(&shards, &index, "experts.0.w1.weight").unwrap();
-        assert!(out.is_none(), "row-mismatch scale must abort MXFP4");
-    }
-
-    #[test]
-    fn get_tensor_f32_i8_with_unsupported_group_size_falls_through() {
-        // group_size = cols_unpacked / s_shape[1]. Allowed: {16, 32, 64,
-        // 128}. weight cols=16 → cols_unpacked=32. With s_shape[1]=4 →
-        // group_size=8 → not supported → bail.
-        let dir = tempfile::tempdir().unwrap();
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![
-                FixtureTensor {
-                    name: "experts.0.w1.weight".to_string(),
-                    shape: vec![2, 16],
-                    dtype: safetensors::Dtype::I8,
-                    bytes: vec![0u8; 32],
-                },
-                FixtureTensor {
-                    name: "experts.0.w1.scale".to_string(),
-                    shape: vec![2, 4], // groups=4 → group_size=8, not in {16,32,64,128}
-                    dtype: safetensors::Dtype::F8_E8M0,
-                    bytes: vec![127u8; 8],
-                },
-            ],
-        );
-        let out = get_tensor_f32(&shards, &index, "experts.0.w1.weight").unwrap();
-        assert!(out.is_none(), "group_size=8 must abort MXFP4");
-    }
-
-    #[test]
-    fn get_tensor_f32_i8_mxfp4_dequantizes_when_companion_matches() {
-        // The full MXFP4 happy path. MXFP4 packs 2 FP4 nibbles per byte,
-        // 32-element blocks → each (row, block) consumes 16 bytes of
-        // weight + 1 byte of F8_E8M0 scale.
-        //
-        // Layout: weight [rows=2, packed_cols=32] (=2 blocks of 16 bytes
-        // each per row), scale [rows=2, groups=2]. cols_unpacked = 64,
-        // group_size = 64 / 2 = 32 ✓ (in the allowed set).
-        //
-        // All nibbles zero + scale=1.0 (F8_E8M0 byte=127) → all output
-        // zero (FP4 lookup of 0 is 0.0).
-        let dir = tempfile::tempdir().unwrap();
-        let weight_bytes = vec![0u8; 2 * 32]; // 64 bytes
-        let scale_bytes = vec![127u8; 2 * 2]; // 4 bytes, 2^0 = 1.0
-        let (shards, index) = write_fixture(
-            dir.path(),
-            vec![
-                FixtureTensor {
-                    name: "experts.0.w1.weight".to_string(),
-                    shape: vec![2, 32],
-                    dtype: safetensors::Dtype::I8,
-                    bytes: weight_bytes,
-                },
-                FixtureTensor {
-                    name: "experts.0.w1.scale".to_string(),
-                    shape: vec![2, 2],
-                    dtype: safetensors::Dtype::F8_E8M0,
-                    bytes: scale_bytes,
-                },
-            ],
-        );
-        let arr = get_tensor_f32(&shards, &index, "experts.0.w1.weight")
-            .unwrap()
-            .unwrap();
-        // Output shape: [rows=2, cols_unpacked = 32 * 2 = 64].
-        assert_eq!(arr.shape(), &[2, 64]);
-        for v in arr.iter() {
-            assert_eq!(*v, 0.0);
-        }
-    }
-
-    // ── normalize_key (existing tests; left untouched) ───────────────────
-
-    #[test]
-    fn normalize_strips_first_matching_prefix() {
-        let prefixes = ["model.", "transformer."];
-        assert_eq!(
-            normalize_key("model.layers.0.mlp.gate_proj.weight", &prefixes),
-            "layers.0.mlp.gate_proj.weight",
-        );
-    }
-
-    #[test]
-    fn normalize_keeps_key_when_no_prefix_matches() {
-        let prefixes = ["model.", "transformer."];
-        assert_eq!(
-            normalize_key("layers.0.mlp.gate_proj.weight", &prefixes),
-            "layers.0.mlp.gate_proj.weight",
-        );
-    }
-
-    #[test]
-    fn normalize_uses_first_match_only() {
-        // First matching prefix wins; the second isn't applied to the
-        // residue. Pinning this matters because the safetensors loader
-        // walks tensors with a fixed prefix list — re-stripping would
-        // mangle keys like "model.model.embed_tokens.weight".
-        let prefixes = ["model.", "model.model."];
-        assert_eq!(
-            normalize_key("model.model.embed_tokens.weight", &prefixes),
-            "model.embed_tokens.weight",
-        );
-    }
-
-    #[test]
-    fn normalize_with_empty_prefix_list_is_identity() {
-        assert_eq!(normalize_key("anything", &[]), "anything");
-    }
-
-    #[test]
-    fn normalize_handles_empty_input() {
-        let prefixes = ["model."];
-        assert_eq!(normalize_key("", &prefixes), "");
-    }
-}
+mod tests;

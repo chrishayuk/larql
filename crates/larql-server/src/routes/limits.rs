@@ -19,6 +19,16 @@ pub const MAX_RESULT_ROWS: usize = 10_000;
 /// FFN widths in use (tens of thousands of features per layer).
 pub const MAX_TOP_K: usize = 1 << 17;
 
+/// Most tokens one input to an embedding route may hold. Each costs a row of
+/// `hidden_size` floats, twice over when the reply is JSON.
+pub const MAX_EMBED_TOKENS: usize = 32_768;
+
+/// Most inputs one `/v1/embeddings` request may hold.
+pub const MAX_EMBEDDING_INPUTS: usize = 2_048;
+
+/// Most tokens all inputs of one `/v1/embeddings` request may hold together.
+pub const MAX_EMBEDDING_REQUEST_TOKENS: usize = 1 << 18;
+
 /// `value` when it is within `max`, else a message naming the field.
 pub fn within(field: &str, value: usize, max: usize) -> Result<usize, String> {
     if value > max {

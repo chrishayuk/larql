@@ -395,153 +395,101 @@ Vindex:      One base + patches/customer  $240/year total for all customers
 
 ### 6.1 Format
 
-A `Vindexfile` is a declarative specification for building a custom model from a base vindex plus patches and edits. Like a Dockerfile for model knowledge.
+A `Vindexfile` is a declarative specification for building a custom vindex from a base vindex plus patches and edits. Like a Dockerfile for model knowledge.
 
 ```dockerfile
 # Vindexfile
 
-# Base model
+# Base vindex
 FROM hf://chrishayuk/gemma-3-4b-it-vindex
 
-# Community knowledge patches
-PATCH hf://medical-ai/drug-interactions@2.1.0
-PATCH hf://medical-ai/anatomy-basics@1.0.0
-PATCH hf://legal-team/uk-case-law-2026@1.0.0
-
-# Bug fixes
-PATCH hf://fix-hallucinations/gemma-3-4b-v1@1.2.0
-
-# Local patches
+# Patches, as local .vlp files
+PATCH ./patches/drug-interactions.vlp
 PATCH ./patches/company-facts.vlp
 
 # Inline edits
 INSERT ("Acme Corp", "headquarters", "London")
-INSERT ("Acme Corp", "ceo", "Jane Smith")
-# DELETE removes a fact an earlier INSERT or PATCH in this file installed,
-# matched on all three fields exactly. Base features carry no entity or
-# relation, so a DELETE that matches no installed fact fails the build.
+INSERT ("Acme Corp", "sector", "Software")
 DELETE entity = "Acme Corp" AND relation = "competitor" AND target = "WrongCo"
-
-# Probe labels
-LABELS hf://chrishayuk/gemma-3-4b-it-labels@latest
-
-# Build configuration
-EXPOSE browse inference
 ```
+
+| Directive | What a build does with it |
+|---|---|
+| `FROM` | Names the one base, which is only read. A second `FROM` is refused. |
+| `PATCH` | Applies a `.vlp` file, with the checks of LQL `APPLY PATCH`. A patch made for another model is refused. |
+| `INSERT` | Stores a retrieval (KNN) fact, as LQL `INSERT ... MODE KNN` does. The base needs embeddings and a tokenizer, and the target must be a single token. |
+| `DELETE` | Removes a fact that an earlier `INSERT` or `PATCH` installed, or that the base's retrieval store holds, matched on all three fields exactly. A base feature carries no entity or relation, so a `DELETE` that matches no such fact fails the build; delete a base feature by slot, with a `PATCH`. |
+| `LABELS`, `EXPOSE` | Parsed, then refused by name: the output has nowhere to keep a labels file, and it keeps its base's extract level. |
+| `STAGE` | Groups directives that apply only under `--stage` (Section 6.5). |
+
+Local paths are relative to the Vindexfile's directory. `http(s)://` references are refused. `FROM hf://` downloads the whole vindex, weights included, unless it is already in the HuggingFace cache; `larql pull` does the same with a progress bar. `PATCH hf://` is refused by name: download the `.vlp` and use its local path.
 
 ### 6.2 Build Commands
 
 ```bash
-# Build a custom model from a Vindexfile
+# Build a custom vindex into ./build/vindex/
 larql build .
 
-# Build and compile to safetensors
-larql build . --compile safetensors --output acme-model/
+# Build somewhere else
+larql build . --output acme.vindex
 
-# Build and compile to GGUF for deployment
-larql build . --compile gguf --quant Q4_K_M --output acme-model.gguf
+# Serve the built vindex
+larql serve build/vindex/
 
-# Serve directly without compiling (development mode)
-larql serve .
-
-# Publish the built model
-larql build . --publish hf://acme-corp/acme-medical-model
+# Publish the built vindex
+larql publish build/vindex/ --repo acme-corp/acme-medical-model
 ```
 
-### 6.3 Build Layers and History
+The output directory must be absent or empty, and it cannot be the base or be nested with it. A build never writes over a vindex, so remove an earlier output before building to the same path again.
 
-Like Docker, builds are layered. Each PATCH and INSERT is a layer. Builds are reproducible.
+`larql build` writes a vindex and nothing else. `--compile` is refused before anything is built. A built vindex that holds model weights and no retrieval facts can be exported in `larql repl` with `COMPILE CURRENT INTO MODEL "<dir>" FORMAT safetensors`. Nothing yet exports retrieval facts to model weights, and every `INSERT` in a Vindexfile is one, so such a build is refused there and stays a vindex.
 
-```bash
-larql history build/vindex/
-# Layer 0: FROM gemma-3-4b-it-vindex          (348,160 features)
-# Layer 1: PATCH drug-interactions@2.1.0      (+5,000 features modified)
-# Layer 2: PATCH anatomy-basics@1.0.0         (+1,200 features modified)
-# Layer 3: INSERT 3 edges                     (+3 features added)
-# Total: 348,163 active features, 6,203 modified from base
-```
+### 6.3 How a Build Runs
+
+A build runs its steps through an LQL session: `USE` the base, apply each edit in the order written, then `COMPILE CURRENT INTO VINDEX` to the output. The output is one complete vindex with the edits stored in it. It needs neither the Vindexfile nor the patches to load. An edit that the output cannot store refuses the build, and no output is left behind.
+
+Build layers and a build history are not implemented: the output does not record which directive made which edit.
 
 ### 6.4 Dependency Resolution
 
-Patches can declare dependencies. The build resolves them automatically:
-
-```json
-{
-  "name": "drug-interactions",
-  "version": "2.1.0",
-  "depends_on": ["hf://medical-ai/anatomy-basics@>=1.0.0"]
-}
-```
+Not implemented. A patch cannot declare dependencies on other patches. List every patch a build needs, in the order it should be applied.
 
 ### 6.5 Environment Variants
 
 ```dockerfile
 # Vindexfile
 
-FROM hf://chrishayuk/gemma-3-4b-it-vindex
+FROM ./gemma-3-4b-it.vindex
 
 # Shared patches
-PATCH hf://fix-hallucinations/gemma-3-4b-v1@1.2.0
+PATCH ./patches/hallucination-fixes.vlp
 
-# Development: all knowledge, full access
+# Development: all knowledge
 STAGE dev
   PATCH ./patches/experimental-knowledge.vlp
-  EXPOSE browse inference compile
 
 # Production: curated knowledge only
 STAGE prod
-  PATCH hf://medical-ai/drug-interactions@2.1.0
+  PATCH ./patches/drug-interactions.vlp
   PATCH ./patches/company-facts.vlp
-  EXPOSE browse inference
-
-# Edge: minimal knowledge, browse only
-STAGE edge
-  PATCH ./patches/core-facts.vlp
-  EXPOSE browse
 ```
 
 ```bash
-larql build . --stage prod
-larql build . --stage edge --compile gguf --quant Q4_K_M
+larql build . --stage prod --output build/prod
 ```
+
+A stage's directives are applied after the shared ones. Without `--stage`, only the shared directives apply. To ship less than the base holds, build `FROM` a base of the extract level you want.
 
 ### 6.6 CI/CD Integration
 
-Vindexfiles are version-controlled. CI validates builds automatically:
+A Vindexfile is a text file, so it can be version-controlled and built in CI. These are the steps of such a job, on a runner with `larql` installed (workflow templates are planned):
 
-```yaml
-# .github/workflows/build-model.yml
-name: Build Model
-on:
-  push:
-    paths: ['Vindexfile', 'patches/**']
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: larql/setup-action@v1
-      
-      - name: Build
-        run: larql build . --stage prod
-      
-      - name: Verify round-trip
-        run: larql verify build/vindex/
-      
-      - name: Test knowledge
-        run: |
-          larql query build/vindex/ "DESCRIBE 'France'" | grep "capital.*Paris"
-          larql query build/vindex/ "DESCRIBE 'Acme Corp'" | grep "headquarters.*London"
-      
-      - name: Publish
-        if: github.ref == 'refs/heads/main'
-        run: larql build . --publish hf://acme-corp/acme-model
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+```bash
+larql build . --stage prod
+larql verify build/vindex/
+larql lql 'USE "build/vindex/"; DESCRIBE "Acme Corp";' | grep London
+larql publish build/vindex/ --repo acme-corp/acme-model   # needs HF_TOKEN
 ```
-
-Every push to the Vindexfile triggers a rebuild. Tests verify key facts exist. Main branch auto-publishes. Model knowledge gets the same CI/CD rigour as application code.
 
 ---
 

@@ -123,7 +123,7 @@ pub fn refine_gates(inputs: &[RefineInput], decoy_residuals: &[Array1<f32>]) -> 
 
     let gates: Vec<RefinedGate> = refined.into_iter().map(|r| r.unwrap()).collect();
     let mut retained: Vec<f32> = gates.iter().map(|g| g.retained_norm).collect();
-    retained.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    retained.sort_by(f32::total_cmp);
     let median = retained[retained.len() / 2];
 
     RefineResult {

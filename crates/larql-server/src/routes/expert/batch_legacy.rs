@@ -70,7 +70,7 @@ pub async fn handle_expert_batch(
             .collect()
     };
 
-    let result_items = tokio::task::spawn_blocking(move || {
+    let result_items = crate::work::spawn_blocking(move || {
         use rayon::prelude::*;
         items
             .par_iter()

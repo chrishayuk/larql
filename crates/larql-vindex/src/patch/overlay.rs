@@ -15,6 +15,7 @@ use ndarray::Array1;
 
 use crate::index::storage::vindex_storage::VindexStorage;
 use crate::index::{FeatureMeta, VectorIndex, WalkHit, WalkTrace};
+use crate::score_order::descending_abs;
 
 use super::format::{PatchOp, VindexPatch};
 use super::gate_overlay::GateOverlay;
@@ -59,28 +60,14 @@ const BASE_KNN_OVERSAMPLE_RETRY_FACTOR: usize = 4;
 ///   `walk_ffn`'s `down_override(layer, feat)` lookup then finds the
 ///   override on the base.
 ///
-/// This asymmetry is **intentional** and load-bearing for
-/// `COMPILE INTO VINDEX`. The dense FFN inference path
-/// (`walk_ffn_full_mmap`) reads gate scores from `gate_vectors.bin` via
-/// `gate_scores_batch`. If the inserted (norm-matched) gate vector were
-/// baked into that file, the dense activation at the inserted slot
-/// would become moderate-to-large; combined with the override down
-/// vector (multi-layer constellation install at α=0.25 per layer) the
-/// residual stream blows up. Keeping the source's weak free-slot gate
-/// at the inserted index leaves the dense activation small, so
-/// `small_activation × poseidon_vector` per layer accumulates into the
-/// validated constellation effect.
-///
-/// `COMPILE INTO VINDEX` therefore:
-///   - Hard-links `gate_vectors.bin` from source (unchanged), and
-///   - Bakes the down vectors into `down_weights.bin` via column-rewrite
-///     at the inserted slots.
+/// `COMPILE INTO VINDEX` reads both places: it writes the gate overrides
+/// into its copy of `gate_vectors.bin`, and the up and down overrides into
+/// the slots' rows and columns of the weight files. The source's files are
+/// linked only where no edit touches them.
 ///
 /// This is why `down_overrides()` reaches through to the base while
 /// `overrides_gate_at()` reads the patch overlay — the two types of
-/// override live in different places by design. Don't "fix" this by
-/// moving down vectors into a separate overlay map, or you'll have to
-/// re-solve the activation-blowup problem.
+/// override live in different places by design.
 pub struct PatchedVindex {
     /// Immutable base index. Note: `set_down_vector` mutates
     /// `base.metadata.down_overrides` in place — see the layering doc above.
@@ -193,12 +180,22 @@ impl PatchedVindex {
         self.deleted.remove(&key);
     }
 
+    /// Forget a slot's up and down vectors. Dense FFN paths read these
+    /// without consulting `deleted`, so a deleted feature that kept them
+    /// still wrote to the residual. `remove_patch` restores the base's own
+    /// from `base_up_overrides` / `base_down_overrides`.
+    pub(super) fn drop_ffn_overrides(&mut self, layer: usize, feature: usize) {
+        self.base.metadata.up_overrides.remove(&(layer, feature));
+        self.base.metadata.down_overrides.remove(&(layer, feature));
+    }
+
     /// Delete a feature via the overlay.
     pub fn delete_feature(&mut self, layer: usize, feature: usize) {
         let key = (layer, feature);
         self.overrides_meta.insert(key, None);
         self.deleted.insert(key);
         self.overrides_gate.remove(layer, feature);
+        self.drop_ffn_overrides(layer, feature);
     }
 
     /// Update feature metadata via the overlay.
@@ -377,25 +374,27 @@ impl PatchedVindex {
         self.base.feature_meta(layer, feature)
     }
 
-    /// Base-index KNN at `layer` that keeps escalating the oversample
-    /// window until `top_k` non-tombstoned hits survive or the base is
-    /// exhausted (review 2026-07-30 M11).
+    /// Base-index KNN at `layer`, keeping only the slots the overlay has
+    /// not touched, and escalating the oversample window until `top_k` of
+    /// them survive or the base is exhausted (review 2026-07-30 M11).
     ///
-    /// The cheap path oversamples by [`BASE_KNN_OVERSAMPLE_FACTOR`].
-    /// If the base returned a full (unfiltered) result set — meaning
-    /// more features exist — yet fewer than `top_k` hits survive the
-    /// tombstone filter, the query escalates to
-    /// [`BASE_KNN_OVERSAMPLE_RETRY_FACTOR`] and finally to a single
-    /// all-features query, so callers never silently under-fill while
-    /// live features remain. Returned hits are already
-    /// tombstone-filtered and stay sorted by `|score|` descending
+    /// A tombstoned slot must not appear, and an overridden slot's base
+    /// score is stale (its real score comes from the overlay), so either
+    /// kind can hollow out a fixed window. The cheap path oversamples by
+    /// [`BASE_KNN_OVERSAMPLE_FACTOR`]; if fewer than `top_k` hits survive
+    /// while the base has more features, the query escalates to
+    /// [`BASE_KNN_OVERSAMPLE_RETRY_FACTOR`] and finally to one
+    /// all-features query. Hits stay sorted by `|score|` descending
     /// (`retain` preserves the base's ordering).
-    fn base_knn_surviving_deletions(
+    fn base_knn_untouched(
         &self,
         layer: usize,
         residual: &Array1<f32>,
         top_k: usize,
     ) -> Vec<(usize, f32)> {
+        let untouched = |&(f, _): &(usize, f32)| {
+            !self.deleted.contains(&(layer, f)) && !self.overrides_gate.contains(layer, f)
+        };
         let num_features = self.base.num_features(layer);
         for factor in [BASE_KNN_OVERSAMPLE_FACTOR, BASE_KNN_OVERSAMPLE_RETRY_FACTOR] {
             let requested = top_k.saturating_mul(factor);
@@ -404,16 +403,16 @@ impl PatchedVindex {
             // more to offer — retrying with a bigger window can't help.
             let base_exhausted =
                 requested >= num_features || hits.len() < requested.min(num_features);
-            hits.retain(|(f, _)| !self.deleted.contains(&(layer, *f)));
+            hits.retain(untouched);
             if hits.len() >= top_k || base_exhausted {
                 return hits;
             }
         }
         // Final rung: score every feature once. Bounded — runs at most
         // once per query, and only when both fixed windows were
-        // hollowed out by deletions.
+        // hollowed out.
         let mut hits = self.base.gate_knn(layer, residual, num_features);
-        hits.retain(|(f, _)| !self.deleted.contains(&(layer, *f)));
+        hits.retain(untouched);
         hits
     }
 
@@ -443,95 +442,27 @@ impl PatchedVindex {
         // `base.gate_knn` dispatch chain — atomic HNSW flag load →
         // `gate_knn_mmap_fast` → `resolve_gate` → returning empty.
         // That's ~3–5 µs of pure overhead per call.
-        //
-        // When the base does carry features, oversample by
-        // `BASE_KNN_OVERSAMPLE_FACTOR` so the sort step has headroom
-        // to keep top_k correct after override merge. When tombstones
-        // exist at this layer, a fixed window can be hollowed out by
-        // deletions — go through the escalating helper instead.
-        // `saturating_mul` guards `usize::MAX` callers.
         let mut hits = if self.base.num_features(layer) > 0 {
-            if has_deletions {
-                self.base_knn_surviving_deletions(layer, residual, top_k)
-            } else {
-                self.base.gate_knn(
-                    layer,
-                    residual,
-                    top_k.saturating_mul(BASE_KNN_OVERSAMPLE_FACTOR),
-                )
-            }
+            self.base_knn_untouched(layer, residual, top_k)
         } else {
             Vec::new()
         };
 
         if has_overrides {
-            // Score every override row at this layer through the
-            // shared `GateOverlay` kernel (flattened per-layer
-            // snapshot with the zero-width/mixed-width slow-path
-            // fallback — the same code path the arch-B `KnnStore`
-            // queries through), then merge into the base hits.
-            let override_scores = self.overrides_gate.score_layer(layer, residual);
-            if hits.is_empty() {
-                // Fast path: empty base → the override scores ARE
-                // the candidate set.
-                hits = override_scores;
-            } else {
-                // Build a feat → hit_idx lookup once so the merge
-                // is O(overrides + hits) instead of O(overrides ×
-                // hits). Previous `hits.iter_mut().find(...)`
-                // per override was quadratic at n ≈ 256.
-                let mut idx: HashMap<usize, usize> =
-                    hits.iter().enumerate().map(|(i, (f, _))| (*f, i)).collect();
-                for (feat, score) in override_scores {
-                    match idx.get(&feat) {
-                        Some(&hit_idx) => hits[hit_idx].1 = score,
-                        None => {
-                            idx.insert(feat, hits.len());
-                            hits.push((feat, score));
-                        }
-                    }
-                }
-            }
+            // Overridden slots score only through the shared
+            // `GateOverlay` kernel (the same code path the arch-B
+            // `KnnStore` queries through); the base hits above exclude
+            // them, so no slot can appear twice.
+            let overridden = self.overrides_gate.score_layer(layer, residual);
+            hits.extend(
+                overridden
+                    .into_iter()
+                    .filter(|(f, _)| !self.deleted.contains(&(layer, *f))),
+            );
+            hits.sort_unstable_by(|a, b| descending_abs(a.1, b.1));
         }
-
-        if has_deletions {
-            hits.retain(|(f, _)| !self.deleted.contains(&(layer, *f)));
-        }
-
-        // NaN-tolerant `|score|` comparator — a poisoned score
-        // collapses to Equal rather than panicking the whole query.
-        let cmp_abs_desc = |a: &(usize, f32), b: &(usize, f32)| -> std::cmp::Ordering {
-            b.1.abs()
-                .partial_cmp(&a.1.abs())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        };
-
-        if has_overrides {
-            // Overrides pushed entries in arbitrary order; need a
-            // re-rank pass before truncating.
-            if top_k == 1 {
-                // #4: argmax in one pass instead of O(n log n) sort.
-                // The 256-entry sort was ~2 µs at large n; max_by is
-                // a tight linear scan over the abs-score.
-                let winner = hits.iter().copied().max_by(|a, b| {
-                    a.1.abs()
-                        .partial_cmp(&b.1.abs())
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                });
-                hits.clear();
-                if let Some(w) = winner {
-                    hits.push(w);
-                }
-            } else {
-                hits.sort_unstable_by(cmp_abs_desc);
-                hits.truncate(top_k);
-            }
-        } else {
-            // #5: deletion-only path — `base.gate_knn` returned hits
-            // sorted by `|score|` descending, `retain` preserves
-            // order. Just truncate.
-            hits.truncate(top_k);
-        }
+        // Deletion-only layers keep the base's own `|score|` order.
+        hits.truncate(top_k);
         hits
     }
 

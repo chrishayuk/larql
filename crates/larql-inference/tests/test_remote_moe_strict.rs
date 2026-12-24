@@ -43,6 +43,11 @@ const EPS: f32 = 1e-6;
 /// [`FAILURE_STATUS`]. The request body is drained before answering so the
 /// client reads the status rather than a reset connection.
 fn failing_shard() -> SocketAddr {
+    shard_answering(FAILURE_STATUS, FAILURE_REASON, FAILURE_BODY.as_bytes())
+}
+
+/// A shard that is healthy for `GET` and gives every `POST` the same answer.
+fn shard_answering(status: u16, reason: &'static str, reply: &'static [u8]) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let addr = listener.local_addr().expect("addr");
     std::thread::spawn(move || {
@@ -68,16 +73,17 @@ fn failing_shard() -> SocketAddr {
             let mut body = vec![0u8; content_length];
             let _ = reader.read_exact(&mut body);
             let (status, reason, payload) = if request_line.starts_with("GET") {
-                (200, "OK", HEALTH_BODY)
+                (200, "OK", HEALTH_BODY.as_bytes())
             } else {
-                (FAILURE_STATUS, FAILURE_REASON, FAILURE_BODY)
+                (status, reason, reply)
             };
             let _ = write!(
                 stream,
                 "HTTP/1.1 {status} {reason}\r\nContent-Type: text/plain\r\n\
-                 Content-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+                 Content-Length: {}\r\nConnection: close\r\n\r\n",
                 payload.len()
             );
+            let _ = stream.write_all(payload);
         }
     });
     addr
@@ -136,7 +142,9 @@ fn a_failing_shard_fails_the_engine_layer_instead_of_contributing_zeros() {
 fn a_failing_shard_fails_predispatch_instead_of_contributing_zeros() {
     let weights = make_test_gemma4_moe_weights();
     let (remote, url) = failing_backend();
-    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER).expect("MoE layer");
+    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER)
+        .expect("supported routing")
+        .expect("MoE layer");
     let h = vec![HIDDEN_VALUE; GEMMA4_MOE_HIDDEN];
 
     let err = match remote.forward_moe_predispatch(&[h], &[router], NORM_OFFSET, EPS) {
@@ -154,7 +162,9 @@ fn a_failing_shard_fails_predispatch_instead_of_contributing_zeros() {
 fn a_failing_shard_error_names_the_shard_on_sequence_dispatch() {
     let weights = make_test_gemma4_moe_weights();
     let (remote, url) = failing_backend();
-    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER).expect("MoE layer");
+    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER)
+        .expect("supported routing")
+        .expect("MoE layer");
 
     let err = remote
         .forward_moe_seq(LAYER, &hidden_state(), &router, NORM_OFFSET, EPS)
@@ -167,7 +177,9 @@ fn a_failing_shard_error_names_the_shard_on_sequence_dispatch() {
 fn a_failing_shard_fails_single_position_dispatch_naming_the_shard() {
     let weights = make_test_gemma4_moe_weights();
     let (remote, url) = failing_backend();
-    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER).expect("MoE layer");
+    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER)
+        .expect("supported routing")
+        .expect("MoE layer");
     let h = vec![HIDDEN_VALUE; GEMMA4_MOE_HIDDEN];
 
     let err = remote
@@ -175,4 +187,27 @@ fn a_failing_shard_fails_single_position_dispatch_naming_the_shard() {
         .expect_err("a 5xx shard must fail the dispatch");
 
     assert_names_shard_and_cause(&err.to_string(), &url);
+}
+
+/// A well-formed reply that carries no layer: its experts are missing from the
+/// answer, so it cannot be summed as if they had contributed nothing.
+#[test]
+fn a_shard_reply_without_the_layer_it_was_asked_for_is_refused() {
+    /// A multi-layer response of zero results.
+    const NO_LAYERS: &[u8] = &0u32.to_le_bytes();
+    let weights = make_test_gemma4_moe_weights();
+    let url = format!("http://{}", shard_answering(200, "OK", NO_LAYERS));
+    let config = ShardConfig::new(0, GEMMA4_MOE_NUM_EXPERTS - 1, url.clone()).with_timeout(TIMEOUT);
+    let remote = RemoteMoeBackend::connect(vec![config]).expect("health check passes");
+    let router = build_moe_router_weights(&weights, &*weights.arch, LAYER)
+        .expect("supported routing")
+        .expect("MoE layer");
+    let h = vec![HIDDEN_VALUE; GEMMA4_MOE_HIDDEN];
+
+    let err = remote
+        .forward_moe_predispatch(&[h], &[router], NORM_OFFSET, EPS)
+        .expect_err("the layer was not answered")
+        .to_string();
+    assert!(err.contains("answered layers []"), "{err}");
+    assert!(err.contains(&url), "{err}");
 }

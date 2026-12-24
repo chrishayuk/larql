@@ -24,7 +24,7 @@ impl Statement {
             Statement::Extract { .. }
             | Statement::Compile { .. }
             | Statement::CompactInto { .. }
-            // Persists the MEMIT store into the bound vindex directory.
+            // Refuses today; a write into the bound vindex if it ever runs.
             | Statement::CompactMajor { .. }
             | Statement::SavePatch
             // Writes a .npy file and its sidecar.

@@ -167,8 +167,6 @@ UPPERCASE  = keyword (case-insensitive in parser)
 
 ```
 EXTRACT MODEL <model_id> INTO <vindex_path>
-    [COMPONENTS <component_list>]
-    [LAYERS <range>]
     [WITH {INFERENCE | ALL}]
 
 -- Decompile a HuggingFace model (or local path) into a vindex.
@@ -188,7 +186,8 @@ EXTRACT MODEL <model_id> INTO <vindex_path>
 --   Enables: + COMPILE
 --   Size: ~10 GB (f16)
 --
--- Layers: 0-33 (default: all)
+-- The grammar also takes COMPONENTS <component_list> and LAYERS <range>.
+-- No extraction makes a partial vindex, so both are refused by name.
 -- No data is duplicated — gate_vectors IS W_gate, embeddings IS W_embed.
 
 EXTRACT MODEL "google/gemma-3-4b-it"
@@ -232,6 +231,13 @@ DIFF <vindex_a> {<vindex_b> | CURRENT}
     [LIMIT <n>]
 
 -- Show edges that differ between two vindexes.
+-- On VINDEX2 a slot differs by its record (token, token id or score), by
+-- the vectors a session INSERTed there, or by deletion, and KNN facts are
+-- compared too. The weights stored in the two directories are not compared,
+-- and the reply says so.
+-- RELATION keeps the slots either side labels with that relation (ignoring
+-- case) and the KNN facts that state it. It is refused when neither side
+-- carries relation labels.
 
 DIFF "gemma3-4b.vindex" CURRENT;
 
@@ -242,16 +248,19 @@ DIFF "gemma3-4b.vindex" "gemma3-4b-edited.vindex"
 
 ```
 USE <vindex_path>;
-USE MODEL <model_id> [AUTO_EXTRACT];
+USE MODEL <model_id>;
 USE REMOTE <url>;
 
 -- Set the active backend for subsequent statements.
 -- USE with a .vindex path: fast, pre-extracted, all statements available.
 -- USE MODEL: live weight access, reads safetensors directly. Slower but
 --   zero setup — point at any model, start querying immediately.
--- USE REMOTE: HTTP client to a `larql serve` instance. Every statement is
---   forwarded over the wire, and every request carries this client's
---   session id (`x-session-id`, minted at USE REMOTE). Mutations
+-- USE REMOTE: HTTP client to a `larql serve` instance. DESCRIBE, WALK,
+--   INFER, EXPLAIN, SELECT ... FROM EDGES, STATS, SHOW RELATIONS, INSERT,
+--   DELETE, UPDATE and the patch statements are forwarded over the wire;
+--   any other statement, and any clause the server's API has no field for,
+--   is refused by name before anything is sent (see §3.8). Every request
+--   carries this client's session id (`x-session-id`, minted at USE REMOTE). Mutations
 --   (INSERT/DELETE/UPDATE) and APPLY/SHOW/REMOVE PATCH act on this
 --   session's patch overlay on the server, never on the model other
 --   clients share, and the vindex files are not modified. Reads send the
@@ -259,7 +268,10 @@ USE REMOTE <url>;
 --   Patches the session sends declare the served model (the `model` of
 --   /v1/stats) as their `base_model`; if the server names no model,
 --   DELETE, UPDATE and APPLY PATCH are refused before anything is sent.
--- AUTO_EXTRACT: create vindex automatically on first mutation.
+-- USE MODEL ... AUTO_EXTRACT parses and is refused: nothing extracts on
+--   first use. Run EXTRACT MODEL, which binds what it builds.
+-- A knn_store.bin that cannot be read is an error, and the session keeps the
+--   binding it had: without the store, INFER would lose its stored facts.
 --
 -- Mutation (INSERT/DELETE/UPDATE) and COMPILE require a vindex.
 -- INFER requires model weights (either via --include-weights or USE MODEL).
@@ -267,8 +279,6 @@ USE REMOTE <url>;
 USE "gemma3-4b.vindex";
 
 USE MODEL "google/gemma-3-4b-it";
-
-USE MODEL "google/gemma-3-4b-it" AUTO_EXTRACT;
 
 USE REMOTE "https://models.example.com/larql";
 ```
@@ -323,6 +333,8 @@ WALK <prompt>
 -- This is a knowledge browser operation, NOT inference.
 -- No attention is used. The query is the raw token embedding.
 -- Returns per-layer top features with relation labels and gate scores.
+-- One walk exists, the sparse gate KNN: MODE PURE names it, and MODE HYBRID
+-- and MODE DENSE are refused.
 
 WALK "France" TOP 10;
 
@@ -405,8 +417,13 @@ SELECT [<fields>]
     [LIMIT <n>]
 
 -- Query edges in the vindex.
--- Fields: entity, relation, target, layer, feature, confidence, gate
--- (output columns; what WHERE may constrain is listed under "Operators")
+-- Fields: * or a list of layer, feature, target (or token), also, relation,
+-- score (or confidence), and entity. A slot stores its target token and no
+-- entity, so that column shows the entity the statement names, or "-". Any
+-- other field is refused. (Output columns; what WHERE may constrain is listed under
+-- "Operators".)
+-- ORDER BY takes score (or confidence) and layer; any other key is refused,
+-- and so is ORDER BY with NEAREST TO, FROM FEATURES or FROM ENTITIES.
 --
 -- WHERE relation = "<word>" matches the stored relation label (substring, in
 -- either direction, ignoring case). If that finds nothing, FR3 synonym resolution kicks in: the relation word
@@ -434,7 +451,7 @@ SELECT *
     WHERE layer = 27
     AND feature = 9515;
 
-SELECT entity, target, distance
+SELECT entity, target, score
     FROM EDGES
     NEAREST TO "Mozart"
     AT LAYER 26
@@ -444,12 +461,17 @@ SELECT entity, target, distance
 ```
 EXPLAIN WALK <prompt>
     [LAYERS <range>]
+    [{ALL LAYERS | SYNTAX | KNOWLEDGE | OUTPUT}]
     [VERBOSE]
     [TOP <n>]
+    [RELATIONS ONLY]
 
 -- Show the per-layer feature trace from a pure vindex walk.
 -- No attention. Each layer shows top-K features that fire,
 -- with relation labels, gate scores, and output tokens.
+-- TOP is features per layer (default 5, or 10 with VERBOSE). RELATIONS ONLY
+-- keeps features with a relation label. WITH ATTENTION is refused: a walk
+-- runs no attention.
 
 EXPLAIN WALK "The capital of France is";
 
@@ -471,7 +493,14 @@ INFER <prompt>
 -- Or use USE MODEL for live weight access.
 -- Uses walk FFN (gate KNN from vindex) as the FFN backend,
 -- but runs real attention for token routing.
--- COMPARE: also run dense inference and show both.
+-- COMPARE: also run dense inference and show both (refused on a VINDEX3
+--   container).
+--
+-- On a VINDEX3 container ROUTE VERIFY [FALLBACK] [TOPK n] is served, and EXIT
+-- and ROUTE with GENERATE are refused. Live weights and a remote backend
+-- refuse ROUTE. GENERATE, the stepped forms (§3.11) and `--json` do not
+-- consult the KNN store: when the session holds KNN facts, the reply says
+-- they were not applied.
 --
 -- ROUTE selects the KnnStore router (FR1/FR2) for INSERT … MODE KNN facts.
 -- Default (no clause): legacy top-1 + fixed 0.75 cosine gate — fires on
@@ -509,8 +538,10 @@ INFER "The capital of Persia is" ROUTE VERIFY FALLBACK TOPK 8 TOP 3;
 -- Early-exit: emit the stored target the moment the verified hit fires.
 INFER "The capital of Atlantis is" ROUTE VERIFY EXIT TOP 3;
 
--- GENERATE <n>: greedy autoregressive continuation of <n> tokens
---   through the bound runtime. Currently VINDEX3 bindings only (the
+-- GENERATE <n>: greedy autoregressive continuation of up to <n> tokens
+--   through the bound runtime, stopping before a stop token the container
+--   declares (generation_config.json, tokenizer_config.json). A container
+--   that declares none runs to <n>, and the reply says so. Currently VINDEX3 bindings only (the
 --   proven seam: batch prefill -> caller-owned KV state -> resumed
 --   decode); other backends refuse with a clear message. Output is
 --   the generated ids, the detokenised text, and timings.
@@ -534,6 +565,10 @@ EXPLAIN INFER <prompt>
 --
 -- WITH ATTENTION: also print per-layer attention head attributions
 --                 alongside the feature trace.
+-- VERBOSE lists 10 features per layer unless TOP says otherwise.
+-- On a VINDEX3 container (static plan) and on live weights there is no
+-- per-feature trace, so LAYERS, a band, VERBOSE, RELATIONS ONLY and WITH
+-- ATTENTION are refused.
 
 EXPLAIN INFER "The capital of France is" TOP 5;
 
@@ -774,14 +809,9 @@ What this does not yet cover:
 - **The name is the only identity.** Nothing binds a patch to the weights it was read from, so two
   different models published under one name are indistinguishable here. A stable model identifier and
   a source-weight fingerprint, carried by both formats, are a separate piece of work.
-- **The server does not check the model yet.** `POST /v1/patches/apply` applies the same slot,
-  bounds and width checks and refuses a patch that fails them, but it does not compare `base_model`.
-  The client does its half: a remote `APPLY PATCH` checks the patch against the model the server
-  named at `USE REMOTE`, and remote `DELETE` and `UPDATE` send patches declaring that model. Until the
-  server compares it too, model identity is enforced by the client only.
-- **`DIFF … INTO PATCH` can write a patch `APPLY PATCH` refuses.** With no model bound, or on a
-  VINDEX3 or remote session, it records `base_model` as `"unknown"`. Such a patch names no model this
-  check can match, so it is refused until its `base_model` is set to the target's name.
+- **Both ends check a remote patch.** A remote `APPLY PATCH` checks the patch against the model the
+  server named at `USE REMOTE`, remote `DELETE` and `UPDATE` send patches declaring that model, and
+  `POST /v1/patches/apply` compares `base_model` with the model it serves.
 
 ```
 REMOVE PATCH <patch_path>
@@ -810,8 +840,16 @@ DIFF <vindex_a> <vindex_b>
     INTO PATCH <patch_path>
 
 -- Extract the difference between two vindexes as a portable patch file.
+-- VINDEX2 sides only. The patch turns the first side into the second: slot
+-- records, the gate, up and down vectors a session INSERTed, and KNN facts.
+-- It names the model of the first side.
+-- Refused, with nothing written, when a patch could not reproduce the
+-- difference: sides built from different models; stored weight files that
+-- differ (a compiled vindex against its base); a first side that is CURRENT
+-- with INSERTed vectors; a slot only the second side has; LAYER or RELATION
+-- while the two sides hold different KNN facts.
 
-DIFF "gemma3-4b.vindex" "gemma3-4b-medical.vindex"
+DIFF "gemma3-4b.vindex" CURRENT
     INTO PATCH "medical-changes.vlp";
 ```
 
@@ -838,6 +876,9 @@ COMPILE {CURRENT | <vindex_path>} INTO VINDEX <output_path>
 --                         resolves like LAST_WINS for down vectors —
 --                         see implementation note below.
 --   FAIL:                 abort if any slot has a conflicting write.
+-- Both generations judge the applied patches this way. Stored-weight edits
+-- (§3.5.1) apply in order and are not checked for conflicts, so with them
+-- only LAST_WINS is accepted.
 -- ON CONFLICT is only valid for COMPILE INTO VINDEX, not COMPILE INTO MODEL.
 --
 -- <output_path> must be a fresh destination. This holds for COMPILE INTO
@@ -1458,6 +1499,14 @@ way:
 | `SELECT … NEAREST TO …` | none — a `WHERE` clause is refused |
 | remote `SELECT … FROM EDGES` | `entity =`, `relation =`, `layer =`, `score >=` |
 | remote `DELETE` / `UPDATE` | exactly `layer =` and `feature =` |
+
+**Clauses on a remote session.** `SELECT … FROM EDGES` sends its `ORDER BY`, and `INSERT` its `ALPHA`. These have
+no field in the server's API and are refused by name before anything is sent: `DESCRIBE` with `AT LAYER` or
+`RELATIONS ONLY`; `WALK` with `COMPARE`; `INFER` with `ROUTE VERIFY` or `GENERATE`; `SHOW RELATIONS AT LAYER`;
+`SELECT` with a field list, `NEAREST TO`, `FROM FEATURES` or `FROM ENTITIES`; `INSERT … MODE COMPOSE` (the
+server picks the mode, and the reply prints it); `EXPLAIN INFER` with `LAYERS` or `VERBOSE`; `EXPLAIN WALK` with
+a band, `VERBOSE`, `RELATIONS ONLY` or `WITH ATTENTION`. Remote `UPDATE` needs both `target` and `confidence`: the
+server replaces the slot's whole label, and no endpoint returns the current one.
 
 **SELECT is the preview of a mutation.** For the same vindex, clause and
 overlay state, `SELECT * FROM EDGES WHERE <clause>` lists exactly the

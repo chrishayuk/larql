@@ -172,3 +172,24 @@ fn a_single_selected_expert_keeps_its_raw_score() {
     assert_weights(&production, &want, "production");
     assert_weights(&reference, &want, "reference");
 }
+
+/// A router whose matrix does not fit the vector it reads is refused with
+/// both sizes, under every rule, rather than scored on a truncated row.
+#[test]
+fn the_reference_refuses_a_router_that_does_not_fit_its_input() {
+    let x = [1.0f32];
+    let wide = [1.0f32, 1.0];
+    for kind in [MoeRouterKind::Sigmoid, MoeRouterKind::TopKSoftmax] {
+        let mut c = call(
+            &x,
+            &LOGITS,
+            None,
+            kind,
+            ExpertRoutingPolicy::NormalisedOverSelected,
+            1.0,
+        );
+        c.router_input = Some(&wide);
+        let text = select_experts_reference(&c).unwrap_err().to_string();
+        assert!(text.contains("2-wide input"), "{kind:?}: {text}");
+    }
+}

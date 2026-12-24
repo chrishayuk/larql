@@ -367,7 +367,7 @@ fn remote_select_renders_edge_table() {
         .create();
 
     let session = connect(&server.url());
-    let out = session.remote_select(&[], Some(10)).unwrap();
+    let out = session.remote_select(&[], None, Some(10)).unwrap();
     let joined = out.join("\n");
     assert!(joined.contains("Paris"));
     assert!(joined.contains("capital"));
@@ -389,7 +389,7 @@ fn remote_select_empty_emits_no_match_line() {
         .create();
 
     let session = connect(&server.url());
-    let out = session.remote_select(&[], None).unwrap();
+    let out = session.remote_select(&[], None, None).unwrap();
     let joined = out.join("\n");
     assert!(joined.contains("(no matching edges)"));
 }
@@ -450,7 +450,14 @@ fn remote_insert_returns_summary() {
 
     let session = connect(&server.url());
     let out = session
-        .remote_insert("Atlantis", "capital", "Poseidon", Some(26), Some(0.95))
+        .remote_insert(
+            "Atlantis",
+            "capital",
+            "Poseidon",
+            Some(26),
+            Some(0.95),
+            None,
+        )
         .unwrap();
     let joined = out.join("\n");
     assert!(joined.contains("Atlantis"));
@@ -556,7 +563,7 @@ fn http_helpers_error_when_not_remote() {
     let session = Session::new();
     assert!(session.remote_stats().is_err());
     let conds: Vec<Condition> = vec![];
-    assert!(session.remote_select(&conds, None).is_err());
+    assert!(session.remote_select(&conds, None, None).is_err());
 }
 
 // ── remote_explain_infer ────────────────────────────────────

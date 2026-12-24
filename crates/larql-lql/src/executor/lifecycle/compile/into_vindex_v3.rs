@@ -17,6 +17,8 @@
 
 use std::path::PathBuf;
 
+use super::into_vindex::{collisions_line, judge_collisions};
+use crate::ast::CompileConflict;
 use crate::error::LqlError;
 use crate::executor::{Backend, Session};
 use larql_vindex::format::filenames::KNN_STORE_BIN;
@@ -27,6 +29,7 @@ impl Session {
     pub(crate) fn exec_compile_into_vindex_v3(
         &mut self,
         output: &str,
+        on_conflict: CompileConflict,
     ) -> Result<Vec<String>, LqlError> {
         let Backend::Vindex3 {
             path,
@@ -38,6 +41,7 @@ impl Session {
             unreachable!("caller matched the backend");
         };
 
+        let collisions = judge_collisions(&overlay.patches, on_conflict)?;
         let blockers = overlay.bake_blockers();
         if !blockers.is_empty() {
             return Err(LqlError::Execution(format!(
@@ -66,7 +70,7 @@ impl Session {
         })
         .map_err(|e| LqlError::exec("compile: bake failed", e))?;
 
-        Ok(vec![
+        let mut out = vec![
             format!("Compiled: {} (VINDEX3, clean container)", out.display()),
             format!(
                 "  {} segments rewritten ({} tensors baked), {} hard-linked",
@@ -82,6 +86,8 @@ impl Session {
                 },
             ),
             "  the composed behaviour is in the stored bytes — no overlay required".into(),
-        ])
+        ];
+        out.extend(collisions_line(&collisions, on_conflict));
+        Ok(out)
     }
 }

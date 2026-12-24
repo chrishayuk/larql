@@ -4,17 +4,11 @@
 //! end by the layout-parity and closure gates. What is *not* driven there
 //! is what the staging loop does when an expert cannot be supplied, and
 //! those branches all write into pre-allocated scratch with raw pointer
-//! copies — the failure mode of getting one wrong is a buffer overrun or a
-//! silently stale slot, not a clean error.
+//! copies — the failure mode of getting one wrong is a buffer overrun, a
+//! silently stale slot, or a sum that is missing an expert.
 //!
-//! So each guard is exercised for what it protects:
-//!
-//! - a missing expert and an undersized gate/up slice, which must skip the
-//!   slot rather than stage a partial one;
-//! - a short down slice, whose tail must be zero-filled rather than left
-//!   holding the previous token's expert;
-//! - no valid experts at all, which must yield zeros rather than whatever
-//!   the scratch happened to contain.
+//! So a routed expert that is missing, or whose gate/up or down slice is
+//! short, must refuse the block, on a path the baseline shows does work.
 
 use larql_compute::cpu::ops::q4_common::quantize_q6_k;
 use larql_compute::{
@@ -22,7 +16,7 @@ use larql_compute::{
     MoeWeightLayout, QuantFormat,
 };
 
-use crate::moe_dispatch::MoeScratch;
+use crate::moe_dispatch::{ExpertBlockRefusal, MoeScratch};
 use crate::MetalBackend;
 
 const HIDDEN: usize = 256;
@@ -124,12 +118,21 @@ fn block<'w>(
     scratch: &MoeScratch,
     supply: &dyn Fn(usize) -> Option<(&'w [u8], &'w [u8])>,
 ) -> Vec<f32> {
+    try_block(metal, x, moe, scratch, supply).expect("every expert supplied")
+}
+
+fn try_block<'w>(
+    metal: &MetalBackend,
+    x: &[f32],
+    moe: &MoeLayerWeights<'_>,
+    scratch: &MoeScratch,
+    supply: &dyn Fn(usize) -> Option<(&'w [u8], &'w [u8])>,
+) -> Result<Vec<f32>, ExpertBlockRefusal> {
     metal.moe_block_for_layer(x, moe, 1e-6, scratch, supply)
 }
 
 /// Baseline: every expert supplied, so the guards below are refusals of a
-/// path that otherwise produces real output. Without this the "returns
-/// zeros" assertions could pass on a dispatch that never works.
+/// path that otherwise produces real output.
 #[test]
 fn a_fully_supplied_bank_produces_non_zero_output() {
     let metal = MetalBackend::new().expect(
@@ -147,27 +150,11 @@ fn a_fully_supplied_bank_produces_non_zero_output() {
     );
 }
 
-/// No expert can be supplied: the block contributes nothing, and must say
-/// so with zeros rather than leaving the caller reading stale scratch.
+/// Dropping an expert the router selected used to return the sum of the rest.
+/// Either supplied set is finite and plausible, so only a refusal tells the
+/// caller which one it has.
 #[test]
-fn no_supplied_experts_yields_zeros() {
-    let metal = MetalBackend::new().expect(
-        "Metal backend must build: the shader library failed to compile or no device exists",
-    );
-    let b = bank();
-    let s = scratch(&metal, TOP_K);
-    let out = block(&metal, &h(2), &b.moe(), &s, &|_| None);
-    assert_eq!(out.len(), HIDDEN);
-    assert!(
-        out.iter().all(|v| *v == 0.0),
-        "an unsupplied bank must contribute exactly zero, not scratch residue"
-    );
-}
-
-/// One expert missing: the slot is skipped and the remaining selection
-/// still runs. The result must differ from both the full bank and zeros.
-#[test]
-fn a_missing_expert_skips_its_slot_without_aborting_the_block() {
+fn a_missing_expert_refuses_the_block() {
     let metal = MetalBackend::new().expect(
         "Metal backend must build: the shader library failed to compile or no device exists",
     );
@@ -175,84 +162,57 @@ fn a_missing_expert_skips_its_slot_without_aborting_the_block() {
     let s = scratch(&metal, TOP_K);
     let x = h(3);
     let moe = b.moe();
-    let full = block(&metal, &x, &moe, &s, &|e| {
-        Some((b.gu[e].as_slice(), b.dn[e].as_slice()))
-    });
 
-    // Drop an expert the router ACTUALLY selected. Picking a fixed index
-    // would make the assertion depend on whether the fixture happens to
-    // route through it — the test would then pass by luck on a dispatch
-    // that ignored the `None`.
+    // Drop an expert the router ACTUALLY selected, and separately one it did
+    // not: the second must still run.
     let (ids, _) = larql_compute::cpu::ops::moe::moe_route_from_router_input(&x, &moe);
-    let dropped = ids[0];
-    let partial = block(&metal, &x, &moe, &s, &|e| {
-        (e != dropped).then(|| (b.gu[e].as_slice(), b.dn[e].as_slice()))
-    });
-    assert_eq!(partial.len(), HIDDEN);
-    assert!(partial.iter().all(|v| v.is_finite()));
-    assert!(
-        partial.iter().zip(&full).any(|(a, c)| (a - c).abs() > 1e-6),
-        "dropping selected expert {dropped} must change the block's contribution"
+    let without = |dropped: usize| {
+        try_block(&metal, &x, &moe, &s, &|e| {
+            (e != dropped).then(|| (b.gu[e].as_slice(), b.dn[e].as_slice()))
+        })
+    };
+    assert_eq!(
+        without(ids[0]),
+        Err(ExpertBlockRefusal::MissingExpert { expert: ids[0] })
     );
+    let unrouted = (0..NUM_EXPERTS)
+        .find(|e| !ids.contains(e))
+        .expect("top-k is smaller than the bank");
+    assert!(without(unrouted).is_ok());
 }
 
-/// A gate/up slice too short to hold both halves cannot be staged: the
-/// copy would read past its end. The slot is skipped instead.
+/// A gate/up slice too short to hold both halves, and a down slice cut in
+/// half. The first was skipped; the second was padded with zero weights.
 #[test]
-fn an_undersized_gate_up_slice_is_skipped_not_truncated() {
+fn a_truncated_expert_refuses_the_block() {
     let metal = MetalBackend::new().expect(
         "Metal backend must build: the shader library failed to compile or no device exists",
     );
     let b = bank();
     let s = scratch(&metal, TOP_K);
-    let out = block(&metal, &h(4), &b.moe(), &s, &|e| {
-        // Half a fused row: enough to look plausible, not enough to hold
-        // gate AND up.
+    let short_gate_up = try_block(&metal, &h(4), &b.moe(), &s, &|e| {
         Some((&b.gu[e][..GU_BYTES / 2], b.dn[e].as_slice()))
     });
-    assert!(
-        out.iter().all(|v| *v == 0.0),
-        "every expert was undersized, so nothing could be staged"
-    );
-}
-
-/// A short down slice IS staged — what it must not do is leave the tail
-/// of the slot holding the previous call's bytes. The zero-fill is what
-/// makes two calls with the same short input agree.
-#[test]
-fn a_short_down_slice_has_its_tail_zero_filled() {
-    let metal = MetalBackend::new().expect(
-        "Metal backend must build: the shader library failed to compile or no device exists",
-    );
-    let b = bank();
-    let s = scratch(&metal, TOP_K);
-    let x = h(5);
-
-    // Prime the scratch with a full bank so the down slots hold real
-    // bytes, then run the short variant twice on the same scratch.
-    let _ = block(&metal, &x, &b.moe(), &s, &|e| {
-        Some((b.gu[e].as_slice(), b.dn[e].as_slice()))
+    let short_down = try_block(&metal, &h(5), &b.moe(), &s, &|e| {
+        Some((b.gu[e].as_slice(), &b.dn[e][..DN_BYTES / 2]))
     });
-    let short = |e: usize| Some((b.gu[e].as_slice(), &b.dn[e][..DN_BYTES / 2]));
-    let first = block(&metal, &x, &b.moe(), &s, &short);
-    let second = block(&metal, &x, &b.moe(), &s, &short);
-
-    assert_eq!(
-        first.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
-        second.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
-        "a short down slice must zero its tail; otherwise the result \
-         depends on what the slot held from the previous call"
-    );
-    assert!(first.iter().all(|v| v.is_finite()));
+    for (got, want_tensor, want_bytes) in [
+        (short_gate_up, "gate/up", GU_BYTES),
+        (short_down, "down", DN_BYTES),
+    ] {
+        match got {
+            Err(ExpertBlockRefusal::ShortExpert {
+                tensor, got, need, ..
+            }) => {
+                assert_eq!(
+                    (tensor, got, need),
+                    (want_tensor, want_bytes / 2, want_bytes)
+                );
+            }
+            other => panic!("{want_tensor}: expected a refusal, got {other:?}"),
+        }
+    }
 }
-
-// The `valid_count >= scratch.top_k` bound guards against `moe.top_k`
-// drifting from the allocation in RELEASE builds; the same condition is a
-// `debug_assert_eq!` a few lines above, which fires first under `cargo
-// test`. There is therefore no way to drive that `break` here, and a test
-// that appeared to would only be proving the debug assert fires. Left
-// deliberately uncovered rather than papered over with a release-only
-// harness for a single defensive line.
 
 /// The gate rule selects the activation pipeline; both gated variants are
 /// reachable from this dispatch, chosen from an architecture fact.
@@ -283,6 +243,35 @@ fn both_gated_activations_reach_the_dispatch() {
         "silu and gelu-tanh must not produce identical output — the \
          activation selection is not reaching the dispatch"
     );
+}
+
+/// The clamped combine runs its own kernel rather than plain gating's. The CPU
+/// forward quantises activations and this path does not, hence the band; the
+/// SiLU arm over the same weights shows the band can tell the two rules apart.
+#[test]
+fn the_clamped_combine_matches_the_cpu_forward() {
+    /// Relative RMS allowed for the CPU path's activation quantisation.
+    const BAND: f32 = 0.03;
+    let metal = MetalBackend::new().expect("Metal backend must build");
+    let b = bank();
+    let s = scratch(&metal, TOP_K);
+    let x = h(9);
+    let mut clamped = b.moe();
+    clamped.gate_rule = MoeGateRule::ClampedGlu {
+        limit: 7.0,
+        alpha: 1.702,
+    };
+    let cpu = larql_compute::cpu::ops::moe::cpu_moe_forward(&x, &clamped, 0.0, 1e-6);
+    let distance = |moe: &MoeLayerWeights<'_>| {
+        let got = block(&metal, &x, moe, &s, &|e| {
+            Some((b.gu[e].as_slice(), b.dn[e].as_slice()))
+        });
+        let rms = |v: &mut dyn Iterator<Item = f32>| v.map(|d| d * d).sum::<f32>().sqrt();
+        rms(&mut got.iter().zip(&cpu).map(|(g, c)| g - c)) / rms(&mut cpu.iter().copied())
+    };
+    let (own, silu) = (distance(&clamped), distance(&b.moe()));
+    assert!(own < BAND, "off by {own}");
+    assert!(silu > BAND, "SiLU is only {silu} away");
 }
 
 /// GLM-5.3-Flash's combine has no Metal expert-activation kernel, and
@@ -408,4 +397,17 @@ fn situ_glu_reaches_the_staged_dispatch_with_its_parameters_bound() {
          relative against a {drift:.3e} agreement floor — the arm is not \
          being reached, so the wide-beta agreement proves nothing"
     );
+}
+
+/// A Q5_K expert bank is refused when its scratch is built, before any
+/// buffer is staged or any encoder exists. The old staged and zero-copy
+/// `_ =>` arms ran the Q4_K gate/up kernel over Q5_K bytes and only
+/// panicked at the down-kernel lookup, with the encoder still live.
+#[test]
+#[should_panic(expected = "Metal MoE has no expert kernel for Q5_K")]
+fn q5k_expert_scratch_is_refused_before_encoding() {
+    let metal = MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
+    let _ = MoeScratch::new(&metal.bufs, TOP_K, HIDDEN, INTER, QuantFormat::Q5_K, HIDDEN);
 }

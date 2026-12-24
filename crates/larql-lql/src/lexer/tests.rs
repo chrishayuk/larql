@@ -369,3 +369,16 @@ fn multiline_statement_tokens() {
     assert!(matches!(tokens[1], Token::Star));
     assert!(matches!(tokens[2], Token::Keyword(Keyword::From)));
 }
+
+#[test]
+fn a_backslash_before_a_multibyte_character_keeps_the_character() {
+    for (text, want) in [
+        (r#""caf\é""#, "café"),
+        (r#""\東京""#, "東京"),
+        (r#""\é""#, "é"),
+        (r#""a\🦀\"b""#, "a🦀\"b"),
+    ] {
+        let tokens = Lexer::new(text).tokenise().expect(text);
+        assert_eq!(tokens[0], Token::StringLit(want.into()), "{text}");
+    }
+}

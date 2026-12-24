@@ -1,6 +1,7 @@
 //! Validation for parsed model architecture configs.
 
-use crate::config::{ModelArchitecture, ModelConfig};
+use crate::config::{is_supported_rope_type, ModelArchitecture, ModelConfig};
+use crate::detect::MAX_NUM_HIDDEN_LAYERS;
 
 pub const FIELD_NUM_LAYERS: &str = "num_layers";
 pub const FIELD_HIDDEN_SIZE: &str = "hidden_size";
@@ -79,7 +80,7 @@ pub(crate) fn validate_architecture<A: ModelArchitecture + ?Sized>(
     let cfg = arch.config();
     let mut errors = Vec::new();
 
-    validate_positive_usize(&mut errors, FIELD_NUM_LAYERS, cfg.num_layers);
+    validate_layer_count(&mut errors, cfg.num_layers);
     validate_positive_usize(&mut errors, FIELD_HIDDEN_SIZE, cfg.hidden_size);
     validate_positive_usize(&mut errors, FIELD_INTERMEDIATE_SIZE, cfg.intermediate_size);
     validate_positive_usize(&mut errors, FIELD_HEAD_DIM, cfg.head_dim);
@@ -194,7 +195,7 @@ pub const FIELD_MAMBA2_GEOMETRY: &str = "mamba2_geometry";
 /// geometry closing over the declared hidden size.
 pub(crate) fn validate_mamba2(cfg: &ModelConfig) -> ConfigValidationResult {
     let mut errors = Vec::new();
-    validate_positive_usize(&mut errors, FIELD_NUM_LAYERS, cfg.num_layers);
+    validate_layer_count(&mut errors, cfg.num_layers);
     validate_positive_usize(&mut errors, FIELD_HIDDEN_SIZE, cfg.hidden_size);
     validate_optional_positive_usize(&mut errors, FIELD_VOCAB_SIZE, cfg.vocab_size);
     match cfg.mamba2_geometry {
@@ -215,6 +216,16 @@ pub(crate) fn validate_mamba2(cfg: &ModelConfig) -> ConfigValidationResult {
         Ok(())
     } else {
         Err(errors)
+    }
+}
+
+fn validate_layer_count(errors: &mut Vec<ConfigValidationError>, num_layers: usize) {
+    validate_positive_usize(errors, FIELD_NUM_LAYERS, num_layers);
+    if num_layers > MAX_NUM_HIDDEN_LAYERS {
+        errors.push(ConfigValidationError::new(
+            FIELD_NUM_LAYERS,
+            format!("{num_layers} exceeds the limit of {MAX_NUM_HIDDEN_LAYERS}"),
+        ));
     }
 }
 
@@ -311,6 +322,15 @@ fn validate_rope_scaling(cfg: &ModelConfig, errors: &mut Vec<ConfigValidationErr
             errors.push(ConfigValidationError::new(
                 FIELD_ROPE_SCALING_TYPE,
                 MESSAGE_MUST_NOT_BE_EMPTY,
+            ));
+        } else if !is_supported_rope_type(&rope_scaling.scaling_type) {
+            errors.push(ConfigValidationError::new(
+                FIELD_ROPE_SCALING_TYPE,
+                format!(
+                    "\"{}\" is not implemented; the model would run with unscaled rotary \
+                     frequencies",
+                    rope_scaling.scaling_type
+                ),
             ));
         }
         validate_positive_f64(errors, FIELD_ROPE_SCALING_FACTOR, rope_scaling.factor);
@@ -413,7 +433,7 @@ fn validate_per_layer_overrides<A: ModelArchitecture + ?Sized>(
     cfg: &ModelConfig,
     errors: &mut Vec<ConfigValidationError>,
 ) {
-    if cfg.num_layers == 0 {
+    if cfg.num_layers == 0 || cfg.num_layers > MAX_NUM_HIDDEN_LAYERS {
         return;
     }
 

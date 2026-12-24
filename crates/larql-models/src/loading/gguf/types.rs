@@ -24,11 +24,18 @@ pub enum GgufValue {
 }
 
 impl GgufValue {
+    /// Any integer that fits a `u32`; writers pick the width, so all are read.
+    /// A negative or oversized value is `None`, never a wrapped count.
     pub fn as_u32(&self) -> Option<u32> {
         match self {
+            GgufValue::U8(v) => Some(u32::from(*v)),
+            GgufValue::I8(v) => u32::try_from(*v).ok(),
+            GgufValue::U16(v) => Some(u32::from(*v)),
+            GgufValue::I16(v) => u32::try_from(*v).ok(),
             GgufValue::U32(v) => Some(*v),
-            GgufValue::I32(v) => Some(*v as u32),
-            GgufValue::U64(v) => Some(*v as u32),
+            GgufValue::I32(v) => u32::try_from(*v).ok(),
+            GgufValue::U64(v) => u32::try_from(*v).ok(),
+            GgufValue::I64(v) => u32::try_from(*v).ok(),
             _ => None,
         }
     }
@@ -129,11 +136,35 @@ mod tests {
     // GgufValue::as_* — coverage for the tiny accessor impls.
 
     #[test]
-    fn gguf_value_as_u32_handles_three_int_variants() {
-        assert_eq!(GgufValue::U32(7).as_u32(), Some(7));
-        assert_eq!(GgufValue::I32(-1).as_u32(), Some(u32::MAX));
-        assert_eq!(GgufValue::U64(42).as_u32(), Some(42));
+    fn gguf_value_as_u32_reads_every_integer_width() {
+        for value in [
+            GgufValue::U8(7),
+            GgufValue::I8(7),
+            GgufValue::U16(7),
+            GgufValue::I16(7),
+            GgufValue::U32(7),
+            GgufValue::I32(7),
+            GgufValue::U64(7),
+            GgufValue::I64(7),
+        ] {
+            assert_eq!(value.as_u32(), Some(7), "{value:?}");
+        }
         assert_eq!(GgufValue::String("x".into()).as_u32(), None);
+    }
+
+    #[test]
+    fn gguf_value_as_u32_refuses_what_does_not_fit() {
+        let past_u32 = u64::from(u32::MAX) + 1 + 32;
+        for value in [
+            GgufValue::I8(-1),
+            GgufValue::I16(-1),
+            GgufValue::I32(-1),
+            GgufValue::I64(-1),
+            GgufValue::U64(past_u32),
+            GgufValue::I64(past_u32 as i64),
+        ] {
+            assert_eq!(value.as_u32(), None, "{value:?}");
+        }
     }
 
     #[test]

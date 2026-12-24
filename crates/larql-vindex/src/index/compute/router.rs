@@ -11,6 +11,7 @@ use std::path::Path;
 use ndarray::{Array1, Array2};
 
 use crate::format::filenames::ROUTER_WEIGHTS_BIN;
+use crate::score_order::descending;
 
 /// MoE router weights for all layers.
 pub struct RouterIndex {
@@ -51,21 +52,25 @@ impl RouterIndex {
         let num_layers = config.num_layers;
 
         let file = std::fs::File::open(&path).ok()?;
+        // SAFETY: read once, here, before anything else can hold the path; the
+        // vindex contract is that base files are never modified in place.
         let mmap = unsafe { memmap2::Mmap::map(&file).ok()? };
         let floats = crate::config::dtype::decode_floats(&mmap, config.dtype);
 
-        let weight_size = num_experts * hidden_size;
-        let bias_size = num_experts;
-        let per_layer = weight_size + bias_size;
+        let weight_size = num_experts.checked_mul(hidden_size)?;
+        let per_layer = weight_size.checked_add(num_experts)?;
 
-        let mut weights = Vec::with_capacity(num_layers);
-        let mut biases = Vec::with_capacity(num_layers);
+        let mut weights = Vec::new();
+        let mut biases = Vec::new();
+
+        // The file has no index of its own, so any other size means the rows
+        // below would be read from the wrong place.
+        if num_layers.checked_mul(per_layer)? != floats.len() {
+            return None;
+        }
 
         for layer in 0..num_layers {
             let base = layer * per_layer;
-            if base + per_layer > floats.len() {
-                return None;
-            }
 
             let w_data = &floats[base..base + weight_size];
             let w = Array2::from_shape_vec((num_experts, hidden_size), w_data.to_vec()).ok()?;
@@ -86,11 +91,10 @@ impl RouterIndex {
 
     /// Route an entity embedding through the router at a specific layer.
     pub fn route(&self, layer: usize, embedding: &Array1<f32>) -> Option<RouteResult> {
-        if layer >= self.weights.len() {
+        let hidden = embedding.len();
+        if self.weights.get(layer)?.ncols() != hidden {
             return None;
         }
-
-        let hidden = embedding.len();
         let x = embedding.view().into_shape_with_order((1, hidden)).unwrap();
         let cpu = larql_compute::CpuBackend;
         use larql_compute::MatMul;
@@ -104,14 +108,14 @@ impl RouterIndex {
 
         // Top-K selection
         let mut indexed: Vec<(usize, f32)> = scores_raw.iter().copied().enumerate().collect();
-        indexed.sort_unstable_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        indexed.sort_unstable_by(|a, b| descending(a.1, b.1));
         indexed.truncate(self.top_k);
 
         let experts: Vec<usize> = indexed.iter().map(|(i, _)| *i).collect();
         let scores: Vec<f32> = indexed.iter().map(|(_, s)| *s).collect();
 
-        // Softmax of top-K
-        let max_score = scores[0];
+        // Softmax of top-K. No experts, or `top_k` 0, routes nowhere.
+        let max_score = *scores.first()?;
         let exp_scores: Vec<f32> = scores.iter().map(|s| (s - max_score).exp()).collect();
         let sum: f32 = exp_scores.iter().sum();
         let probs: Vec<f32> = exp_scores.iter().map(|e| e / sum).collect();
@@ -147,7 +151,7 @@ impl RouterIndex {
             .into_iter()
             .map(|(eid, (count, total_prob))| (eid, count, total_prob / count as f32))
             .collect();
-        sorted.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(b.2.partial_cmp(&a.2).unwrap()));
+        sorted.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(descending(a.2, b.2)));
         sorted
     }
 }

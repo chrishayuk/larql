@@ -10,12 +10,15 @@ pub mod block;
 pub mod decode;
 pub mod gpu;
 pub mod gqa;
+pub mod layer_spec;
 pub mod rope;
 pub mod sinks;
 pub mod softmax;
 
 #[cfg(test)]
 mod swa_tests;
+#[cfg(test)]
+mod tests;
 
 use ndarray::Array2;
 
@@ -46,6 +49,7 @@ pub use gqa::{
     gqa_attention, gqa_attention_windowed, gqa_attention_with_all_weights,
     gqa_attention_with_weights, gqa_reduced_qk_all_weights,
 };
+pub use layer_spec::AttentionLayerSpec;
 pub use rope::{
     apply_llama3_inv_freq, apply_rope, apply_rope_partial, apply_rope_partial_at,
     apply_rope_partial_at_full, apply_rope_partial_at_scaled,

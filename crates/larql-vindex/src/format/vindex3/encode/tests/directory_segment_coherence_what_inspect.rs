@@ -440,3 +440,56 @@ fn an_untampered_container_inspects_clean_and_complete() {
         inspection.execution_completeness()
     );
 }
+
+/// Rewriting a container in place writes through segments another container
+/// hard-links, and a crash half way leaves neither the old nor the new.
+#[test]
+fn encoding_over_an_existing_container_is_refused_and_changes_nothing() {
+    let (_a, _b, named) = glimmer_system();
+    let out = tempfile::tempdir().unwrap();
+    encode_system(&named, out.path()).unwrap();
+    let index = out.path().join(crate::format::filenames::INDEX_JSON);
+    let before = std::fs::read(&index).unwrap();
+    encode_system(&named, out.path()).expect_err("the output holds a container");
+    assert_eq!(std::fs::read(&index).unwrap(), before);
+    assert!(inspect_container(out.path(), true).unwrap().is_coherent());
+}
+
+/// The payload is fetched by name, so both would be written with whichever
+/// artifact owns the name.
+#[test]
+fn one_object_binding_one_name_in_two_artifacts_is_refused() {
+    use crate::format::vindex3::encode::plan_object_tensors;
+    use crate::format::vindex3::graph::{LogicalObject, ObjectKind, SourceBinding};
+
+    let dir = tempfile::tempdir().unwrap();
+    let inventory = known_dense(dir.path());
+    let name = inventory.tensors.tensors[0].name.clone();
+    let inventories = std::collections::BTreeMap::from([("a", &inventory), ("b", &inventory)]);
+    let object = |artifacts: [&str; 2]| LogicalObject {
+        id: "target.embedding".to_string(),
+        component: "target".to_string(),
+        kind: ObjectKind::Embedding,
+        source_bindings: artifacts
+            .iter()
+            .map(|artifact| SourceBinding {
+                artifact: artifact.to_string(),
+                tensor_prefix: name.clone(),
+                tensors: 1,
+                bytes: 0,
+            })
+            .collect(),
+        representations: Vec::new(),
+    };
+
+    let both = object(["a", "b"]);
+    let err = plan_object_tensors(&both, &inventories, std::slice::from_ref(&both))
+        .err()
+        .expect("two tensors of one name")
+        .to_string();
+    assert!(err.contains("in both `a` and `b`"), "{err}");
+    // Overlap inside one artifact is stored as it always was.
+    let same = object(["a", "a"]);
+    let planned = plan_object_tensors(&same, &inventories, std::slice::from_ref(&same)).unwrap();
+    assert_eq!(planned.len(), 2);
+}

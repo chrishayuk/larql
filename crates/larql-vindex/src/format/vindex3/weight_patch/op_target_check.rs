@@ -9,7 +9,9 @@ use super::ledger::{LedgerSource, LedgerTarget};
 use super::op_target::{
     all_zero_valued, check_cost, cost_of, tensor_sha256, StructuredCost, StructuredOpRecord,
 };
-use crate::format::vindex3::encode::segment::{read_exact_at, read_segment_header};
+use crate::format::vindex3::encode::segment::{
+    check_tensor_in_file, read_exact_at, read_segment_header,
+};
 
 const BF16_DTYPE: &str = "BF16";
 const BF16_BYTES: usize = 2;
@@ -148,6 +150,8 @@ fn stored_tensor(
         ));
     }
     let file = std::fs::File::open(&path).map_err(|e| format!("cannot open `{segment}`: {e}"))?;
+    check_tensor_in_file(&file, payload_start, tensor)
+        .map_err(|e| format!("cannot read `{name}`: {e}"))?;
     let mut bytes = vec![0u8; tensor.len as usize];
     read_exact_at(&file, &mut bytes, payload_start + tensor.offset)
         .map_err(|e| format!("cannot read `{name}`: {e}"))?;

@@ -19,7 +19,6 @@ mod capabilities;
 pub mod layer_store_layout;
 pub mod load;
 pub mod manifest;
-pub mod mla_absorb;
 mod ple_sidecar;
 pub mod write_f32;
 pub mod write_kquant;
@@ -32,7 +31,8 @@ pub(crate) use capabilities::ensure_extract_level_supported;
 
 pub use load::{
     arch_from_vindex_config, find_tokenizer_path, load_model_weights, load_model_weights_kquant,
-    load_model_weights_kquant_shard, load_model_weights_with_opts, LoadWeightsOptions,
+    load_model_weights_kquant_shard, load_model_weights_with_opts, weight_files_needed,
+    LoadWeightsOptions,
 };
 pub use manifest::Q4kManifestEntry;
 pub use write_f32::{

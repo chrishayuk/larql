@@ -319,25 +319,15 @@ fn walk_mode_pure_string() {
 }
 
 #[test]
-fn walk_mode_dense_string() {
-    // walk.rs:56 — the Dense mode label.
+fn walk_modes_other_than_pure_are_refused() {
+    // Only the gate KNN scan exists; DENSE and HYBRID used to relabel it.
     let (mut session, _dir, _) = fresh_session();
-    let out = ok(&mut session, r#"WALK "[1]" MODE DENSE;"#);
-    assert!(
-        out.join("\n").contains("dense (full matmul)"),
-        "expected dense mode label: {out:?}"
-    );
-}
-
-#[test]
-fn walk_mode_hybrid_default_string() {
-    // walk.rs:57 — the Hybrid / default label.
-    let (mut session, _dir, _) = fresh_session();
-    let out = ok(&mut session, r#"WALK "[1]" MODE HYBRID;"#);
-    assert!(
-        out.join("\n").contains("hybrid (default)"),
-        "expected hybrid mode label: {out:?}"
-    );
+    for mode in ["DENSE", "HYBRID"] {
+        let err = try_run(&mut session, &format!(r#"WALK "[1]" MODE {mode};"#)).unwrap_err();
+        assert!(err.contains(&format!("WALK: MODE {mode}")), "{err}");
+    }
+    let out = ok(&mut session, r#"WALK "[1]";"#);
+    assert!(out[0].contains("mode=pure"), "{out:?}");
 }
 
 #[test]

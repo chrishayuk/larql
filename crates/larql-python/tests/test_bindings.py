@@ -56,6 +56,14 @@ def vindex(vindex_path):
 # ─── Loading & Properties ───
 
 class TestLoading:
+    def test_unreadable_overrides_are_an_error(self, vindex_path, tmp_path):
+        """infer() would otherwise answer as if nothing had been stored."""
+        copy = tmp_path / "vindex"
+        shutil.copytree(vindex_path, copy)
+        (copy / "knn_store.bin").write_bytes(b"not a store")
+        with pytest.raises(OSError, match="knn_store.bin"):
+            larql.load(str(copy))
+
     def test_load(self, vindex):
         assert vindex is not None
         assert repr(vindex).startswith("Vindex(")
@@ -295,6 +303,20 @@ class TestMutation:
     def test_delete(self, vindex):
         count = vindex.delete("NonexistentEntity123")
         assert isinstance(count, int)
+
+    @pytest.mark.parametrize("setter", ["set_gate_vector", "set_down_vector", "set_up_vector"])
+    def test_a_vector_with_no_place_is_refused(self, vindex, setter):
+        write = getattr(vindex, setter)
+        fits = [0.5] * HIDDEN_SIZE
+        for layer, feature, vector in [
+            (0, 0, fits[:-1]),
+            (0, 0, fits + [0.5]),
+            (0, NUM_FEATURES, fits),
+            (NUM_LAYERS, 0, fits),
+        ]:
+            with pytest.raises(ValueError):
+                write(layer, feature, vector)
+        write(NUM_LAYERS - 1, NUM_FEATURES - 1, fits)
 
 
 # ─── Session ───

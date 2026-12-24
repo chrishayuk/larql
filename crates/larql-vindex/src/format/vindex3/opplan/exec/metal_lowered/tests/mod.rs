@@ -2,7 +2,10 @@
 //! step, and the prompt loop on the device.
 
 mod admission;
+mod bank_manufacture;
 mod gate_source;
+mod plan_fields;
 mod prefill;
 mod profile;
 mod rope_table;
+mod route_guard;

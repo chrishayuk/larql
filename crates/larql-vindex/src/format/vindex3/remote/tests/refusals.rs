@@ -241,3 +241,45 @@ fn a_segment_name_that_leaves_the_local_root_is_refused_before_any_write() {
         "nothing may be written outside the local root"
     );
 }
+
+#[test]
+#[serial]
+fn an_index_that_records_no_segment_hash_is_refused() {
+    let container = subject();
+    let mut index = index_of(container.path());
+    for entry in index["representations"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+    {
+        entry.as_object_mut().unwrap().remove("segment_sha256");
+    }
+    write_index(container.path(), &index);
+    let message = open_err(container.path());
+    assert!(message.contains("no segment_sha256"), "{message}");
+}
+
+/// The hub can serve a segment that is not the one the index describes: a
+/// revision pushed half way, or a damaged transfer of the right length.
+#[test]
+#[serial]
+fn a_segment_that_does_not_hash_to_the_index_is_not_hydrated() {
+    let container = subject();
+    let mut index = index_of(container.path());
+    for entry in index["representations"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+    {
+        entry["segment_sha256"] = "0".repeat(64).into();
+    }
+    write_index(container.path(), &index);
+    let _repo = MockRepo::serve(container.path(), RangeBehaviour::Honour);
+    let root = tempfile::tempdir().unwrap();
+    let mut remote = RemoteContainer::open(client(), root.path()).unwrap();
+    remote.allow(remote.described_objects().clone()).unwrap();
+    let err = remote.hydrate().expect_err("the bytes are not the index's");
+    assert!(err.to_string().contains("the remote index says"), "{err}");
+    let segments = remote.container_root().join(SEGMENTS_DIR);
+    assert_eq!(std::fs::read_dir(segments).unwrap().count(), 0);
+}

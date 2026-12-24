@@ -1,6 +1,6 @@
 use ndarray::Array2;
 
-use crate::attention::SharedKV;
+use crate::attention::{AttentionLayerSpec, SharedKV};
 
 use super::gqa_step::gqa_attention_decode_step_windowed;
 use super::q4k_direct::run_attention_block_decode_step_q4k_direct;
@@ -22,18 +22,13 @@ pub fn run_attention_block_decode_step_backend(
 ) -> Option<(Array2<f32>, SharedKV)> {
     use crate::dot_proj_gpu;
     use crate::forward::add_bias;
-    use crate::residual::{rms_norm_heads, rms_norm_heads_no_weight};
+    use crate::residual::rms_norm_heads_no_weight;
 
     let arch = &*weights.arch;
-    let head_dim = arch.head_dim_for_layer(layer);
-    let num_q = arch.num_q_heads_for_layer(layer);
-    let num_kv = arch.num_kv_heads_for_layer(layer);
-    let reps = num_q / num_kv;
-    let scale = if arch.attention_multiplier() != 1.0 {
-        arch.attention_multiplier() as f64
-    } else {
-        arch.attention_scale_for_layer(layer)
-    };
+    let spec = AttentionLayerSpec::resolve_own_kv(arch, &weights.vectors, layer)?;
+    let (head_dim, num_q, num_kv) = (spec.head_dim, spec.num_q, spec.num_kv);
+    let reps = spec.reps;
+    let scale = spec.scale;
     let norm_offset = arch.norm_weight_offset();
     let position = abs_position;
 
@@ -54,36 +49,14 @@ pub fn run_attention_block_decode_step_backend(
         add_bias(&mut q_full, bias);
     }
 
-    let qk_offset = weights.arch.qk_norm_weight_offset();
-    let qk_norm_off = if qk_offset != 0.0 {
-        qk_offset
-    } else {
-        norm_offset
-    };
-    let q_normed = match arch
-        .attn_q_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_heads(&q_full, norm_w, num_q, head_dim, qk_norm_off),
-        None => q_full,
-    };
-    let layer_rope_base = crate::forward_overrides::effective_rope_base_for_layer(arch, layer);
-    let rotary_frac = arch.rotary_fraction_for_layer(layer);
-    let pos_divisor =
-        crate::forward_overrides::effective_rope_position_divisor_for_layer(arch, layer);
-    // M1: honour every scaling family (llama3 / YaRN / linear), not just
-    // llama3 — the same resolver the Metal pipeline spec reads.
-    let rope_scaling = crate::forward_overrides::effective_rope_freq_scaling(arch);
-    let q_rope = crate::attention::rope::apply_rope_partial_at_full(
-        &q_normed,
-        num_q,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        position,
-        pos_divisor,
-        rope_scaling,
+    let q_normed = spec.qk_norm(
+        arch,
+        arch.attn_q_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        q_full,
+        spec.num_q,
     );
+    let q_rope = spec.rotate(&q_normed, num_q, position);
 
     // New token's K, V — RoPE'd at `position`, then appended to cache.
     let w_k = weights.tensor(&arch.attn_k_key(layer))?;
@@ -111,23 +84,14 @@ pub fn run_attention_block_decode_step_backend(
     if arch.has_v_norm() {
         v_full_new = rms_norm_heads_no_weight(&v_full_new, num_kv, head_dim);
     }
-    let k_normed = match arch
-        .attn_k_norm_key(layer)
-        .and_then(|k| weights.vectors.get(&k))
-    {
-        Some(norm_w) => rms_norm_heads(&k_full_new, norm_w, num_kv, head_dim, qk_norm_off),
-        None => k_full_new,
-    };
-    let k_new_rope = crate::attention::rope::apply_rope_partial_at_full(
-        &k_normed,
-        num_kv,
-        head_dim,
-        layer_rope_base,
-        rotary_frac,
-        position,
-        pos_divisor,
-        rope_scaling,
+    let k_normed = spec.qk_norm(
+        arch,
+        arch.attn_k_norm_key(layer)
+            .and_then(|k| weights.vectors.get(&k)),
+        k_full_new,
+        spec.num_kv,
     );
+    let k_new_rope = spec.rotate(&k_normed, num_kv, position);
 
     // Concatenate cache + new along seq axis.
     let (k_concat, v_concat) = match kv_entry {
@@ -153,10 +117,6 @@ pub fn run_attention_block_decode_step_backend(
         None => (k_new_rope, v_full_new),
     };
 
-    let softcap = arch.attn_logit_softcapping();
-    // Per-layer sliding window from the shared rule; `None` leaves
-    // this bit-identical to the unwindowed step.
-    let window = crate::forward_overrides::effective_attention_window_for_layer(arch, layer);
     let attn_out = gqa_attention_decode_step_windowed(
         &q_rope,
         &k_concat,
@@ -165,14 +125,9 @@ pub fn run_attention_block_decode_step_backend(
         head_dim,
         reps,
         scale,
-        softcap,
-        crate::attention::sinks::resolve(
-            arch.attn_sinks_key(layer),
-            &weights.vectors,
-            num_q,
-            layer,
-        ),
-        window,
+        spec.softcap,
+        spec.sinks,
+        spec.window,
     );
 
     let mut attn_projected = dot_proj_gpu(&attn_out, w_o, backend);
@@ -205,7 +160,7 @@ pub fn run_attention_block_decode_step_backend(
     Some((h_post_attn, (k_concat, v_concat)))
 }
 
-/// `LARQL_Q4K_DIRECT_ATTN=1`: route decode-step attention projections through
+/// On unless `LARQL_Q4K_DIRECT_ATTN=0`: route decode-step attention projections through
 /// the Q4K-direct kernels (packed bytes from the index) instead of the
 /// f32-BLAS path over pre-dequantised `weights.tensors`. Single source of
 /// truth for the flag — `CpuBackend::attention_step` and the engine walk
@@ -221,7 +176,7 @@ pub fn q4k_direct_attn_enabled() -> bool {
 /// under `LARQL_Q4K_ASM`) when the flag is on and an index with attention
 /// bytes is supplied, else the f32 path — the SAME per-layer choice
 /// `CpuBackend::attention_step` makes on the dispatch path, so engines and
-/// the oracle stay numerically aligned. With the flag off (default) this is
+/// the oracle stay numerically aligned. With the flag off this is
 /// byte-identical to calling `run_attention_block_decode_step_backend`.
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::type_complexity)]

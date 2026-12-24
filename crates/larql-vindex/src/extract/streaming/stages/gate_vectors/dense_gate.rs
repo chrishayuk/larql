@@ -20,19 +20,20 @@ use crate::extract::streaming::tensor_io::{normalize_key, GateSink};
 impl StreamingContext<'_> {
     /// Write one layer's gate rows from a single dense gate matrix.
     ///
-    /// Returns the byte count appended to `gate_file` (zero when the
-    /// layer's gate tensor does not resolve).
+    /// `gate_key` is whichever matrix gives the layer's feature inputs: the
+    /// gate of a gated FFN, the up projection of a standard one. Returns the
+    /// byte count appended to `gate_file`.
     pub(super) fn gate_rows_dense(
         &mut self,
         layer: usize,
         gate_file: &mut GateSink,
         offset: u64,
         prefixes: &[&str],
+        gate_key: &str,
     ) -> Result<u64, VindexError> {
-        let key = normalize_key(&self.arch.ffn_gate_key(layer), prefixes);
-        let Some(tensor) = self.tensor_source.get_tensor_f32(&key)? else {
-            return Ok(0);
-        };
+        let tensor = self
+            .tensor_source
+            .require_tensor_f32(&normalize_key(gate_key, prefixes))?;
 
         let num_features = tensor.nrows();
         let data = tensor

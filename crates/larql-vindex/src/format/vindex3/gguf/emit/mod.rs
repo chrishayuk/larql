@@ -30,7 +30,7 @@
 //! with nothing extra and nothing missing.
 
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use larql_models::loading::gguf::{write_streaming, GgufFile, GgufTensorDescriptor, GgufValue};
 use larql_models::quant::half::bf16_to_f32;
@@ -44,6 +44,9 @@ use crate::VindexError;
 
 pub const TYPE_F32: u32 = 0;
 pub const TYPE_BF16: u32 = 30;
+
+/// Extension of the file an export is written to until it has verified.
+const PARTIAL_SUFFIX: &str = "partial";
 
 /// Grouped → tiled head order: `new[a·K + b] = old[b·r + a]`.
 ///
@@ -511,6 +514,40 @@ pub fn verify_emitted(
     } else {
         Err(wrong)
     }
+}
+
+/// Emit to a partial file beside `out`, verify it, and only then give it
+/// `out`'s name. A file at `out` is therefore always one that verified, and
+/// a failure leaves whatever was there before.
+pub(super) fn emit_verified(
+    metadata: &[(String, GgufValue)],
+    plans: &[LoweredTensorPlan],
+    open_source: &mut dyn FnMut(&str) -> io::Result<Box<dyn Read>>,
+    required: &[&str],
+    out: &Path,
+) -> Result<(EmitReport, VerifyReport), VindexError> {
+    let partial = {
+        let mut name = out.as_os_str().to_owned();
+        name.push(".");
+        name.push(PARTIAL_SUFFIX);
+        PathBuf::from(name)
+    };
+    let written = emit_gguf(metadata, plans, open_source, &partial).and_then(|emitted| {
+        let verified = verify_emitted(&partial, metadata, plans, required).map_err(|wrong| {
+            VindexError::Parse(format!(
+                "export: the emitted file does not match its plan — {} mismatches, first: {}",
+                wrong.len(),
+                wrong.first().cloned().unwrap_or_default()
+            ))
+        })?;
+        std::fs::rename(&partial, out)?;
+        Ok((emitted, verified))
+    });
+    if written.is_err() {
+        // The error being returned is the one worth reading.
+        let _ = std::fs::remove_file(&partial);
+    }
+    written
 }
 
 #[cfg(test)]

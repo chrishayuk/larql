@@ -269,6 +269,56 @@ fn router_all_layers_counts_and_probability_average() {
     assert!((summary[0].2 - 0.5).abs() < f32::EPSILON);
 }
 
+/// Rows are found by arithmetic on the config's shape, so a file of any other
+/// size would be read from the wrong place.
+#[test]
+fn router_load_refuses_a_file_of_another_size() {
+    let dir = tempdir().unwrap();
+    let whole = NUM_LAYERS * (NUM_EXPERTS * HIDDEN_SIZE + NUM_EXPERTS);
+    let config = test_config(Some(moe_model_config()));
+    for (floats, loads) in [(whole, true), (whole - 1, false), (whole + 1, false)] {
+        write_router_weights(dir.path(), &vec![0.0; floats]);
+        assert_eq!(
+            RouterIndex::load(dir.path(), &config).is_some(),
+            loads,
+            "{floats} floats"
+        );
+    }
+}
+
+#[test]
+fn router_without_a_selection_routes_nowhere() {
+    let router = |top_k| RouterIndex {
+        weights: vec![Array2::zeros((NUM_EXPERTS, HIDDEN_SIZE))],
+        biases: vec![array![f32::NAN, 0.0, 1.0]],
+        num_experts: NUM_EXPERTS,
+        top_k,
+    };
+    let entity = array![1.0, 0.0, 0.0];
+    assert!(router(0).route(0, &entity).is_none());
+    assert!(router(1).route(0, &array![1.0]).is_none(), "wrong width");
+    // An unusable score ranks last instead of stopping the sort.
+    assert_eq!(router(1).route(0, &entity).unwrap().experts, [2]);
+}
+
+/// A NaN gate row must neither panic the ranking nor win it.
+#[test]
+fn gate_knn_ranks_nan_scores_last() {
+    let index = VectorIndex::new(
+        vec![Some(array![
+            [f32::NAN, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0]
+        ])],
+        vec![None],
+        1,
+        HIDDEN_SIZE,
+    );
+    let hits = index.gate_knn(0, &array![1.0, 0.0, 0.0], 2);
+    let features: Vec<usize> = hits.iter().map(|hit| hit.0).collect();
+    assert_eq!(features, [1, 2]);
+}
+
 fn heap_gate_index() -> VectorIndex {
     VectorIndex::new(
         vec![Some(array![[1.0, 0.0, 2.0], [0.0, -1.0, 1.0]])],

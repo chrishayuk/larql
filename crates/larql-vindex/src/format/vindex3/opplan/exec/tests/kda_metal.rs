@@ -28,7 +28,7 @@
 //!
 //! ```text
 //! LARQL_KIMI_KDA_LAYER_FIXTURE=/tmp/kimi_kda_layer_fixture \
-//!   cargo test -p larql-vindex --features gpu --release --lib kda_metal -- --nocapture
+//!   cargo test -p larql-vindex --features gpu --release --lib kda_metal -- --ignored --nocapture
 //! ```
 
 use larql_models::config::KdaGateForm;
@@ -196,37 +196,16 @@ fn load(dir: &Path) -> Fixture {
     }
 }
 
-fn setup() -> Option<(MetalBackend, Fixture)> {
-    let dir = match fixture_dir() {
-        Some(d) => d,
-        None => {
-            eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-            return None;
-        }
-    };
-    let metal = match MetalBackend::new() {
-        Some(m) => m,
-        None => {
-            // On macOS this is NOT an absent device — it is a shader
-            // library that failed to compile, and `MetalBackend::new`
-            // reports both the same way. Skipping there turns a broken
-            // build into a green run: a `log1p` that MSL does not have
-            // once made every Metal gate in this tree "pass" by
-            // skipping. Fail loudly where a device is supposed to exist.
-            #[cfg(target_os = "macos")]
-            panic!(
-                "MetalBackend::new() returned None on macOS — the shader library \
-                 almost certainly failed to compile. Run `cargo test -p \
-                 larql-compute-metal --lib` to see the compiler's own message."
-            );
-            #[cfg(not(target_os = "macos"))]
-            {
-                eprintln!("skipped: no Metal device on this host");
-                return None;
-            }
-        }
-    };
-    Some((metal, load(&dir)))
+fn setup() -> (MetalBackend, Fixture) {
+    let dir = fixture_dir()
+        .unwrap_or_else(|| panic!("set {FIXTURE_ENV} to the exported fixture directory"));
+    // `None` on macOS is almost always a shader library that failed to
+    // compile, not an absent device, so it must not read as a skip.
+    let metal = MetalBackend::new().expect(
+        "a Metal device and its shaders; `cargo test -p larql-compute-metal --lib` shows the \
+         compiler's own message",
+    );
+    (metal, load(&dir))
 }
 
 /// Every boundary `KdaPlanes` exposes, named, so a disagreement reports
@@ -275,10 +254,9 @@ fn run(fx: &Fixture, projections: &dyn KdaProjections) -> KdaPlanes {
 /// The gate: both Metal submission shapes, every plane, against the CPU
 /// path AND against the checkpoint's own attention output.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn metal_projections_match_the_cpu_path_and_the_oracle_plane_by_plane() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let cpu = run(&fx, &CpuKdaProjections);
     assert!(
         max_abs(&cpu.output, &fx.oracle_attention) < TOLERANCE,
@@ -309,10 +287,9 @@ fn metal_projections_match_the_cpu_path_and_the_oracle_plane_by_plane() {
 /// weights — otherwise a Metal path that quietly returned the CPU's
 /// answer, or an all-zero plane a downstream norm rescued, would pass.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn a_transposed_projection_is_rejected() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let cpu = run(&fx, &CpuKdaProjections);
 
     // Swap q and k. Both are `[width, hidden]` real weights, so nothing
@@ -360,10 +337,9 @@ fn a_transposed_projection_is_rejected() {
 /// Arms interleaved with a ramp factor, per this ladder's bench protocol.
 /// The CPU arm is the proven row-parallel path, not a straw man.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn report_kda_projection_cost() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let bytes = fx.projection_bytes();
     let batched = MetalKdaProjections::new(&metal, fx.weights(), QkvSubmission::Batched);
     let grouped = MetalKdaProjections::new(&metal, fx.weights(), QkvSubmission::Grouped);
@@ -554,10 +530,9 @@ fn device_shape(fx: &Fixture) -> KdaShape {
 /// ascending sequence with no cross-thread reduction to reorder it.
 /// Which is which is reported rather than argued.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn the_whole_attention_on_device_matches_plane_by_plane() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let cpu = run(&fx, &CpuKdaProjections);
     let dw = DeviceWeights::build(&fx);
     let shape = device_shape(&fx);
@@ -605,10 +580,9 @@ fn the_whole_attention_on_device_matches_plane_by_plane() {
 /// Run the same positions through both, and compare the STATE as well as
 /// the output at every step.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn device_state_tracks_the_cpu_across_consecutive_tokens() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let dw = DeviceWeights::build(&fx);
     let shape = device_shape(&fx);
     let device_state = KdaDeviceState::zeros(&metal, shape);
@@ -664,10 +638,9 @@ fn device_state_tracks_the_cpu_across_consecutive_tokens() {
 /// that quietly ignored its state buffer and recomputed from zero every
 /// token, which is precisely the bug an on-device recurrence invites.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn a_reset_device_state_gives_a_different_answer() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let dw = DeviceWeights::build(&fx);
     let shape = device_shape(&fx);
     let carried = KdaDeviceState::zeros(&metal, shape);
@@ -704,10 +677,9 @@ fn a_reset_device_state_gives_a_different_answer() {
 /// Arms interleaved with a ramp factor. The CPU arm is `step_with` on
 /// the proven path, which is what production runs today.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_KDA_LAYER_FIXTURE)"]
 fn report_whole_attention_on_device_against_the_host() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let dw = DeviceWeights::build(&fx);
     let shape = device_shape(&fx);
     let bytes = fx.projection_bytes();

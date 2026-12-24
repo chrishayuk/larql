@@ -80,6 +80,12 @@ pub struct WalkFfnRequest {
     ///   have `--moe-shards` configured.
     #[serde(default)]
     pub moe_layer: bool,
+    /// Expert selections, which this route does not run. Read so that a
+    /// request holding one is refused instead of answered without it.
+    #[serde(default)]
+    pub experts: Option<serde_json::Value>,
+    #[serde(default)]
+    pub layer_experts: Option<serde_json::Value>,
 }
 
 fn default_seq_len() -> usize {

@@ -23,8 +23,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::dtype::StorageDtype;
+use crate::config::types::QuantFormat;
 use crate::config::VindexLayerInfo;
 use crate::error::VindexError;
+use crate::format::weights::{DownProjFormat, KquantWriteOptions, WriteWeightsOptions};
+use crate::ExtractLevel;
 
 /// Checkpoint filename inside the output directory. Hidden so it
 /// doesn't clutter `ls` and so HF / vindex-loader code doesn't try to
@@ -48,6 +52,53 @@ pub enum ExtractPhase {
     Q4kWeights,
 }
 
+/// Every option that changes the bytes an extraction writes.
+///
+/// A finished phase may only be reused by a run that would have produced the
+/// same file, so all of these are recorded and all of them are compared.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtractOptions {
+    pub level: ExtractLevel,
+    pub dtype: StorageDtype,
+    pub quant: QuantFormat,
+    pub down_top_k: usize,
+    pub summary_features_per_expert: usize,
+    pub drop_gate_vectors: bool,
+    pub ffn_compact: bool,
+    pub skip_attn: bool,
+    pub skip_ffn: bool,
+    pub down_q4k: bool,
+    pub feature_major_down: bool,
+}
+
+impl ExtractOptions {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        level: ExtractLevel,
+        dtype: StorageDtype,
+        quant: QuantFormat,
+        down_top_k: usize,
+        summary_features_per_expert: usize,
+        drop_gate_vectors: bool,
+        weights: &WriteWeightsOptions,
+        kquant: &KquantWriteOptions,
+    ) -> Self {
+        Self {
+            level,
+            dtype,
+            quant,
+            down_top_k,
+            summary_features_per_expert,
+            drop_gate_vectors,
+            ffn_compact: weights.ffn_compact,
+            skip_attn: weights.skip_attn,
+            skip_ffn: weights.skip_ffn,
+            down_q4k: kquant.down_proj == DownProjFormat::Q4K,
+            feature_major_down: kquant.feature_major_down,
+        }
+    }
+}
+
 /// On-disk checkpoint format.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Checkpoint {
@@ -66,6 +117,10 @@ pub struct Checkpoint {
     /// Total layer count of the model — sanity check.
     #[serde(default)]
     pub num_layers: usize,
+    /// Options of the run that wrote this. `None` in a checkpoint from
+    /// before they were recorded, which therefore matches no run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<ExtractOptions>,
     /// Phases marked complete by the previous run.
     #[serde(default)]
     pub completed: Vec<ExtractPhase>,
@@ -150,12 +205,18 @@ impl Checkpoint {
     }
 
     /// Construct a fresh checkpoint at the start of an extract run.
-    pub fn fresh(model_dir: &Path, model_name: &str, num_layers: usize) -> Self {
+    pub fn fresh(
+        model_dir: &Path,
+        model_name: &str,
+        num_layers: usize,
+        options: ExtractOptions,
+    ) -> Self {
         Self {
             version: 1,
             model_dir: model_dir.display().to_string(),
             model_name: model_name.to_string(),
             num_layers,
+            options: Some(options),
             completed: Vec::new(),
             last_update: current_iso8601(),
             gate_layer_infos: None,
@@ -168,6 +229,7 @@ impl Checkpoint {
     ///   start fresh)
     /// - same `model_name`
     /// - same `num_layers`
+    /// - same [`ExtractOptions`], all recorded
     /// - version matches
     ///
     /// On mismatch, returns `false` — caller should delete the
@@ -177,11 +239,13 @@ impl Checkpoint {
         model_dir: &Path,
         model_name: &str,
         num_layers: usize,
+        options: &ExtractOptions,
     ) -> bool {
         self.version == 1
             && self.model_dir == model_dir.display().to_string()
             && self.model_name == model_name
             && self.num_layers == num_layers
+            && self.options.as_ref() == Some(options)
     }
 }
 
@@ -220,6 +284,54 @@ mod tests {
         p
     }
 
+    fn options() -> ExtractOptions {
+        ExtractOptions::new(
+            ExtractLevel::Browse,
+            StorageDtype::F32,
+            QuantFormat::None,
+            10,
+            0,
+            false,
+            &WriteWeightsOptions::default(),
+            &KquantWriteOptions::default(),
+        )
+    }
+
+    /// Every option changes some output byte, so a change to any one of them
+    /// must keep the finished phases of the earlier run from being reused.
+    #[test]
+    fn compatibility_rejects_a_change_to_any_option() {
+        let cp = Checkpoint::fresh(Path::new("/src"), "m", 1, options());
+        let matches = |o: &ExtractOptions| cp.is_compatible_with(Path::new("/src"), "m", 1, o);
+        assert!(matches(&options()));
+
+        let changes: [fn(&mut ExtractOptions); 11] = [
+            |o| o.level = ExtractLevel::All,
+            |o| o.dtype = StorageDtype::F16,
+            |o| o.quant = QuantFormat::Q4K,
+            |o| o.down_top_k += 1,
+            |o| o.summary_features_per_expert += 1,
+            |o| o.drop_gate_vectors = true,
+            |o| o.ffn_compact = true,
+            |o| o.skip_attn = true,
+            |o| o.skip_ffn = true,
+            |o| o.down_q4k = true,
+            |o| o.feature_major_down = true,
+        ];
+        for (i, change) in changes.iter().enumerate() {
+            let mut other = options();
+            change(&mut other);
+            assert!(!matches(&other), "option change {i} was not noticed");
+        }
+    }
+
+    #[test]
+    fn a_checkpoint_without_recorded_options_matches_no_run() {
+        let mut cp = Checkpoint::fresh(Path::new("/src"), "m", 1, options());
+        cp.options = None;
+        assert!(!cp.is_compatible_with(Path::new("/src"), "m", 1, &options()));
+    }
+
     #[test]
     fn missing_checkpoint_loads_as_none() {
         let dir = tempdir("missing");
@@ -230,7 +342,7 @@ mod tests {
     #[test]
     fn round_trip_preserves_completed_phases() {
         let dir = tempdir("round");
-        let mut cp = Checkpoint::fresh(Path::new("/src"), "model-x", 34);
+        let mut cp = Checkpoint::fresh(Path::new("/src"), "model-x", 34, options());
         cp.mark(ExtractPhase::Gate, &dir).unwrap();
         cp.mark(ExtractPhase::DownMeta, &dir).unwrap();
 
@@ -247,7 +359,7 @@ mod tests {
     #[test]
     fn mark_is_idempotent() {
         let dir = tempdir("idem");
-        let mut cp = Checkpoint::fresh(Path::new("/src"), "m", 1);
+        let mut cp = Checkpoint::fresh(Path::new("/src"), "m", 1, options());
         cp.mark(ExtractPhase::Gate, &dir).unwrap();
         cp.mark(ExtractPhase::Gate, &dir).unwrap();
         assert_eq!(cp.completed.len(), 1);
@@ -257,7 +369,7 @@ mod tests {
     #[test]
     fn clear_removes_file() {
         let dir = tempdir("clear");
-        let mut cp = Checkpoint::fresh(Path::new("/src"), "m", 1);
+        let mut cp = Checkpoint::fresh(Path::new("/src"), "m", 1, options());
         cp.mark(ExtractPhase::Gate, &dir).unwrap();
         assert!(checkpoint_path(&dir).exists());
         Checkpoint::clear(&dir).unwrap();
@@ -268,18 +380,18 @@ mod tests {
     #[test]
     fn compatibility_rejects_different_model() {
         let dir = tempdir("compat");
-        let cp = Checkpoint::fresh(Path::new("/src/a"), "model-a", 34);
+        let cp = Checkpoint::fresh(Path::new("/src/a"), "model-a", 34, options());
         cp.save(&dir).unwrap();
         let loaded = Checkpoint::load(&dir).unwrap().unwrap();
 
         // Same model — compatible.
-        assert!(loaded.is_compatible_with(Path::new("/src/a"), "model-a", 34));
+        assert!(loaded.is_compatible_with(Path::new("/src/a"), "model-a", 34, &options()));
         // Different source dir — invalidate.
-        assert!(!loaded.is_compatible_with(Path::new("/src/b"), "model-a", 34));
+        assert!(!loaded.is_compatible_with(Path::new("/src/b"), "model-a", 34, &options()));
         // Different model name — invalidate.
-        assert!(!loaded.is_compatible_with(Path::new("/src/a"), "model-b", 34));
+        assert!(!loaded.is_compatible_with(Path::new("/src/a"), "model-b", 34, &options()));
         // Different layer count — invalidate.
-        assert!(!loaded.is_compatible_with(Path::new("/src/a"), "model-a", 35));
+        assert!(!loaded.is_compatible_with(Path::new("/src/a"), "model-a", 35, &options()));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

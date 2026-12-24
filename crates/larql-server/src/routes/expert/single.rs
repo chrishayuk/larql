@@ -161,7 +161,7 @@ pub async fn handle_expert(
     let start = std::time::Instant::now();
 
     let output =
-        tokio::task::spawn_blocking(move || run_expert(&state, layer, expert_id, &req.residual))
+        crate::work::spawn_blocking(move || run_expert(&state, layer, expert_id, &req.residual))
             .await
             .map_err(|e| ServerError::Internal(e.to_string()))??;
 

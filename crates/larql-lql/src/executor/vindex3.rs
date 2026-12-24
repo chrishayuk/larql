@@ -35,6 +35,7 @@ mod weights;
 pub(crate) use capture::{AppliedPatchFile, CaptureRequest};
 pub use capture::{CaptureGeometry, CaptureSpec, Captured};
 pub use export_weight::WeightRead;
+pub(crate) use generate::declared_stops;
 pub(crate) use live::{live_weight_lines, nothing_in_effect_line};
 pub use low_rank::{operand_bits_from_values, operand_origin, OperandValues, StagedLowRank};
 pub use npy::{npy_file_bytes, NpyDescr};
@@ -123,6 +124,24 @@ pub struct Generated {
     /// Their text, detokenized as generation streamed it.
     pub text: String,
     pub elapsed_ms: f64,
+    /// What the ids alone do not say: a stop the generation could not honour, or stored KNN facts it did not
+    /// apply.
+    pub notes: Vec<String>,
+}
+
+/// What a statement that does not consult the session's KNN store says when the store holds facts: `INFER`
+/// without `what` would answer from them. `None` for an empty store.
+pub(crate) fn knn_not_applied_note(
+    overlay: &larql_vindex::format::vindex3::knowledge::KnowledgeOverlay,
+    what: &str,
+) -> Option<String> {
+    let facts = overlay.knn_store.len();
+    (facts > 0).then(|| {
+        format!(
+            "note: {facts} stored KNN fact(s) (INSERT ... MODE KNN) are not applied by {what}; \
+             INFER \"<prompt>\" without it applies them"
+        )
+    })
 }
 
 impl Session {
@@ -174,6 +193,14 @@ impl Session {
         Ok((runtime, tokenizer, overlay, bos_token))
     }
 
+    /// The bound container's directory.
+    pub(crate) fn v3_path(&self) -> Result<&std::path::Path, LqlError> {
+        match &self.backend {
+            Backend::Vindex3 { path, .. } => Ok(path),
+            _ => Err(LqlError::NoBackend),
+        }
+    }
+
     /// The token ids `text` encodes to, as the bound VINDEX3 container's statements encode it. With
     /// `special_tokens`, this is INFER's raw-prompt encoder (the encoding of every `INFER` and `CAPTURE` prompt):
     /// the tokenizer's own special tokens, plus the container's declared BOS where the tokenizer did not add it;
@@ -200,8 +227,19 @@ impl Session {
 
     /// The typed operation behind `INFER "<prompt>" TOP <k>` on a VINDEX3 binding: the next-token
     /// distribution's top `top_k`, priced from the batch-prefill logits, and the KNN override where the
-    /// session's KNN store answers.
+    /// session's KNN store answers. The store is routed as the `LARQL_KNN_*` environment says, which is the
+    /// legacy top-1 rule unless it is set.
     pub fn predict(&self, prompt: &str, top_k: usize) -> Result<Predictions, LqlError> {
+        self.predict_routed(prompt, top_k, &larql_inference::KnnRouteMode::from_env())
+    }
+
+    /// [`Session::predict`] with the KNN router `ROUTE` names.
+    pub(crate) fn predict_routed(
+        &self,
+        prompt: &str,
+        top_k: usize,
+        route: &larql_inference::KnnRouteMode,
+    ) -> Result<Predictions, LqlError> {
         let (runtime, tokenizer, overlay, bos_token) = self.v3_text_program("INFER")?;
         let prompt_ids = encode_raw_prompt(tokenizer, prompt, bos_token)?;
         let start = std::time::Instant::now();
@@ -254,14 +292,13 @@ impl Session {
                 probability,
             })
             .collect();
-        // The shared post-logits resolution rule — same
-        // first-stored-layer, fixed-threshold gate V2 runs.
+        // The shared post-logits resolution rules: the routers V2 runs.
         let raw: Vec<(String, f64)> = top
             .iter()
             .map(|p| (p.token.clone(), p.probability as f64))
             .collect();
-        let (_, knn_override) =
-            larql_inference::apply_knn_override(raw, &residuals, Some(&overlay.knn_store), top_k);
+        let knn_override =
+            routed_override(raw, &residuals, &overlay.knn_store, top_k, prompt, route);
         Ok(Predictions {
             prompt_ids,
             top,
@@ -271,14 +308,23 @@ impl Session {
     }
 
     /// The typed operation behind `INFER "<prompt>" GENERATE <n>` on a VINDEX3 binding: greedy continuation
-    /// for up to `max_new` tokens, stopping before a built-in stop token.
+    /// for up to `max_new` tokens, stopping before a stop token the container declares.
     pub fn generate(&self, prompt: &str, max_new: usize) -> Result<Generated, LqlError> {
         let (runtime, tokenizer, overlay, bos_token) = self.v3_text_program("INFER")?;
         let prompt_ids = encode_raw_prompt(tokenizer, prompt, bos_token)?;
+        let stops = generate::declared_stops(self.v3_path()?)?;
         let start = std::time::Instant::now();
-        let (result, text) =
-            generate::greedy_generate(runtime, overlay, tokenizer, &prompt_ids, max_new)?;
+        let (result, text) = generate::greedy_generate(
+            runtime,
+            overlay,
+            tokenizer,
+            &prompt_ids,
+            max_new,
+            &stops.eos,
+        )?;
+        let knn = knn_not_applied_note(overlay, "GENERATE");
         Ok(Generated {
+            notes: stops.note.into_iter().chain(knn).collect(),
             prompt_ids,
             prompt_len: result.prompt_len,
             token_ids: result.tokens,
@@ -296,10 +342,11 @@ impl Session {
         prompt: &str,
         top_k: usize,
         generate: Option<u32>,
+        route: &larql_inference::KnnRouteMode,
     ) -> Result<Vec<String>, LqlError> {
         match generate {
             None => {
-                let predicted = self.predict(prompt, top_k)?;
+                let predicted = self.predict_routed(prompt, top_k, route)?;
                 let mut out = Vec::new();
                 out.push("Predictions (VINDEX3 program):".into());
                 match &predicted.knn_override {
@@ -356,7 +403,7 @@ impl Session {
             Some(n) => {
                 let generated = self.generate(prompt, n as usize)?;
                 let ids: Vec<String> = generated.token_ids.iter().map(u32::to_string).collect();
-                Ok(vec![
+                let mut out = vec![
                     format!("Generated ({} tokens, greedy):", generated.token_ids.len()),
                     format!("  ids:  {}", ids.join(",")),
                     format!("  text: {}", generated.text),
@@ -365,7 +412,9 @@ impl Session {
                         generated.prompt_len, generated.prompt_len,
                     ),
                     format!("  {:.0}ms", generated.elapsed_ms),
-                ])
+                ];
+                out.extend(generated.notes.iter().map(|note| format!("  {note}")));
+                Ok(out)
             }
         }
     }
@@ -511,7 +560,10 @@ impl Session {
 
     /// `SHOW LAYERS` on a V3 binding: per-layer attention facts, read
     /// off the executable plan.
-    pub(crate) fn exec_v3_show_layers(&self) -> Result<Vec<String>, LqlError> {
+    pub(crate) fn exec_v3_show_layers(
+        &self,
+        range: Option<&crate::ast::Range>,
+    ) -> Result<Vec<String>, LqlError> {
         let Backend::Vindex3 { runtime, .. } = &self.backend else {
             unreachable!("caller matched the backend");
         };
@@ -522,7 +574,9 @@ impl Session {
             "Layer", "Attention", "Window", "Q heads", "KV heads", "Head dim"
         ));
         out.push("-".repeat(60));
-        for (index, layer) in plan.layers.iter().enumerate() {
+        let shown =
+            |index: usize| range.is_none_or(|r| crate::executor::helpers::in_range(r, index));
+        for (index, layer) in plan.layers.iter().enumerate().filter(|(i, _)| shown(*i)) {
             // A linear-attention layer has no window and no softmax head
             // geometry to show. The columns read `-` rather than borrowing
             // the recurrence's head counts, which describe a fixed-size
@@ -568,4 +622,29 @@ impl Session {
         }
         Ok(out)
     }
+}
+
+/// The store's answer under `route`, or `None` where the model's own prediction stands. `Verified` and
+/// `TwoTier` check a candidate's entity against the prompt's text.
+fn routed_override(
+    raw: Vec<(String, f64)>,
+    residuals: &[(usize, Vec<f32>)],
+    store: &larql_vindex::KnnStore,
+    top_k: usize,
+    prompt: &str,
+    route: &larql_inference::KnnRouteMode,
+) -> Option<larql_inference::KnnOverride> {
+    use larql_inference::forward::{apply_knn_override_two_tier, apply_knn_override_verified};
+    use larql_inference::KnnRouteMode;
+    let store = Some(store);
+    let (_, answer) = match route {
+        KnnRouteMode::Legacy => larql_inference::apply_knn_override(raw, residuals, store, top_k),
+        KnnRouteMode::Verified { k, threshold } => {
+            apply_knn_override_verified(raw, residuals, store, top_k, prompt, *k, *threshold)
+        }
+        KnnRouteMode::TwoTier { k, threshold } => {
+            apply_knn_override_two_tier(raw, residuals, store, top_k, prompt, *k, *threshold)
+        }
+    };
+    answer
 }

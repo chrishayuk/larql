@@ -12,6 +12,11 @@ pub enum RemoteMoeError {
     NoShard { expert_id: usize },
     /// HTTP client construction failed.
     Client(String),
+    /// The layer's router tensor is declared and not in the vindex. Without it
+    /// no expert can be selected, so the layer cannot be dispatched.
+    RouterMissing { layer: usize, tensor: String },
+    /// The architecture declares a routing rule the client does not compute.
+    RouterUnsupported { layer: usize, detail: String },
     /// One shard failed the experts it was asked for. Wraps the transport
     /// cause with where it happened, so the error that reaches the caller of
     /// generation says which shard, which layer and which experts went
@@ -56,6 +61,16 @@ impl std::fmt::Display for RemoteMoeError {
             Self::BadResponse(msg) => write!(f, "bad expert response: {msg}"),
             Self::NoShard { expert_id } => write!(f, "no shard owns expert {expert_id}"),
             Self::Client(msg) => write!(f, "HTTP client error: {msg}"),
+            Self::RouterMissing { layer, tensor } => write!(
+                f,
+                "layer {layer} has no `{tensor}` in this vindex, so its experts cannot be \
+                 routed; re-extract it at the inference level"
+            ),
+            Self::RouterUnsupported { layer, detail } => write!(
+                f,
+                "layer {layer}: remote expert dispatch does not support this model's routing \
+                 ({detail}); run it without `--moe-shards`"
+            ),
             Self::ShardFailed {
                 url,
                 layers,

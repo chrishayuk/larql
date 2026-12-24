@@ -29,7 +29,7 @@
 //!
 //! ```text
 //! LARQL_KIMI_MOE_FIXTURE=/tmp/kimi_moe_fixture \
-//!   cargo test -p larql-vindex --features gpu --release --lib epoch -- --nocapture
+//!   cargo test -p larql-vindex --features gpu --release --lib epoch -- --ignored --nocapture
 //! ```
 
 use larql_compute_metal::trait_impl::bf16_moe_block::{
@@ -83,10 +83,9 @@ impl BlockWeights {
 }
 
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_execution_epoch_ceiling() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let templates = (
         Bank::build(&fx, Stage::Gate),
         Bank::build(&fx, Stage::Up),

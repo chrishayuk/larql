@@ -86,6 +86,13 @@ fn run_infer(
 ) -> Result<serde_json::Value, ServerError> {
     crate::routes::limits::within("top", req.top, crate::routes::limits::MAX_RESULT_ROWS)
         .map_err(ServerError::BadRequest)?;
+    if ![INFER_MODE_WALK, INFER_MODE_DENSE, INFER_MODE_COMPARE].contains(&req.mode.as_str()) {
+        return Err(ServerError::BadRequest(format!(
+            "unknown mode '{}' (expected '{INFER_MODE_WALK}', '{INFER_MODE_DENSE}' or \
+             '{INFER_MODE_COMPARE}')",
+            req.mode
+        )));
+    }
     if model.infer_disabled {
         return Err(ServerError::InferenceUnavailable(
             "inference disabled (--no-infer)".into(),
@@ -369,7 +376,7 @@ pub(crate) async fn run_infer_with_timeout(
 ) -> Result<serde_json::Value, ServerError> {
     let started = std::time::Instant::now();
     let handle =
-        tokio::task::spawn_blocking(move || run_infer(&state, &model, &req, session_id.as_deref()));
+        crate::work::spawn_blocking(move || run_infer(&state, &model, &req, session_id.as_deref()));
 
     if timeout.is_zero() {
         return handle

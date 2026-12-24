@@ -1,10 +1,10 @@
 //! CPU-1A2: what the dense projections around Gated DeltaNet cost, and
 //! whether the BLAS-backed path is faster at each shape.
 //!
-//! Measurement, not a pass/fail gate — env-gated so it never runs in CI:
+//! Measurement, not a pass/fail gate — `#[ignore]`d so it never runs in CI:
 //!
 //! ```text
-//! QW_PROJ_BENCH=1 cargo test --release projection_bench -- --nocapture
+//! cargo test --release projection_bench -- --ignored --nocapture
 //! ```
 //!
 //! The two tiny projections (`in_proj_a`/`in_proj_b`, 48 x 5120) are here
@@ -75,11 +75,8 @@ fn bench(label: &str, out_dim: usize, in_dim: usize) {
 }
 
 #[test]
+#[ignore = "prints a timing report and asserts nothing; run explicitly"]
 fn projection_bench() {
-    if std::env::var("QW_PROJ_BENCH").is_err() {
-        eprintln!("SKIP projection_bench: set QW_PROJ_BENCH=1");
-        return;
-    }
     println!("\n  Qwen3.8 dense projections — scalar vs larql-compute BLAS\n");
     for (label, out_dim, in_dim) in SHAPES {
         bench(label, *out_dim, *in_dim);

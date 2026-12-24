@@ -228,7 +228,10 @@ impl GridState {
             entry.requests_in_flight = requests_in_flight;
             entry.req_per_sec = req_per_sec;
             entry.last_seen = Instant::now();
-            for ls in layer_stats {
+            // A server reports on the layers it serves; keeping any other
+            // key would let the map grow for as long as the stream lives.
+            let owned = entry.layer_start..=entry.layer_end;
+            for ls in layer_stats.into_iter().filter(|s| owned.contains(&s.layer)) {
                 entry
                     .layer_latencies
                     .insert(ls.layer, (ls.avg_ms, ls.p99_ms));

@@ -83,7 +83,11 @@ fn parse_graph(v: &Value) -> Option<Graph> {
         if row.len() < 2 { return None; }
         let a = row[0].as_str()?;
         let b = row[1].as_str()?;
-        let w = row.get(2).and_then(|v| v.as_u64()).unwrap_or(1);
+        // Only a missing weight is 1; one this cannot represent is declined.
+        let w = match row.get(2) {
+            Some(weight) => weight.as_u64()?,
+            None => 1,
+        };
         let ai = g.node(a);
         let bi = g.node(b);
         g.edges.push(Edge { from: ai, to: bi, weight: w });
@@ -180,4 +184,17 @@ fn kruskal(g: &Graph) -> (u64, Vec<Edge>) {
         }
     }
     (weight, out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_weight_it_cannot_represent_is_declined() {
+        assert!(parse_graph(&json!([["a", "b"], ["b", "c", 4]])).is_some());
+        for weight in [json!(2.5), json!(-1), json!("3")] {
+            assert!(parse_graph(&json!([["a", "b", weight]])).is_none());
+        }
+    }
 }

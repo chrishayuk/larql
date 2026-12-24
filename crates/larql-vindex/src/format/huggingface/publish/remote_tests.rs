@@ -572,6 +572,40 @@ fn create_hf_repo_409_conflict_is_ok() {
     mock.assert();
 }
 
+/// The create call's `private` is ignored for a repo that exists.
+#[test]
+#[serial]
+fn a_private_publish_into_an_existing_repo_needs_that_repo_to_be_private() {
+    let cases = [
+        (200, r#"{"private": true}"#, None),
+        (200, r#"{"private": false}"#, Some("is not private")),
+        (200, r#"{}"#, Some("is not private")),
+        (403, "", Some("403")),
+    ];
+    for (status, body, refusal) in cases {
+        let mut server = mockito::Server::new();
+        let _guard = EnvBaseGuard::new(&server.url());
+        let _create = server
+            .mock("POST", "/api/repos/create")
+            .with_status(409)
+            .create();
+        let info = server
+            .mock("GET", "/api/models/org/repo")
+            .with_status(status)
+            .with_body(body)
+            .create();
+        let outcome = create_hf_repo("org/repo", "t", "model", true);
+        info.assert();
+        match refusal {
+            None => outcome.unwrap(),
+            Some(why) => {
+                let err = outcome.expect_err(body).to_string();
+                assert!(err.contains(why), "{err}");
+            }
+        }
+    }
+}
+
 #[test]
 #[serial]
 fn create_hf_repo_other_error_propagates() {

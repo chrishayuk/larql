@@ -16,7 +16,8 @@ use serde_json::{json, Value};
 use crate::ast::Statement;
 use crate::executor::Session;
 use crate::parser;
-use crate::repl::{batch_statements, statement_label, BatchOutcome};
+use crate::repl::{statement_label, BatchOutcome};
+use crate::statement_split::batch_statements;
 
 /// A statement's JSON form: its record's `kind`, and whether it carries `data`.
 fn json_form(stmt: &Statement) -> Option<(&'static str, bool)> {

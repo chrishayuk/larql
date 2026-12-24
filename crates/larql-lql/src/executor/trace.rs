@@ -44,9 +44,10 @@ impl super::Session {
         } = &self.backend
         {
             let ffn = larql_inference::WeightFfn { weights };
+            let token_ids = super::query::encode_dense_prompt(weights, tokenizer, prompt)?;
             return self.exec_trace_with_ffn(
-                weights, tokenizer, &ffn, None, None, prompt, answer, decompose, layers, positions,
-                save,
+                weights, tokenizer, &ffn, None, None, prompt, &token_ids, answer, decompose,
+                layers, positions, save,
             );
         }
 
@@ -82,6 +83,7 @@ impl super::Session {
         // production INFER path produces.
         let walk_ffn = larql_inference::vindex::WalkFfn::new_unlimited(&weights, patched);
 
+        let token_ids = super::query::encode_vindex_prompt(config, &tokenizer, prompt)?;
         self.exec_trace_with_ffn(
             &weights,
             &tokenizer,
@@ -89,6 +91,7 @@ impl super::Session {
             Some(patched as &dyn larql_vindex::GateIndex),
             Some(&patched.knn_store),
             prompt,
+            &token_ids,
             answer,
             decompose,
             layers,
@@ -106,16 +109,19 @@ impl super::Session {
         gate_index: Option<&dyn larql_vindex::GateIndex>,
         knn_store: Option<&larql_vindex::KnnStore>,
         prompt: &str,
+        token_ids: &[u32],
         answer: Option<&str>,
         decompose: bool,
         layers: Option<&Range>,
         positions: Option<TracePositionMode>,
         save: Option<&str>,
     ) -> Result<Vec<String>, LqlError> {
-        let encoding = tokenizer
-            .encode(prompt, true)
-            .map_err(|e| LqlError::exec("tokenize error", e))?;
-        let token_ids: Vec<u32> = encoding.get_ids().to_vec();
+        if token_ids.is_empty() {
+            return Err(LqlError::Execution("empty prompt".into()));
+        }
+        let answer = answer
+            .map(|text| Ok::<_, LqlError>((text, answer_token(tokenizer, text)?)))
+            .transpose()?;
 
         let pending_retrieval_override = match (gate_index, knn_store) {
             (Some(gate_index), Some(store)) if !store.is_empty() => {
@@ -124,7 +130,7 @@ impl super::Session {
                     tokenizer,
                     gate_index,
                     Some(store),
-                    &token_ids,
+                    token_ids,
                     1,
                     &larql_inference::KnnRouteMode::from_env(),
                 );
@@ -150,7 +156,7 @@ impl super::Session {
         }
 
         let start = std::time::Instant::now();
-        let mut trace = larql_inference::trace_residuals(weights, &token_ids, pos, false, ffn);
+        let mut trace = larql_inference::trace_residuals(weights, token_ids, pos, false, ffn);
         let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
 
         // Fill in token strings
@@ -175,22 +181,31 @@ impl super::Session {
         ));
 
         // Determine layer range to display
+        let last_layer = n_layers as i32 - 1;
         let (l_start, l_end) = match layers {
-            Some(r) => (r.start as i32, r.end as i32),
-            None => (-1, n_layers as i32 - 1),
+            Some(r) => (
+                i32::try_from(r.start).unwrap_or(i32::MAX),
+                i32::try_from(r.end).map_or(last_layer, |end| end.min(last_layer)),
+            ),
+            None => (-1, last_layer),
         };
 
         // If ANSWER specified: show answer trajectory
-        if let Some(answer_str) = answer {
-            let answer_tok = tokenizer
-                .encode(format!(" {}", answer_str), true)
-                .map_err(|e| LqlError::exec("tokenize answer", e))?;
-            let answer_id = *answer_tok.get_ids().last().unwrap_or(&0);
-
-            let traj = trace.answer_trajectory(weights, answer_id);
+        if let Some((answer_str, answer)) = answer {
+            let traj = trace.answer_trajectory(weights, answer.id);
 
             out.push(String::new());
             out.push(format!("Answer trajectory for '{}':", answer_str));
+            if answer.of > 1 {
+                let text = tokenizer
+                    .decode(&[answer.id], false)
+                    .unwrap_or_else(|_| format!("#{}", answer.id));
+                out.push(format!(
+                    "  tracking {text:?}, the first of the answer's {} tokens (the one INSERT \
+                     installs)",
+                    answer.of
+                ));
+            }
             out.push(format!(
                 "  {:>5} {:>6} {:>8} {:>9} {:>9} {:>8}",
                 "Layer", "Rank", "Prob", "Attn", "FFN", "Who"
@@ -324,6 +339,30 @@ impl super::Session {
         }
         Ok(out)
     }
+}
+
+/// The token `FOR` tracks: the first of `" <answer>"`, which is what a prompt's
+/// next token is when the model gives the answer and what INSERT installs.
+struct AnswerToken {
+    id: u32,
+    /// How many tokens the whole answer is.
+    of: usize,
+}
+
+fn answer_token(
+    tokenizer: &larql_inference::tokenizers::Tokenizer,
+    answer: &str,
+) -> Result<AnswerToken, LqlError> {
+    let encoding = tokenizer
+        .encode(format!(" {answer}"), false)
+        .map_err(|e| LqlError::exec("tokenize answer", e))?;
+    let ids = encoding.get_ids();
+    let Some(&id) = ids.first() else {
+        return Err(LqlError::Execution(format!(
+            "TRACE FOR {answer:?} encodes to no tokens, so there is nothing to track"
+        )));
+    };
+    Ok(AnswerToken { id, of: ids.len() })
 }
 
 fn vec_norm(v: &[f32]) -> f32 {

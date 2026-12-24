@@ -32,9 +32,9 @@ pub(in super::super) fn select_experts_reference(
     let mut selected = if call.router_kind == MoeRouterKind::TopKRenormScaled {
         select_experts_gemma4_reference(call)?
     } else if call.router_kind == MoeRouterKind::Sigmoid {
-        select_experts_sigmoid_reference(call)
+        select_experts_sigmoid_reference(call)?
     } else {
-        select_experts_softmax_reference(call)
+        select_experts_softmax_reference(call)?
     };
     // `routed_scaling_factor`: the reference multiplies the routed sum;
     // multiplying each weight is the same sum.
@@ -44,6 +44,33 @@ pub(in super::super) fn select_experts_reference(
     Ok(selected)
 }
 
+/// The router's raw logits over `input`, one per expert.
+///
+/// The router matrix is `[experts, input]`, and `input` is NOT always as
+/// wide as the experts' own input: on a latent routed branch the experts
+/// read the bottleneck and the router reads the un-projected residual. So
+/// the width comes from the vector the router reads, never from
+/// `call.hidden`, and a matrix of any other shape is refused.
+fn router_logits(call: &RoutedFfnCall<'_>, input: &[f32]) -> Result<Vec<f32>, VindexError> {
+    if call.router.len() != call.experts * input.len() {
+        return Err(VindexError::Parse(format!(
+            "the router holds {} weights, but {} experts reading a {}-wide input need {}; \
+             the plan must bind a router of that shape",
+            call.router.len(),
+            call.experts,
+            input.len(),
+            call.experts * input.len(),
+        )));
+    }
+    Ok(matvec(call.router, call.experts, input.len(), input))
+}
+
+/// The vector the router reads: its own input where the call names one,
+/// otherwise the experts'.
+fn routed_from<'a>(call: &RoutedFfnCall<'a>) -> &'a [f32] {
+    call.router_input.unwrap_or(call.x)
+}
+
 /// `weights / (weights.sum() + 1e-20)` — the reference's literal.
 pub(super) const RENORM_EPS: f32 = 1e-20;
 
@@ -51,8 +78,10 @@ pub(super) const RENORM_EPS: f32 = 1e-20;
 /// are sigmoids of the logits; `topk` runs over `scores +
 /// e_score_correction_bias`; the gathered weights are the UNCORRECTED
 /// scores, renormalised when `norm_topk_prob`.
-pub(super) fn select_experts_sigmoid_reference(call: &RoutedFfnCall<'_>) -> Vec<(usize, f32)> {
-    let logits = matvec(call.router, call.experts, call.hidden, call.x);
+pub(super) fn select_experts_sigmoid_reference(
+    call: &RoutedFfnCall<'_>,
+) -> Result<Vec<(usize, f32)>, VindexError> {
+    let logits = router_logits(call, routed_from(call))?;
     let scores: Vec<f32> = logits.iter().map(|l| 1.0 / (1.0 + (-l).exp())).collect();
     let mut ranked: Vec<(usize, f32)> = scores
         .iter()
@@ -69,12 +98,14 @@ pub(super) fn select_experts_sigmoid_reference(call: &RoutedFfnCall<'_>) -> Vec<
             *w /= denominator;
         }
     }
-    selected
+    Ok(selected)
 }
 
 /// The softmax routers, literal (see [`select_experts_reference`]).
-pub(super) fn select_experts_softmax_reference(call: &RoutedFfnCall<'_>) -> Vec<(usize, f32)> {
-    let mut logits = matvec(call.router, call.experts, call.hidden, call.x);
+pub(super) fn select_experts_softmax_reference(
+    call: &RoutedFfnCall<'_>,
+) -> Result<Vec<(usize, f32)>, VindexError> {
+    let mut logits = router_logits(call, routed_from(call))?;
     if let Some(bias) = call.router_bias {
         for (l, b) in logits.iter_mut().zip(bias) {
             *l += b;
@@ -91,11 +122,11 @@ pub(super) fn select_experts_softmax_reference(call: &RoutedFfnCall<'_>) -> Vec<
             ranked.iter().take(k).map(|r| (r.1 - max).exp()).sum()
         }
     };
-    ranked
+    Ok(ranked
         .into_iter()
         .take(k)
         .map(|(e, l)| (e, (l - max).exp() / denominator))
-        .collect()
+        .collect())
 }
 
 /// Gemma 4's router, literal (see [`select_experts_reference`]). Every
@@ -116,7 +147,7 @@ pub(super) fn select_experts_gemma4_reference(
     let eps = call
         .router_norm_eps
         .ok_or_else(|| missing("router norm eps"))?;
-    let residual = call.router_input.unwrap_or(call.x);
+    let residual = routed_from(call);
     // Scale-less RMS norm: x / sqrt(mean(x²) + eps), in f32 as HF does.
     let mean_sq = residual.iter().map(|v| v * v).sum::<f32>() / residual.len() as f32;
     let inv_rms = 1.0 / (mean_sq + eps as f32).sqrt();
@@ -126,7 +157,7 @@ pub(super) fn select_experts_gemma4_reference(
         .zip(router_scale)
         .map(|(v, s)| v * inv_rms * s / root_hidden)
         .collect();
-    let logits = matvec(call.router, call.experts, call.hidden, &conditioned);
+    let logits = router_logits(call, &conditioned)?;
     let mut ranked: Vec<(usize, f32)> = logits.iter().copied().enumerate().collect();
     ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
     let k = call.top_k.min(ranked.len());

@@ -41,6 +41,14 @@ pub(crate) enum RangeBehaviour {
     /// `206`, but one byte short of what was asked for. What a
     /// rate-limiting host does.
     Truncate,
+    /// `206` with the right number of bytes and a `Content-Range` naming
+    /// another place in the file.
+    Misplace,
+    /// What [`Self::Honour`] does, with no commit header on any reply: the
+    /// hub under load, or a proxy that drops headers it does not know.
+    Unpinned,
+    /// `429` to every request.
+    Refuse,
 }
 
 /// A running mock repo. Restores `HF_ENDPOINT` on drop.
@@ -155,6 +163,18 @@ fn mock_file(
     behaviour: RangeBehaviour,
 ) -> Vec<Mock> {
     let body = std::fs::read(path).expect("read fixture file");
+    if behaviour == RangeBehaviour::Refuse {
+        return vec![server
+            .mock("GET", url.as_str())
+            .with_status(429)
+            .expect_at_least(0)
+            .create()];
+    }
+    // Sent under a name nothing reads, so the reply differs in only that.
+    let commit_header = match behaviour {
+        RangeBehaviour::Unpinned => "x-not-the-commit",
+        _ => COMMIT_HEADER,
+    };
 
     // Un-ranged fallback FIRST: mockito matches the most recently
     // registered mock, so the ranged mock below must be registered last
@@ -162,7 +182,7 @@ fn mock_file(
     let unranged = server
         .mock("GET", url.as_str())
         .with_status(200)
-        .with_header(COMMIT_HEADER, MOCK_COMMIT)
+        .with_header(commit_header, MOCK_COMMIT)
         .with_body(body.clone())
         .expect_at_least(0)
         .create();
@@ -172,18 +192,27 @@ fn mock_file(
             .mock("GET", url.as_str())
             .match_header("range", Matcher::Regex("bytes=.*".to_string()))
             .with_status(200)
-            .with_header(COMMIT_HEADER, MOCK_COMMIT)
+            .with_header(commit_header, MOCK_COMMIT)
             .with_body(body)
             .expect_at_least(0)
             .create(),
         _ => {
+            let total = body.len();
             let whole = body;
             let truncate = behaviour == RangeBehaviour::Truncate;
             server
                 .mock("GET", url.as_str())
                 .match_header("range", Matcher::Regex("bytes=.*".to_string()))
                 .with_status(206)
-                .with_header(COMMIT_HEADER, MOCK_COMMIT)
+                .with_header(commit_header, MOCK_COMMIT)
+                .with_header_from_request("content-range", move |request| {
+                    let header = request.header("range")[0].to_str().expect("range is text");
+                    let mut span = header.trim().replacen("bytes=", "bytes ", 1);
+                    if behaviour == RangeBehaviour::Misplace {
+                        span = "bytes 0-0".to_string();
+                    }
+                    format!("{span}/{total}")
+                })
                 .with_body_from_request(move |request| {
                     let header = request
                         .header("range")

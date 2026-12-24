@@ -39,7 +39,9 @@ pub(super) static INFER: StatementHelp = StatementHelp {
     does: &[
         "Runs a full forward pass and prints the top next-token predictions. GENERATE <n> continues",
         "greedily for <n> tokens (VINDEX3 containers only). ROUTE VERIFY selects the checked router",
-        "for facts stored by INSERT ... MODE KNN.",
+        "for facts stored by INSERT ... MODE KNN. GENERATE stops before a stop token the container",
+        "declares. GENERATE, a stepped INFER (PROBE, WATCH, SCORE, WITH, TOKENS) and --json do not apply",
+        "KNN facts, and say so when the session holds any.",
         "PROBE, WATCH and WITH (VINDEX3 containers) step the prompt through the decode session, as",
         "`larql vindex3 observe` does, and report at the prompt's last position: each PROBE token's",
         "probability (each must be one token), the sources each WATCH head weights most (default 4), or",
@@ -97,6 +99,8 @@ pub(super) static INFER: StatementHelp = StatementHelp {
     refusals: &[
         "The container carries no tokenizer.json. A prompt of token ids is refused too.",
         "GENERATE on anything but a VINDEX3 container.",
+        "COMPARE, ROUTE ... EXIT, and ROUTE with GENERATE on a VINDEX3 container; ROUTE on live weights or",
+        "a remote server; COMPARE or ROUTE together with a stepped clause.",
         "Under the PUBLIC_EXPLORER profile: GENERATE above 32, and PROBE, WATCH, SCORE, WITH, COMPARE, ROUTE",
         "VERIFY or a TOKENS or named prompt (the profile serves INFER \"<text>\" [TOP n] [GENERATE n]).",
         "PROBE, WATCH, SCORE, WITH or a TOKENS or named token prompt on anything but a VINDEX3 container.",
@@ -120,13 +124,17 @@ pub(super) static WALK: StatementHelp = StatementHelp {
     ],
     does: &[
         "Scans which gate features fire for the prompt's last token embedding, per layer. It is a",
-        "browse of the feature space, not inference: no attention runs.",
+        "browse of the feature space, not inference: no attention runs. MODE PURE names the one walk",
+        "there is, the sparse gate KNN.",
     ],
     examples: &["WALK \"France\" TOP 10;", "WALK \"The capital of France is\" TOP 5 LAYERS 24-33;"],
     needs: &[Need::Backend, Need::Tokenizer],
     effect: &["Read-only."],
     operands: &[],
-    refusals: &["The container carries no tokenizer.json."],
+    refusals: &[
+        "The container carries no tokenizer.json.",
+        "MODE HYBRID and MODE DENSE: neither walk exists.",
+    ],
     related: &["DESCRIBE", "EXPLAIN", "INFER"],
 };
 
@@ -138,7 +146,7 @@ pub(super) static EXPLAIN: StatementHelp = StatementHelp {
         "EXPLAIN {INFER | WALK} \"<prompt>\" [LAYERS <a>-<b>] [VERBOSE] [TOP <n>] [RELATIONS ONLY] [WITH ATTENTION] [SYNTAX | KNOWLEDGE | OUTPUT | ALL LAYERS];",
     ],
     does: &[
-        "EXPLAIN WALK prints the per-layer feature trace of a WALK. EXPLAIN INFER on a VINDEX3",
+        "EXPLAIN WALK prints the per-layer feature trace of a WALK, TOP features per layer. EXPLAIN INFER on a VINDEX3",
         "container prints the executable plan without running a token: each layer's ops and the",
         "tensors they read. The part of a tensor after \"::\" is the name the weight-edit statements take.",
     ],
@@ -149,7 +157,11 @@ pub(super) static EXPLAIN: StatementHelp = StatementHelp {
     ],
     effect: &["Read-only."],
     operands: &[],
-    refusals: &["EXPLAIN WALK when the container carries no tokenizer.json."],
+    refusals: &[
+        "EXPLAIN WALK when the container carries no tokenizer.json, or WITH ATTENTION.",
+        "EXPLAIN INFER on a VINDEX3 container or live weights with LAYERS, a band, VERBOSE, RELATIONS",
+        "ONLY or WITH ATTENTION: there is no per-feature trace to select from.",
+    ],
     related: &["INFER", "WALK", "UPDATE WEIGHTS"],
 };
 

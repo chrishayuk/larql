@@ -26,7 +26,7 @@ pub(super) fn generate_stream(
     initial_ids: &[u32],
     args: &WalkArgs,
     verbose: bool,
-) -> Vec<u32> {
+) -> Result<(), Box<dyn std::error::Error>> {
     use crate::commands::primary::run_cmd::KvCacheKind;
     use std::io::Write;
     let mut stdout = std::io::stdout();
@@ -54,12 +54,8 @@ pub(super) fn generate_stream(
     let engine_spec = requested_engine_spec(args);
     let (kind, label) = match engine_spec {
         Some(spec) => {
-            let kind = EngineKind::from_name(&spec).unwrap_or_else(|| {
-                eprintln!(
-                    "warning: unknown --engine spec {spec:?}, falling back to standard (unbounded)"
-                );
-                EngineKind::Standard { window_size: None }
-            });
+            let kind = EngineKind::from_name(&spec)
+                .ok_or_else(|| format!("--engine {spec:?}: unknown engine or parameter"))?;
             let label = match &kind {
                 EngineKind::Standard { window_size: None } => "engine=standard",
                 EngineKind::Standard {
@@ -96,7 +92,7 @@ pub(super) fn generate_stream(
         },
     };
     let mut engine = kind.build(backend);
-    let generated = larql_kv::generation::generate_with_engine(
+    let generation = larql_kv::generation::generate_with_engine_checked(
         &mut engine,
         weights,
         tokenizer,
@@ -118,12 +114,28 @@ pub(super) fn generate_stream(
         // token decode stays on CPU regardless.
         eprintln!(
             "  Generated {} tokens ({}) — backend={} (decode matmuls usually below GPU threshold)",
-            generated.len(),
+            generation.tokens.len(),
             label,
             backend_name,
         );
     }
-    generated
+    whole_generation(generation)
+}
+
+/// Refuse a generation an engine failure cut short: the tokens already streamed
+/// are not the model's whole answer, and the command must not exit as if they
+/// were.
+pub(super) fn whole_generation(
+    generation: larql_kv::generation::EngineGeneration,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match generation.error {
+        None => Ok(()),
+        Some(error) => Err(format!(
+            "generation aborted after {} token(s): {error}",
+            generation.tokens.len()
+        )
+        .into()),
+    }
 }
 
 pub(super) fn is_stop_token(s: &str) -> bool {

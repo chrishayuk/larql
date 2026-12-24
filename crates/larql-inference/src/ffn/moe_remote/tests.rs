@@ -534,8 +534,9 @@ fn predispatch_refuses_an_expert_no_shard_owns() {
     // experts ("partial deployment") and return the rest as the answer.
     let weights = crate::test_utils::make_test_gemma4_moe_weights();
     let layer = 0;
-    let router =
-        crate::vindex::build_moe_router_weights(&weights, &*weights.arch, layer).expect("router");
+    let router = crate::vindex::build_moe_router_weights(&weights, &*weights.arch, layer)
+        .expect("supported")
+        .expect("router");
     let backend = RemoteMoeBackend {
         shards: Arc::new(RwLock::new(vec![make_unit_shard(&[(layer + 1, 0)])])),
     };
@@ -577,4 +578,49 @@ fn every_remote_moe_error_says_what_failed() {
         assert!(message.contains(needle), "{message}");
         assert!(std::error::Error::source(&err).is_none());
     }
+}
+
+#[test]
+fn a_layer_left_out_of_a_shard_reply_is_refused() {
+    use super::backend::predispatch::check_layers_answered;
+    let check = |asked: &[usize], answered: &[usize]| {
+        check_layers_answered(asked.iter().copied(), answered.iter().copied())
+    };
+    assert!(check(&[0, 1, 2], &[2, 0, 1]).is_ok());
+    let err = check(&[0, 1, 2], &[0, 2]).unwrap_err().to_string();
+    assert!(err.contains("answered layers [0, 2]"), "{err}");
+    assert!(check(&[0, 1], &[0, 1, 1]).is_err());
+}
+
+/// A shard that accepts the connection and never answers.
+#[test]
+fn a_silent_grpc_shard_fails_within_the_configured_timeout() {
+    use super::shard::Shard;
+    use super::wire::ExpertCallItem;
+    const TIMEOUT: std::time::Duration = std::time::Duration::from_millis(200);
+    /// Far above the timeout, far below a hang.
+    const PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind a local port");
+    let address = listener.local_addr().expect("bound");
+    let mut config = super::ShardConfig::new(0, 3, format!("grpc://{address}"));
+    config.timeout = TIMEOUT;
+    config.api_key = None;
+
+    let (done, outcome) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let call = Shard::connect(config).and_then(|shard| {
+            shard.call_batch(&[ExpertCallItem {
+                layer: 0,
+                expert_id: 0,
+                residual: vec![0.0; 4],
+            }])
+        });
+        let _ = done.send(call.err());
+    });
+    let error = outcome
+        .recv_timeout(PATIENCE)
+        .expect("the call hung past its timeout");
+    assert!(error.is_some(), "nothing answered, so nothing can succeed");
+    drop(listener);
 }

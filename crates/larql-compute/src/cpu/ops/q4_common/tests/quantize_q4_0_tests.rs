@@ -237,15 +237,47 @@ fn q4k_matmul_rows_match_q4k_matvec() {
     }
 }
 
-/// Defensive shape guard: `hidden` not a multiple of 256 → zeroed
-/// output (mirrors `q4k_matvec_into`).
+/// A shape the matmul cannot compute is refused with `out` untouched. This
+/// used to be zero-filled, which a caller could not tell from an answer.
 #[test]
-fn q4k_matmul_rejects_non_multiple_of_256() {
-    let mut out = vec![1.0f32; 2 * 3]; // seq=2, rows=3, pre-filled to detect zeroing
-    let x = vec![0.5f32; 2 * 100];
-    let w = vec![0u8; 3 * 144];
-    q4k_matmul_into(&mut out, &x, &w, 3, 100, 2);
+fn matmul_refuses_shapes_it_cannot_compute() {
+    let (rows, seq) = (3usize, 2usize);
+    let kernels: [(crate::quant_route::QuantMatmulFn, usize); 2] =
+        [(try_q4k_matmul_into, 144), (try_q6k_matmul_into, 210)];
+    for (kernel, block) in kernels {
+        let refused = |x_len: usize, w_len: usize, hidden: usize| {
+            let mut out = vec![1.0f32; seq * rows];
+            let err = kernel(
+                &mut out,
+                &vec![0.5; x_len],
+                &vec![0; w_len],
+                rows,
+                hidden,
+                seq,
+            )
+            .expect_err("malformed operands");
+            assert_eq!(out, vec![1.0f32; seq * rows], "refused untouched");
+            err
+        };
+        assert_eq!(refused(seq * 100, rows * block, 100).cols, 100);
+        let short = refused(seq * 256, rows * block - 1, 256);
+        assert_eq!(short.needed_bytes, rows * block);
+        assert_eq!(refused(256, rows * block, 256).x_len, 256);
+    }
+}
+
+/// An empty product is a valid request, not a shape error.
+#[test]
+fn matmul_over_zero_columns_is_zero() {
+    let mut out = vec![1.0f32; 6];
+    q4k_matmul_into(&mut out, &[], &[], 3, 0, 2);
     assert_eq!(out, vec![0.0f32; 6]);
+}
+
+#[test]
+#[should_panic(expected = "q4k_matmul_into: refused operands")]
+fn the_infallible_matmul_panics_rather_than_answering_zeros() {
+    q4k_matmul_into(&mut [0.0; 3], &[0.5; 256], &[0; 144], 3, 256, 1);
 }
 
 /// `dot_256_f32` (NEON on aarch64) must match the scalar reference and a

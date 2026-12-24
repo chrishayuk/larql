@@ -15,12 +15,9 @@ use crate::state::LoadedModel;
 /// The boot-time model set: V2 vindexes and VINDEX3 containers.
 pub(super) type BootModels = (Vec<Arc<LoadedModel>>, Vec<Arc<crate::vindex3::V3Model>>);
 
-/// Load every artifact `cli` names, with its layer/expert/unit filters and
-/// remote-MoE backend. Refuses an empty result.
-pub(super) fn load_models(cli: &Cli) -> Result<BootModels, BoxError> {
-    let mut models: Vec<Arc<LoadedModel>> = Vec::new();
-    let mut v3_models: Vec<Arc<crate::vindex3::V3Model>> = Vec::new();
-
+/// The load options `cli` asks for: its layer/expert/unit filters, cache
+/// bounds and remote-MoE backend.
+pub(super) fn load_options(cli: &Cli) -> Result<LoadVindexOptions, BoxError> {
     let layer_range = cli.layer_range()?;
     let expert_filter = cli.experts.as_deref().map(parse_layer_range).transpose()?;
     // --units PATH (per-(layer, expert) ownership manifest) takes precedence
@@ -49,7 +46,7 @@ pub(super) fn load_models(cli: &Cli) -> Result<BootModels, BoxError> {
     }
     let moe_remote = moe_remote_backend(cli)?;
 
-    let load_opts = LoadVindexOptions {
+    Ok(LoadVindexOptions {
         v3_backend: cli.v3_backend,
         no_infer: cli.no_infer,
         ffn_only: cli.ffn_only,
@@ -67,7 +64,13 @@ pub(super) fn load_models(cli: &Cli) -> Result<BootModels, BoxError> {
         expert_filter,
         unit_filter,
         moe_remote,
-    };
+    })
+}
+
+/// Load every artifact `cli` names with `load_opts`. Refuses an empty result.
+pub(super) fn load_models(cli: &Cli, load_opts: LoadVindexOptions) -> Result<BootModels, BoxError> {
+    let mut models: Vec<Arc<LoadedModel>> = Vec::new();
+    let mut v3_models: Vec<Arc<crate::vindex3::V3Model>> = Vec::new();
 
     if let Some(ref dir) = cli.dir {
         let paths = discover_vindexes(dir);
@@ -157,42 +160,51 @@ pub(super) fn memory_preflight(cli: &Cli, models: &[Arc<LoadedModel>]) -> Result
     // start when the configured cgroup leaves no room to load weights;
     // converts a 10-second OOM-kill loop into a one-line startup error.
     if !cli.no_memcheck && !cli.lazy_weights {
-        let total_estimate: u64 = models
-            .iter()
-            // BitNet (--keep-quant) vindexes don't allocate dense
-            // BitLinear tensors at load time — the resident size
-            // estimator targets the dense path and would massively
-            // over-count for them.  Skip until estimate_resident_bytes
-            // grows a bitnet-aware branch.
-            .filter(|m| !m.infer_disabled && !m.is_bitnet())
-            .map(|m| m.config.estimate_resident_bytes())
-            .sum();
-        if total_estimate > 0 {
-            let headroom = cli.memcheck_headroom_mib * 1024 * 1024;
-            let outcome = crate::memcheck::check_memory_headroom(total_estimate, headroom);
-            match &outcome {
-                crate::memcheck::MemCheckOutcome::Ok {
-                    cgroup_max_bytes,
-                    estimate_bytes,
-                } => {
-                    info!(
-                        "Memcheck: estimated {:.1} GB resident vs cgroup memory.max {:.1} GB \
-                         (headroom {} MiB, ok)",
-                        (*estimate_bytes as f64) / (1024.0 * 1024.0 * 1024.0),
-                        (*cgroup_max_bytes as f64) / (1024.0 * 1024.0 * 1024.0),
-                        cli.memcheck_headroom_mib,
-                    );
-                }
-                crate::memcheck::MemCheckOutcome::Skipped { reason } => {
-                    info!("Memcheck: skipped ({reason})");
-                }
-                crate::memcheck::MemCheckOutcome::Tight { .. } => {
-                    return Err(crate::memcheck::explain_tight_outcome(&outcome).into());
-                }
-            }
-        }
+        let models: Vec<&LoadedModel> = models.iter().map(Arc::as_ref).collect();
+        check_memory(cli.memcheck_headroom_mib, &models)?;
     } else if cli.no_memcheck {
         info!("Memcheck: disabled (--no-memcheck)");
+    }
+    Ok(())
+}
+
+/// Refuse when the estimated resident size of `models` and the headroom do not
+/// fit the cgroup's limit.
+pub(super) fn check_memory(headroom_mib: u64, models: &[&LoadedModel]) -> Result<(), BoxError> {
+    let total_estimate: u64 = models
+        .iter()
+        // BitNet (--keep-quant) vindexes don't allocate dense
+        // BitLinear tensors at load time — the resident size
+        // estimator targets the dense path and would massively
+        // over-count for them.  Skip until estimate_resident_bytes
+        // grows a bitnet-aware branch.
+        .filter(|m| !m.infer_disabled && !m.is_bitnet())
+        .map(|m| m.config.estimate_resident_bytes())
+        .sum();
+    if total_estimate == 0 {
+        return Ok(());
+    }
+    let headroom = headroom_mib.saturating_mul(1024 * 1024);
+    let outcome = crate::memcheck::check_memory_headroom(total_estimate, headroom);
+    match &outcome {
+        crate::memcheck::MemCheckOutcome::Ok {
+            cgroup_max_bytes,
+            estimate_bytes,
+        } => {
+            info!(
+                "Memcheck: estimated {:.1} GB resident vs cgroup memory.max {:.1} GB \
+                 (headroom {} MiB, ok)",
+                (*estimate_bytes as f64) / (1024.0 * 1024.0 * 1024.0),
+                (*cgroup_max_bytes as f64) / (1024.0 * 1024.0 * 1024.0),
+                headroom_mib,
+            );
+        }
+        crate::memcheck::MemCheckOutcome::Skipped { reason } => {
+            info!("Memcheck: skipped ({reason})");
+        }
+        crate::memcheck::MemCheckOutcome::Tight { .. } => {
+            return Err(crate::memcheck::explain_tight_outcome(&outcome).into());
+        }
     }
     Ok(())
 }

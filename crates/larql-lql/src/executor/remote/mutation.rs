@@ -13,8 +13,7 @@ use crate::executor::Session;
 
 use super::{require_layer_feature, ENDPOINT_INSERT, ENDPOINT_PATCHES, ENDPOINT_PATCHES_APPLY};
 
-/// Default `confidence` for INSERT/UPDATE when the user doesn't
-/// pass one. 0.9 lands well above the retrieval floor without
+/// Default `confidence` for INSERT when the user doesn't pass one. 0.9 lands well above the retrieval floor without
 /// dominating template-matched siblings.
 const REMOTE_DEFAULT_CONFIDENCE: f32 = 0.9;
 
@@ -35,14 +34,19 @@ impl Session {
         target: &str,
         layer: Option<u32>,
         confidence: Option<f32>,
+        alpha: Option<f32>,
     ) -> Result<Vec<String>, LqlError> {
-        let request = serde_json::json!({
+        let mut request = serde_json::json!({
             "entity": entity,
             "relation": relation,
             "target": target,
             "layer": layer,
             "confidence": confidence.unwrap_or(REMOTE_DEFAULT_CONFIDENCE),
         });
+        // Sent only when given, so an INSERT without ALPHA keeps the server's default.
+        if let Some(alpha) = alpha {
+            request["alpha"] = serde_json::json!(alpha);
+        }
 
         let result = self.remote_post_json(ENDPOINT_INSERT, &request)?;
 
@@ -108,13 +112,23 @@ impl Session {
         let UpdateSet { target, confidence } = UpdateSet::parse(set)?;
         let (layer, feature) = require_layer_feature(conditions, "UPDATE")?;
 
-        let down_meta = target
-            .as_ref()
-            .map(|t| larql_vindex::patch::core::PatchDownMeta {
-                top_token: t.clone(),
-                top_token_id: 0,
-                c_score: confidence.unwrap_or(REMOTE_DEFAULT_CONFIDENCE),
-            });
+        // The patch replaces the slot's whole label, and no endpoint reads
+        // the current one back: a half the statement leaves out would be
+        // dropped or invented.
+        let (Some(target), Some(confidence)) = (target, confidence) else {
+            return Err(LqlError::Execution(
+                "remote UPDATE refused: it needs both target and confidence. The server replaces the slot's \
+                 whole label and cannot return the current one, so the missing half would be \
+                 lost. Nothing was sent. Write UPDATE EDGES SET target = \"...\", confidence = \
+                 ..., or bind a local vindex to change one of them."
+                    .into(),
+            ));
+        };
+        let down_meta = Some(larql_vindex::patch::core::PatchDownMeta {
+            top_token: target.clone(),
+            top_token_id: 0,
+            c_score: confidence,
+        });
 
         let op = larql_vindex::PatchOp::Update {
             layer,
@@ -126,13 +140,15 @@ impl Session {
         };
         self.remote_apply_op("UPDATE", format!("UPDATE L{layer} F{feature}"), op)?;
 
-        let desc = target
-            .as_deref()
-            .map(|t| format!(" target={t}"))
-            .unwrap_or_default();
-        Ok(vec![format!(
-            "Updated: L{layer} F{feature}{desc} → remote session"
-        )])
+        Ok(vec![
+            format!(
+                "Updated: L{layer} F{feature} target={target} confidence={confidence} → remote \
+                 session"
+            ),
+            "  note: the slot's stored token id is now unknown (0); the server encodes no target \
+             for UPDATE"
+                .into(),
+        ])
     }
 
     // ── Session patch management (on the server) ─────────────────
@@ -277,7 +293,7 @@ mod tests {
 
         let session = connect(&server.url());
         let out = session
-            .remote_insert("France", "capital", "Paris", Some(26), Some(0.9))
+            .remote_insert("France", "capital", "Paris", Some(26), Some(0.9), None)
             .expect("remote_insert");
         let joined = out.join("\n");
         assert!(joined.contains("France"));
@@ -310,7 +326,7 @@ mod tests {
 
         let session = connect(&server.url());
         let _ = session
-            .remote_insert("X", "r", "Y", None, None)
+            .remote_insert("X", "r", "Y", None, None, None)
             .expect("remote_insert with default confidence");
     }
 
@@ -412,17 +428,16 @@ mod tests {
     }
 
     #[test]
-    fn remote_update_without_target_omits_target_clause() {
+    fn remote_update_without_target_is_refused_before_sending() {
         let mut server = mockito::Server::new();
         let _stats = server
             .mock("GET", ENDPOINT_STATS)
             .with_status(200)
             .with_body(stats_body())
             .create();
-        let _apply = server
+        let apply = server
             .mock("POST", ENDPOINT_PATCHES_APPLY)
-            .with_status(200)
-            .with_body(serde_json::json!({"applied": 1}).to_string())
+            .expect(0)
             .create();
 
         let session = connect(&server.url());
@@ -442,11 +457,12 @@ mod tests {
                 value: Value::Integer(0),
             },
         ];
-        let out = session
+        let error = session
             .remote_update(&set, &conds)
-            .expect("remote_update no target");
-        let joined = out.join("\n");
-        assert!(!joined.contains("target="));
+            .expect_err("half a label")
+            .to_string();
+        assert!(error.contains("both target and confidence"), "{error}");
+        apply.assert();
     }
 
     // ── Session patch verbs refuse without a remote backend ────────

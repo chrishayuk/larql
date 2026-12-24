@@ -384,3 +384,33 @@ mod cpu_fallback {
         );
     }
 }
+
+/// A misshapen prefill used to be replaced by the raw embeddings, and the
+/// generation carried on from them.
+#[test]
+fn a_misshapen_gpu_prefill_is_an_error_not_the_embeddings() {
+    use crate::test_utils::{
+        make_test_q4k_vindex, make_test_q4k_weights, make_test_tokenizer, MockGpuBackend,
+    };
+    let mut weights = make_test_q4k_weights();
+    let index = make_test_q4k_vindex(&weights);
+    let tokenizer = make_test_tokenizer(weights.vocab_size);
+    let cached = CachedLayerGraph::from_residuals(vec![]);
+    let num_layers = weights.num_layers;
+    let result = generate(
+        &mut weights,
+        &tokenizer,
+        &[0u32, 1, 2],
+        2,
+        &index,
+        &MockGpuBackend::with_short_prefill(1),
+        &cached,
+        0..num_layers,
+    );
+    assert!(result.tokens.is_empty());
+    let error = result.error.expect("a short prefill must be reported");
+    assert!(
+        error.to_string().contains("GPU prefill returned"),
+        "{error}"
+    );
+}

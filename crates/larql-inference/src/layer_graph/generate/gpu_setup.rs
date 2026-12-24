@@ -87,6 +87,12 @@ pub(super) fn build_gpu_decode_setup<'a>(
         )));
     }
     ensure_attention_supported(weights, backend)?;
+    // The pipeline spec has no way to say "experts missing": it would carry
+    // `moe: None` and run the dense half alone.
+    for layer in 0..weights.num_layers {
+        crate::ffn::local_expert_weights(weights, layer)
+            .map_err(|error| GenerateError::missing_weights(error.to_string()))?;
+    }
 
     let first_layer = layer_range.start;
     let intermediate = gate_index.num_features(first_layer);
@@ -322,6 +328,25 @@ mod tests {
         };
         let msg = format!("{err}");
         assert!(msg.contains("Q4"), "error must mention Q4: {msg}");
+    }
+
+    #[test]
+    fn build_gpu_decode_setup_refuses_a_moe_model_without_its_experts() {
+        let mut weights = crate::test_utils::make_test_gemma4_moe_weights();
+        let index = make_test_q4k_vindex(&weights);
+        weights.raw_bytes.clear();
+        let result = build_gpu_decode_setup(
+            &weights,
+            &index,
+            &CpuBackend,
+            0..weights.num_layers,
+            false,
+            None,
+        );
+        let Err(error) = result else {
+            panic!("the experts are gone");
+        };
+        assert!(error.to_string().contains("mixture-of-experts"), "{error}");
     }
 
     // ── reset_and_preallocate_kv_cache ────────────────────────────────────

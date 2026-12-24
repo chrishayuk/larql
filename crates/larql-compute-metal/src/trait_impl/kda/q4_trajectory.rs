@@ -130,7 +130,17 @@ struct Substrate {
     o_norm: Vec<f32>,
 }
 
-fn substrate() -> Substrate {
+/// The one substrate every run in this file shares.
+///
+/// Weights are cached by address, so they must outlive the backend. Rebuilding
+/// them per run let the allocator hand a later arm's weights an earlier arm's
+/// address, and the control then compared an arm against itself.
+fn substrate() -> &'static Substrate {
+    static SUBSTRATE: std::sync::OnceLock<Substrate> = std::sync::OnceLock::new();
+    SUBSTRATE.get_or_init(build_substrate)
+}
+
+fn build_substrate() -> Substrate {
     let (qb, qe) = bf16_matrix(WIDTH, HIDDEN, 0.1);
     let (kb, ke) = bf16_matrix(WIDTH, HIDDEN, 1.3);
     let (vb, ve) = bf16_matrix(WIDTH, HIDDEN, 2.7);

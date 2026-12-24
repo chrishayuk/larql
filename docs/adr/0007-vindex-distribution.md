@@ -88,7 +88,8 @@ copied regardless of the part set.
 | `gate` | `gate_vectors.bin`, `gate_vectors_q4.bin` |
 | `down_meta` | `down_meta.bin`, `down_meta.jsonl` |
 | `ffn` | `interleaved*.bin` + manifests, `up_weights.bin`, `down_weights.bin`, `up_features.bin`, `down_features.bin` |
-| `lm_head` | `lm_head*.bin` |
+| `lm_head` | `lm_head*.bin` (added to any slice that keeps attention of a model with its own output head) |
+| `ple` | `ple_weights.bin` (added likewise for models with per-layer embeddings) |
 | `router` | `router_weights.bin` |
 | `tokenizer` | `tokenizer.json` |
 | `manifest` | `weight_manifest.json` |

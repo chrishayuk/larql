@@ -43,7 +43,7 @@ pub fn snapshot_hf_metadata(source_dir: &Path, output_dir: &Path) -> std::io::Re
             continue;
         }
         let dst = output_dir.join(name);
-        std::fs::copy(&src, &dst)?;
+        crate::fresh_file::copy(&src, &dst)?;
         copied.push((*name).to_string());
     }
     Ok(copied)

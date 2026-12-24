@@ -207,10 +207,8 @@ fn resolve_artifact_path_with(
 }
 
 /// Which branch a reference takes, carrying whatever that branch
-/// already resolved. Split out of [`resolve_artifact_path_with`] so
-/// that `/v1/capabilities` can report the reference forms this server
-/// accepts by *asking the resolver* ([`classify_source`]) rather than
-/// restating its branches in a second list that can drift.
+/// already resolved. [`classify_source`] names the same branches without
+/// resolving any of them.
 ///
 /// The registry arm carries its resolved path because
 /// `resolve_claimed` has already done the work — classifying and then
@@ -249,15 +247,20 @@ fn classify_with(
 /// a checkpoint is `vindex encode`, a capability this server does not
 /// have — which is why the capability table keeps `load` and `encode`
 /// as separate verbs over separate objects.
+///
+/// Nothing is fetched. `resolve_claimed` downloads the model a claimed
+/// name stands for, so asking it here would fetch a source in order to
+/// decide whether it may be loaded.
 pub fn classify_source(reference: &str) -> SourceKind {
-    match classify_with(reference, &larql_vindex::registry::production_registry()) {
+    let registry = larql_vindex::registry::production_registry();
+    match larql_vindex::registry::resolve_claimed_hf_reference(reference, &registry) {
         // A refusal from the registry is still the registry
         // answering: the name was claimed, and failed. Reporting it
         // as `Local` would say a claimed-but-broken name is a
         // filesystem path.
-        Ok(SourceResolution::Registry(_)) | Err(_) => SourceKind::Registry,
-        Ok(SourceResolution::Hf) => SourceKind::Hf,
-        Ok(SourceResolution::Local) => SourceKind::Local,
+        Ok(Some(_)) | Err(_) => SourceKind::Registry,
+        Ok(None) if larql_vindex::is_hf_path(reference) => SourceKind::Hf,
+        Ok(None) => SourceKind::Local,
     }
 }
 

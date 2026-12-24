@@ -87,8 +87,8 @@ pub use position::{
 pub use residual_topology::{HyperConnection, HyperConnectionWeights, ResidualTopology};
 pub use rope::{Llama3RopeScaling, RopeScaling, YarnRopeScaling};
 pub use rope_types::{
-    POSITION_EMBEDDING_TYPE_ROPE, ROPE_TYPE_DEFAULT, ROPE_TYPE_LINEAR, ROPE_TYPE_LLAMA3,
-    ROPE_TYPE_PROPORTIONAL, ROPE_TYPE_YARN,
+    is_supported_rope_type, POSITION_EMBEDDING_TYPE_ROPE, ROPE_TYPE_DEFAULT, ROPE_TYPE_LINEAR,
+    ROPE_TYPE_LLAMA3, ROPE_TYPE_PROPORTIONAL, ROPE_TYPE_YARN,
 };
 pub use shared_expert_gate::{SharedExpertGateSource, SharedExpertGateSpec};
 pub use source_layout::{

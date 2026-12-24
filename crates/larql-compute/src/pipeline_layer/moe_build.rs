@@ -21,6 +21,15 @@ pub fn build_moe_weights<'a>(
     resolve_moe_weights(weights, arch, layer).transpose()
 }
 
+const BF16_BYTES: usize = 2;
+
+/// One slice per expert, or `None` when `blob` is too short to hold them all.
+fn split_experts(blob: &[u8], experts: usize, stride: usize) -> Option<Vec<&[u8]>> {
+    (0..experts)
+        .map(|e| blob.get(e * stride..(e + 1) * stride))
+        .collect()
+}
+
 fn resolve_moe_weights<'a>(
     weights: &'a ModelWeights,
     arch: &dyn larql_models::ModelArchitecture,
@@ -70,14 +79,10 @@ fn resolve_moe_weights<'a>(
             let down_key = arch.packed_experts_down_key(layer)?;
             let gu_all = weights.get_packed_bytes(&gate_up_key)?;
             let dn_all = weights.get_packed_bytes(&down_key)?;
-            let gu_stride = 2 * moe_inter * hidden * 2; // BF16 = 2 bytes
-            let dn_stride = hidden * moe_inter * 2;
-            let gu_table: Vec<&[u8]> = (0..num_experts)
-                .map(|e| &gu_all[e * gu_stride..(e + 1) * gu_stride])
-                .collect();
-            let dn_table: Vec<&[u8]> = (0..num_experts)
-                .map(|e| &dn_all[e * dn_stride..(e + 1) * dn_stride])
-                .collect();
+            let dn_stride = hidden * moe_inter * BF16_BYTES;
+            let gu_stride = 2 * dn_stride; // gate and up, fused
+            let gu_table = split_experts(gu_all, num_experts, gu_stride)?;
+            let dn_table = split_experts(dn_all, num_experts, dn_stride)?;
             (gu_table, dn_table, crate::QuantFormat::BF16)
         };
 

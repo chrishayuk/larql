@@ -130,10 +130,10 @@ fn use_with_corrupt_index_json_errors() {
 }
 
 #[test]
-fn use_with_corrupt_knn_store_warns_and_continues() {
-    // Build a valid vindex, then drop a corrupt knn_store.bin into
-    // the dir. USE should not fail — the load failure is logged to
-    // stderr and the session keeps going with an empty store.
+fn use_with_corrupt_knn_store_is_refused_and_keeps_the_binding() {
+    // Binding without the store answered every INFER as if the vindex held
+    // no facts, and a COMPACT or COMPILE then wrote that loss to disk.
+    let (mut session, bound) = vindex_session("use_corrupt_knn_bound");
     let dir = make_test_vindex_dir("use_corrupt_knn");
     std::fs::write(
         dir.join(larql_vindex::format::filenames::KNN_STORE_BIN),
@@ -141,13 +141,15 @@ fn use_with_corrupt_knn_store_warns_and_continues() {
     )
     .unwrap();
 
-    let mut session = Session::new();
     let stmt = parser::parse(&format!(r#"USE "{}";"#, lql_path(&dir))).unwrap();
-    let _ = session
-        .execute(&stmt)
-        .expect("USE should tolerate corrupt knn_store.bin");
-    assert!(matches!(session.backend, Backend::Vindex { .. }));
+    let error = session.execute(&stmt).unwrap_err().to_string();
+    assert!(
+        error.contains(larql_vindex::format::filenames::KNN_STORE_BIN),
+        "{error}"
+    );
+    assert!(matches!(&session.backend, Backend::Vindex { path, .. } if *path == bound));
     let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&bound);
 }
 
 #[test]
@@ -159,9 +161,12 @@ fn use_with_corrupt_memit_store_warns_and_continues() {
 
     let mut session = Session::new();
     let stmt = parser::parse(&format!(r#"USE "{}";"#, lql_path(&dir))).unwrap();
-    let _ = session
+    let out = session
         .execute(&stmt)
-        .expect("USE should tolerate corrupt memit_store.json");
+        .expect("USE should tolerate corrupt memit_store.json")
+        .join("\n");
+    // Said in the answer: stderr reaches no server or library caller.
+    assert!(out.contains("memit_store.json"), "{out}");
     assert!(matches!(session.backend, Backend::Vindex { .. }));
     let _ = std::fs::remove_dir_all(&dir);
 }

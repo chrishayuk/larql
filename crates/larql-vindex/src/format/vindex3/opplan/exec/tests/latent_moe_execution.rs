@@ -68,15 +68,21 @@
 //! declared — the bank here is stored at 7 and the residual stream is 10,
 //! which is the whole geometry this rung is about.
 
+use std::sync::Arc;
+
 use serde_json::{json, Value};
 
-use super::super::backend::WeightFormat;
+use super::super::backend::{MatrixClass, PlanBackend, WeightFormat};
 use super::super::experts::FfnOperands;
 use super::super::operands::OperandStore;
 use super::super::production::ProductionBackend;
+use super::super::reference::ReferenceBackend;
+use super::super::routed_experts::{ExpertOutput, RoutedExpertProvider};
 use super::ShardBuilder;
+use crate::error::VindexError;
 use crate::format::vindex3::encode::encode_system_unenforced as encode_system;
 use crate::format::vindex3::inspect::inspect_container;
+use crate::format::vindex3::opplan::planned::Operation;
 use crate::format::vindex3::opplan::{plan_component_ops, LayerFfn, OperandRef, RoutedFfnOp};
 
 /// The committed oracle — the same document `latent_moe_parity` reads.
@@ -397,15 +403,14 @@ fn the_planned_bank_is_bound_at_the_declared_latent_width() {
 /// of the operator is load-bearing in this one number: the router on the
 /// un-projected input, one down-projection, the norm on the weighted
 /// aggregate, one up-projection, and the shared branch summed after it.
-#[test]
-fn the_routed_path_reproduces_the_references_whole_block() {
+fn assert_reproduces_the_whole_block<B: PlanBackend>(backend: &B) {
     let o = Oracle::load();
     let staged = stage(&o);
     let x = o.input();
     let got = load(&staged.op, &staged.store)
         .apply(
             &LayerFfn::Routed(Box::new(staged.op.clone())),
-            &ProductionBackend::new(),
+            backend,
             &x,
             o.usize_at("hidden"),
         )
@@ -420,8 +425,21 @@ fn the_routed_path_reproduces_the_references_whole_block() {
     let drift = max_abs_diff(&got, &want);
     assert!(
         drift < TOLERANCE,
-        "the routed path differs from the reference by {drift}"
+        "{}: the routed path differs from the reference by {drift}",
+        backend.name()
     );
+}
+
+#[test]
+fn the_routed_path_reproduces_the_references_whole_block() {
+    assert_reproduces_the_whole_block(&ProductionBackend::new());
+}
+
+/// The reference backend is what other backends are compared to, so it has
+/// to route on the un-projected input as well.
+#[test]
+fn the_reference_backend_routes_on_the_un_projected_input() {
+    assert_reproduces_the_whole_block(&ReferenceBackend::new());
 }
 
 /// **The band gate.** The reference's routed and shared contributions
@@ -474,4 +492,100 @@ fn operands_and_op_that_disagree_about_the_wrapper_refuse() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("disagree about the latent branch"), "{err}");
+}
+
+/// A provider the refusal below must come before.
+struct Unreached;
+
+impl RoutedExpertProvider for Unreached {
+    fn apply(&self, _: usize, _: &[f32], _: &[usize]) -> Result<Vec<ExpertOutput>, VindexError> {
+        unreachable!("a refused block must not reach its provider")
+    }
+}
+
+/// The grouped provider call carries the block input to the experts. Under
+/// a bottleneck the experts read a projection of it, so a block that went
+/// through would be run at the wrong width.
+#[test]
+fn a_block_over_placed_experts_refuses_a_latent_wrapper() {
+    let o = Oracle::load();
+    let staged = stage(&o);
+    let ffn = LayerFfn::Routed(Box::new(staged.op.clone()));
+    let mut operands =
+        FfnOperands::load_routed_coordinator(&ffn, (&staged.store).into(), 0).unwrap();
+    operands.bind_routed_provider(Arc::new(Unreached)).unwrap();
+    let x = o.input();
+    let rows = [x.as_slice(), x.as_slice()];
+    let err = operands
+        .apply_from_residual_many(
+            &ffn,
+            &ProductionBackend::new(),
+            &rows,
+            &rows,
+            o.usize_at("hidden"),
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("does not support a latent or shared-expert branch"),
+        "{err}"
+    );
+}
+
+/// A per-expert bank is mapped, never converted, so a pin naming a form
+/// that would have to be made is refused by name.
+#[test]
+fn a_per_expert_bank_refuses_a_pin_that_is_not_a_stored_form() {
+    let o = Oracle::load();
+    let staged = stage(&o);
+    let f32_operand = |_: &OperandRef| Ok(WeightFormat::F32);
+    let err = FfnOperands::load(
+        &LayerFfn::Routed(Box::new(staged.op.clone())),
+        (&staged.store).into(),
+        &f32_operand,
+        WeightFormat::Q8.into(),
+        &f32_operand,
+    )
+    .err()
+    .expect("a quantised pin must refuse")
+    .to_string();
+    assert!(
+        err.contains("per-expert bank pinned to Q8") && err.contains("bf16, f32"),
+        "{err}"
+    );
+}
+
+/// The wrapper's two projections execute once per token, so they are
+/// bound, and listed for residency, as dense FFN projections beside the
+/// bank. An operand that ran without being listed would move bytes no
+/// ledger names.
+#[test]
+fn the_wrappers_projections_are_bound_and_listed_for_residency() {
+    let o = Oracle::load();
+    let staged = stage(&o);
+    let mut without = staged.op.clone();
+    let latent = without.latent.take().expect("the op carries the wrapper");
+    let operands = load(&staged.op, &staged.store);
+
+    let bound_as_dense = |op: &RoutedFfnOp| -> Vec<String> {
+        operands
+            .bound(&LayerFfn::Routed(Box::new(op.clone())))
+            .unwrap()
+            .iter()
+            .filter(|(operation, _)| *operation == Operation::Project(MatrixClass::FfnProjection))
+            .map(|(_, bound)| bound.operand.tensor.clone())
+            .collect()
+    };
+    assert_eq!(
+        bound_as_dense(&staged.op),
+        [latent.down.tensor.clone(), latent.up.tensor.clone()]
+    );
+    assert!(bound_as_dense(&without).is_empty());
+
+    // Every matrix the op binds is one residency slice.
+    let ffn = LayerFfn::Routed(Box::new(staged.op.clone()));
+    assert_eq!(
+        operands.weight_slices().len(),
+        operands.bound(&ffn).unwrap().len()
+    );
 }

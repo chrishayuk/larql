@@ -205,7 +205,7 @@ fn is_written_by_the_bake(name: &str) -> bool {
 /// The link is made to the file a symlink resolves to, so a source that
 /// is a tree of links (a Hub cache snapshot) is not carried as links that
 /// dangle from the new location.
-fn carry_file(source: &Path, dest: &Path, name: &str) -> Result<(), LqlError> {
+pub(super) fn carry_file(source: &Path, dest: &Path, name: &str) -> Result<(), LqlError> {
     let src = std::fs::canonicalize(source.join(name))
         .map_err(|e| LqlError::exec(format!("source vindex file {name} cannot be read"), e))?;
     let dst = dest.join(name);

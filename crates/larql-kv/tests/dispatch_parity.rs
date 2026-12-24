@@ -27,7 +27,7 @@ use larql_inference::kv_dispatch::helpers::{
     kv_decode_step_via_dispatch, kv_decode_step_via_dispatch_async, kv_prefill_via_dispatch,
     kv_prefill_via_dispatch_async,
 };
-use larql_inference::test_utils::{make_synthetic_e2b_like_weights, make_test_weights};
+use larql_inference::test_utils::{make_synthetic_ple_weights_own_kv, make_test_weights};
 use larql_kv::generation::{kv_decode_step_run, kv_prefill_run};
 
 /// Number of decode steps the PLE parity tests drive. Issue #98's
@@ -243,7 +243,7 @@ fn multi_step_decode_via_dispatch_matches_legacy() {
 
 #[test]
 fn prefill_and_decode_via_dispatch_match_legacy_on_ple_arch() {
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let backend = CpuBackend;
     let ffn = WeightFfn { weights: &weights };
     let prompt = vec![0u32, 1, 2];
@@ -299,7 +299,7 @@ fn prefill_and_decode_via_dispatch_match_legacy_on_ple_arch() {
 
 #[test]
 fn prefill_and_decode_via_dispatch_async_match_legacy_on_ple_arch() {
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let backend = CpuBackend;
     let ffn = WeightFfn { weights: &weights };
     let prompt = vec![0u32, 1, 2];

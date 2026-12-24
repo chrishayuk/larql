@@ -27,14 +27,14 @@
 //!     Metal `q_out`), K, V, attention output, O projection,
 //!     post-attention residual, FFN-norm, FFN down output.
 //!
-//! Skip semantics mirror the other test_kernel_* / test_decode_*
-//! suites: missing vindexes return early with a skip note unless
-//! `LARQL_ARCH_STRICT=1`.
+//! Every case is `#[ignore]`d and fails when the vindex its
+//! `LARQL_VINDEX_<NAME>` variable should name is missing.
 
 #![cfg(all(feature = "gpu", target_os = "macos"))]
 
-use std::path::PathBuf;
+mod common;
 
+use common::named_vindex;
 use larql_compute::DecodeBackend;
 use larql_inference::residual_diff::{compare_stages, ParityThreshold, StageCapture};
 use larql_inference::wrap_chat_prompt;
@@ -67,39 +67,6 @@ const CASES: &[StageCase] = &[
     },
 ];
 
-fn find_vindex(name: &str) -> Option<PathBuf> {
-    let filename = format!("{name}.vindex");
-    if let Ok(env_path) = std::env::var(format!(
-        "LARQL_VINDEX_{}",
-        name.to_uppercase().replace('-', "_")
-    )) {
-        let p = PathBuf::from(env_path);
-        if p.is_dir() {
-            return Some(p);
-        }
-    }
-    let chris_models = PathBuf::from("/Users/christopherhay/chris-models").join(&filename);
-    if chris_models.is_dir() {
-        return Some(chris_models);
-    }
-    let home = std::env::var("HOME").ok()?;
-    [
-        PathBuf::from(&home)
-            .join(".cache/larql/local")
-            .join(&filename),
-        PathBuf::from("output").join(&filename),
-    ]
-    .into_iter()
-    .find(|p| p.is_dir())
-}
-
-fn strict_mode() -> bool {
-    matches!(
-        std::env::var("LARQL_ARCH_STRICT").ok().as_deref(),
-        Some("1") | Some("true")
-    )
-}
-
 /// Stage-pair list mapping the CPU dump's per-stage names to the
 /// Metal-decode dump's per-stage names.
 ///
@@ -131,19 +98,7 @@ const STAGE_PAIRS: &[(&str, &str)] = &[
 ];
 
 fn check_stage_bisect(case: &StageCase) -> Result<(), String> {
-    let Some(vindex_path) = find_vindex(case.vindex_name) else {
-        if strict_mode() {
-            return Err(format!(
-                "[{}] vindex `{}` not found (LARQL_ARCH_STRICT=1)",
-                case.name, case.vindex_name
-            ));
-        }
-        eprintln!(
-            "[{}] skip: vindex `{}` not found",
-            case.name, case.vindex_name
-        );
-        return Ok(());
-    };
+    let vindex_path = named_vindex(case.vindex_name);
 
     let mut cb = SilentLoadCallbacks;
     let cfg = load_vindex_config(&vindex_path).map_err(|e| format!("load_vindex_config: {e}"))?;
@@ -202,12 +157,10 @@ fn check_stage_bisect(case: &StageCase) -> Result<(), String> {
     let appended_ids = larql_inference::encode_prompt(&tokenizer, &*w_metal.arch, &appended_prompt)
         .map_err(|e| format!("encode_prompt: {e}"))?;
     if appended_ids.len() != prompt_ids.len() + 1 {
-        eprintln!(
-            "[{}] note: tokeniser merged step-0 token at the prompt boundary; \
-             skipping stage-bisect for this combination",
+        return Err(format!(
+            "[{}] tokeniser merged step-0 token at the prompt boundary; nothing was compared",
             case.name
-        );
-        return Ok(());
+        ));
     }
     let token_0_id = *appended_ids.last().unwrap();
 
@@ -263,21 +216,25 @@ fn check_stage_bisect(case: &StageCase) -> Result<(), String> {
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn stage_bisect_gemma3_4b() {
     check_stage_bisect(&CASES[0]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn stage_bisect_gemma4_31b_dense() {
     check_stage_bisect(&CASES[1]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn stage_bisect_llama2_7b() {
     check_stage_bisect(&CASES[2]).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
+#[ignore = "loads a real vindex named by LARQL_VINDEX_<NAME>; run with --ignored"]
 fn stage_bisect_mistral_7b() {
     check_stage_bisect(&CASES[3]).unwrap_or_else(|e| panic!("{e}"));
 }

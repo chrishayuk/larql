@@ -18,6 +18,8 @@ use crate::config::types::QuantFormat;
 use crate::config::{VindexConfig, VindexLayerInfo};
 use crate::error::VindexError;
 use crate::extract::callbacks::IndexBuildCallbacks;
+use crate::extract::checkpoint::{Checkpoint, ExtractOptions};
+use crate::extract::layer_ffn::{self, FfnRole, LayerFfn};
 use crate::extract::stage_labels::*;
 use crate::format::filenames::*;
 
@@ -54,7 +56,6 @@ pub(super) struct StreamingContext<'a> {
     pub(super) embed_scale: f32,
     pub(super) is_moe: bool,
     pub(super) n_experts: usize,
-    pub(super) expert_format: larql_models::ExpertFormat,
 
     // Mmap state (owned, set in `new`) — either safetensors-backed or
     // GGUF-backed. Stages call `tensor_source.get_tensor_f32(key)`; the
@@ -72,13 +73,14 @@ pub(super) struct StreamingContext<'a> {
 }
 
 impl<'a> StreamingContext<'a> {
-    /// Build the context: detect architecture, mmap the safetensors
-    /// shards, build the tensor index, and load any compatible
-    /// checkpoint. Caller must have already gated on
+    /// Build the context: mmap the safetensors shards and build the tensor
+    /// index (or take the GGUF the caller opened to detect `arch`), and
+    /// load any compatible checkpoint. Caller must have already gated on
     /// `ensure_extract_level_supported` and created `output_dir`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
         arch: Box<dyn larql_models::ModelArchitecture>,
+        gguf: Option<GgufTensorSource>,
         model_dir: &'a Path,
         tokenizer: &'a tokenizers::Tokenizer,
         model_name: &'a str,
@@ -100,54 +102,37 @@ impl<'a> StreamingContext<'a> {
         let embed_scale = arch.embed_scale_multiplier();
         let is_moe = arch.is_moe();
         let n_experts = arch.num_experts();
-        let expert_format = arch.expert_format();
         let prefixes: Vec<String> = arch
             .key_prefixes_to_strip()
             .iter()
             .map(|s| s.to_string())
             .collect();
 
-        // Build a tensor source — either a safetensors mmap set (HF
-        // canonical) or a GGUF mmap set. GGUF detection: either the
-        // caller pointed at a single `.gguf` file directly, or the
-        // directory contains at least one `.gguf` file (we take the
-        // first one matching `*-00001-of-*.gguf`, or the largest if no
-        // multi-shard naming is present, and let `GgufFile::open`
-        // discover the rest of the split via `split.count` metadata).
         callbacks.on_stage(STAGE_LOADING);
-        let tensor_source = if let Some(gguf_path) = detect_gguf_entry(model_dir)? {
+        let tensor_source = if let Some(gguf) = gguf {
+            let (tensors, shards) = gguf.counts();
             eprintln!(
-                "  Streaming mode: GGUF input at {} (shards discovered, mmap'd, not loaded)",
-                gguf_path.display(),
+                "  Streaming mode: GGUF input, {tensors} tensors across {shards} shard(s) \
+                 (mmap'd, not loaded)",
             );
-            let gguf = larql_models::loading::gguf::GgufFile::open(&gguf_path)
-                .map_err(|e| VindexError::Parse(format!("open GGUF: {e}")))?;
-            eprintln!(
-                "  GGUF: {} tensors across {} shard(s)",
-                gguf.tensor_infos.len(),
-                gguf.shards.len(),
-            );
-            TensorSource::Gguf(GgufTensorSource::from_gguf(
-                gguf,
-                hidden_size,
-                intermediate_size,
-            )?)
+            TensorSource::Gguf(gguf)
         } else {
             let st_files = discover_safetensors(model_dir)?;
             eprintln!(
                 "  Streaming mode: {} safetensors shards (mmap'd, not loaded)",
                 st_files.len(),
             );
-            // SAFETY: We need to hold both the mmap and the SafeTensors that borrows from it.
-            // The mmaps are kept alive in `shard_mmaps` for the lifetime of the context.
             let shard_mmaps: Vec<MmapShard> = st_files
                 .iter()
                 .map(|path| {
-                    let file = std::fs::File::open(path).unwrap();
-                    let mmap = unsafe { memmap2::Mmap::map(&file).unwrap() };
-                    MmapShard { _file: file, mmap }
+                    let file = std::fs::File::open(path)?;
+                    // SAFETY: the mapping is read-only and the shard is an
+                    // input this process never writes; `MmapShard` keeps the
+                    // file open for as long as the mapping lives.
+                    let mmap = unsafe { memmap2::Mmap::map(&file)? };
+                    Ok(MmapShard { _file: file, mmap })
                 })
-                .collect();
+                .collect::<Result<_, std::io::Error>>()?;
 
             let prefix_refs: Vec<&str> = prefixes.iter().map(|s| s.as_str()).collect();
             let mut tensor_index: HashMap<String, (usize, String)> = HashMap::new();
@@ -170,8 +155,20 @@ impl<'a> StreamingContext<'a> {
         // complete are skipped (their output files on disk are reused
         // unchanged). An incompatible checkpoint (different model_dir /
         // num_layers) is discarded.
-        let checkpoint = match crate::extract::checkpoint::Checkpoint::load(output_dir)? {
-            Some(prior) if prior.is_compatible_with(model_dir, model_name, num_layers) => {
+        let options = ExtractOptions::new(
+            extract_level,
+            dtype,
+            quant,
+            down_top_k,
+            summary_features_per_expert,
+            drop_gate_vectors,
+            &weight_opts,
+            &q4k_opts,
+        );
+        let checkpoint = match Checkpoint::load(output_dir)? {
+            Some(prior)
+                if prior.is_compatible_with(model_dir, model_name, num_layers, &options) =>
+            {
                 eprintln!(
                     "  Resuming from checkpoint at {}/{} — phases already complete: {:?}",
                     output_dir.display(),
@@ -183,15 +180,13 @@ impl<'a> StreamingContext<'a> {
             Some(_) => {
                 eprintln!(
                     "  Checkpoint at {}/{} is incompatible with this run \
-                     (different model / layer count) — discarding",
+                     (different model, layer count or options) — discarding",
                     output_dir.display(),
                     crate::extract::checkpoint::CHECKPOINT_FILE,
                 );
-                crate::extract::checkpoint::Checkpoint::fresh(model_dir, model_name, num_layers)
+                Checkpoint::fresh(model_dir, model_name, num_layers, options)
             }
-            None => {
-                crate::extract::checkpoint::Checkpoint::fresh(model_dir, model_name, num_layers)
-            }
+            None => Checkpoint::fresh(model_dir, model_name, num_layers, options),
         };
 
         callbacks.on_stage_done(STAGE_LOADING, 0.0);
@@ -217,12 +212,30 @@ impl<'a> StreamingContext<'a> {
             embed_scale,
             is_moe,
             n_experts,
-            expert_format,
             tensor_source,
             checkpoint,
             layer_infos: Vec::new(),
             vocab_size: 0,
             embed: None,
+        })
+    }
+
+    /// Whether the source holds a tensor under an architecture key.
+    pub(super) fn has_tensor(&self, key: &str) -> bool {
+        let prefixes: Vec<&str> = self.prefixes.iter().map(|s| s.as_str()).collect();
+        self.tensor_source.contains(&normalize_key(key, &prefixes))
+    }
+
+    /// Which tensors hold `layer`'s FFN matrix for `role`.
+    pub(super) fn layer_ffn(&self, layer: usize, role: FfnRole) -> Result<LayerFfn, VindexError> {
+        layer_ffn::resolve(&*self.arch, layer, role, &|key| self.has_tensor(key))
+    }
+
+    /// Refuse an incomplete checkpoint before writing anything.
+    pub(super) fn require_ffn_tensors(&self) -> Result<(), VindexError> {
+        let writes_ffn = self.extract_level.writes_ffn() || self.quant != QuantFormat::None;
+        layer_ffn::require_all(&*self.arch, self.num_layers, writes_ffn, &|key| {
+            self.has_tensor(key)
         })
     }
 
@@ -235,7 +248,7 @@ impl<'a> StreamingContext<'a> {
         config.checksums = crate::format::checksums::compute_checksums(self.output_dir).ok();
         let config_json =
             serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-        std::fs::write(self.output_dir.join(INDEX_JSON), config_json)?;
+        crate::fresh_file::write(&self.output_dir.join(INDEX_JSON), config_json)?;
 
         // Whole extract succeeded — drop the checkpoint so the next
         // visitor sees a clean output dir, not a half-finished one.

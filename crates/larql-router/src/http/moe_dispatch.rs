@@ -1,8 +1,8 @@
 //! ADR-0018 MoE dispatch: per-expert shard resolution, H3 and raw proxying.
 
+use crate::dispatch::{hedged_post_json, merge_shard_responses, ShardReply};
 #[cfg(feature = "http3")]
-use crate::dispatch::HedgeOutcome;
-use crate::dispatch::{hedged_post_json, merge_shard_responses};
+use crate::dispatch::{HedgeOutcome, ShardError};
 use axum::body::Bytes;
 use axum::http::{header, StatusCode};
 use axum::response::Response;
@@ -22,8 +22,9 @@ use super::*;
 ///   2. Group the pairs by destination URL so each shard gets one
 ///      sub-request carrying every `(layer, expert)` it owns from this
 ///      call.
-///   3. Build a JSON body per shard in the same `layer_experts` shape
-///      the caller sent.
+///   3. Build a JSON body per shard: the caller's own body (residual,
+///      `seq_len`, `full_output`, …) with the expert selection narrowed
+///      to `layer_experts` for that shard.
 ///   4. Fan out in parallel; merge responses with the existing
 ///      [`merge_shard_responses`] envelope.
 ///
@@ -34,6 +35,7 @@ pub(super) async fn handle_moe_dispatch(
     state: Arc<AppState>,
     model_id: Option<&str>,
     pairs: &[(usize, Vec<u32>)],
+    request: &Value,
 ) -> Result<Response, (StatusCode, String)> {
     let Some(grid) = &state.grid else {
         return Err((
@@ -84,17 +86,14 @@ pub(super) async fn handle_moe_dispatch(
         let mut out = HashMap::with_capacity(by_url.len());
         let guard = grid.read();
         for (primary, layer_to_experts) in &by_url {
-            // Any (layer, expert) in this group is owned by `primary`;
-            // they share an owning replica set, so the first pair's
-            // secondary is the secondary for the whole group.
-            let (probe_layer, probe_expert) = layer_to_experts
+            let units: Vec<_> = layer_to_experts
                 .iter()
-                .next()
-                .and_then(|(l, exs)| exs.first().map(|e| (*l as u32, *e)))
-                .unwrap_or((0, 0));
-            let ranked = guard.route_expert_with_rank(model_id, probe_layer, probe_expert, 2);
-            let secondary = ranked.into_iter().find(|u| u != primary);
-            out.insert(primary.clone(), secondary);
+                .flat_map(|(l, experts)| experts.iter().map(move |e| (*l as u32, Some(*e))))
+                .collect();
+            out.insert(
+                primary.clone(),
+                guard.hedge_target(model_id, &units, primary),
+            );
         }
         out
     } else {
@@ -103,19 +102,8 @@ pub(super) async fn handle_moe_dispatch(
 
     let mut handles = Vec::new();
     for (url, layer_to_experts) in by_url {
-        let layer_experts_json: Vec<Value> = layer_to_experts
-            .into_iter()
-            .map(|(layer, mut experts)| {
-                experts.sort_unstable();
-                serde_json::json!({ "layer": layer, "experts": experts })
-            })
-            .collect();
-        let mut sub_body = serde_json::Map::new();
-        if let Some(mid) = model_id {
-            sub_body.insert("model_id".into(), Value::String(mid.to_string()));
-        }
-        sub_body.insert("layer_experts".into(), Value::Array(layer_experts_json));
-        let sub_body = Value::Object(sub_body);
+        let layers: Vec<usize> = layer_to_experts.keys().copied().collect();
+        let sub_body = expert_subrequest_body(request, layer_to_experts);
 
         // ADR-0019 — when the operator opted into `--http3-shards`,
         // dispatch the MoE sub-request through h3 instead of
@@ -124,19 +112,20 @@ pub(super) async fn handle_moe_dispatch(
         // to the same shard stop blocking each other on TCP HoL.
         #[cfg(feature = "http3")]
         if let Some(h3) = state.h3_client.clone() {
-            let h3_handle: tokio::task::JoinHandle<(Result<Value, String>, HedgeOutcome)> =
+            let target = url.clone();
+            let h3_handle: tokio::task::JoinHandle<(Result<Value, ShardError>, HedgeOutcome)> =
                 tokio::spawn(async move {
-                    let r = dispatch_via_h3(h3, url.clone(), sub_body).await;
+                    let r = dispatch_via_h3(h3, target, sub_body).await;
                     (r, HedgeOutcome::default())
                 });
-            handles.push(h3_handle);
+            handles.push((url, layers, h3_handle));
             continue;
         }
 
         let client = state.client.clone();
         let secondary = secondary_by_primary.get(&url).and_then(|s| s.clone());
         let primary = url.clone();
-        handles.push(tokio::spawn(async move {
+        let handle = tokio::spawn(async move {
             hedged_post_json(
                 &client,
                 &primary,
@@ -146,47 +135,37 @@ pub(super) async fn handle_moe_dispatch(
                 &sub_body,
             )
             .await
-        }));
+        });
+        handles.push((url, layers, handle));
     }
 
-    let mut responses = Vec::with_capacity(handles.len());
-    for h in handles {
-        match h.await {
-            Ok((Ok(v), outcome)) => {
-                if let Some(m) = &state.metrics {
-                    if outcome.fired {
-                        m.route_hedge_fires_total.inc();
-                    }
-                    if outcome.won {
-                        m.route_hedge_wins_total.inc();
-                    }
-                }
-                responses.push(v)
+    let mut replies = Vec::with_capacity(handles.len());
+    for (url, layers, handle) in handles {
+        let (result, outcome) = handle.await.map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("MoE dispatch task join: {e}"),
+            )
+        })?;
+        if let Some(m) = &state.metrics {
+            if outcome.fired {
+                m.route_hedge_fires_total.inc();
             }
-            Ok((Err(e), outcome)) => {
-                if let Some(m) = &state.metrics {
-                    if outcome.fired {
-                        m.route_hedge_fires_total.inc();
-                    }
-                    if outcome.won {
-                        m.route_hedge_wins_total.inc();
-                    }
-                }
-                return Err((
-                    StatusCode::BAD_GATEWAY,
-                    format!("MoE sub-request to shard failed: {e}"),
-                ));
-            }
-            Err(e) => {
-                return Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("MoE dispatch task join: {e}"),
-                ))
+            if outcome.won {
+                m.route_hedge_wins_total.inc();
             }
         }
+        let body = result.map_err(|e| {
+            let (status, message) = e.into_http();
+            (
+                status,
+                format!("MoE sub-request to shard failed: {url}: {message}"),
+            )
+        })?;
+        replies.push(ShardReply { url, layers, body });
     }
 
-    let merged = merge_shard_responses(&responses);
+    let merged = merge_shard_responses(&replies).map_err(|m| (StatusCode::BAD_GATEWAY, m))?;
     let body = serde_json::to_vec(&merged)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("encode: {e}")))?;
     Ok(Response::builder()
@@ -194,6 +173,30 @@ pub(super) async fn handle_moe_dispatch(
         .header(header::CONTENT_TYPE, "application/json")
         .body(axum::body::Body::from(body))
         .unwrap())
+}
+
+/// The caller's request with its layer and expert selection replaced by the
+/// `(layer, experts)` one shard owns. Everything else — the residual above
+/// all — goes through unchanged.
+pub(super) fn expert_subrequest_body(
+    request: &Value,
+    layer_to_experts: HashMap<usize, Vec<u32>>,
+) -> Value {
+    let mut entries: Vec<(usize, Vec<u32>)> = layer_to_experts.into_iter().collect();
+    entries.sort_unstable();
+    let layer_experts: Vec<Value> = entries
+        .into_iter()
+        .map(|(layer, mut experts)| {
+            experts.sort_unstable();
+            serde_json::json!({ "layer": layer, "experts": experts })
+        })
+        .collect();
+    let mut body = request.as_object().cloned().unwrap_or_default();
+    for selector in ["layer", "layers", "experts"] {
+        body.remove(selector);
+    }
+    body.insert("layer_experts".into(), Value::Array(layer_experts));
+    Value::Object(body)
 }
 
 /// ADR-0019 — issue one MoE sub-request via the HTTP/3 transport.
@@ -209,7 +212,8 @@ pub(super) async fn dispatch_via_h3(
     client: Arc<larql_router_protocol::transport::h3::H3Client>,
     shard_url: String,
     body: Value,
-) -> Result<Value, String> {
+) -> Result<Value, ShardError> {
+    let transport = ShardError::Transport;
     // `shard_url` looks like `http://10.0.0.11:8080` or `http://shard-a:8080`.
     // Strip scheme, split host:port, resolve to a SocketAddr. h3 ignores
     // the URL scheme; what matters is the UDP socket + SNI name.
@@ -219,27 +223,28 @@ pub(super) async fn dispatch_via_h3(
         .trim_end_matches('/');
     let (host, port_str) = trimmed
         .rsplit_once(':')
-        .ok_or_else(|| format!("shard URL {shard_url:?} missing :port"))?;
+        .ok_or_else(|| transport(format!("shard URL {shard_url:?} missing :port")))?;
     let port: u16 = port_str
         .parse()
-        .map_err(|e| format!("shard URL {shard_url:?} bad port: {e}"))?;
+        .map_err(|e| transport(format!("shard URL {shard_url:?} bad port: {e}")))?;
 
-    use std::net::ToSocketAddrs;
-    let addr = (host, port)
-        .to_socket_addrs()
-        .map_err(|e| format!("resolve {host}:{port}: {e}"))?
+    // tokio's resolver: the std one would block this async worker.
+    let addr = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|e| transport(format!("resolve {host}:{port}: {e}")))?
         .next()
-        .ok_or_else(|| format!("no address for {host}:{port}"))?;
+        .ok_or_else(|| transport(format!("no address for {host}:{port}")))?;
 
-    let body_bytes = serde_json::to_vec(&body).map_err(|e| format!("encode body: {e}"))?;
+    let body_bytes =
+        serde_json::to_vec(&body).map_err(|e| transport(format!("encode body: {e}")))?;
     let resp = client
         .post_json(addr, host, walk_ffn_wire::PATH, body_bytes.into())
         .await
-        .map_err(|e| format!("h3 post: {e}"))?;
-    if resp.status >= 400 {
-        return Err(format!("shard returned HTTP {}", resp.status));
+        .map_err(|e| transport(format!("h3 post: {e}")))?;
+    if !(200..300).contains(&resp.status) {
+        return Err(ShardError::from_status(resp.status, &resp.body));
     }
-    serde_json::from_slice(&resp.body).map_err(|e| format!("decode response: {e}"))
+    serde_json::from_slice(&resp.body).map_err(|e| transport(format!("decode response: {e}")))
 }
 
 /// Forward raw bytes to a shard, passing the Content-Type header through.

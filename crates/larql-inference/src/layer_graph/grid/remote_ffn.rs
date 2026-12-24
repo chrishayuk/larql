@@ -344,9 +344,13 @@ impl ResidualCaptureSink {
     /// Record the routed planes for one decode step. No-op unless
     /// `capture_routing` — keeping the walk-ffn-only capture path
     /// byte-identical.
-    fn push_routing_step(&mut self, weights: &ModelWeights, h_capture: &[Vec<f32>]) {
+    fn push_routing_step(
+        &mut self,
+        weights: &ModelWeights,
+        h_capture: &[Vec<f32>],
+    ) -> Result<(), RemoteMoeError> {
         if !self.capture_routing {
-            return;
+            return Ok(());
         }
         let arch = &*weights.arch;
         let norm_offset = arch.norm_weight_offset();
@@ -356,7 +360,7 @@ impl ResidualCaptureSink {
         let mut routing = Vec::with_capacity(h_capture.len());
         for (layer, h) in h_capture.iter().enumerate() {
             raw.push(h.clone());
-            match crate::vindex::build_moe_router_weights(weights, arch, layer) {
+            match crate::vindex::build_moe_router_weights(weights, arch, layer)? {
                 Some(router) => {
                     // `route` returns the pre-experts-normed row (`h_norm`)
                     // it computes internally — the same helper the remote
@@ -380,6 +384,7 @@ impl ResidualCaptureSink {
         self.raw_steps.push(raw);
         self.normed_steps.push(normed);
         self.routing_steps.push(routing);
+        Ok(())
     }
 }
 
@@ -561,7 +566,7 @@ pub fn generate_with_remote_ffn_batch_captured(
             if is_final {
                 if let Some(s) = sink.as_deref_mut() {
                     s.steps.push(prenorm_layers(weights, &h_capture));
-                    s.push_routing_step(weights, &h_capture);
+                    s.push_routing_step(weights, &h_capture)?;
                 }
             }
             let t_ffn = std::time::Instant::now();

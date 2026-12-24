@@ -371,6 +371,20 @@ impl VectorIndex {
                 None
             };
 
+            // A layer the index says has gate rows, but whose rows cannot be
+            // read, would otherwise vanish from the saved copy.
+            if data.is_none()
+                && self
+                    .storage
+                    .gate_layer_slice(layer)
+                    .is_some_and(|s| s.num_features > 0)
+            {
+                return Err(VindexError::Parse(format!(
+                    "layer {layer}'s gate vectors lie outside {GATE_VECTORS_BIN}; \
+                     the source vindex is damaged and cannot be saved whole"
+                )));
+            }
+
             if let Some(ref data) = data {
                 let num_features = data.len() / self.hidden_size;
                 let length = crate::config::dtype::write_floats(&mut writer, data, dtype)?;
@@ -398,7 +412,7 @@ impl VectorIndex {
         let path = dir.join(INDEX_JSON);
         let json =
             serde_json::to_string_pretty(config).map_err(|e| VindexError::Parse(e.to_string()))?;
-        std::fs::write(path, json)?;
+        crate::fresh_file::write(&path, json)?;
         Ok(())
     }
 

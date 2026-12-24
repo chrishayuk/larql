@@ -1733,8 +1733,7 @@
           "dep:rcgen",
           "dep:rustls-pemfile",
           "dep:hyper-util",
-          "dep:tower",
-          "dep:sha2"
+          "dep:tower"
         ],
         "http3": [
           "quic",

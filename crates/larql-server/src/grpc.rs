@@ -106,7 +106,7 @@ impl VindexService for VindexGrpcService {
         let req = request.into_inner();
         let model = self.v2_model()?;
 
-        let result = tokio::task::spawn_blocking(move || grpc_describe(&model, &req))
+        let result = crate::work::spawn_blocking(move || grpc_describe(&model, &req))
             .await
             .map_err(|e| Status::internal(e.to_string()))??;
 
@@ -118,7 +118,7 @@ impl VindexService for VindexGrpcService {
         let req = request.into_inner();
         let model = self.v2_model()?;
 
-        let result = tokio::task::spawn_blocking(move || grpc_walk(&model, &req))
+        let result = crate::work::spawn_blocking(move || grpc_walk(&model, &req))
             .await
             .map_err(|e| Status::internal(e.to_string()))??;
 
@@ -133,7 +133,7 @@ impl VindexService for VindexGrpcService {
         let req = request.into_inner();
         let model = self.v2_model()?;
 
-        let result = tokio::task::spawn_blocking(move || grpc_select(&model, &req))
+        let result = crate::work::spawn_blocking(move || grpc_select(&model, &req))
             .await
             .map_err(|e| Status::internal(e.to_string()))??;
 
@@ -152,7 +152,7 @@ impl VindexService for VindexGrpcService {
             return Err(Status::unavailable("inference disabled (--no-infer)"));
         }
 
-        let result = tokio::task::spawn_blocking(move || grpc_infer(&model, &req))
+        let result = crate::work::spawn_blocking(move || grpc_infer(&model, &req))
             .await
             .map_err(|e| Status::internal(e.to_string()))??;
 
@@ -166,7 +166,7 @@ impl VindexService for VindexGrpcService {
         self.state.bump_requests();
         let model = self.v2_model()?;
 
-        let result = tokio::task::spawn_blocking(move || grpc_relations(&model))
+        let result = crate::work::spawn_blocking(move || grpc_relations(&model))
             .await
             .map_err(|e| Status::internal(e.to_string()))??;
 
@@ -181,7 +181,7 @@ impl VindexService for VindexGrpcService {
         let req = request.into_inner();
         let model = self.v2_model()?;
 
-        let result = tokio::task::spawn_blocking(move || grpc_walk_ffn(&model, &req))
+        let result = crate::work::spawn_blocking(move || grpc_walk_ffn(&model, &req))
             .await
             .map_err(|e| Status::internal(e.to_string()))??;
 
@@ -200,7 +200,7 @@ impl VindexService for VindexGrpcService {
 
         let (tx, rx) = tokio::sync::mpsc::channel(64);
 
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             grpc_stream_describe(&model, &req, &tx);
         });
 

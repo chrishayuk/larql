@@ -158,6 +158,12 @@ fn begin_sweeps_partials_of_exited_processes_only() {
 #[test]
 fn partial_owner_parses_only_our_names() {
     assert_eq!(partial_owner(&format!("{PARTIAL_PREFIX}42-7")), Some(42));
+    let staging = format!(".{PARTIAL_PREFIX}42-7.tmp.42.0");
+    assert_eq!(
+        partial_owner(&staging),
+        Some(42),
+        "the encoder's own staging"
+    );
     assert_eq!(partial_owner(&format!("{PARTIAL_PREFIX}42")), None);
     assert_eq!(partial_owner("snapshots"), None);
 }

@@ -15,6 +15,7 @@
 
 pub mod expert_fold;
 pub mod graph_backend;
+mod local_experts;
 pub mod local_moe;
 pub mod moe_backend;
 pub mod moe_bound;
@@ -36,6 +37,7 @@ pub use larql_compute::ffn::{
 
 // ── Re-exports ──
 
+pub(crate) use local_experts::local_expert_weights;
 pub use local_moe::LocalMoeFfn;
 pub use moe_backend::{
     InProcessMoeBackend, MoeBackendError, MoeExpertBackend, MoeFailurePolicy, MoeRoute,

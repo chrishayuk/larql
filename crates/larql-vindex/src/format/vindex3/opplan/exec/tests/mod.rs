@@ -18,6 +18,7 @@ mod attn_res_2b_batch;
 mod attn_res_2b_controls;
 mod attn_res_substrate;
 mod backend_rows;
+mod bank_manufacture;
 mod bf16_gemv_bench;
 mod bf16_residency;
 mod bf16_zlib_execution;
@@ -148,7 +149,7 @@ mod advance_settlement;
 mod decode_sequences;
 mod gated_delta_refusal;
 mod gated_delta_repeat_one;
-mod gemma4;
+pub(super) mod gemma4;
 mod gemma4_refusals;
 mod generate_baseline;
 #[cfg(all(feature = "gpu", target_os = "macos"))]

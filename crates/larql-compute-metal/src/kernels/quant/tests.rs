@@ -92,3 +92,38 @@ fn default_backend_options_select_the_exact_arm() {
     let opts = crate::options::BackendOptions::default();
     assert!(opts.mxfp4_arm.is_exact());
 }
+
+/// The served expert formats are exactly the arms of the two expert-route
+/// selectors. Admission must agree with them. If it admitted a format with
+/// no arm, the refusal would come back as a panic inside a live encoder,
+/// which is what admission exists to prevent.
+#[test]
+fn admission_admits_exactly_the_served_expert_formats() {
+    use super::{admit_expert_format, SERVED_EXPERT_FORMATS};
+    use larql_compute::QuantFormat as Q;
+    for f in SERVED_EXPERT_FORMATS {
+        assert_eq!(admit_expert_format(f), Ok(()), "{f:?} has an expert kernel");
+    }
+    for f in [Q::Q5_K, Q::Q4_0, Q::Q8_0, Q::BF16, Q::F16, Q::F32, Q::I2S] {
+        assert!(
+            admit_expert_format(f).is_err(),
+            "{f:?} has no expert kernel"
+        );
+    }
+}
+
+/// Q5_K is the case that motivated the refusal: a 256-element k-quant
+/// that the old `_ =>` arms sent to the Q4_K kernels. The refusal names
+/// the format and the way out.
+#[test]
+fn q5k_expert_refusal_is_typed_and_names_the_format() {
+    use super::{admit_expert_format, UnservedExpertFormat};
+    let refusal = admit_expert_format(larql_compute::QuantFormat::Q5_K).unwrap_err();
+    assert_eq!(
+        refusal,
+        UnservedExpertFormat(larql_compute::QuantFormat::Q5_K)
+    );
+    let msg = refusal.to_string();
+    assert!(msg.contains("Q5_K"), "{msg}");
+    assert!(msg.contains("CPU backend"), "{msg}");
+}

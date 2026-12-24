@@ -158,3 +158,45 @@ fn oversized_header_length_is_rejected() {
         .to_string()
         .contains("corrupt or not a safetensors file"));
 }
+
+/// A descriptor that cannot be read is a corrupt header. Reading it as a
+/// zero-byte tensor of unknown type hid the corruption in the report.
+#[test]
+fn a_malformed_descriptor_is_refused_by_name() {
+    let whole = || serde_json::json!({"dtype": "F32", "shape": [2], "data_offsets": [0, 8]});
+    for (field, bad) in [
+        ("dtype", serde_json::json!(7)),
+        ("shape", serde_json::json!([2, -1])),
+        ("shape", serde_json::Value::Null),
+        ("data_offsets", serde_json::json!([8, 0])),
+        ("data_offsets", serde_json::json!([0])),
+        ("data_offsets", serde_json::json!([0, "8"])),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut descriptor = whole();
+        descriptor[field] = bad.clone();
+        write_shard(
+            dir.path(),
+            "model.safetensors",
+            &serde_json::json!({ "w": descriptor }),
+        );
+        let err = scan_tensors(dir.path()).unwrap_err().to_string();
+        assert!(
+            err.contains("tensor w") && err.contains(field),
+            "{field}={bad}: {err}"
+        );
+    }
+}
+
+#[test]
+fn byte_totals_that_overflow_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let huge = serde_json::json!({"dtype": "F32", "shape": [2], "data_offsets": [0, u64::MAX]});
+    write_shard(
+        dir.path(),
+        "model.safetensors",
+        &serde_json::json!({ "a": huge, "b": huge }),
+    );
+    let err = scan_tensors(dir.path()).unwrap_err().to_string();
+    assert!(err.contains("more bytes than a u64"), "{err}");
+}

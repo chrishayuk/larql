@@ -208,6 +208,57 @@ fn predict_kquant_decode_step_direct_runs_with_q4k_fixture() {
     }
 }
 
+/// A layer the direct path declines part-way through leaves the cache and the
+/// captured state as they were: the caller retries the same token elsewhere,
+/// and an already advanced layer would hold it twice.
+#[test]
+fn a_declined_direct_step_leaves_cache_and_state_untouched() {
+    struct LastLayerDeclines<'a> {
+        inner: &'a crate::test_fixtures::Q4kFixtureIndex,
+        last: usize,
+    }
+    impl crate::KvIndex for LastLayerDeclines<'_> {
+        fn num_features(&self, l: usize) -> usize {
+            self.inner.num_features(l)
+        }
+        fn attn_kquant_layer_data(&self, l: usize) -> Option<[(&[u8], &str); 4]> {
+            self.inner.attn_kquant_layer_data(l)
+        }
+        fn interleaved_kquant_layer_data(
+            &self,
+            l: usize,
+        ) -> Option<[(&[u8], &str); crate::FFN_COMPONENTS_PER_LAYER]> {
+            (l != self.last).then(|| self.inner.interleaved_kquant_layer_data(l))?
+        }
+    }
+    let weights = make_test_q4k_weights();
+    let inner = make_q4k_fixture_index(&weights);
+    let last = weights.num_layers - 1;
+    assert!(last > 0, "an earlier layer must have advanced");
+    let idx = LastLayerDeclines {
+        inner: &inner,
+        last,
+    };
+    let (_h, prefilled, _) = predict_kquant_prefill(&weights, &[0u32, 1, 2], &inner);
+    for before in [prefilled, vec![None; weights.num_layers]] {
+        let mut cache = before.clone();
+        let mut state = crate::PerLayerDecodeState::with_capacity(weights.num_layers);
+        let out = predict_kquant_decode_step_direct_with_state(
+            &weights,
+            4,
+            &idx,
+            &crate::CpuBackend,
+            &mut cache,
+            3,
+            Some(&mut state),
+        );
+        assert!(out.is_none(), "the last layer has no FFN bytes");
+        assert_eq!(cache, before);
+        assert!(state.h_in_per_layer.is_empty());
+        assert!(state.k_new_per_layer.is_empty() && state.v_new_per_layer.is_empty());
+    }
+}
+
 #[test]
 fn predict_kquant_decode_step_direct_with_state_captures_per_layer() {
     let weights = make_test_q4k_weights();

@@ -50,12 +50,37 @@ pub enum Part {
     /// Required for MoE expert-server deployment.
     ExpertLayers,
     LmHead,
+    /// Per-layer embeddings (`ple_weights.bin`), for the models that have
+    /// them. Every layer reads them, so they go wherever attention goes.
+    PerLayerEmbed,
     Router,
     Tokenizer,
     Manifest,
     Labels,
     Readme,
 }
+
+/// Every part, in declaration order.
+const ALL_PARTS: [Part; 14] = [
+    Part::Embed,
+    Part::Norms,
+    Part::Attn,
+    Part::Gate,
+    Part::DownMeta,
+    Part::Ffn,
+    Part::ExpertLayers,
+    Part::LmHead,
+    Part::PerLayerEmbed,
+    Part::Router,
+    Part::Tokenizer,
+    Part::Manifest,
+    Part::Labels,
+    Part::Readme,
+];
+
+/// Parts added to a slice when the level it declares cannot load without
+/// them. A preset cannot list them, because only some models need them.
+const IMPLIED_PARTS: [Part; 2] = [Part::LmHead, Part::PerLayerEmbed];
 
 impl Part {
     fn parse(s: &str) -> Option<Self> {
@@ -70,6 +95,7 @@ impl Part {
                 Some(Self::ExpertLayers)
             }
             "lm_head" | "lmhead" => Some(Self::LmHead),
+            "ple" | "ple_weights" | "per_layer_embed" => Some(Self::PerLayerEmbed),
             "router" | "router_weights" => Some(Self::Router),
             "tokenizer" | "tok" => Some(Self::Tokenizer),
             "manifest" | "weight_manifest" => Some(Self::Manifest),
@@ -98,6 +124,7 @@ impl Part {
             }
             Self::ExpertLayers => false, // directory, handled by slice_vindex directly
             Self::LmHead => filename.starts_with("lm_head"),
+            Self::PerLayerEmbed => filename == PLE_WEIGHTS_BIN,
             Self::Router => filename == "router_weights.bin",
             Self::Tokenizer => filename == TOKENIZER_JSON,
             Self::Manifest => filename == WEIGHT_MANIFEST_JSON,
@@ -149,21 +176,7 @@ pub fn preset_parts(preset: &str) -> Result<BTreeSet<Part>, String> {
             // endpoint) needs interleaved_kquant.bin for architecture params + dense FFN.
             &[Embed, Norms, Ffn, ExpertLayers, Tokenizer, Manifest]
         }
-        SlicePreset::All => &[
-            Embed,
-            Norms,
-            Attn,
-            Gate,
-            DownMeta,
-            Ffn,
-            ExpertLayers,
-            LmHead,
-            Router,
-            Tokenizer,
-            Manifest,
-            Labels,
-            Readme,
-        ],
+        SlicePreset::All => &ALL_PARTS,
     };
     Ok(set.iter().copied().collect())
 }
@@ -182,9 +195,10 @@ pub struct SliceArgs {
     /// Comma-separated parts to include.
     ///
     /// Valid names: `embed`, `norms`, `attn`, `gate`, `down_meta`, `ffn`,
-    /// `expert_layers` / `layers`, `lm_head`, `router`, `tokenizer`,
-    /// `manifest`, `labels`, `readme`.
-    /// `index.json` is always copied.
+    /// `expert_layers` / `layers`, `lm_head`, `ple`, `router`,
+    /// `tokenizer`, `manifest`, `labels`, `readme`.
+    /// `index.json` is always copied. `lm_head` and `ple` are added when
+    /// the slice cannot load without them.
     ///
     /// Mutually compatible with `--preset` (the union is taken).
     #[arg(long, value_delimiter = ',')]
@@ -219,6 +233,9 @@ pub struct SliceOutcome {
     pub source: PathBuf,
     pub destination: PathBuf,
     pub parts: BTreeSet<Part>,
+    /// The members of `parts` that were not asked for: the slice would not
+    /// load without them.
+    pub implied: Vec<Part>,
     /// (basename, byte count). Sorted by name. In dry-run mode these are
     /// the files that *would* be copied.
     pub copied: Vec<(String, u64)>,
@@ -236,7 +253,7 @@ pub struct SliceOutcome {
 pub fn slice_vindex(
     src: &Path,
     dst: &Path,
-    parts: BTreeSet<Part>,
+    mut parts: BTreeSet<Part>,
     force: bool,
     dry_run: bool,
 ) -> Result<SliceOutcome, Box<dyn std::error::Error>> {
@@ -259,6 +276,24 @@ pub fn slice_vindex(
     if dst == src {
         return Err("--output must differ from source vindex".into());
     }
+
+    // Compute rewritten config fields.
+    // `has_model_weights` is true whenever attention OR FFN compute weights
+    // are present — either is enough to justify the q4k loader opening
+    // norms + PLE tensors through weight_manifest.json. Setting it to
+    // `false` on a client slice (attn-only) would make `larql run` refuse
+    // to load with "vindex does not contain model weights". A source with
+    // no weights has none to pass on.
+    let cfg = larql_vindex::load_vindex_config(src)?;
+    let new_level = effective_level(&parts, cfg.extract_level);
+    let new_has_weights =
+        cfg.has_model_weights && (parts.contains(&Part::Ffn) || parts.contains(&Part::Attn));
+    let implied = if new_has_weights {
+        implied_parts(src, &parts, new_level)?
+    } else {
+        Vec::new()
+    };
+    parts.extend(&implied);
 
     // Enumerate source files (flat files only; layers/ handled separately below).
     let mut copied: Vec<(String, u64)> = Vec::new();
@@ -311,20 +346,11 @@ pub fn slice_vindex(
     skipped.sort();
     let total_bytes = copied.iter().map(|(_, n)| *n).sum();
 
-    // Compute rewritten config fields.
-    // `has_model_weights` is true whenever attention OR FFN compute weights
-    // are present — either is enough to justify the q4k loader opening
-    // norms + PLE tensors through weight_manifest.json. Setting it to
-    // `false` on a client slice (attn-only) would make `larql run` refuse
-    // to load with "vindex does not contain model weights".
-    let cfg = larql_vindex::load_vindex_config(src)?;
-    let new_level = effective_level(&parts, cfg.extract_level);
-    let new_has_weights = parts.contains(&Part::Ffn) || parts.contains(&Part::Attn);
-
     let outcome = SliceOutcome {
         source: src.to_path_buf(),
         destination: dst.to_path_buf(),
         parts,
+        implied,
         copied,
         skipped,
         source_level: cfg.extract_level,
@@ -426,6 +452,14 @@ pub fn run(args: SliceArgs) -> Result<(), Box<dyn std::error::Error>> {
     println!("Preset:         {}", args.preset.as_deref().unwrap_or("—"));
     let names: Vec<&'static str> = outcome.parts.iter().map(part_name).collect();
     println!("Parts:          {}", names.join(", "));
+    if !outcome.implied.is_empty() {
+        let names: Vec<&'static str> = outcome.implied.iter().map(part_name).collect();
+        println!(
+            "Added:          {} (a slice at level {} does not load without it)",
+            names.join(", "),
+            outcome.new_level
+        );
+    }
     println!(
         "Extract level:  {} → {}",
         outcome.source_level, outcome.new_level
@@ -465,6 +499,48 @@ pub fn run(args: SliceArgs) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// The parts `parts` leaves out that a slice at `level` cannot load without.
+/// Anything else it leaves out and needs is refused by name: the loader would
+/// refuse the finished slice for it.
+fn implied_parts(
+    src: &Path,
+    parts: &BTreeSet<Part>,
+    level: larql_vindex::ExtractLevel,
+) -> Result<Vec<Part>, String> {
+    let mut implied = BTreeSet::new();
+    for file in larql_vindex::weight_files_needed(src, level).map_err(|e| e.to_string())? {
+        if !src.join(&file).is_file() {
+            return Err(format!(
+                "{} has no {file}, and a slice at extract level {level} does not load without \
+                 it; extract the model again",
+                src.display()
+            ));
+        }
+        if parts.iter().any(|part| part.matches(&file)) {
+            continue;
+        }
+        match ALL_PARTS.iter().find(|part| part.matches(&file)) {
+            Some(part) if IMPLIED_PARTS.contains(part) => {
+                implied.insert(*part);
+            }
+            Some(part) => {
+                return Err(format!(
+                    "these parts leave out {file}, and a slice at extract level {level} does \
+                     not load without it; add `{}` to --parts",
+                    part_name(part)
+                ))
+            }
+            None => {
+                return Err(format!(
+                    "a slice at extract level {level} needs {file}, which no slice part \
+                     carries; extract the model again"
+                ))
+            }
+        }
+    }
+    Ok(implied.into_iter().collect())
+}
+
 fn effective_level(
     parts: &BTreeSet<Part>,
     source_level: larql_vindex::ExtractLevel,
@@ -501,6 +577,7 @@ fn part_name(p: &Part) -> &'static str {
         Part::Ffn => "ffn",
         Part::ExpertLayers => "expert_layers",
         Part::LmHead => "lm_head",
+        Part::PerLayerEmbed => "ple",
         Part::Router => "router",
         Part::Tokenizer => "tokenizer",
         Part::Manifest => "manifest",
@@ -527,201 +604,4 @@ fn human_size(bytes: u64) -> String {
 // ─── Tests ───────────────────────────────────────────────────────────────
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn part_parse_aliases() {
-        assert_eq!(Part::parse("attn"), Some(Part::Attn));
-        assert_eq!(Part::parse("attention"), Some(Part::Attn));
-        assert_eq!(Part::parse("Embeddings"), Some(Part::Embed));
-        assert_eq!(Part::parse("unknown"), None);
-    }
-
-    #[test]
-    fn attn_matches_quant_variants() {
-        assert!(Part::Attn.matches(ATTN_WEIGHTS_BIN));
-        assert!(Part::Attn.matches(ATTN_WEIGHTS_Q4_BIN));
-        assert!(Part::Attn.matches(ATTN_WEIGHTS_KQUANT_BIN));
-        assert!(Part::Attn.matches(ATTN_WEIGHTS_KQUANT_MANIFEST_JSON));
-        assert!(Part::Attn.matches(LEGACY_ATTN_WEIGHTS_Q4K_BIN));
-        assert!(Part::Attn.matches(LEGACY_ATTN_WEIGHTS_Q4K_MANIFEST_JSON));
-        assert!(!Part::Attn.matches(GATE_VECTORS_BIN));
-    }
-
-    #[test]
-    fn ffn_matches_interleaved_and_hidden_major() {
-        assert!(Part::Ffn.matches(INTERLEAVED_BIN));
-        assert!(Part::Ffn.matches(INTERLEAVED_KQUANT_BIN));
-        assert!(Part::Ffn.matches(LEGACY_INTERLEAVED_Q4K_BIN));
-        assert!(Part::Ffn.matches("up_weights.bin"));
-        assert!(Part::Ffn.matches(DOWN_FEATURES_BIN));
-        // Gate vectors are their own part even though they share the FFN role.
-        assert!(!Part::Ffn.matches(GATE_VECTORS_BIN));
-    }
-
-    #[test]
-    fn preset_client_is_attention_tier() {
-        let parts = preset_parts("client").unwrap();
-        assert!(parts.contains(&Part::Attn));
-        assert!(parts.contains(&Part::Norms));
-        assert!(parts.contains(&Part::Embed));
-        assert!(parts.contains(&Part::Tokenizer));
-        // Client slice must NOT carry FFN compute weights — defeats the point.
-        assert!(!parts.contains(&Part::Ffn));
-    }
-
-    #[test]
-    fn preset_server_carries_ffn_not_attention() {
-        let parts = preset_parts("server").unwrap();
-        assert!(parts.contains(&Part::Ffn));
-        assert!(parts.contains(&Part::Gate));
-        assert!(parts.contains(&Part::DownMeta));
-        // FFN-service server runs no attention → skip attn weights.
-        assert!(!parts.contains(&Part::Attn));
-        // …but it still needs embed + norms: `load_model_weights_kquant`
-        // unconditionally reads embeddings.bin and pulls norms from the
-        // weight manifest. Omitting them crashes the server on startup
-        // with "No such file or directory".
-        assert!(parts.contains(&Part::Embed));
-        assert!(parts.contains(&Part::Norms));
-    }
-
-    #[test]
-    fn preset_unknown_errors() {
-        assert!(preset_parts("xyz").is_err());
-    }
-
-    #[test]
-    fn preset_attn_is_attention_without_embed() {
-        // 3-tier client — attn + norms only. Embedding table is
-        // delegated to an embed server per ADR-0008, so we specifically
-        // must NOT include Part::Embed. Size win on 4B is ~2.7 GB.
-        let parts = preset_parts("attn").unwrap();
-        assert!(parts.contains(&Part::Attn));
-        assert!(parts.contains(&Part::Norms));
-        assert!(!parts.contains(&Part::Embed), "attn preset must drop embed");
-        assert!(!parts.contains(&Part::Gate));
-        assert!(!parts.contains(&Part::Ffn));
-        assert!(
-            !parts.contains(&Part::Tokenizer),
-            "tokenizer lives with embed server"
-        );
-    }
-
-    #[test]
-    fn preset_attn_alias_attention() {
-        // `attention` is a spelling alias for `attn` — same part set.
-        let a = preset_parts("attn").unwrap();
-        let b = preset_parts("attention").unwrap();
-        assert_eq!(a, b);
-    }
-
-    #[test]
-    fn preset_embed_carries_embed_and_tokenizer_only() {
-        // Embed-server slice. The server from ADR-0008 needs the
-        // embedding table + tokenizer; it doesn't run any compute so
-        // attention, gate, and FFN all stay out.
-        let parts = preset_parts("embed").unwrap();
-        assert!(parts.contains(&Part::Embed));
-        assert!(parts.contains(&Part::Tokenizer));
-        assert!(!parts.contains(&Part::Attn));
-        assert!(!parts.contains(&Part::Gate));
-        assert!(!parts.contains(&Part::Ffn));
-        assert!(
-            !parts.contains(&Part::Norms),
-            "embed server doesn't run attention — no norms"
-        );
-    }
-
-    #[test]
-    fn preset_embed_alias_embed_server() {
-        let a = preset_parts("embed").unwrap();
-        let b = preset_parts("embed-server").unwrap();
-        assert_eq!(a, b);
-    }
-
-    #[test]
-    fn attn_plus_embed_equals_client_minus_manifests() {
-        // Sanity: an `attn` slice + an `embed` slice cover the same
-        // runtime bytes as the 2-tier `client` preset (modulo label
-        // bookkeeping). Concatenating the two shouldn't miss any
-        // deployment-critical part.
-        let client = preset_parts("client").unwrap();
-        let attn = preset_parts("attn").unwrap();
-        let embed = preset_parts("embed").unwrap();
-        let union: BTreeSet<Part> = attn.union(&embed).copied().collect();
-        // Client includes: Attn, Norms, Embed, Tokenizer, Manifest, Labels.
-        // attn ∪ embed includes: Attn, Norms, Manifest, Labels (attn) + Embed, Tokenizer, Labels (embed).
-        // Both cover Attn+Norms+Embed+Tokenizer — the actual runtime bytes.
-        for critical in [Part::Attn, Part::Norms, Part::Embed, Part::Tokenizer] {
-            assert!(
-                union.contains(&critical),
-                "attn ∪ embed missing {critical:?}, which client has"
-            );
-            assert!(client.contains(&critical));
-        }
-    }
-
-    #[test]
-    fn effective_level_client_is_attention() {
-        let parts: BTreeSet<Part> = [Part::Attn, Part::Norms, Part::Embed, Part::Tokenizer]
-            .into_iter()
-            .collect();
-        let lvl = effective_level(&parts, larql_vindex::ExtractLevel::All);
-        assert_eq!(lvl, larql_vindex::ExtractLevel::Attention);
-    }
-
-    #[test]
-    fn effective_level_server_is_browse_without_attn() {
-        // Server preset omits attn → effective level caps at Browse, even with FFN.
-        let parts: BTreeSet<Part> = [Part::Gate, Part::Ffn, Part::DownMeta, Part::Tokenizer]
-            .into_iter()
-            .collect();
-        let lvl = effective_level(&parts, larql_vindex::ExtractLevel::All);
-        assert_eq!(lvl, larql_vindex::ExtractLevel::Browse);
-    }
-
-    #[test]
-    fn effective_level_capped_by_source() {
-        // Even a full parts set can't claim a higher tier than the source.
-        let parts: BTreeSet<Part> = [
-            Part::Attn,
-            Part::Norms,
-            Part::Embed,
-            Part::Ffn,
-            Part::Gate,
-            Part::DownMeta,
-            Part::LmHead,
-            Part::Tokenizer,
-        ]
-        .into_iter()
-        .collect();
-        let lvl = effective_level(&parts, larql_vindex::ExtractLevel::Browse);
-        assert_eq!(lvl, larql_vindex::ExtractLevel::Browse);
-    }
-
-    #[test]
-    fn a_slice_declares_only_the_files_it_carries() {
-        // A checksum for a file left behind fails `larql verify` on an
-        // intact slice.
-        let tmp = tempfile::tempdir().unwrap();
-        let src = tmp.path().join("src");
-        std::fs::create_dir_all(&src).unwrap();
-        let index = serde_json::json!({
-            "version": 2, "model": "m", "family": "f", "num_layers": 1,
-            "hidden_size": 4, "intermediate_size": 8, "vocab_size": 2,
-            "embed_scale": 1.0, "layers": [], "down_top_k": 1,
-            "checksums": {GATE_VECTORS_BIN: "g", EMBEDDINGS_BIN: "e"}
-        });
-        std::fs::write(src.join(INDEX_JSON), index.to_string()).unwrap();
-        std::fs::write(src.join(GATE_VECTORS_BIN), b"g").unwrap();
-        std::fs::write(src.join(EMBEDDINGS_BIN), b"e").unwrap();
-        let dst = tmp.path().join("dst");
-        let parts: BTreeSet<Part> = [Part::Embed].into_iter().collect();
-        slice_vindex(&src, &dst, parts, false, false).unwrap();
-        let sliced = larql_vindex::load_vindex_config(&dst).unwrap();
-        let declared: Vec<String> = sliced.checksums.unwrap().into_keys().collect();
-        assert_eq!(declared, [EMBEDDINGS_BIN]);
-    }
-}
+mod tests;

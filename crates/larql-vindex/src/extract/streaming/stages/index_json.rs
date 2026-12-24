@@ -69,7 +69,7 @@ impl<'a> StreamingContext<'a> {
         // Write preliminary index.json (needed by write_model_weights which reads dtype from it).
         let config_json =
             serde_json::to_string_pretty(&config).map_err(|e| VindexError::Parse(e.to_string()))?;
-        std::fs::write(self.output_dir.join(INDEX_JSON), config_json)?;
+        crate::fresh_file::write(&self.output_dir.join(INDEX_JSON), config_json)?;
         Ok(())
     }
 }

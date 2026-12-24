@@ -22,6 +22,7 @@
 use ndarray::Array1;
 
 use crate::index::core::VectorIndex;
+use crate::score_order::descending_abs;
 
 mod dispatch;
 mod hnsw_lifecycle;
@@ -44,9 +45,8 @@ impl VectorIndex {
 /// behaviour at the call sites). Does not allocate beyond a `BinaryHeap`
 /// of capacity K — for K=10 that's 240 B regardless of input length.
 ///
-/// Panics on NaN inputs to preserve the previous `partial_cmp(...).unwrap()`
-/// contract — gate scores from BLAS gemv are NaN-free as long as the
-/// inputs are.
+/// NaN ranks last: a corrupt gate row must not take the query down, nor
+/// displace a real hit.
 pub(super) fn top_k_by_abs<I>(scores: I, top_k: usize) -> Vec<(usize, f32)>
 where
     I: IntoIterator<Item = f32>,
@@ -69,7 +69,7 @@ where
     }
     impl PartialEq for AbsScore {
         fn eq(&self, other: &Self) -> bool {
-            self.val.abs() == other.val.abs()
+            self.cmp(other) == Ordering::Equal
         }
     }
     impl Eq for AbsScore {}
@@ -80,8 +80,9 @@ where
     }
     impl Ord for AbsScore {
         fn cmp(&self, other: &Self) -> Ordering {
-            // Reversed: smaller |val| ranks higher → max-heap pops it first.
-            other.val.abs().partial_cmp(&self.val.abs()).unwrap()
+            // The later a score ranks, the greater it is here, so the
+            // max-heap pops the worst one first.
+            descending_abs(self.val, other.val)
         }
     }
 
@@ -96,14 +97,17 @@ where
     for (i, v) in scores.into_iter().enumerate() {
         if heap.len() < top_k {
             heap.push(AbsScore { idx: i, val: v });
-        } else if v.abs() > heap.peek().unwrap().val.abs() {
+        } else if heap
+            .peek()
+            .is_some_and(|worst| descending_abs(v, worst.val) == Ordering::Less)
+        {
             heap.pop();
             heap.push(AbsScore { idx: i, val: v });
         }
     }
 
     let mut out: Vec<(usize, f32)> = heap.into_iter().map(|a| (a.idx, a.val)).collect();
-    out.sort_unstable_by(|a, b| b.1.abs().partial_cmp(&a.1.abs()).unwrap());
+    out.sort_unstable_by(|a, b| descending_abs(a.1, b.1));
     out
 }
 

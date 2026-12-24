@@ -14,6 +14,7 @@ pub struct Edge {
     pub subject: String,
     pub relation: String,
     pub object: String,
+    #[serde(deserialize_with = "deserialize_confidence")]
     pub confidence: f64,
     #[serde(default)]
     pub source: SourceType,
@@ -96,7 +97,10 @@ pub struct CompactEdge {
     pub s: String,
     pub r: String,
     pub o: String,
-    #[serde(default = "default_confidence")]
+    #[serde(
+        default = "default_confidence",
+        deserialize_with = "deserialize_confidence"
+    )]
     pub c: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub src: Option<String>,
@@ -108,6 +112,23 @@ pub struct CompactEdge {
 
 fn default_confidence() -> f64 {
     1.0
+}
+
+/// A stored confidence, or why it is not one. `Edge::with_confidence` clamps
+/// what a caller computed; a file that states a value outside `[0, 1]` is
+/// wrong, and path costs derived from it would be negative.
+pub(crate) fn check_confidence(confidence: f64) -> Result<f64, String> {
+    if (0.0..=1.0).contains(&confidence) {
+        Ok(confidence)
+    } else {
+        Err(format!(
+            "edge confidence {confidence} is outside the range 0 to 1"
+        ))
+    }
+}
+
+fn deserialize_confidence<'de, D: serde::Deserializer<'de>>(from: D) -> Result<f64, D::Error> {
+    check_confidence(f64::deserialize(from)?).map_err(serde::de::Error::custom)
 }
 
 impl From<&Edge> for CompactEdge {

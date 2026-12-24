@@ -103,6 +103,8 @@ fn exp_f32_in_place(values: &mut [f32]) {
         fn vvexpf(out: *mut f32, x: *const f32, n: *const i32);
     }
     let n = values.len() as i32;
+    // SAFETY: both pointers cover the same `n` live, exclusively borrowed f32s,
+    // and vForce allows the output to be the input.
     unsafe { vvexpf(values.as_mut_ptr(), values.as_ptr(), &n) };
 }
 

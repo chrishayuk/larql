@@ -106,7 +106,7 @@ fn compacting_a_container_whose_named_ledger_is_missing_is_refused() {
     std::fs::remove_file(container.join(LEDGER)).unwrap();
     let out = src.out("compacted.vindex3");
     let err = compact_container(&container, &out).unwrap_err();
-    assert!(err.to_string().contains("weight-patch ledger"), "{err}");
+    assert!(err.to_string().contains("weight_patches.json"), "{err}");
     assert!(!out.exists());
 }
 

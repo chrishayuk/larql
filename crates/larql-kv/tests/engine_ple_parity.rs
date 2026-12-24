@@ -19,7 +19,7 @@
 use larql_compute::CpuBackend;
 use larql_inference::ffn::BackendFfn;
 use larql_inference::forward::NoopHook;
-use larql_inference::test_utils::make_synthetic_e2b_like_weights;
+use larql_inference::test_utils::make_synthetic_ple_weights_own_kv;
 use larql_kv::generation::{kv_decode_step_run, kv_prefill_run};
 use larql_kv::EngineKind;
 use ndarray::Array2;
@@ -120,7 +120,7 @@ fn engine_forward(
 /// exact once the PLE + layer_scalar tail is applied.
 #[test]
 fn exact_engines_match_legacy_on_ple_arch() {
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let (h_ref, decode_ref) = legacy_reference(&weights);
 
     let specs = [
@@ -149,7 +149,7 @@ const UNLIMITED_CONTEXT_ACCUM_ORDER_REL_TOL: f32 = 1e-5;
 
 #[test]
 fn windowed_checkpoint_matches_legacy_within_accum_order_on_ple_arch() {
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let (h_ref, decode_ref) = legacy_reference(&weights);
     let spec = format!("unlimited-context:window={NO_EVICTION_WINDOW}");
     let (h_eng, decode_eng) = engine_forward(&spec, &weights);
@@ -174,7 +174,7 @@ fn windowed_checkpoint_matches_legacy_within_accum_order_on_ple_arch() {
 /// bit-exact against the legacy reference on this fixture.
 #[test]
 fn turbo_quant_prefill_matches_legacy_on_ple_arch() {
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let (h_ref, _) = legacy_reference(&weights);
     let (h_eng, _) = engine_forward("turbo-quant", &weights);
     assert_bits_eq(&h_eng, &h_ref, "turbo-quant: PLE prefill");
@@ -192,7 +192,7 @@ const TURBO_QUANT_DECODE_REL_TOL: f32 = 0.25;
 
 #[test]
 fn turbo_quant_decode_tracks_legacy_within_codec_tolerance_on_ple_arch() {
-    let weights = make_synthetic_e2b_like_weights();
+    let weights = make_synthetic_ple_weights_own_kv();
     let (_, decode_ref) = legacy_reference(&weights);
     let (_, decode_eng) = engine_forward("turbo-quant", &weights);
 

@@ -87,6 +87,8 @@ arms — the control for a measurement, not tuning knobs.
 | `LARQL_MXFP4_EXPERT_X2=0` | fall back from the default `mxfp4g_split_lut16_vec_x2` expert kernel |
 | `LARQL_MXFP4_EXPERT_GU=1` | opt into the fused gate+up expert arm (measured null; retained as a control) |
 | `LARQL_MXFP4_EXPERT_DC=1` | opt into fused down+combine — **measured a 3.6% regression on AC**, kept as a control only |
+| `LARQL_ROUTED_DEDUPE=sorted\|multi\|0` | how a verify block's expert pass shares a repeated expert's reads: slots in expert order (default), one threadgroup per distinct expert, or no sharing |
+| `LARQL_RESOLVE_REGION=0` | bind each weight through its own cached buffer instead of its registered region (control arm) |
 | `LARQL_SPIN_WAIT=1` | spin on command-buffer status instead of blocking (obsoleted by one-CB-per-token; burns a core) |
 | `LARQL_RESIDENCY_SET=1\|2` | explicit `MTLResidencySet` arms — **refuted**, no effect; retained so the refutation stays reproducible |
 | `LARQL_EXTRA_BARRIERS=N` | dose-response control: insert N empty commit+wait pairs per layer |

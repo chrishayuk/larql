@@ -123,7 +123,7 @@ pub async fn handle_walk(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             walk_prompt(
                 &sessions_of.sessions,
                 session_id.as_deref(),
@@ -163,7 +163,7 @@ pub async fn handle_walk_multi(
     let result = {
         let session_id = crate::session::extract_session_id(&headers);
         let sessions_of = state.clone();
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             walk_prompt(
                 &sessions_of.sessions,
                 session_id.as_deref(),

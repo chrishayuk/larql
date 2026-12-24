@@ -31,7 +31,10 @@ pub use chat::ChatFormat;
 pub use construct::ArchitectureConstructor;
 pub use defaults::{ConfigDefaults, IntermediateSize};
 pub use entry::{ArchitectureEntry, ComponentRole};
-pub use gguf::{find_gguf_architecture, gguf_model_type, GgufConfigHook, GgufTranslation};
+pub use gguf::{
+    find_gguf_architecture, gguf_model_type, gguf_qk_row_layout, GgufConfigHook, GgufQkRowLayout,
+    GgufTranslation,
+};
 pub use layer_bands::{find_layer_band_split, LayerBandSplit};
 pub use pattern::ModelTypeMatch;
 pub use table::{ARCHITECTURE_REGISTRY, LLAMA_FAMILY};

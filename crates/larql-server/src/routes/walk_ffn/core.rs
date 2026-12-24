@@ -85,7 +85,7 @@ pub(crate) fn run_full_output_core(
             }
             let proxy = Q4kProxy {
                 arch,
-                index: patched.base(),
+                index: crate::state::base_only(&patched, "walk-ffn on a quantised vindex")?,
             };
 
             // Run the full FFN forward which returns h_post_ffn (residual already added).
@@ -237,7 +237,7 @@ pub(crate) fn run_full_output_core(
         } else {
             larql_inference::vindex::kquant_ffn_forward_layer(
                 &*weights.arch,
-                patched.base(),
+                crate::state::base_only(&patched, "walk-ffn on a quantised vindex")?,
                 layer,
                 &x,
             )

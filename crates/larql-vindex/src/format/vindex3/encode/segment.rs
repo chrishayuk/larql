@@ -311,5 +311,56 @@ pub(crate) fn read_segment_header_from(
     read_exact_at(file, &mut header_bytes, LENGTH_PREFIX as u64)?;
     let header: SegmentHeader = serde_json::from_slice(&header_bytes)
         .map_err(|e| VindexError::Parse(format!("{}: segment header: {e}", path.display())))?;
-    Ok((header, LENGTH_PREFIX as u64 + header_len))
+    let payload_start = LENGTH_PREFIX as u64 + header_len;
+    for tensor in &header.tensors {
+        if !is_addressable(tensor, payload_start) {
+            return Err(VindexError::Parse(format!(
+                "{}: segment header: tensor `{}` claims {:?} elements in {} bytes at {}, \
+                 which no file can hold",
+                path.display(),
+                tensor.name,
+                tensor.shape,
+                tensor.len,
+                tensor.offset
+            )));
+        }
+    }
+    Ok((header, payload_start))
+}
+
+/// Whether `tensor`'s extent and element count can be computed at all.
+///
+/// Checked once, where the table is read, so that every reader can add an
+/// offset or multiply a shape without wrapping. Zero axes are left out of
+/// the product, so a slice of a shape is as safe as the whole.
+fn is_addressable(tensor: &SegmentTensor, payload_start: u64) -> bool {
+    /// The widest scalar any segment stores.
+    const MAX_ELEMENT_BYTES: usize = 8;
+    let end = payload_start
+        .checked_add(tensor.offset)
+        .and_then(|start| start.checked_add(tensor.len));
+    let bytes = tensor
+        .shape
+        .iter()
+        .filter(|&&dim| dim > 0)
+        .try_fold(MAX_ELEMENT_BYTES, |n, &dim| n.checked_mul(dim));
+    end.is_some() && bytes.is_some()
+}
+
+/// Refuse a tensor whose bytes the segment file does not hold, before its
+/// declared length sizes a buffer.
+pub(crate) fn check_tensor_in_file(
+    file: &std::fs::File,
+    payload_start: u64,
+    tensor: &SegmentTensor,
+) -> Result<(), VindexError> {
+    let held = file.metadata()?.len();
+    let end = payload_start + tensor.offset + tensor.len;
+    if end > held {
+        return Err(VindexError::Parse(format!(
+            "tensor `{}` ends at byte {end} of a {held}-byte segment, which was cut short",
+            tensor.name
+        )));
+    }
+    Ok(())
 }

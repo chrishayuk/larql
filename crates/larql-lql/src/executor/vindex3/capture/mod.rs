@@ -226,6 +226,7 @@ impl Session {
             runtime,
             overlay,
             tokenizer,
+            self.v3_path()?,
             bos,
             spec.prompt,
             spec.continuation,

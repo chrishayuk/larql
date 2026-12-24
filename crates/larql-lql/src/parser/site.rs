@@ -138,7 +138,7 @@ impl Parser {
     fn parse_site_atom(&mut self) -> Result<SiteExpr, ParseError> {
         if self.peek() == Token::LParen {
             self.advance();
-            let inner = self.parse_site_expr()?;
+            let inner = self.nested(Self::parse_site_expr)?;
             self.expect_token(&Token::RParen)?;
             return Ok(inner);
         }
@@ -155,7 +155,7 @@ impl Parser {
         {
             self.advance();
             self.advance();
-            let arg = self.parse_site_expr()?;
+            let arg = self.nested(Self::parse_site_expr)?;
             if !is_word(&self.peek(), "ONTO") {
                 return Err(self.expected_one_of("PROJECT(<value>", &["ONTO"], TOPIC));
             }
@@ -177,7 +177,7 @@ impl Parser {
                 self.advance();
             }
             self.expect_token(&Token::LParen)?;
-            let arg = self.parse_site_expr()?;
+            let arg = self.nested(Self::parse_site_expr)?;
             self.expect_token(&Token::RParen)?;
             return Ok(SiteExpr::Ffn {
                 arg: Box::new(arg),

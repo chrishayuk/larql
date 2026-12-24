@@ -20,7 +20,7 @@
 //!
 //! ```text
 //! LARQL_KIMI_MLA_LAYER_FIXTURE=/tmp/kimi_mla_layer_fixture \
-//!   cargo test -p larql-vindex --features gpu --release --lib mla_metal -- --nocapture
+//!   cargo test -p larql-vindex --features gpu --release --lib mla_metal -- --ignored --nocapture
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -175,30 +175,16 @@ fn load(dir: &Path) -> Fixture {
     }
 }
 
-fn setup() -> Option<(MetalBackend, Fixture)> {
-    let dir = match fixture_dir() {
-        Some(d) => d,
-        None => {
-            eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-            return None;
-        }
-    };
-    let metal = match MetalBackend::new() {
-        Some(m) => m,
-        None => {
-            #[cfg(target_os = "macos")]
-            panic!(
-                "MetalBackend::new() returned None on macOS — the shader library almost \
-                 certainly failed to compile. Run `cargo test -p larql-compute-metal --lib`."
-            );
-            #[cfg(not(target_os = "macos"))]
-            {
-                eprintln!("skipped: no Metal device on this host");
-                return None;
-            }
-        }
-    };
-    Some((metal, load(&dir)))
+fn setup() -> (MetalBackend, Fixture) {
+    let dir = fixture_dir()
+        .unwrap_or_else(|| panic!("set {FIXTURE_ENV} to the exported fixture directory"));
+    // `None` on macOS is almost always a shader library that failed to
+    // compile, not an absent device, so it must not read as a skip.
+    let metal = MetalBackend::new().expect(
+        "a Metal device and its shaders; `cargo test -p larql-compute-metal --lib` shows the \
+         compiler's own message",
+    );
+    (metal, load(&dir))
 }
 
 fn max_abs(a: &[f32], b: &[f32]) -> f32 {
@@ -211,10 +197,9 @@ fn max_abs(a: &[f32], b: &[f32]) -> f32 {
 
 /// **R6a's gate.** Every boundary, every position, plus the cache.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MLA_LAYER_FIXTURE)"]
 fn device_mla_matches_the_cpu_operator_across_positions() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let mut host_state = MlaState::default();
     let device_state = MlaDeviceState::with_capacity(&metal, fx.shape(), 64);
 
@@ -276,10 +261,9 @@ fn device_mla_matches_the_cpu_operator_across_positions() {
 /// its cache and attended only to the current position — which at
 /// position 0 is indistinguishable from correct.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MLA_LAYER_FIXTURE)"]
 fn a_reset_cache_changes_the_answer() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     assert!(fx.inputs.len() >= 2, "this control needs two positions");
     let state = MlaDeviceState::with_capacity(&metal, fx.shape(), 64);
     let (first, _) = metal
@@ -307,10 +291,9 @@ fn a_reset_cache_changes_the_answer() {
 /// A sequence longer than the cache was built for is refused, not
 /// silently truncated — a Metal buffer cannot grow.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MLA_LAYER_FIXTURE)"]
 fn overrunning_the_cache_is_refused() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let state = MlaDeviceState::with_capacity(&metal, fx.shape(), 1);
     assert!(metal
         .mla_attention_step(fx.device(), fx.shape(), &state, &fx.inputs[0])
@@ -326,10 +309,9 @@ fn overrunning_the_cache_is_refused() {
 /// What one MLA step costs on each side, at the fixture's position
 /// count. Reported, not asserted.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MLA_LAYER_FIXTURE)"]
 fn report_mla_step_cost() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let x = &fx.inputs[fx.inputs.len() - 1];
     let host = || {
         let mut st = MlaState::default();

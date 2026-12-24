@@ -616,43 +616,9 @@ impl FfnBackend for RemoteWalkBackend {
         layer: usize,
         h_post_attn: &Array2<f32>,
     ) -> Result<Option<Array2<f32>>, larql_execution::BoxRefusal> {
-        let seq_len = h_post_attn.nrows();
-        let hidden = h_post_attn.ncols();
-        let residual: Vec<f32> = h_post_attn.iter().copied().collect();
-        let body = serde_json::json!({
-            "layer": layer,
-            "residual": residual,
-            "seq_len": seq_len,
-            "full_output": true,
-            "moe_layer": true,
-        });
-        let url = format!("{}{WALK_FFN_PATH}", self.config.base_url);
-        // Every failure here stays `Ok(None)` — "fall back to local dispatch" —
-        // which is exactly what it meant before the error channel existed.
-        // A transport failure is an execution *attempt* failure, often
-        // retryable, and it is not this layer's place to decide it has become a
-        // semantic refusal. Promoting these to `Err` would change the remote
-        // walk path's behaviour under the cover of a signature migration.
-        let Ok(resp) = self.client.post(&url).json(&body).send() else {
-            return Ok(None);
-        };
-        if !resp.status().is_success() {
-            return Ok(None);
-        }
-        let Ok(v) = resp.json::<serde_json::Value>() else {
-            return Ok(None);
-        };
-        let Some(entries) = v["output"].as_array() else {
-            return Ok(None);
-        };
-        let floats = entries
-            .iter()
-            .filter_map(|x| x.as_f64().map(|f| f as f32))
-            .collect::<Vec<f32>>();
-        if floats.len() != seq_len * hidden {
-            return Ok(None);
-        }
-        Ok(Array2::from_shape_vec((seq_len, hidden), floats).ok())
+        super::moe_layer::request(&self.client, &self.config.base_url, layer, h_post_attn)
+            .map(Some)
+            .map_err(|error| super::moe_layer::refusal(layer, &error))
     }
 
     fn name(&self) -> &str {
@@ -662,14 +628,17 @@ impl FfnBackend for RemoteWalkBackend {
 
 // ── JSON fallback helper ──────────────────────────────────────────────────────
 
-fn json_output_floats(v: &serde_json::Value) -> Result<Vec<f32>, RemoteFfnError> {
+/// The `output` array. A `null` in it is a NaN or infinity the server could not
+/// write as JSON: an error, since leaving it out would shift every later value.
+pub(super) fn json_output_floats(v: &serde_json::Value) -> Result<Vec<f32>, RemoteFfnError> {
     v.get("output")
         .and_then(|o| o.as_array())
-        .ok_or_else(|| RemoteFfnError::BadResponse("missing 'output' array".into()))
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|x| x.as_f64().map(|f| f as f32))
-                .collect()
+        .ok_or_else(|| RemoteFfnError::BadResponse("missing 'output' array".into()))?
+        .iter()
+        .map(|entry| entry.as_f64().map(|value| value as f32))
+        .collect::<Option<_>>()
+        .ok_or_else(|| {
+            RemoteFfnError::BadResponse("'output' holds a value that is not a number".into())
         })
 }
 
@@ -698,6 +667,27 @@ pub enum RemoteFfnError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Reporting "not applicable" here told the engine to run the layer
+    /// locally, on its dense half alone.
+    #[test]
+    fn an_unreachable_server_refuses_the_moe_layer() {
+        let gone = std::net::TcpListener::bind("127.0.0.1:0").expect("bind a local port");
+        let url = format!("http://{}", gone.local_addr().expect("bound"));
+        drop(gone);
+        let backend = RemoteWalkBackend {
+            config: RemoteFfnConfig::new(url),
+            client: reqwest::blocking::Client::new(),
+            hidden_size: 2,
+            num_layers: None,
+            wire_bytes_sent: Arc::default(),
+            wire_bytes_recv: Arc::default(),
+        };
+        let refusal = backend
+            .forward_moe_full_layer(3, &Array2::ones((1, 2)))
+            .expect_err("nothing ran the experts");
+        assert!(refusal.to_string().contains("layer 3"), "{refusal}");
+    }
 
     // ── RemoteFfnConfig ───────────────────────────────────────────────────────
 

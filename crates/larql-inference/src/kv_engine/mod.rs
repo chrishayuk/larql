@@ -27,6 +27,7 @@ mod error;
 mod info;
 mod kv;
 mod per_layer;
+mod per_layer_support;
 mod retrieval;
 mod stages;
 #[cfg(test)]
@@ -38,5 +39,6 @@ pub use error::EngineError;
 pub use info::EngineInfo;
 pub use kv::KvEngine;
 pub use per_layer::{ExcisedKvRows, ExcisedRows, KvExtent, PerLayerKvAccess};
+pub use per_layer_support::{require_per_layer_kv, PerLayerKvUnsupported};
 pub use retrieval::RetrievalEngine;
 pub use stages::DecodeStageSummary;

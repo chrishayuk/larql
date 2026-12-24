@@ -39,27 +39,11 @@ pub fn bf16_to_f32(bits: u16) -> f32 {
     f32::from_bits((bits as u32) << 16)
 }
 
-/// Convert f32 to f16 bits by truncating the mantissa and flushing every value
-/// below the f16 normal range to signed zero.
-///
-/// This is not IEEE conversion. New encoders should use [`f32_to_f16_nearest`].
+/// Convert f32 to f16 bits. The same conversion as [`f32_to_f16_nearest`]:
+/// this name used to truncate the mantissa, which biased every stored weight
+/// toward zero, and flush subnormals.
 pub fn f32_to_f16(value: f32) -> u16 {
-    let bits = value.to_bits();
-    let sign = ((bits >> 16) & 0x8000) as u16;
-    let exp = ((bits >> 23) & 0xFF) as i32;
-    let mant = bits & 0x007F_FFFF;
-
-    if exp == 255 {
-        return sign | 0x7C00 | if mant != 0 { 0x0200 } else { 0 };
-    }
-    let exp16 = exp - 127 + 15;
-    if exp16 >= 31 {
-        return sign | 0x7C00;
-    }
-    if exp16 <= 0 {
-        return sign;
-    }
-    sign | ((exp16 as u16) << 10) | ((mant >> 13) as u16)
+    f32_to_f16_nearest(value)
 }
 
 /// Convert f32 to f16 bits as IEEE 754 does: round to nearest, ties to even,
@@ -199,6 +183,22 @@ mod tests {
         assert_eq!(f32_to_f16_nearest(f32::from_bits(0xFFFF_FFFF)), 0xFE00);
     }
 
+    /// The slice encoder every f16 vindex is written with rounds, rather than
+    /// dropping the low mantissa bits.
+    #[test]
+    fn encode_f16_rounds_to_nearest() {
+        // Three quarters of the way from 1.0 to the next f16.
+        let value = 1.0 + 0.75 * 2f32.powi(-10);
+        let subnormal = 2f32.powi(-24);
+        assert_eq!(
+            encode_f16(&[value, -value, subnormal]),
+            [0x3C01u16, 0xBC01, 0x0001]
+                .into_iter()
+                .flat_map(u16::to_le_bytes)
+                .collect::<Vec<u8>>()
+        );
+    }
+
     #[test]
     fn nearest_round_trips_every_f16_value() {
         for bits in 0..=u16::MAX {
@@ -285,15 +285,12 @@ mod tests {
 
     #[test]
     fn f16_overflow_to_infinity_and_nan_paths() {
-        // f32 magnitude beyond f16 max overflows to ±inf — hits the
-        // `exp16 >= 31` branch (line 54) in f32_to_f16.
+        // f32 magnitude beyond f16 max overflows to ±inf.
         let big = 1.0e20f32;
         let bits_pos = f32_to_f16(big);
         assert_eq!(bits_pos, 0x7C00, "+inf encoding");
         let bits_neg = f32_to_f16(-big);
         assert_eq!(bits_neg, 0xFC00, "-inf encoding");
-        // f32 NaN with non-zero mantissa hits the line-50 NaN branch
-        // in f32_to_f16 (sign | 0x7C00 | 0x0200).
         let nan_bits = f32_to_f16(f32::NAN);
         let mantissa = nan_bits & 0x03FF;
         assert!(

@@ -433,9 +433,16 @@ fn make_mla_weights() -> larql_models::ModelWeights {
     }
     let embed = embed.into_shared();
     let lm_head = embed.clone();
+    let mut tensors = HashMap::new();
+    for layer in 0..NUM_LAYERS {
+        let gate = ndarray::Array2::<f32>::ones((INTERMEDIATE, HIDDEN));
+        let down = ndarray::Array2::<f32>::ones((HIDDEN, INTERMEDIATE));
+        tensors.insert(arch.ffn_gate_key(layer), gate.into_shared());
+        tensors.insert(arch.ffn_down_key(layer), down.into_shared());
+    }
 
     larql_models::ModelWeights {
-        tensors: HashMap::new(),
+        tensors,
         vectors: HashMap::new(),
         raw_bytes: HashMap::new(),
         skipped_tensors: Vec::new(),
@@ -519,3 +526,4 @@ fn build_inference_rejects_mla_before_writing() {
 }
 
 mod gate_layouts;
+mod linked_output;

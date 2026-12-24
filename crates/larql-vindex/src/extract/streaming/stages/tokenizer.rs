@@ -13,7 +13,7 @@ impl<'a> StreamingContext<'a> {
             .tokenizer
             .to_string(true)
             .map_err(|e| VindexError::Parse(format!("tokenizer serialize: {e}")))?;
-        std::fs::write(self.output_dir.join(TOKENIZER_JSON), tokenizer_json)?;
+        crate::fresh_file::write(&self.output_dir.join(TOKENIZER_JSON), tokenizer_json)?;
         self.callbacks.on_stage_done(STAGE_TOKENIZER, 0.0);
         Ok(())
     }

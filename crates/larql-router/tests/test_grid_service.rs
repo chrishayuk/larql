@@ -246,6 +246,84 @@ async fn refuse_is_logged_without_panicking() {
     tokio::time::sleep(Duration::from_millis(100)).await;
 }
 
+/// The route table holds one entry per announced layer.
+#[tokio::test]
+async fn an_oversized_layer_range_is_rejected_and_not_registered() {
+    let (addr, state) = spawn_router(None).await;
+    let (tx, mut inbound) = join_with_auth(addr, None).await.unwrap();
+    tx.send(ServerMessage {
+        payload: Some(ServerPayload::Announce(AnnounceMsg {
+            model_id: "m".into(),
+            layer_start: 0,
+            layer_end: u32::MAX,
+            ram_bytes: 1,
+            listen_url: "http://srv".into(),
+            vindex_hash: "h".into(),
+            shard_sha256: String::new(),
+            expert_start: 0,
+            expert_end: 0,
+            serves_openai: false,
+        })),
+    })
+    .await
+    .unwrap();
+
+    let reply = tokio::time::timeout(Duration::from_secs(5), inbound.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(
+        matches!(reply.payload, Some(RouterPayload::Reject(_))),
+        "{reply:?}"
+    );
+    assert!(state.read().status_response().servers.is_empty());
+}
+
+/// An assignment takes the spare out of the pool, so a refusal has to put it
+/// back: its stream stays open and nothing else would.
+#[tokio::test]
+async fn a_spare_that_refuses_an_assignment_is_available_again() {
+    let (addr, state) = spawn_router(None).await;
+    let (tx, _inbound) = join_with_auth(addr, None).await.unwrap();
+    let wait_for = |available: bool| {
+        let state = Arc::clone(&state);
+        async move {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while state.read().has_available_servers() != available {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .expect("the pool did not change")
+        }
+    };
+    tx.send(ServerMessage {
+        payload: Some(ServerPayload::Available(AvailableMsg {
+            ram_bytes: 1,
+            disk_bytes: 0,
+            store_path: "/store".into(),
+        })),
+    })
+    .await
+    .unwrap();
+    wait_for(true).await;
+    // What an assignment does to the pool.
+    *state.write() = GridState::default();
+
+    tx.send(ServerMessage {
+        payload: Some(ServerPayload::Refuse(larql_router_protocol::RefuseMsg {
+            model_id: "m".into(),
+            layer_start: 0,
+            layer_end: 4,
+            reason: "download failed".into(),
+        })),
+    })
+    .await
+    .unwrap();
+    wait_for(true).await;
+}
+
 #[tokio::test]
 async fn status_rpc_returns_current_grid() {
     let (addr, _state) = spawn_router(None).await;

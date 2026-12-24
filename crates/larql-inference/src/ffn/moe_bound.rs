@@ -91,11 +91,8 @@ impl MoeExpertBackend for BoundMoeBackend {
     ) -> Result<Array2<f32>, MoeBackendError> {
         let seq_len = h.nrows();
         let hidden = h.ncols();
-        let arch = &*weights.arch;
-        let Some(moe) = larql_compute::pipeline_layer::build_moe_weights(weights, arch, layer)?
-        else {
-            // No expert weights to route into. Zeros, matching the in-process
-            // path — a backend that errored here would change the model.
+        let Some(moe) = super::local_expert_weights(weights, layer)? else {
+            // The layer declares no experts.
             return Ok(Array2::zeros((seq_len, hidden)));
         };
         Ok(self.run_layer(layer, &moe, h, norm_offset, eps)?)
@@ -580,15 +577,11 @@ mod tests {
     }
 
     #[test]
-    fn a_layer_with_no_expert_weights_contributes_zeros() {
-        // Matches the in-process path. A backend that errored here would
-        // change the model rather than the route.
+    fn a_layer_whose_experts_are_absent_is_refused() {
         let weights = make_test_gemma4_moe_weights();
-        let h = model_residual(2);
-        let out = BoundMoeBackend::production()
-            .forward_moe_seq(&weights, ABSENT_LAYER, &h, NORM_OFFSET, EPS)
-            .expect("an absent MoE layer is not an error");
-        assert_eq!(out.shape(), h.shape());
-        assert!(out.iter().all(|v| *v == 0.0));
+        let error = BoundMoeBackend::production()
+            .forward_moe_seq(&weights, ABSENT_LAYER, &model_residual(2), NORM_OFFSET, EPS)
+            .expect_err("the router is declared and absent");
+        assert!(matches!(error, MoeBackendError::MissingExperts { .. }));
     }
 }

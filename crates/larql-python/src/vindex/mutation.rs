@@ -18,6 +18,25 @@ const CLUSTER_GATE_WEIGHT: f32 = 1.0 - ENTITY_GATE_WEIGHT;
 /// Features sampled to estimate a layer's typical gate-vector norm.
 const NORM_SAMPLE_FEATURES: usize = 100;
 
+/// Refuse a vector the index has no place for. The index itself ignores one,
+/// which would tell the caller it had been written.
+fn check_slot(index: &VectorIndex, layer: usize, feature: usize, width: usize) -> PyResult<()> {
+    let refuse = |message: String| Err(pyo3::exceptions::PyValueError::new_err(message));
+    if width != index.hidden_size {
+        return refuse(format!(
+            "vector has {width} values, expected hidden_size {}",
+            index.hidden_size
+        ));
+    }
+    let features = index.num_features(layer);
+    if feature >= features {
+        return refuse(format!(
+            "layer {layer} feature {feature} does not exist: the layer has {features} features"
+        ));
+    }
+    Ok(())
+}
+
 #[pymethods]
 impl PyVindex {
     // ══════════════════════════════════════════════
@@ -72,8 +91,11 @@ impl PyVindex {
         vector: Vec<f32>,
     ) -> PyResult<()> {
         let arr = Array1::from_vec(vector);
-        self.write_index(py, |index| index.set_gate_vector(layer, feature, &arr));
-        Ok(())
+        self.write_index(py, |index| {
+            check_slot(index, layer, feature, arr.len())?;
+            index.set_gate_vector(layer, feature, &arr);
+            Ok(())
+        })
     }
 
     /// Low-level: set a custom down vector override for a feature.
@@ -85,8 +107,11 @@ impl PyVindex {
         feature: usize,
         vector: Vec<f32>,
     ) -> PyResult<()> {
-        self.write_index(py, |index| index.set_down_vector(layer, feature, vector));
-        Ok(())
+        self.write_index(py, |index| {
+            check_slot(index, layer, feature, vector.len())?;
+            index.set_down_vector(layer, feature, vector);
+            Ok(())
+        })
     }
 
     /// Low-level: set a custom up vector override for a feature.
@@ -98,8 +123,11 @@ impl PyVindex {
         feature: usize,
         vector: Vec<f32>,
     ) -> PyResult<()> {
-        self.write_index(py, |index| index.set_up_vector(layer, feature, vector));
-        Ok(())
+        self.write_index(py, |index| {
+            check_slot(index, layer, feature, vector.len())?;
+            index.set_up_vector(layer, feature, vector);
+            Ok(())
+        })
     }
 
     /// Low-level: set feature metadata directly.

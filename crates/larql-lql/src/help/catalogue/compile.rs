@@ -72,6 +72,8 @@ pub(super) static COMPILE: StatementHelp = StatementHelp {
         "INTO MODEL on a VINDEX3 container.",
         "The path form with a VINDEX3 container: it answers \"No backend loaded\". USE it and compile CURRENT.",
         "ON CONFLICT with INTO MODEL: a parse error.",
+        "ON CONFLICT FAIL when two applied patches write one slot; with stored-weight ops, any ON",
+        "CONFLICT but LAST_WINS.",
         "In a batch, after any earlier statement failed (HELP BATCH;).",
     ],
     related: &[

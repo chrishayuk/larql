@@ -28,22 +28,19 @@
 //! the parity oracle for the unification migration (see
 //! `larql-inference/docs/specs/kv-engine-unification.md` §8.7).
 
-use larql_inference::attention::{
-    run_attention_block_decode_step_backend, run_attention_with_kv_backend,
-};
 use larql_inference::ffn::FfnBackend;
 use larql_inference::forward::hooks::{LayerHook, NoopHook};
-use larql_inference::forward::layer::apply_layer_scalar;
-use larql_inference::forward::ple::{apply_per_layer_embedding, precompute_per_layer_inputs};
-use larql_inference::forward::{
-    embed_tokens_pub, hidden_to_raw_logits, logits_to_predictions_pub, run_ffn,
-};
+use larql_inference::forward::{hidden_to_raw_logits, logits_to_predictions_pub};
 use larql_inference::ModelWeights;
 use ndarray::Array2;
 
 use crate::cache::KvCache;
 
+mod drive;
 mod kv_run;
+
+pub use drive::EngineGeneration;
+use drive::{drive, no_candidate, Sampled};
 
 pub use kv_run::{kv_decode_step_run, kv_prefill_run};
 
@@ -234,57 +231,50 @@ pub fn generate_with_engine<F>(
     ffn: &dyn FfnBackend,
     prompt_ids: &[u32],
     max_new_tokens: usize,
-    mut on_token: F,
+    on_token: F,
 ) -> Vec<u32>
 where
     F: FnMut(u32, &str),
 {
-    if max_new_tokens == 0 || prompt_ids.is_empty() {
-        return Vec::new();
+    generate_with_engine_checked(
+        engine,
+        weights,
+        tokenizer,
+        ffn,
+        prompt_ids,
+        max_new_tokens,
+        on_token,
+    )
+    .into_tokens_reporting_failure()
+}
+
+/// [`generate_with_engine`], returning the engine failure that ended the
+/// stream. Prefer it wherever the caller can report one.
+pub fn generate_with_engine_checked<F>(
+    engine: &mut crate::AnyEngine,
+    weights: &ModelWeights,
+    tokenizer: &larql_inference::tokenizers::Tokenizer,
+    ffn: &dyn FfnBackend,
+    prompt_ids: &[u32],
+    max_new_tokens: usize,
+    mut on_token: F,
+) -> EngineGeneration
+where
+    F: FnMut(u32, &str),
+{
+    if prompt_ids.is_empty() {
+        return EngineGeneration::empty();
     }
-
-    // ── Phase 1: prefill ──
-    let last_hidden = match engine.prefill(weights, ffn, prompt_ids) {
-        Ok(h) => h,
-        Err(_) => return Vec::new(),
-    };
-
-    // Sample first new token from the prefill-end hidden state.
-    let first = match argmax_next_token(weights, tokenizer, &last_hidden) {
-        Some(t) => t,
-        None => return Vec::new(),
-    };
-    on_token(first.0, &first.1);
-
-    let mut generated = Vec::with_capacity(max_new_tokens);
-    generated.push(first.0);
-    if is_stop(first.0, &first.1, tokenizer) {
-        return generated;
-    }
-    if max_new_tokens == 1 {
-        return generated;
-    }
-
-    // ── Phase 2: decode loop ──
-    let mut current_id = first.0;
-    for _step in 1..max_new_tokens {
-        let h_step = match engine.decode_step(weights, ffn, current_id) {
-            Ok(h) => h,
-            Err(_) => break,
-        };
-        let (id, tok_str) = match argmax_next_token(weights, tokenizer, &h_step) {
-            Some(t) => t,
-            None => break,
-        };
-        on_token(id, &tok_str);
-        generated.push(id);
-        if is_stop(id, &tok_str, tokenizer) {
-            break;
-        }
-        current_id = id;
-    }
-
-    generated
+    drive(
+        max_new_tokens,
+        |previous| match previous {
+            None => engine.prefill(weights, ffn, prompt_ids),
+            Some(id) => engine.decode_step(weights, ffn, id),
+        },
+        |_, hidden| sample_argmax(weights, tokenizer, hidden),
+        |id, text| is_stop(id, text, tokenizer),
+        &mut on_token,
+    )
 }
 
 /// Like [`generate_with_engine`] but drives the engine's **resident-weights
@@ -295,12 +285,11 @@ where
 /// Takes `&ModelWeights` (immutable) — the caller must have already made the
 /// client weights f32-resident (so no lazy dequant / `&mut` is needed), which
 /// lets `ffn` borrow the same `&weights` concurrently (the moe-shards path's
-/// `RemoteMoeFfn`). With `LARQL_Q4K_DIRECT_ATTN` unset, the backend ignores the
+/// `RemoteMoeFfn`). With `LARQL_Q4K_DIRECT_ATTN=0`, the backend ignores the
 /// index and runs the f32 path — output is identical to [`generate_with_engine`].
 ///
-/// An engine failure ends the stream silently here. A caller whose FFN can
-/// fail mid-generation (a remote expert shard) must use
-/// [`generate_with_engine_resident_checked`], which returns the failure.
+/// An engine failure ends the stream with only a line on stderr. A caller that
+/// can report one must use [`generate_with_engine_resident_checked`].
 #[allow(clippy::too_many_arguments)]
 pub fn generate_with_engine_resident<F>(
     engine: &mut crate::AnyEngine,
@@ -325,19 +314,7 @@ where
         max_new_tokens,
         on_token,
     )
-    .tokens
-}
-
-/// What a checked generation produced.
-///
-/// `tokens` is every token emitted before the stream ended; `error` is why it
-/// ended early, when an engine step failed. A stream with `error: Some` is not
-/// a complete answer — the tokens are what came out before the failure, and a
-/// caller must not present them as the model's continuation.
-#[derive(Debug)]
-pub struct EngineGeneration {
-    pub tokens: Vec<u32>,
-    pub error: Option<larql_inference::kv_engine::EngineError>,
+    .into_tokens_reporting_failure()
 }
 
 /// [`generate_with_engine_resident`], returning the engine failure that ended
@@ -360,50 +337,23 @@ pub fn generate_with_engine_resident_checked<F>(
 where
     F: FnMut(u32, &str),
 {
-    let mut generated = Vec::new();
-    if max_new_tokens == 0 || prompt_ids.is_empty() {
-        return EngineGeneration {
-            tokens: generated,
-            error: None,
-        };
+    if prompt_ids.is_empty() {
+        return EngineGeneration::empty();
     }
-    let finish = |tokens: Vec<u32>, error| EngineGeneration { tokens, error };
-
-    let last_hidden = match engine.prefill_resident(weights, ffn, index, prompt_ids) {
-        Ok(h) => h,
-        Err(e) => return finish(generated, Some(e)),
-    };
-
-    let Some(first) = argmax_next_token_resident(weights, tokenizer, index, &last_hidden) else {
-        return finish(generated, None);
-    };
-    on_token(first.0, &first.1);
-
-    generated.reserve(max_new_tokens);
-    generated.push(first.0);
-    if is_stop(first.0, &first.1, tokenizer) || max_new_tokens == 1 {
-        return finish(generated, None);
-    }
-
-    let mut current_id = first.0;
-    for _step in 1..max_new_tokens {
-        let h_step = match engine.decode_step_resident(weights, ffn, index, current_id) {
-            Ok(h) => h,
-            Err(e) => return finish(generated, Some(e)),
-        };
-        let Some((id, tok_str)) = argmax_next_token_resident(weights, tokenizer, index, &h_step)
-        else {
-            break;
-        };
-        on_token(id, &tok_str);
-        generated.push(id);
-        if is_stop(id, &tok_str, tokenizer) {
-            break;
-        }
-        current_id = id;
-    }
-
-    finish(generated, None)
+    drive(
+        max_new_tokens,
+        |previous| match previous {
+            None => engine.prefill_resident(weights, ffn, index, prompt_ids),
+            Some(id) => engine.decode_step_resident(weights, ffn, index, id),
+        },
+        |_, hidden| {
+            argmax_next_token_resident(weights, tokenizer, index, hidden)
+                .map(Some)
+                .ok_or_else(no_candidate)
+        },
+        |id, text| is_stop(id, text, tokenizer),
+        &mut on_token,
+    )
 }
 
 /// Multi-modal-capable peer of [`generate_with_engine`]. Same shape;
@@ -437,62 +387,51 @@ pub fn generate_with_engine_from_hidden<F>(
     ffn: &dyn FfnBackend,
     initial_hidden: &Array2<f32>,
     max_new_tokens: usize,
-    mut on_token: F,
+    on_token: F,
 ) -> Vec<u32>
 where
     F: FnMut(u32, &str),
 {
-    if max_new_tokens == 0 || initial_hidden.nrows() == 0 {
-        return Vec::new();
+    generate_with_engine_from_hidden_checked(
+        engine,
+        weights,
+        tokenizer,
+        ffn,
+        initial_hidden,
+        max_new_tokens,
+        on_token,
+    )
+    .into_tokens_reporting_failure()
+}
+
+/// [`generate_with_engine_from_hidden`], returning the engine failure that
+/// ended the stream. The same capability contract applies.
+pub fn generate_with_engine_from_hidden_checked<F>(
+    engine: &mut crate::AnyEngine,
+    weights: &ModelWeights,
+    tokenizer: &larql_inference::tokenizers::Tokenizer,
+    ffn: &dyn FfnBackend,
+    initial_hidden: &Array2<f32>,
+    max_new_tokens: usize,
+    mut on_token: F,
+) -> EngineGeneration
+where
+    F: FnMut(u32, &str),
+{
+    if initial_hidden.nrows() == 0 {
+        return EngineGeneration::empty();
     }
-
-    // ── Phase 1: prefill from pre-built hidden state ──
-    // Panics if engine doesn't support MM; capability check is upstream
-    // per ADR-0023. An Err return (e.g. BackendFailure on dispatch) is
-    // mapped to an empty stream, matching `generate_with_engine`'s
-    // post-refactor behaviour.
-    let last_hidden = match engine.prefill_from_hidden(weights, ffn, initial_hidden) {
-        Ok(h) => h,
-        Err(_) => return Vec::new(),
-    };
-
-    // ── Sample first new token (identical to generate_with_engine) ──
-    let first = match argmax_next_token(weights, tokenizer, &last_hidden) {
-        Some(t) => t,
-        None => return Vec::new(),
-    };
-    on_token(first.0, &first.1);
-
-    let mut generated = Vec::with_capacity(max_new_tokens);
-    generated.push(first.0);
-    if is_stop(first.0, &first.1, tokenizer) {
-        return generated;
-    }
-    if max_new_tokens == 1 {
-        return generated;
-    }
-
-    // ── Phase 2: decode loop (verbatim from generate_with_engine; ADR-0023
-    // scoped-out: decode-loop embedding stays text-token-based) ──
-    let mut current_id = first.0;
-    for _step in 1..max_new_tokens {
-        let h_step = match engine.decode_step(weights, ffn, current_id) {
-            Ok(h) => h,
-            Err(_) => break,
-        };
-        let (id, tok_str) = match argmax_next_token(weights, tokenizer, &h_step) {
-            Some(t) => t,
-            None => break,
-        };
-        on_token(id, &tok_str);
-        generated.push(id);
-        if is_stop(id, &tok_str, tokenizer) {
-            break;
-        }
-        current_id = id;
-    }
-
-    generated
+    drive(
+        max_new_tokens,
+        // Decode stays text-token-based (ADR-0023).
+        |previous| match previous {
+            None => engine.prefill_from_hidden(weights, ffn, initial_hidden),
+            Some(id) => engine.decode_step(weights, ffn, id),
+        },
+        |_, hidden| sample_argmax(weights, tokenizer, hidden),
+        |id, text| is_stop(id, text, tokenizer),
+        &mut on_token,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -507,57 +446,27 @@ fn generate_cached_hooked_inner(
     hook: &mut dyn LayerHook,
     on_token: &mut dyn FnMut(u32, &str),
 ) -> Vec<u32> {
-    if max_new_tokens == 0 || prompt_ids.is_empty() {
+    if prompt_ids.is_empty() {
         return Vec::new();
     }
-
-    // ── Phase 1: prefill ──
-    let (last_hidden, mut cache) = match kv_prefill_run(
-        larql_inference::WeightsView::dense(weights),
-        ffn,
-        prompt_ids,
-        window,
-        backend,
-        hook,
-    ) {
-        Ok(t) => t,
-        Err(_) => return Vec::new(),
-    };
-
-    let first = match argmax_next_token(weights, tokenizer, &last_hidden) {
-        Some(t) => t,
-        None => return Vec::new(),
-    };
-    on_token(first.0, &first.1);
-
-    let mut generated = Vec::with_capacity(max_new_tokens);
-    generated.push(first.0);
-    if is_stop(first.0, &first.1, tokenizer) {
-        return generated;
-    }
-    if max_new_tokens == 1 {
-        return generated;
-    }
-
-    let mut current_id = first.0;
-    for _step in 1..max_new_tokens {
-        let h_step = match kv_decode_step_run(weights, ffn, &mut cache, current_id, backend, hook) {
-            Ok(h) => h,
-            Err(_) => break,
-        };
-        let (id, tok_str) = match argmax_next_token(weights, tokenizer, &h_step) {
-            Some(t) => t,
-            None => break,
-        };
-        on_token(id, &tok_str);
-        generated.push(id);
-        if is_stop(id, &tok_str, tokenizer) {
-            break;
-        }
-        current_id = id;
-    }
-
-    generated
+    let mut cache = KvCache::with_layers(weights.num_layers);
+    drive(
+        max_new_tokens,
+        |previous| match previous {
+            None => {
+                let view = larql_inference::WeightsView::dense(weights);
+                let (hidden, filled) =
+                    kv_prefill_run(view, ffn, prompt_ids, window, backend, hook)?;
+                cache = filled;
+                Ok(hidden)
+            }
+            Some(id) => kv_decode_step_run(weights, ffn, &mut cache, id, backend, hook),
+        },
+        |_, hidden| sample_argmax(weights, tokenizer, hidden),
+        |id, text| is_stop(id, text, tokenizer),
+        on_token,
+    )
+    .into_tokens_reporting_failure()
 }
 
 fn last_row_as_2d(h: &Array2<f32>) -> Array2<f32> {
@@ -581,6 +490,16 @@ fn argmax_next_token(
     let id = *result.token_ids.first()?;
     let (decoded, _) = result.predictions.first()?.clone();
     Some((id, decoded))
+}
+
+fn sample_argmax(
+    weights: &ModelWeights,
+    tokenizer: &larql_inference::tokenizers::Tokenizer,
+    hidden: &Array2<f32>,
+) -> Sampled {
+    argmax_next_token(weights, tokenizer, hidden)
+        .map(Some)
+        .ok_or_else(no_candidate)
 }
 
 /// `LARQL_Q4K_LM_HEAD=1` routes the resident-path lm_head matvec through
@@ -659,98 +578,38 @@ where
     F: FnMut(u32, &str),
     M: FnMut(&[u32], &mut Vec<f32>),
 {
-    if max_new_tokens == 0 || prompt_ids.is_empty() {
+    if prompt_ids.is_empty() {
         return Vec::new();
     }
-
-    let num_layers = weights.num_layers;
-    let mut cache = KvCache::with_layers(num_layers);
-
-    let mut h = embed_tokens_pub(weights, prompt_ids);
-    // Per-Layer Embedding inputs for Gemma-4 archs — same per-layer
-    // sequence as `kv_prefill_run` (empty Vec / no-ops elsewhere).
-    let ple_inputs = precompute_per_layer_inputs(weights, &h, prompt_ids);
-    for layer in 0..num_layers {
-        let (h_post_attn, k_rope, v) = match run_attention_with_kv_backend(
-            larql_inference::WeightsView::dense(weights),
-            &h,
-            layer,
-            None,
-            None,
-        ) {
-            Some(t) => t,
-            None => return Vec::new(),
-        };
-        cache.layers[layer] = Some((k_rope, v));
-        let (h_post_ffn, _) = run_ffn(weights, &h_post_attn, layer, ffn, false);
-        let mut h_out =
-            apply_per_layer_embedding(weights, &h_post_ffn, layer, ple_inputs.get(layer));
-        apply_layer_scalar(weights, &mut h_out, layer);
-        h = h_out;
-    }
-    cache.next_position = prompt_ids.len();
-
-    let last_hidden = last_row_as_2d(&h);
-    let mut logits = hidden_to_raw_logits(weights, &last_hidden);
-    let mut generated: Vec<u32> = Vec::with_capacity(max_new_tokens);
-    mask_fn(&generated, &mut logits);
-    let (first_id, first_str) = match masked_argmax(&logits, tokenizer) {
-        Some(t) => t,
-        None => return Vec::new(),
-    };
-    on_token(first_id, &first_str);
-    generated.push(first_id);
-    if is_stop(first_id, &first_str, tokenizer) || max_new_tokens == 1 {
-        return generated;
-    }
-
-    let mut current_id = first_id;
-    for _step in 1..max_new_tokens {
-        let h_new = embed_tokens_pub(weights, &[current_id]);
-        let abs_position = cache.next_position;
-        // PLE inputs are per-token — recompute for this single-token
-        // decode step, same sequence as `kv_decode_step_run`.
-        let ple_inputs = precompute_per_layer_inputs(weights, &h_new, &[current_id]);
-        let mut h_step = h_new;
-        for layer in 0..num_layers {
-            let kv_entry = cache.layers[layer].as_ref();
-            let (h_post_attn, new_kv) = match run_attention_block_decode_step_backend(
-                larql_inference::WeightsView::dense(weights),
-                &h_step,
-                layer,
-                kv_entry,
-                abs_position,
-                None,
-            ) {
-                Some(t) => t,
-                None => return generated,
-            };
-            cache.layers[layer] = Some(new_kv);
-            let (h_post_ffn, _) = run_ffn(weights, &h_post_attn, layer, ffn, false);
-            let mut h_out =
-                apply_per_layer_embedding(weights, &h_post_ffn, layer, ple_inputs.get(layer));
-            apply_layer_scalar(weights, &mut h_out, layer);
-            h_step = h_out;
-        }
-        cache.next_position += 1;
-
-        let mut logits = hidden_to_raw_logits(weights, &h_step);
-        mask_fn(&generated, &mut logits);
-        let (id, tok_str) = match masked_argmax(&logits, tokenizer) {
-            Some(t) => t,
-            None => break,
-        };
-        on_token(id, &tok_str);
-        generated.push(id);
-        if is_stop(id, &tok_str, tokenizer) {
-            break;
-        }
-        current_id = id;
-    }
-
-    generated
+    let mut cache = KvCache::with_layers(weights.num_layers);
+    drive(
+        max_new_tokens,
+        |previous| match previous {
+            None => {
+                let view = larql_inference::WeightsView::dense(weights);
+                let (hidden, filled) =
+                    kv_prefill_run(view, ffn, prompt_ids, None, None, &mut NoopHook)?;
+                cache = filled;
+                Ok(hidden)
+            }
+            Some(id) => kv_decode_step_run(weights, ffn, &mut cache, id, None, &mut NoopHook),
+        },
+        |generated, hidden| {
+            let mut logits = hidden_to_raw_logits(weights, hidden);
+            if logits.iter().all(|v| v.is_nan()) {
+                return Err(no_candidate());
+            }
+            mask_fn(generated, &mut logits);
+            Ok(masked_argmax(&logits, tokenizer))
+        },
+        |id, text| is_stop(id, text, tokenizer),
+        &mut on_token,
+    )
+    .into_tokens_reporting_failure()
 }
 
+/// The highest admissible logit. `None` when the mask left nothing: masked
+/// entries are `-inf`, and picking among them would emit a forbidden token.
 fn masked_argmax(
     logits: &[f32],
     tokenizer: &larql_inference::tokenizers::Tokenizer,
@@ -758,7 +617,7 @@ fn masked_argmax(
     let (idx, _) = logits
         .iter()
         .enumerate()
-        .filter(|(_, &v)| !v.is_nan())
+        .filter(|(_, &v)| v > f32::NEG_INFINITY)
         .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))?;
     let id = idx as u32;
     let decoded = tokenizer.decode(&[id], true).ok()?;

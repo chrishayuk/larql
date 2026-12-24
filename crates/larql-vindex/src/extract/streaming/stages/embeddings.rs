@@ -19,7 +19,7 @@ impl<'a> StreamingContext<'a> {
         self.vocab_size = embed.shape()[0];
         let embed_data = embed.as_slice().unwrap();
         let embed_bytes = crate::config::dtype::encode_floats(embed_data, self.dtype);
-        std::fs::write(self.output_dir.join(EMBEDDINGS_BIN), &embed_bytes)?;
+        crate::fresh_file::write(&self.output_dir.join(EMBEDDINGS_BIN), &embed_bytes)?;
         self.embed = Some(embed);
         self.callbacks.on_stage_done(STAGE_EMBEDDINGS, 0.0);
         Ok(())

@@ -21,15 +21,19 @@ pub(crate) fn tensor_to_f32(
         safetensors::Dtype::F16 => Ok(half::decode_f16(view.data())),
         safetensors::Dtype::BF16 => Ok(half::decode_bf16(view.data())),
 
-        // ── FP8 / I8 — used by DeepSeek-V4 (MXFP4 experts), GPT-OSS, etc. ──
-        // Decoded bit-pattern → f32 in isolation. MXFP4 unpacking proper (where
-        // an I8 packed-nibble weight is paired with its F8_E8M0 scale companion)
-        // happens at the FFN tensor loading layer — `tensor_to_f32` sees one
-        // tensor at a time and can't look at companions.
+        // ── FP8 — used by DeepSeek-V4 and others ──
+        // Decoded bit-pattern → f32 in isolation.
         safetensors::Dtype::F8_E4M3 => Ok(decode_f8_e4m3(view.data())),
         safetensors::Dtype::F8_E5M2 => Ok(decode_f8_e5m2(view.data())),
         safetensors::Dtype::F8_E8M0 => Ok(decode_f8_e8m0(view.data())),
-        safetensors::Dtype::I8 => Ok(view.data().iter().map(|&b| (b as i8) as f32).collect()),
+        // Integer codes, not values. MXFP4 packs two FP4 numbers in each I8 and
+        // LLM.int8 scales whole rows; both need a companion tensor this sees
+        // nothing of. The loader resolves the schemes it knows before asking.
+        safetensors::Dtype::I8 => Err(ModelError::Parse(
+            "I8 data belongs to a quantisation scheme this build does not resolve, and its raw \
+             integers are not weights; use a floating-point checkpoint"
+                .to_string(),
+        )),
 
         other => Err(ModelError::UnsupportedDtype(format!("{other:?}"))),
     }
@@ -268,10 +272,11 @@ mod tests {
     }
 
     #[test]
-    fn tensor_to_f32_dispatches_i8() {
-        // I8 dispatches via `(b as i8) as f32` — sign-extend.
+    fn tensor_to_f32_refuses_i8() {
         let view = make_view(safetensors::Dtype::I8, vec![3], vec![0, 1, 0xFF]);
-        assert_eq!(tensor_to_f32(&view).unwrap(), vec![0.0, 1.0, -1.0]);
+        let err = tensor_to_f32(&view).expect_err("raw int8 codes are not weights");
+        // Not `UnsupportedDtype`: the loader skips those and carries on.
+        assert!(matches!(err, ModelError::Parse(_)), "{err}");
     }
 
     #[test]

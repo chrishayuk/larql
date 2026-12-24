@@ -24,6 +24,7 @@ use crate::format::lyrw2::plan::Lyrw2Plan;
 use crate::format::lyrw2::region_format::{Packing, RegionFormat};
 use crate::format::lyrw2::region_role::RegionRole;
 use crate::format::lyrw2::region_schema::RegionSchema;
+use crate::format::lyrw2::segment::SegmentDescriptor;
 use crate::format::lyrw2::write::Lyrw2Writer;
 use crate::format::moe_manifest::bank_ref::BankRef;
 use crate::format::moe_manifest::{
@@ -361,6 +362,47 @@ pub fn gate_only_segment_bytes() -> Vec<u8> {
             .write_region(&as_bytes(&gate_f32(expert)))
             .expect("gate");
         writer.write_region(&as_bytes(&up_f32(expert))).expect("up");
+    }
+    writer.finish().expect("finish");
+    let bytes = std::fs::read(&path).expect("read back");
+    let _ = std::fs::remove_file(&path);
+    bytes
+}
+
+/// The gate-and-up bank twice over: a file the reader accepts, of which the
+/// runtime would bind the first bank and never mention the second.
+pub fn two_bank_segment_bytes() -> Vec<u8> {
+    let path = staging_path();
+    let bank = BankDescriptor {
+        region_schema_count: 1,
+        ..bank_of(FIXTURE_A_EXPERTS)
+    };
+    let gate = RegionSchema::unpaired(
+        SCHEMA_GATE,
+        RegionRole::Gate,
+        RegionFormat::F32,
+        Packing::RowMajor,
+        FIXTURE_A_INTERMEDIATE,
+        FIXTURE_A_HIDDEN,
+    );
+    let mut plan = Lyrw2Plan::single_segment(FIXTURE_A_LAYER, bank, vec![gate]);
+    let second = FIXTURE_A_BANK_ID + 1;
+    plan.banks.push(BankDescriptor {
+        bank_id: second,
+        ..plan.banks[0]
+    });
+    plan.segments.push(SegmentDescriptor {
+        bank_id: second,
+        ..plan.segments[0]
+    });
+    plan.schemas.push(plan.schemas[0].clone());
+    plan.header.num_banks = 2;
+    plan.header.num_segments = 2;
+    let mut writer = Lyrw2Writer::create(&path, plan).expect("create writer");
+    for expert in 0..2 * FIXTURE_A_EXPERTS {
+        writer
+            .write_region(&as_bytes(&gate_f32(expert)))
+            .expect("gate");
     }
     writer.finish().expect("finish");
     let bytes = std::fs::read(&path).expect("read back");

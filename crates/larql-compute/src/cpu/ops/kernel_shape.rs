@@ -26,7 +26,7 @@ pub struct KernelShapeError {
     pub out_len: usize,
     /// Output rows the caller asked for.
     pub rows: usize,
-    /// Activation length (`q8k_x.qs.len()` or `x.len()`); must equal `cols`.
+    /// Activation length (`q8k_x.covered_len()` or `x.len()`); must equal `cols`.
     pub x_len: usize,
     /// Weight columns the caller asked for; must be a whole number of
     /// super-blocks.

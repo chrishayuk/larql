@@ -400,9 +400,16 @@ pub fn model_with_real_weights_and_labels(
 pub fn model_with_q4k_weights(
     id: &str,
 ) -> (Arc<LoadedModel>, synthetic_q4k_vindex::SyntheticQ4kVindex) {
+    model_from_q4k_fixture(id, synthetic_q4k_vindex::build())
+}
+
+/// Load a Q4K fixture the caller built, wired as [`model_with_q4k_weights`].
+pub fn model_from_q4k_fixture(
+    id: &str,
+    fixture: synthetic_q4k_vindex::SyntheticQ4kVindex,
+) -> (Arc<LoadedModel>, synthetic_q4k_vindex::SyntheticQ4kVindex) {
     use larql_vindex::{SilentLoadCallbacks, VectorIndex};
 
-    let fixture = synthetic_q4k_vindex::build();
     let mut cb = SilentLoadCallbacks;
     let mut index =
         VectorIndex::load_vindex(&fixture.dir, &mut cb).expect("load synthetic Q4K vindex");

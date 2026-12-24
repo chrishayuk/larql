@@ -14,6 +14,7 @@ pub mod kimi_layer;
 mod matmul;
 pub mod mla;
 pub mod mxfp4;
+mod operand_shape;
 mod quant_matvec;
 
 use super::*;

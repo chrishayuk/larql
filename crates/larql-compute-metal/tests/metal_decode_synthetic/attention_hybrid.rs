@@ -55,11 +55,11 @@ fn decode_attention_layer_q4k_smoke() {
 #[should_panic(expected = "Q4_0 attention weights are not supported")]
 fn decode_attention_layer_q4_0_is_rejected() {
     let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(metal) = larql_compute_metal::MetalBackend::new() else {
-        // No device: provoke the same panic so the test is not silently
-        // vacuous on a non-Metal host.
-        panic!("Q4_0 attention weights are not supported (no Metal device; asserted statically)");
-    };
+    // `.expect`, not a fallback panic carrying the expected text: that
+    // fallback made the test pass on a host whose backend never built.
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
     use larql_compute::cpu::ops::q4_common::quantize_q4_0;
     let wq = quantize_q4_0(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
     let wk = quantize_q4_0(&synth_weight_f32(KV_DIM * HIDDEN, 0.2));
@@ -74,6 +74,44 @@ fn decode_attention_layer_q4_0_is_rejected() {
     layer.wk = QuantWeight::new(QuantFormat::Q4_0, &wk, larql_compute::QuantAux::None);
     layer.wv = QuantWeight::new(QuantFormat::Q4_0, &wv, larql_compute::QuantAux::None);
     layer.wo = QuantWeight::new(QuantFormat::Q4_0, &wo, larql_compute::QuantAux::None);
+
+    let x = synth_input(HIDDEN, 0.9);
+    let mut kv = metal.create_kv_cache(1, 64, NUM_KV_HEADS, HEAD_DIM);
+    let _ = metal.decode_attention_layer(&mut kv, &layer, 0, &x, HIDDEN, Q_DIM, KV_DIM);
+}
+
+/// A Q5_K O projection is refused before any encoder exists.
+///
+/// `decode_hybrid` used to pick the O kernel with
+/// `wo.format().is_kquant_family()` and an if/else ending in
+/// `q4k_matvec`. Q5_K is a k-quant with no Metal kernel, so it was read at
+/// Q4_K's 144-byte super-block stride against its own 176, which silently
+/// corrupts every O projection. The attention loader refuses Q5_K, but the
+/// layer type is public, so the decode path must refuse it too.
+#[test]
+#[should_panic(expected = "hybrid O-projection has no Metal kernel for Q5_K")]
+fn decode_attention_layer_q5k_wo_is_rejected() {
+    let _guard = ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let metal = larql_compute_metal::MetalBackend::new().expect(
+        "Metal backend must build: the shader library failed to compile or no device exists",
+    );
+    use larql_compute::cpu::ops::q4_common::{quantize_q4_0, quantize_q4_k};
+    let wq = quantize_q4_k(&synth_weight_f32(Q_DIM * HIDDEN, 0.1));
+    let wk = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.2));
+    let wv = quantize_q4_k(&synth_weight_f32(KV_DIM * HIDDEN, 0.3));
+    let wo = quantize_q4_k(&synth_weight_f32(HIDDEN * Q_DIM, 0.4));
+    let gate = quantize_q4_0(&synth_weight_f32(INTER * HIDDEN, 0.5));
+    let up = quantize_q4_0(&synth_weight_f32(INTER * HIDDEN, 0.6));
+    let down = quantize_q4_0(&synth_weight_f32(HIDDEN * INTER, 0.7));
+    let norm_w: Vec<f32> = (0..HIDDEN).map(|i| 1.0 + (i as f32 * 0.001)).collect();
+    // Bytes sized as Q5_K stores them. Their content is irrelevant: the
+    // refusal must come from the declared format, before any kernel reads.
+    let (block_elems, block_bytes) = QuantFormat::Q5_K
+        .packed_block_layout()
+        .expect("Q5_K is a packed block format");
+    let wo_q5k = vec![0u8; HIDDEN * Q_DIM.div_ceil(block_elems) * block_bytes];
+    let mut layer = build_synth_layer(&wq, &wk, &wv, &wo, &gate, &up, &down, &norm_w);
+    layer.wo = QuantWeight::new(QuantFormat::Q5_K, &wo_q5k, larql_compute::QuantAux::None);
 
     let x = synth_input(HIDDEN, 0.9);
     let mut kv = metal.create_kv_cache(1, 64, NUM_KV_HEADS, HEAD_DIM);

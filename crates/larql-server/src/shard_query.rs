@@ -23,6 +23,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::routes::limits;
 use larql_router_protocol::{ShardQuery, ShardResult, ShardService};
 use larql_vindex::ndarray::Array1;
 use larql_vindex::{FfnRowAccess, PatchedVindex};
@@ -419,7 +420,16 @@ impl ShardSource {
     pub async fn lookup(&self, layer_id: u32, query: &[f32], k: usize, tau: f32) -> ShardLookup {
         match self {
             ShardSource::Cache(c) => c.read().await.knn_lookup(layer_id, query, k, tau),
-            ShardSource::Vindex(v, _) => vindex_lookup(v, layer_id, query, k, tau).await,
+            ShardSource::Vindex(v, _) => {
+                // A gate-KNN over a whole layer, which would hold up an async
+                // thread.
+                let (vindex, query) = (Arc::clone(v), query.to_vec());
+                crate::work::spawn_blocking(move || {
+                    vindex_lookup(&vindex.blocking_read(), layer_id, &query, k, tau)
+                })
+                .await
+                .unwrap_or_else(|e| std::panic::resume_unwind(e.into_panic()))
+            }
         }
     }
 }
@@ -428,14 +438,13 @@ impl ShardSource {
 /// match arm stays readable. Mirrors `server.py:knn_lookup`: `k == 1`
 /// returns the best down-row; `k > 1` returns the positive-cosine
 /// -weighted average of the top-k down-rows.
-async fn vindex_lookup(
-    vindex: &Arc<RwLock<PatchedVindex>>,
+fn vindex_lookup(
+    guard: &PatchedVindex,
     layer_id: u32,
     query: &[f32],
     k: usize,
     tau: f32,
 ) -> ShardLookup {
-    let guard = vindex.read().await;
     let layer = layer_id as usize;
 
     // `gate_knn` scores via dot product against pre-normalized gate
@@ -526,16 +535,15 @@ impl ShardService for ShardGrpcService {
     async fn query(&self, request: Request<ShardQuery>) -> Result<Response<ShardResult>, Status> {
         let req = request.into_inner();
         let query = decode_f32_le(&req.query_vec)?;
+        let k = limits::within("k", req.k as usize, limits::MAX_TOP_K)
+            .map_err(Status::invalid_argument)?;
 
         let tau = if req.tau_override > 0.0 {
             req.tau_override
         } else {
             self.source.default_tau().await
         };
-        let lookup = self
-            .source
-            .lookup(req.layer_id, &query, req.k as usize, tau)
-            .await;
+        let lookup = self.source.lookup(req.layer_id, &query, k, tau).await;
 
         let (hit, mlp_bytes) = match lookup.mlp_out {
             Some(out) => (true, encode_f32_le(&out)),

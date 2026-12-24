@@ -10,11 +10,14 @@ use serde_json::{json, Value};
 
 use crate::ast::{InferAnalysis, Prompt};
 use crate::error::LqlError;
-use crate::executor::vindex3::top_k_probs;
+use crate::executor::vindex3::{declared_stops, knn_not_applied_note, top_k_probs};
 use crate::executor::Session;
 
 /// How many sources `WATCH` lists unless its `TOP` says.
 const DEFAULT_WATCH_SOURCES: usize = 4;
+
+/// How the KNN note names this path.
+const STEPPED: &str = "a stepped INFER (PROBE, WATCH, SCORE, WITH, TOKENS, or --json)";
 
 /// One stepped run: its text, its JSON run record, and the prompt's record with its last position.
 type InferRun = (Vec<String>, Value, (Value, Value));
@@ -112,6 +115,10 @@ impl Session {
             Some(watch) => Keep::At(watch.heads.iter().map(|h| (h.layer, last)).collect()),
             None => Keep::Nothing,
         };
+        let stops = match generate {
+            0 => None,
+            _ => Some(declared_stops(self.v3_path()?)?),
+        };
         let score_targets = score_targets(&bound, analysis, &ids)?;
         let spec = RunSpec {
             keep,
@@ -119,6 +126,10 @@ impl Session {
             plan: plan.heads,
             carriers: plan.carriers,
             generate,
+            stops: stops
+                .as_ref()
+                .map(|stops| stops.eos.eos_token_ids.clone())
+                .unwrap_or_default(),
             ..RunSpec::default()
         };
         let outcome = bound.run(&ids, &spec)?;
@@ -223,8 +234,17 @@ impl Session {
         if !outcome.generated.is_empty() {
             out.push(format!("generated: {}", bound.text(&outcome.generated)));
         }
+        // The JSON record carries what the text says: a reader of either must know the answer is not the one
+        // plain INFER gives.
+        let notes: Vec<String> = stops
+            .and_then(|stops| stops.note)
+            .into_iter()
+            .chain(knn_not_applied_note(bound.overlay, STEPPED))
+            .collect();
+        out.extend(notes.iter().cloned());
         let run = json!({
             "layer": null,
+            "notes": notes,
             "top": best.iter().map(|(id, lp)| {
                 let mut t = bound.token_json(*id);
                 t["logprob"] = json!(lp);

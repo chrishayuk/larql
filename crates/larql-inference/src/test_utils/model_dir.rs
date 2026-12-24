@@ -356,7 +356,9 @@ pub(crate) fn rand_mat_seeded(rows: usize, cols: usize, scale: f32, seed: u64) -
 // can run arch-specific spine tests too. Re-exported here so existing
 // `crate::test_utils::make_*_test_weights` paths in inference test
 // modules and downstream test crates (larql-kv) keep working.
-pub use larql_models::test_fixtures::{make_gemma3_test_weights, make_starcoder2_test_weights};
+pub use larql_models::test_fixtures::{
+    make_gemma3_rope_scaled_test_weights, make_gemma3_test_weights, make_starcoder2_test_weights,
+};
 
 // ── Q4_K-aware synthetic fixtures moved to `larql_models::test_fixtures` ──
 // (ADR-0022 Step 3b) so larql-compute's kquant_forward tests can

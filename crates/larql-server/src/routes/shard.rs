@@ -101,7 +101,7 @@ pub async fn handle_shard(
 
     let (tx, rx) = mpsc::channel::<Result<Bytes, std::io::Error>>(32);
 
-    tokio::task::spawn_blocking(move || {
+    crate::work::spawn_blocking(move || {
         let writer = MpscWriter { tx: tx.clone() };
         // The same deterministic encoding the announce hashes into
         // `AnnounceMsg.shard_sha256`, so the receiver's digest can match.
@@ -142,7 +142,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel::<Result<Bytes, std::io::Error>>(4);
         let mut writer = MpscWriter { tx };
         let payload = b"chunk-one";
-        tokio::task::spawn_blocking(move || {
+        crate::work::spawn_blocking(move || {
             writer.write_all(payload).unwrap();
             writer.flush().unwrap();
         })
@@ -158,7 +158,7 @@ mod tests {
         use std::io::Write;
         let (tx, rx) = mpsc::channel::<Result<Bytes, std::io::Error>>(1);
         drop(rx);
-        let err = tokio::task::spawn_blocking(move || {
+        let err = crate::work::spawn_blocking(move || {
             let mut writer = MpscWriter { tx };
             writer.write_all(b"x").unwrap_err()
         })

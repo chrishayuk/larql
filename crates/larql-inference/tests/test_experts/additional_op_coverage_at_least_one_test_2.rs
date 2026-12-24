@@ -126,49 +126,40 @@ fn registry_memory_stable_across_many_calls() {
     );
 }
 
+/// The module's arguments come from a model, so a request for four billion
+/// steps has to end, and the expert has to work afterwards.
 #[test]
-fn module_cache_file_is_written_and_reused() {
-    // Exercise the .cwasm precompile cache against a private copy. Other
-    // expert tests load the same fixture in parallel, and the cache lives next
-    // to the .wasm, so using the shared fixture makes this mtime assertion
-    // race-prone.
+fn a_call_that_runs_too_long_is_stopped() {
+    let path = wasm("conway");
+    if !path.exists() {
+        return;
+    }
+    let mut reg = ExpertRegistry::default();
+    reg.load_file(&path).expect("load conway");
+    let simulate = |reg: &mut ExpertRegistry, generations: u32| {
+        reg.call(
+            "simulate",
+            &json!({"grid": [[1]], "generations": generations}),
+        )
+    };
+    assert!(simulate(&mut reg, u32::MAX).is_none());
+    assert!(simulate(&mut reg, 1).is_some(), "a fresh instance answers");
+}
+
+/// Compiled code is native code: none is written beside the module, where
+/// another load would find it.
+#[test]
+fn loading_leaves_no_precompiled_file() {
     let wasm_path = wasm("arithmetic");
     if !wasm_path.exists() {
         return;
     }
     let tmp = tempfile::tempdir().expect("tempdir");
-    let private_wasm_path = tmp.path().join("larql_expert_arithmetic.wasm");
-    std::fs::copy(&wasm_path, &private_wasm_path).expect("copy wasm fixture");
-    let cwasm_path = private_wasm_path.with_extension("cwasm");
-
-    // First load compiles and writes the cache.
-    {
-        let mut reg = ExpertRegistry::default();
-        reg.load_file(&private_wasm_path).expect("first load");
-    }
-    assert!(
-        cwasm_path.exists(),
-        "expected cache file {:?} to be created on first load",
-        cwasm_path
-    );
-
-    // Second load should succeed against the cached artifact. We can't
-    // reliably assert a speedup in a unit test, but we can at least confirm
-    // the cached file is still present and the registry still functions.
-    let cwasm_mtime_before = std::fs::metadata(&cwasm_path).unwrap().modified().unwrap();
-    {
-        let mut reg = ExpertRegistry::default();
-        reg.load_file(&private_wasm_path).expect("second load");
-        let result = reg
-            .call("gcd", &json!({"a": 12, "b": 8}))
-            .expect("gcd dispatches");
-        assert_eq!(result.value, json!(4));
-    }
-    let cwasm_mtime_after = std::fs::metadata(&cwasm_path).unwrap().modified().unwrap();
-    assert_eq!(
-        cwasm_mtime_before, cwasm_mtime_after,
-        "cache file should be reused on second load, not rewritten"
-    );
+    let copy = tmp.path().join("larql_expert_arithmetic.wasm");
+    std::fs::copy(&wasm_path, &copy).expect("copy wasm fixture");
+    let mut reg = ExpertRegistry::default();
+    reg.load_file(&copy).expect("load");
+    assert_eq!(std::fs::read_dir(tmp.path()).expect("read").count(), 1);
 }
 
 #[test]

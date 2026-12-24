@@ -31,16 +31,19 @@ pub fn calibrate(f32_ops: &F32Ops, queue: &CommandQueue, bufs: &BufferCache) -> 
         let b = synth_matrix(n, k, 43);
 
         let a_slice = a.as_slice().unwrap();
-        let b_slice = b.as_slice().unwrap();
+        // The weight is uploaded once, outside the timed region, as a cached
+        // model weight would be. It must not enter the cache itself: `b` is
+        // freed at the end of this iteration.
+        let buf_b = bufs.transient_from_f32(b.as_slice().unwrap());
 
-        // Warm Metal buffer cache
-        let _ = f32_ops.dispatch_transb(queue, bufs, a_slice, b_slice, m, n, k);
+        // Warm the pipeline and the output pool.
+        let _ = f32_ops.dispatch_transb(queue, bufs, a_slice, &buf_b, m, n, k);
 
         let cpu_us = bench_median(5, || {
             let _ = a.dot(&b.t());
         });
         let metal_us = bench_median(5, || {
-            let _ = f32_ops.dispatch_transb(queue, bufs, a_slice, b_slice, m, n, k);
+            let _ = f32_ops.dispatch_transb(queue, bufs, a_slice, &buf_b, m, n, k);
         });
 
         if metal_us < cpu_us {
@@ -94,6 +97,11 @@ mod tests {
         // Rather than reach into private state, just call `metal.calibrate()`
         // and read back via the public `flop_threshold()` accessor.
         metal.calibrate();
+        assert_eq!(
+            metal.cache_size(),
+            0,
+            "calibration matrices are temporaries and must not be cached"
+        );
         let t = metal.flop_threshold();
         assert!(
             t >= MIN_FLOP_FLOOR,

@@ -4,11 +4,15 @@
 //! that file with nothing to do with tensor formats — it answers "where is
 //! the model", not "how is it encoded".
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::detect::ModelError;
 
-use super::{CONFIG_JSON, MODEL_PREFIX, SAFETENSORS_EXT, SNAPSHOTS_DIR};
+use super::shards::{refuse_missing_shards, safetensors_in};
+use super::{CONFIG_JSON, MODEL_PREFIX, SNAPSHOTS_DIR};
+
+/// The cache file holding the commit `main` was at when last fetched.
+const REFS_MAIN: &str = "refs/main";
 
 /// Return the HuggingFace hub cache directory, respecting env-var overrides.
 ///
@@ -43,44 +47,57 @@ pub fn resolve_model_path(model: &str) -> Result<PathBuf, ModelError> {
 
     // Try HuggingFace cache — resolve location using the same env-var priority
     // as the Python huggingface_hub library: HF_HUB_CACHE > HF_HOME > home dir.
-    let cache_name = format!("{MODEL_PREFIX}{}", model.replace('/', "--"));
-    let hf_cache = hf_hub_cache().join(&cache_name).join(SNAPSHOTS_DIR);
-
-    if hf_cache.is_dir() {
-        // Find the snapshot that has actual model files (safetensors or config.json+weights)
-        let mut best: Option<PathBuf> = None;
-        if let Ok(entries) = std::fs::read_dir(&hf_cache) {
-            for entry in entries.flatten() {
-                let p = entry.path();
-                if !p.is_dir() {
-                    continue;
-                }
-                // Prefer snapshot with safetensors files
-                let has_st = std::fs::read_dir(&p)
-                    .ok()
-                    .map(|rd| {
-                        rd.flatten().any(|e| {
-                            e.path()
-                                .extension()
-                                .is_some_and(|ext| ext == SAFETENSORS_EXT)
-                        })
-                    })
-                    .unwrap_or(false);
-                if has_st {
-                    return Ok(p);
-                }
-                // Fallback: any snapshot with config.json
-                if p.join(CONFIG_JSON).exists() {
-                    best = Some(p);
-                }
+    let repo = hf_hub_cache().join(format!("{MODEL_PREFIX}{}", model.replace('/', "--")));
+    match cached_snapshot(&repo, model)? {
+        Some(snapshot) => {
+            // A download that fetched only the metadata is a usable config
+            // directory; one that fetched some of the weights is not a model.
+            if !safetensors_in(&snapshot)?.is_empty() {
+                refuse_missing_shards(&snapshot)?;
             }
+            Ok(snapshot)
         }
-        if let Some(p) = best {
-            return Ok(p);
+        None => Err(ModelError::NotADirectory(path)),
+    }
+}
+
+/// The snapshot of a cached repository that `main` points at.
+///
+/// A cache keeps every revision it ever fetched. Without a `main` ref a lone
+/// snapshot is unambiguous; several are refused, because directory order says
+/// nothing about which one was meant.
+fn cached_snapshot(repo: &Path, model: &str) -> Result<Option<PathBuf>, ModelError> {
+    let snapshots = repo.join(SNAPSHOTS_DIR);
+    if !snapshots.is_dir() {
+        return Ok(None);
+    }
+    if let Ok(commit) = std::fs::read_to_string(repo.join(REFS_MAIN)) {
+        let current = snapshots.join(commit.trim());
+        if is_model_snapshot(&current) {
+            return Ok(Some(current));
         }
     }
+    let mut candidates: Vec<PathBuf> = std::fs::read_dir(&snapshots)?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| is_model_snapshot(path))
+        .collect();
+    candidates.sort();
+    if candidates.len() > 1 {
+        return Err(ModelError::Parse(format!(
+            "{model} has {} cached snapshots and no usable `{REFS_MAIN}` to choose between them; \
+             pass the snapshot directory itself (in {})",
+            candidates.len(),
+            snapshots.display()
+        )));
+    }
+    Ok(candidates.pop())
+}
 
-    Err(ModelError::NotADirectory(path))
+fn is_model_snapshot(dir: &Path) -> bool {
+    dir.is_dir()
+        && (dir.join(CONFIG_JSON).exists()
+            || safetensors_in(dir).is_ok_and(|files| !files.is_empty()))
 }
 
 #[cfg(test)]
@@ -137,6 +154,82 @@ mod tests {
         let result = resolve_model_path("org/name").unwrap();
         std::env::remove_var("HOME");
         assert_eq!(result, snapshot);
+    }
+
+    /// A cached repository holding one config-only snapshot per name.
+    fn cached_repo(commits: &[&str]) -> TempDir {
+        let repo = TempDir::new().unwrap();
+        for commit in commits {
+            let snapshot = repo.path().join(SNAPSHOTS_DIR).join(commit);
+            fs::create_dir_all(&snapshot).unwrap();
+            fs::write(snapshot.join(CONFIG_JSON), b"{}").unwrap();
+        }
+        repo
+    }
+
+    fn point_main_at(repo: &TempDir, commit: &str) {
+        fs::create_dir_all(repo.path().join("refs")).unwrap();
+        fs::write(repo.path().join(REFS_MAIN), format!("{commit}\n")).unwrap();
+    }
+
+    #[test]
+    fn the_snapshot_main_points_at_is_used() {
+        let commits = ["aaa", "bbb", "ccc"];
+        let repo = cached_repo(&commits);
+        // Every choice, so that no directory order can pass by luck.
+        for commit in commits {
+            point_main_at(&repo, commit);
+            let snapshot = cached_snapshot(repo.path(), "org/name").unwrap().unwrap();
+            assert!(snapshot.ends_with(commit), "{}", snapshot.display());
+        }
+    }
+
+    #[test]
+    fn several_snapshots_without_a_usable_ref_are_refused() {
+        let repo = cached_repo(&["aaa", "bbb"]);
+        let refusal = |repo: &TempDir| {
+            cached_snapshot(repo.path(), "org/name")
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(refusal(&repo).contains("org/name has 2 cached snapshots"));
+        point_main_at(&repo, "gone");
+        assert!(refusal(&repo).contains(REFS_MAIN));
+    }
+
+    #[test]
+    fn an_unknown_repository_has_no_snapshot() {
+        let repo = TempDir::new().unwrap();
+        assert!(cached_snapshot(repo.path(), "org/name").unwrap().is_none());
+        fs::create_dir_all(repo.path().join(SNAPSHOTS_DIR).join("empty")).unwrap();
+        assert!(cached_snapshot(repo.path(), "org/name").unwrap().is_none());
+    }
+
+    /// An interrupted download: the index names a shard that never arrived.
+    #[test]
+    fn a_partly_downloaded_snapshot_is_refused() {
+        let _lock = HOME_LOCK.lock().unwrap();
+        let hub = TempDir::new().unwrap();
+        let snapshot = hub.path().join("models--org--name/snapshots/abc");
+        fs::create_dir_all(&snapshot).unwrap();
+        fs::write(snapshot.join(CONFIG_JSON), b"{}").unwrap();
+        fs::write(
+            snapshot.join("model.safetensors.index.json"),
+            br#"{"weight_map": {"x": "a.safetensors", "y": "b.safetensors"}}"#,
+        )
+        .unwrap();
+        let prior_hub = std::env::var_os("HF_HUB_CACHE");
+        std::env::set_var("HF_HUB_CACHE", hub.path());
+        let config_only = resolve_model_path("org/name");
+        fs::write(snapshot.join("a.safetensors"), b"").unwrap();
+        let partial = resolve_model_path("org/name");
+        match prior_hub {
+            Some(v) => std::env::set_var("HF_HUB_CACHE", v),
+            None => std::env::remove_var("HF_HUB_CACHE"),
+        }
+        assert_eq!(config_only.unwrap(), snapshot);
+        let err = partial.unwrap_err().to_string();
+        assert!(err.contains("b.safetensors"), "{err}");
     }
 
     #[test]

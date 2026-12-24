@@ -23,10 +23,9 @@ use super::*;
 /// The gap between `one CB` and `grouped` is the occupancy answer, with
 /// submission cost already removed from both.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_achieved_bandwidth_per_stage() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let gbs = |bytes: f64, ms: f64| bytes / 1e6 / ms;
     let slots = fx.experts.len();
     let rows_per_tg = metal.bf16_grouped_experts_pipeline.rows_per_tg;
@@ -225,10 +224,9 @@ fn report_achieved_bandwidth_per_stage() {
 /// occupancy is still the limiter, the wider one is faster per byte —
 /// and that comparison is only worth anything cold.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn report_cold_bandwidth_against_a_working_set_that_defeats_the_cache() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let gbs = |bytes: f64, ms: f64| bytes / 1e6 / ms;
     let rows_per_tg = metal.bf16_grouped_experts_pipeline.rows_per_tg;
 
@@ -390,10 +388,9 @@ fn report_cold_bandwidth_against_a_working_set_that_defeats_the_cache() {
 /// touch. A hot sweep would measure how well each tiling exploits a
 /// cache that production never gets to keep.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn sweep_row_tiling_cold() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let gbs = |bytes: f64, ms: f64| bytes / 1e6 / ms;
 
     let templates: Vec<(Stage, Bank)> = [Stage::Gate, Stage::Up, Stage::Down]
@@ -516,10 +513,9 @@ fn sweep_row_tiling_cold() {
 /// whichever ran last, which is exactly what the row sweep's own
 /// r8-then-r4-then-r2-then-r1 ordering leaves open.
 #[test]
+#[ignore = "needs an exported fixture directory (LARQL_KIMI_MOE_FIXTURE)"]
 fn separate_geometry_from_input_layout_cold() {
-    let Some((metal, fx)) = setup() else {
-        return;
-    };
+    let (metal, fx) = setup();
     let gbs = |bytes: f64, ms: f64| bytes / 1e6 / ms;
 
     let narrow = Bank::build(&fx, Stage::Gate); // [inter, hidden]

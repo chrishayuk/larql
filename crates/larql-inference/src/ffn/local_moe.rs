@@ -78,25 +78,25 @@ impl<'a> FfnBackend for LocalMoeFfn<'a> {
         layer: usize,
         h_post_attn: &Array2<f32>,
     ) -> Result<Option<Array2<f32>>, larql_execution::BoxRefusal> {
-        // Local dispatch over resident weights: there is no operand this could
-        // fail to reach, so it never refuses.
-        Ok(Some(
-            moe_ffn_block_cpu_with_index(
-                self.weights,
-                h_post_attn,
+        moe_ffn_block_cpu_with_index(
+            self.weights,
+            h_post_attn,
+            layer,
+            &WeightFfn {
+                weights: self.weights,
+            },
+            None,
+            None,
+            self.index,
+        )
+        .map(Some)
+        .map_err(|error| {
+            Box::new(crate::ffn::RecordedRefusal {
                 layer,
-                &WeightFfn {
-                    weights: self.weights,
-                },
-                None,
-                None,
-                self.index,
-            )
-            // No route is bound, so the refusal branch is unreachable rather than
-            // ignored — stated so a future caller that *does* bind one here has to
-            // decide what a failure means instead of inheriting silence.
-            .expect("no MoE route is bound, so no refusal is reachable"),
-        ))
+                kind: error.refusal_kind(),
+                message: error.to_string(),
+            }) as larql_execution::BoxRefusal
+        })
     }
 }
 
@@ -199,5 +199,21 @@ mod tests {
         assert_eq!(out.shape()[0], 2);
         let act = obs.into_dense().expect("dense fallback observes densely");
         assert_eq!(act.shape()[0], 2);
+    }
+
+    #[test]
+    fn a_layer_without_its_experts_is_a_residency_refusal() {
+        let mut weights = make_test_gemma4_moe_weights();
+        weights.raw_bytes.clear();
+        let ffn = LocalMoeFfn {
+            weights: &weights,
+            index: None,
+        };
+        let h = Array2::<f32>::from_elem((1, weights.hidden_size), 0.1);
+        let refusal = ffn
+            .forward_moe_full_layer(1, &h)
+            .expect_err("the dense half alone is a different model");
+        assert_eq!(refusal.kind(), larql_execution::RefusalKind::Residency);
+        assert!(refusal.to_string().contains("layer 1"), "{refusal}");
     }
 }

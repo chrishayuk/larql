@@ -26,9 +26,32 @@ on:
     tags: ['v*']
   workflow_dispatch: {}
 
+# Every action is pinned to a commit: a tag can be moved to other code, and
+# what runs here ends up in, or next to, the binaries people install.
+
 jobs:
+  # A pull request into main cannot merge without its required checks, so a
+  # commit on main has passed them. A tag on any other commit has not.
+  gate:
+    name: tagged commit is on main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Require the commit on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main, so its required checks never ran. Merge it, then tag the merge."
+            exit 1
+          fi
+
   build:
     name: build - ${{ matrix.target }}
+    needs: gate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
 
@@ -52,11 +75,13 @@ jobs:
             features: "--no-default-features"
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
+        # The `stable` branch, which takes its toolchain from its own name; pinned, it has to be told.
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           targets: ${{ matrix.target }}
 
       - name: Install OpenBLAS (Linux)
@@ -82,7 +107,7 @@ jobs:
         uses: ./.github/actions/install-protoc-windows
 
       - name: Cache cargo registry (downloads only, never target/)
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -107,7 +132,7 @@ jobs:
         # The commit the binaries declare in `larql --version` and in their evidence records.
         env:
           LARQL_BUILD_COMMIT: ${{ github.sha }}
-        run: cargo build --profile release-dist --target ${{ matrix.target }} -p larql-cli -p larql-server ${{ matrix.features }}
+        run: cargo build --locked --profile release-dist --target ${{ matrix.target }} -p larql-cli -p larql-server ${{ matrix.features }}
 
       - name: Package (Unix)
         if: runner.os != 'Windows'
@@ -130,7 +155,7 @@ jobs:
           Compress-Archive -Path $out -DestinationPath "$out.zip"
 
       - name: Upload artefact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: larql-${{ matrix.target }}
           path: |
@@ -147,11 +172,11 @@ jobs:
       contents: write
     steps:
       # Before the download: checkout cleans the workspace.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -171,12 +196,17 @@ jobs:
           LARQL_SMOKE_EXPECT_COMMIT: ${{ github.sha }}
         run: bash scripts/release-smoke.sh archive "$GITHUB_REF_NAME" dist "$RUNNER_TEMP/release-archive"
 
+      # After the smoke check, so only checked archives are listed.
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- larql-* | tee SHA256SUMS
+
       # The README and docs/getting-started.md install from
       # releases/latest/download/larql-<target>.*, so a larql release must
       # always be the one GitHub marks "latest". vindex-release.yml opts its
       # releases out of "latest" for the same reason.
       - name: Publish release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           files: dist/*
           generate_release_notes: true

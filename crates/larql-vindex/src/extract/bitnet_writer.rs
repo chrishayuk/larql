@@ -36,7 +36,6 @@
 //! the loader do a single mmap + slice rather than 200 small file
 //! opens for a 30-layer BitNet 2 B 4 T model.
 
-use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
@@ -250,7 +249,7 @@ pub fn write_bitnet_artifacts(
 
         // Write the re-packed I2_S bytes.
         let path = out_dir.join(bitnet_tensor_filename(key));
-        let mut f = File::create(&path)?;
+        let mut f = crate::fresh_file::create(&path)?;
         f.write_all(&packed)?;
 
         // Append scale to the concat buffer.
@@ -277,7 +276,7 @@ pub fn write_bitnet_artifacts(
 
     // Write the concatenated scales file.
     let scales_path = out_dir.join(BITNET_SCALES_BIN);
-    let mut f = File::create(&scales_path)?;
+    let mut f = crate::fresh_file::create(&scales_path)?;
     let mut buf = Vec::with_capacity(all_scales.len() * 4);
     for s in &all_scales {
         buf.extend_from_slice(&s.to_le_bytes());
@@ -301,7 +300,7 @@ pub fn write_bitnet_artifacts(
     let layout_path = out_dir.join(BITNET_LAYOUT_JSON);
     let layout_json = serde_json::to_string_pretty(&layout)
         .map_err(|e| VindexError::Parse(format!("serialise bitnet_layout: {e}")))?;
-    std::fs::write(&layout_path, layout_json)?;
+    crate::fresh_file::write(&layout_path, layout_json)?;
 
     Ok(layout)
 }

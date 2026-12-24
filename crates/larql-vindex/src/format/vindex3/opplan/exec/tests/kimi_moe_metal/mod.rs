@@ -42,7 +42,7 @@
 //! python scripts/kimi_moe_export.py ~/chris-models/Kimi-Linear-48B-A3B-Instruct \
 //!     --layer 1 --out /tmp/kimi_moe_fixture
 //! LARQL_KIMI_MOE_FIXTURE=/tmp/kimi_moe_fixture \
-//!     cargo test -p larql-vindex --features gpu --release --lib kimi_moe_metal -- --nocapture
+//!     cargo test -p larql-vindex --features gpu --release --lib kimi_moe_metal -- --ignored --nocapture
 //! ```
 
 mod grouped;
@@ -388,44 +388,22 @@ fn interleave(
     }
 }
 
-/// The fixture and a device, or `None` with a reason printed.
+/// The fixture and a device, or a panic naming what is missing.
 ///
-/// Every test in this tree needs both and neither is guaranteed: the
-/// fixture is ~245 MiB of real weights that lives in `/tmp`, and the
-/// device is absent on any non-Metal host. Skipping loudly beats a test
-/// that quietly asserts nothing.
-fn setup() -> Option<(MetalBackend, Fixture)> {
-    let dir = match fixture_dir() {
-        Some(d) => d,
-        None => {
-            eprintln!("skipped: set {FIXTURE_ENV} to the exported fixture directory");
-            return None;
-        }
-    };
-    let metal = match MetalBackend::new() {
-        Some(m) => m,
-        None => {
-            // On macOS this is NOT an absent device — it is a shader
-            // library that failed to compile, and `MetalBackend::new`
-            // reports both the same way. Skipping there turns a broken
-            // build into a green run: a `log1p` that MSL does not have
-            // once made every Metal gate in this tree "pass" by
-            // skipping. Fail loudly where a device is supposed to exist.
-            #[cfg(target_os = "macos")]
-            panic!(
-                "MetalBackend::new() returned None on macOS — the shader library \
-                 almost certainly failed to compile. Run `cargo test -p \
-                 larql-compute-metal --lib` to see the compiler's own message."
-            );
-            #[cfg(not(target_os = "macos"))]
-            {
-                eprintln!("skipped: no Metal device on this host");
-                return None;
-            }
-        }
-    };
+/// Every test in this tree needs ~245 MiB of real weights that live outside
+/// the repo, so each is `#[ignore]`d and reported as ignored. Run
+/// explicitly without the fixture, it fails: a return would read as a pass.
+fn setup() -> (MetalBackend, Fixture) {
+    let dir = fixture_dir()
+        .unwrap_or_else(|| panic!("set {FIXTURE_ENV} to the exported fixture directory"));
+    // `None` on macOS is almost always a shader library that failed to
+    // compile, not an absent device, so it must not read as a skip.
+    let metal = MetalBackend::new().expect(
+        "a Metal device and its shaders; `cargo test -p larql-compute-metal --lib` shows the \
+         compiler's own message",
+    );
     ramp_up(&metal);
-    Some((metal, load(&dir)))
+    (metal, load(&dir))
 }
 
 /// Bring the GPU to a steady clock before anything is measured.

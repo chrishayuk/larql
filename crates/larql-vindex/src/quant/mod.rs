@@ -22,6 +22,7 @@ pub mod convert_q4k;
 pub mod inventory;
 pub mod registry;
 pub mod scan;
+mod staged_output;
 
 pub use registry::{lookup, QuantFormatInfo, QUANT_FORMATS};
 

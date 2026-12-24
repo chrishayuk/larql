@@ -59,6 +59,7 @@ impl<'a> LoweredSession<'a> {
         // loudly: see `refuse_unlowered_gate_source`.
         refuse_unlowered_gate_source(plan)?;
         refuse_unlowered_glue(plan)?;
+        plan_fields::refuse_unlowered_fields(plan)?;
         // No DeltaNet kernel exists on this path. Refuse the whole plan
         // rather than lower the 16 softmax layers of a 64-layer hybrid and
         // silently drop the other 48.
@@ -455,6 +456,7 @@ impl<'a> LoweredSession<'a> {
             decode_chain: false,
             first_read_position: 0,
             submissions: 0,
+            refused_routes: 0,
             scratch_widths,
             verify: None,
             splitk,

@@ -54,9 +54,9 @@ fn f16_gemv_multi_returns_each_matrix_in_order() {
     // twos (dot = 2 * sum of x).
     let f16_ones = larql_models::quant::half::encode_f16(&vec![1.0f32; 2 * k]);
     let f16_twos = larql_models::quant::half::encode_f16(&vec![2.0f32; 3 * k]);
-    let Some(out) = metal.f16_gemv_multi(&[(&f16_ones, 2, k), (&f16_twos, 3, k)], &x) else {
-        return; // shape refused on this device
-    };
+    let out = metal
+        .f16_gemv_multi(&[(&f16_ones, 2, k), (&f16_twos, 3, k)], &x)
+        .expect("both matrices match x");
     assert_eq!(out.len(), 2, "one result per matrix");
     assert_eq!(out[0].len(), 2);
     assert_eq!(out[1].len(), 3);

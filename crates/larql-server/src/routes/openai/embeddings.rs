@@ -43,6 +43,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServerError;
+use crate::routes::limits;
 use crate::routes::openai::OpenAIError;
 use crate::state::{AppState, LoadedModel};
 
@@ -149,14 +150,34 @@ pub async fn handle_embeddings(
 
     let model = state.model_or_err(req.model.as_deref())?;
 
+    // Tokenising and pooling are proportional to the input, which does not
+    // belong on an async thread.
+    crate::work::spawn_blocking(move || embed_inputs(&model, req.input, encoding))
+        .await
+        .map_err(|e| OpenAIError::server_error(e.to_string()))?
+        .map(Json)
+}
+
+fn embed_inputs(
+    model: &LoadedModel,
+    input: EmbeddingInput,
+    encoding: EncodingFormat,
+) -> Result<EmbeddingsResponse, OpenAIError> {
+    let inputs = match &input {
+        EmbeddingInput::Batch(strs) => strs.len(),
+        EmbeddingInput::BatchTokens(idses) => idses.len(),
+        EmbeddingInput::Single(_) | EmbeddingInput::SingleTokens(_) => 1,
+    };
+    limits::within("number of inputs", inputs, limits::MAX_EMBEDDING_INPUTS)
+        .map_err(OpenAIError::invalid_request)?;
+
     // Resolve input to one or more token-id sequences. Strings get
     // tokenised; pre-tokenised inputs pass through.
-    let model_ref: &LoadedModel = model.as_ref();
-    let token_seqs: Vec<Vec<u32>> = match req.input {
-        EmbeddingInput::Single(s) => vec![tokenize_one(model_ref, &s)?],
+    let token_seqs: Vec<Vec<u32>> = match input {
+        EmbeddingInput::Single(s) => vec![tokenize_one(model, &s)?],
         EmbeddingInput::Batch(strs) => strs
             .iter()
-            .map(|s| tokenize_one(model_ref, s))
+            .map(|s| tokenize_one(model, s))
             .collect::<Result<_, _>>()?,
         EmbeddingInput::SingleTokens(ids) => vec![ids],
         EmbeddingInput::BatchTokens(idses) => idses,
@@ -166,17 +187,31 @@ pub async fn handle_embeddings(
         return Err(OpenAIError::invalid_request("input is empty"));
     }
 
+    for (idx, ids) in token_seqs.iter().enumerate() {
+        limits::within(
+            &format!("input[{idx}] tokens"),
+            ids.len(),
+            limits::MAX_EMBED_TOKENS,
+        )
+        .map_err(OpenAIError::invalid_request)?;
+    }
+    let total_tokens: usize = token_seqs.iter().map(Vec::len).sum();
+    limits::within(
+        "tokens in all inputs",
+        total_tokens,
+        limits::MAX_EMBEDDING_REQUEST_TOKENS,
+    )
+    .map_err(OpenAIError::invalid_request)?;
+
     let mut data = Vec::with_capacity(token_seqs.len());
-    let mut total_tokens = 0usize;
     for (idx, ids) in token_seqs.iter().enumerate() {
         if ids.is_empty() {
             return Err(OpenAIError::invalid_request(format!(
                 "input[{idx}] is empty — every input must have ≥1 token"
             )));
         }
-        let h = embed_tokens(model_ref, ids)?;
+        let h = embed_tokens(model, ids)?;
         let pooled = mean_pool(&h);
-        total_tokens += ids.len();
         let value = match encoding {
             EncodingFormat::Float => EmbeddingValue::Floats(pooled),
             EncodingFormat::Base64 => EmbeddingValue::Base64(encode_floats_base64(&pooled)),
@@ -188,7 +223,7 @@ pub async fn handle_embeddings(
         });
     }
 
-    Ok(Json(EmbeddingsResponse {
+    Ok(EmbeddingsResponse {
         object: LIST_OBJECT,
         data,
         model: model.id.clone(),
@@ -196,7 +231,7 @@ pub async fn handle_embeddings(
             prompt_tokens: total_tokens,
             total_tokens,
         },
-    }))
+    })
 }
 
 fn tokenize_one(model: &LoadedModel, text: &str) -> Result<Vec<u32>, ServerError> {

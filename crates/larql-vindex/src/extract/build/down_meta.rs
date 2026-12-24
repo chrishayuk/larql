@@ -1,14 +1,16 @@
 //! Stage 3 of the build pipeline — per-layer down-projection metadata
 //! and cluster-direction collection.
 
-use larql_models::{TopKEntry, WeightArray};
+use larql_models::TopKEntry;
 
 use crate::error::VindexError;
 use crate::extract::build_helpers::{
     build_whole_word_vocab, compute_gate_top_tokens, compute_offset_direction,
 };
 use crate::extract::constants::{FEATURE_PROJECTION_BATCH, FIRST_CONTENT_TOKEN_ID};
+use crate::extract::layer_ffn::FfnRole;
 use crate::extract::stage_labels::*;
+use crate::score_order::descending;
 
 use super::{knowledge_layer_range, BuildContext};
 
@@ -40,48 +42,21 @@ impl<'a> BuildContext<'a> {
                 .on_layer_start(COMP_DOWN, layer, self.num_layers);
             let start = std::time::Instant::now();
 
-            // Collect all down matrices for this layer (dense: 1, MoE: num_experts)
-            let down_matrices: Vec<(&WeightArray, usize)> = if self.is_moe && self.n_experts > 0 {
-                let mut mats = Vec::new();
-                for expert in 0..self.n_experts {
-                    if let Some(key) = self.weights.arch.expert_ffn_down_key(layer, expert) {
-                        if let Some(w) = self.weights.tensors.get(&key) {
-                            mats.push((w, expert));
-                        }
-                    }
-                }
-                if let Some(key) = self.weights.arch.shared_expert_down_key(layer) {
-                    if let Some(w) = self.weights.tensors.get(&key) {
-                        mats.push((w, self.n_experts));
-                    }
-                }
-                mats
-            } else {
-                let down_key = self.weights.arch.ffn_down_key(layer);
-                match self.weights.tensors.get(&down_key) {
-                    Some(w) => vec![(w, 0)],
-                    None => {
-                        self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
-                        continue;
-                    }
-                }
-            };
-
+            let (down_matrices, num_experts) = self.layer_matrices(layer, FfnRole::Output)?;
             if down_matrices.is_empty() {
                 self.callbacks.on_layer_done(COMP_DOWN, layer, 0.0);
                 continue;
             }
 
-            let total_features_this_layer: usize =
-                down_matrices.iter().map(|(w, _)| w.shape()[1]).sum();
+            let total_features_this_layer: usize = down_matrices.iter().map(|w| w.shape()[1]).sum();
             let is_knowledge_layer = knowledge_layers
                 .map(|(start, end)| layer >= start && layer < end)
                 .unwrap_or(false);
 
             // Dense models: pre-compute gate top tokens for clustering.
             // (MoE: skip — too many features.)
-            let gate_top_tokens: Vec<String> = if is_knowledge_layer && !self.is_moe {
-                let num_features = down_matrices[0].0.shape()[1];
+            let gate_top_tokens: Vec<String> = if is_knowledge_layer && num_experts.is_none() {
+                let num_features = down_matrices[0].shape()[1];
                 compute_gate_top_tokens(
                     self.weights,
                     self.tokenizer,
@@ -95,7 +70,7 @@ impl<'a> BuildContext<'a> {
             };
 
             let mut feature_offset = 0usize;
-            for (w_down, _expert_id) in &down_matrices {
+            for w_down in &down_matrices {
                 let num_features = w_down.shape()[1];
                 let batch_size = FEATURE_PROJECTION_BATCH;
 
@@ -122,14 +97,10 @@ impl<'a> BuildContext<'a> {
 
                         let k = self.down_top_k.min(scores.len());
                         if k > 0 && k < scores.len() {
-                            scores.select_nth_unstable_by(k, |a, b| {
-                                b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
-                            });
+                            scores.select_nth_unstable_by(k, |a, b| descending(a.1, b.1));
                         }
                         scores.truncate(k);
-                        scores.sort_unstable_by(|a, b| {
-                            b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
-                        });
+                        scores.sort_unstable_by(|a, b| descending(a.1, b.1));
 
                         let top_k_entries: Vec<TopKEntry> = scores
                             .into_iter()

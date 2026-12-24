@@ -72,15 +72,20 @@ fn config_url(base_url: &str, hf_repo: &str, revision: &str) -> String {
     format!("{base_url}/{hf_repo}/raw/{revision}/config.json")
 }
 
+/// Bytes of the `.safetensors` files, or of the `.bin` files when there are
+/// none. A repo that holds both holds the same weights twice.
 fn sum_weight_file_bytes(entries: &[TreeEntry]) -> u64 {
-    entries
-        .iter()
-        .filter(|e| {
-            e.entry_type == TREE_FILE_TYPE
-                && (e.path.ends_with(SAFETENSORS_EXT) || e.path.ends_with(PYTORCH_BIN_EXT))
-        })
-        .map(|e| e.size)
-        .sum()
+    let total = |ext: &str| -> u64 {
+        entries
+            .iter()
+            .filter(|e| e.entry_type == TREE_FILE_TYPE && e.path.ends_with(ext))
+            .map(|e| e.size)
+            .sum()
+    };
+    match total(SAFETENSORS_EXT) {
+        0 => total(PYTORCH_BIN_EXT),
+        bytes => bytes,
+    }
 }
 
 fn apply_auth(
@@ -93,8 +98,7 @@ fn apply_auth(
     }
 }
 
-/// Total bytes across every `.safetensors`/`.bin` file in
-/// `hf_repo@revision`'s file tree.
+/// Total bytes of the weights in `hf_repo@revision`'s file tree.
 pub fn fetch_upstream_bytes(
     client: &reqwest::blocking::Client,
     base_url: &str,
@@ -207,8 +211,8 @@ mod tests {
     }
 
     #[test]
-    fn sum_weight_file_bytes_filters_to_safetensors_and_bin() {
-        let entries = vec![
+    fn sum_weight_file_bytes_counts_one_format() {
+        let mut entries = vec![
             TreeEntry {
                 path: "model-00001-of-00002.safetensors".into(),
                 size: 1000,
@@ -235,7 +239,9 @@ mod tests {
                 entry_type: "directory".into(),
             },
         ];
-        assert_eq!(sum_weight_file_bytes(&entries), 3500);
+        assert_eq!(sum_weight_file_bytes(&entries), 3000, "the .bin is a copy");
+        entries.retain(|e| !e.path.ends_with(SAFETENSORS_EXT));
+        assert_eq!(sum_weight_file_bytes(&entries), 500);
     }
 
     #[test]

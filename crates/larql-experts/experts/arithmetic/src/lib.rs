@@ -67,13 +67,13 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
         "mod" => {
             let a = arg_i64(args, "a")?;
             let b = arg_i64(args, "b")?;
-            if b == 0 { Some(Value::Null) } else { Some(json!(a % b)) }
+            if b == 0 { Some(Value::Null) } else { Some(json!(a.checked_rem(b)?)) }
         }
         "gcd" => Some(json!(gcd(arg_u64(args, "a")?, arg_u64(args, "b")?))),
         "lcm" => {
             let a = arg_u64(args, "a")?;
             let b = arg_u64(args, "b")?;
-            if a == 0 || b == 0 { Some(json!(0u64)) } else { Some(json!(a / gcd(a, b) * b)) }
+            if a == 0 || b == 0 { Some(json!(0u64)) } else { Some(json!((a / gcd(a, b)).checked_mul(b)?)) }
         }
         "factorial" => {
             let n = arg_u64(args, "n")?;
@@ -83,7 +83,7 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
         "is_prime" => Some(json!(is_prime(arg_u64(args, "n")?))),
         "is_perfect_square" => {
             let n = arg_u64(args, "n")?;
-            let r = (n as f64).sqrt() as u64;
+            let r = n.isqrt();
             Some(json!(r * r == n))
         }
         "to_base" => {
@@ -99,7 +99,8 @@ fn dispatch(op: &str, args: &Value) -> Option<Value> {
         }
         "from_base" => {
             let s = arg_str(args, "s")?;
-            let base = arg_u64(args, "base")? as u32;
+            let base = u32::try_from(arg_u64(args, "base")?).ok()?;
+            if !(2..=36).contains(&base) { return None; }
             u64::from_str_radix(s.trim_start_matches("0x").trim_start_matches("0X"), base)
                 .ok()
                 .map(|n| json!(n))
@@ -165,4 +166,32 @@ fn from_roman(s: &str) -> Option<u32> {
         if curr < next { total -= curr; } else { total += curr; }
     }
     if total > 0 { Some(total as u32) } else { None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_argument_outside_the_domain_is_declined() {
+        for (op, args) in [
+            ("gcd", json!({"a": -12, "b": 8})),
+            ("factorial", json!({"n": -3})),
+            ("is_prime", json!({"n": 7.9})),
+            ("lcm", json!({"a": u64::MAX, "b": u64::MAX - 1})),
+            ("from_base", json!({"s": "1", "base": 37})),
+            ("from_base", json!({"s": "1", "base": 4_294_967_306u64})),
+        ] {
+            assert_eq!(dispatch(op, &args), None, "{op} {args}");
+        }
+    }
+
+    #[test]
+    fn large_squares_are_recognised_exactly() {
+        let root = u64::from(u32::MAX);
+        let is_square = |n: u64| dispatch("is_perfect_square", &json!({"n": n}));
+        assert_eq!(is_square(root * root), Some(json!(true)));
+        assert_eq!(is_square(root * root - 1), Some(json!(false)));
+        assert_eq!(is_square(u64::MAX), Some(json!(false)));
+    }
 }

@@ -25,6 +25,8 @@ mod expert_batch;
 mod layer_batch;
 mod multi_layer;
 mod stream;
+#[cfg(test)]
+mod tests;
 
 use super::config::ShardConfig;
 use super::error::RemoteMoeError;
@@ -145,27 +147,26 @@ impl Shard {
                     .build()
                     .map_err(|e| RemoteMoeError::Client(e.to_string()))?,
             );
-            let client = if use_tls {
-                let endpoint = tonic::transport::Channel::from_shared(grpc_endpoint.clone())
-                    .map_err(|e| RemoteMoeError::Client(e.to_string()))?
+            let client_error = |e: tonic::transport::Error| RemoteMoeError::Client(e.to_string());
+            // Without these a shard that accepts and never answers would hang
+            // generation: `timeout` bounds each call, and the stream applies
+            // it to each reply.
+            let mut endpoint = tonic::transport::Channel::from_shared(grpc_endpoint.clone())
+                .map_err(|e| RemoteMoeError::Client(e.to_string()))?
+                .connect_timeout(config.timeout)
+                .timeout(config.timeout);
+            if use_tls {
+                endpoint = endpoint
                     .tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots())
-                    .map_err(|e| RemoteMoeError::Client(e.to_string()))?;
-                let channel =
-                    rt.block_on(endpoint.connect())
-                        .map_err(|e| RemoteMoeError::Unreachable {
-                            url: grpc_endpoint,
-                            cause: e.to_string(),
-                        })?;
-                larql_router_protocol::ExpertServiceClient::new(channel)
-            } else {
-                rt.block_on(larql_router_protocol::ExpertServiceClient::connect(
-                    grpc_endpoint.clone(),
-                ))
-                .map_err(|e| RemoteMoeError::Unreachable {
-                    url: grpc_endpoint,
-                    cause: e.to_string(),
-                })?
-            };
+                    .map_err(client_error)?;
+            }
+            let channel =
+                rt.block_on(endpoint.connect())
+                    .map_err(|e| RemoteMoeError::Unreachable {
+                        url: grpc_endpoint,
+                        cause: e.to_string(),
+                    })?;
+            let client = larql_router_protocol::ExpertServiceClient::new(channel);
             ShardTransport::Grpc(std::sync::Arc::new(GrpcState {
                 runtime: rt,
                 client,
