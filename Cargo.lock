@@ -2146,7 +2146,7 @@ dependencies = [
 
 [[package]]
 name = "larql-boundary"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "criterion",
  "serde",
@@ -2156,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "larql-cli"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -2192,7 +2192,7 @@ dependencies = [
 
 [[package]]
 name = "larql-compute"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "blas-src",
  "cc",
@@ -2210,7 +2210,7 @@ dependencies = [
 
 [[package]]
 name = "larql-compute-metal"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "blas-src",
  "criterion",
@@ -2228,14 +2228,14 @@ dependencies = [
 
 [[package]]
 name = "larql-continuation-fixture"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "larql-vindex",
 ]
 
 [[package]]
 name = "larql-core"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "assert_approx_eq",
  "criterion",
@@ -2248,7 +2248,7 @@ dependencies = [
 
 [[package]]
 name = "larql-demos"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "axum",
  "blas-src",
@@ -2279,11 +2279,11 @@ dependencies = [
 
 [[package]]
 name = "larql-execution"
-version = "0.6.1"
+version = "0.7.0"
 
 [[package]]
 name = "larql-factory"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "larql-models",
  "larql-vindex-spec",
@@ -2299,7 +2299,7 @@ dependencies = [
 
 [[package]]
 name = "larql-inference"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "assert_approx_eq",
@@ -2342,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "larql-kv"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "blas-src",
  "crc32fast",
@@ -2368,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "larql-lql"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "criterion",
  "larql-compute",
@@ -2391,7 +2391,7 @@ dependencies = [
 
 [[package]]
 name = "larql-models"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "criterion",
  "larql-vindex-spec",
@@ -2406,7 +2406,7 @@ dependencies = [
 
 [[package]]
 name = "larql-python"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "larql-core",
  "larql-inference",
@@ -2425,7 +2425,7 @@ dependencies = [
 
 [[package]]
 name = "larql-router"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "axum",
  "clap",
@@ -2452,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "larql-router-protocol"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "axum",
  "bytes",
@@ -2484,7 +2484,7 @@ dependencies = [
 
 [[package]]
 name = "larql-server"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "async-stream",
  "axum",
@@ -2536,7 +2536,7 @@ dependencies = [
 
 [[package]]
 name = "larql-vindex"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -2573,7 +2573,7 @@ dependencies = [
 
 [[package]]
 name = "larql-vindex-spec"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2867,7 +2867,7 @@ dependencies = [
 
 [[package]]
 name = "model-compute"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "criterion",
  "evalexpr",

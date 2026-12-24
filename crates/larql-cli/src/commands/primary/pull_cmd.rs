@@ -174,6 +174,15 @@ fn download_with_indicatif(hf_path: &str) -> Result<PathBuf, larql_vindex::Vinde
     })
 }
 
+/// Resolve an `hf://` vindex for a command that runs it, with the same bars
+/// when a hosted VINDEX3 container has to be fetched first.
+pub(super) fn resolve_with_indicatif(hf_path: &str) -> Result<PathBuf, larql_vindex::VindexError> {
+    let mp = MultiProgress::new();
+    larql_vindex::resolve_hf_vindex_reporting(hf_path, |_filename| {
+        BarProgress(mp.add(ProgressBar::new(0)))
+    })
+}
+
 /// Recursively copy a directory tree (used when rename() crosses filesystems).
 fn copy_dir_all(
     src: &std::path::Path,
