@@ -468,7 +468,9 @@ produce something that runs wrong.
 
 Models run end to end so far include Qwen3, Gemma 3, Gemma 4, Granite 4.1,
 GPT-1, GPT-2, GPT-Neo and Pythia on the CPU. Qwen3 and Gemma 3 also run on the lowered Metal
-backends, and so do GPT-OSS-20B, Llama 3.2 1B, GPT-1, GPT-2 and Pythia-70M. Which backends have evidence for which architecture family is in
+backends, and so do GPT-OSS-20B, Llama 3.2 1B, GPT-1, GPT-2 and Pythia. [Model
+qualification](docs/model-qualification.md) records the measured error of each
+checkpoint on each backend. Which backends have evidence for which architecture family is in
 the [supported architectures and backends](docs/vindex3/status.md#supported-architectures-and-backends)
 table. [Getting started](docs/getting-started.md#which-models-work) lists the
 models that guide was checked with.

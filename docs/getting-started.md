@@ -295,7 +295,8 @@ first recorded on 2026-11-06, with later rows dated:
 | Llama 3.2 1B | **runs** on lowered Metal: prompt logits bit-identical to the control ([#927](https://github.com/chrishayuk/larql/pull/927)); a real-model CPU run is not established | lowered Metal |
 | `Qwen/Qwen3-1.7B`, `Qwen/Qwen3-4B`, `Qwen/Qwen2.5-1.5B-Instruct` | admitted, not yet run end to end | — |
 | `mistralai/Mistral-7B-Instruct-v0.3` | admitted, not yet run end to end | — |
-| `microsoft/Phi-4-mini-instruct`, `HuggingFaceTB/SmolLM2-1.7B-Instruct` | **refused** | — |
+| `HuggingFaceTB/SmolLM2-1.7B-Instruct` | admitted (its 135M and 360M siblings are [measured](model-qualification.md)), not yet run end to end | — |
+| `microsoft/Phi-4-mini-instruct` | **refused** | — |
 
 This table covers the models this guide was checked with. For every recognised
 architecture family, and which CPU and Metal backends have evidence for it, see
