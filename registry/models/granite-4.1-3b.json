@@ -4,7 +4,7 @@
     "bf16": {
       "artifact": {
         "repo": "larql/granite-4.1-3b",
-        "revision": "8bff8ee410676446f7cd4e2800406bc660dd8a9f"
+        "revision": "b5b0c615fa59bb0955cc9cac148026d105090caf"
       },
       "abi": 1,
       "source": {

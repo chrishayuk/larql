@@ -4,7 +4,7 @@
     "bf16": {
       "artifact": {
         "repo": "larql/gemma-3-270m-it",
-        "revision": "6046fecd3cf71a701bb81ccc6b5d6f68d3dbaefc"
+        "revision": "2f000d67a49af3ecca3bc5c476317b37da084a8e"
       },
       "abi": 1,
       "source": {
