@@ -2,9 +2,9 @@
  "schema": "model-qualification/1",
  "repo": "Qwen/Qwen3.5-2B",
  "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
- "started": "2026-12-24T02:31:02.911268+00:00",
+ "started": "2026-12-24T05:53:38.669379+00:00",
  "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
- "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
   "admission": {
@@ -20,8 +20,8 @@
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 3.4691610316883725e-05,
-      "median_abs_logprob": 2.7952297406486082e-05,
+      "max_abs_logprob": 3.681142818301453e-05,
+      "median_abs_logprob": 3.2835643054340835e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      }
@@ -30,63 +30,63 @@
      "n64",
      "n300"
     ],
-    "max_abs_logprob": 3.4691610316883725e-05
+    "max_abs_logprob": 3.681142818301453e-05
    },
    "production-stored": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 4.347944073401777e-05,
-      "median_abs_logprob": 3.5840237339712644e-05,
+      "max_abs_logprob": 9.626954799557552e-06,
+      "median_abs_logprob": 8.312482815853173e-06,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 5.782033375467677e-05,
-      "median_abs_logprob": 3.6259495366230965e-05,
+      "max_abs_logprob": 1.3497989289845691e-05,
+      "median_abs_logprob": 8.16844095474778e-06,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00034641593256523606,
-      "median_abs_logprob": 4.386910763720664e-05,
+      "max_abs_logprob": 7.995958991813268e-05,
+      "median_abs_logprob": 1.2536508398497404e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00034641593256523606
+    "max_abs_logprob": 7.995958991813268e-05
    },
    "production": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 4.347944073401777e-05,
-      "median_abs_logprob": 3.5840237339712644e-05,
+      "max_abs_logprob": 9.626954799557552e-06,
+      "median_abs_logprob": 8.312482815853173e-06,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 5.782033375467677e-05,
-      "median_abs_logprob": 3.6259495366230965e-05,
+      "max_abs_logprob": 1.3497989289845691e-05,
+      "median_abs_logprob": 8.16844095474778e-06,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00034641593256523606,
-      "median_abs_logprob": 4.386910763720664e-05,
+      "max_abs_logprob": 7.995958991813268e-05,
+      "median_abs_logprob": 1.2536508398497404e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00034641593256523606
+    "max_abs_logprob": 7.995958991813268e-05
    },
    "metal-device": {
     "status": "REFUSED",
@@ -102,21 +102,21 @@
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 3078.0,
-    "peak_memory_bytes": 7371680664,
-    "load_average_1m": 58.46044921875
+    "steady_ms_per_token": 2571.0,
+    "peak_memory_bytes": 7371991936,
+    "load_average_1m": 16.91064453125
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 435.0,
-    "peak_memory_bytes": 8958892824,
-    "load_average_1m": 57.99658203125
+    "steady_ms_per_token": 122.0,
+    "peak_memory_bytes": 8957680408,
+    "load_average_1m": 17.47802734375
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 402.0,
-    "peak_memory_bytes": 8959007536,
-    "load_average_1m": 56.615234375
+    "steady_ms_per_token": 118.0,
+    "peak_memory_bytes": 8957942552,
+    "load_average_1m": 17.95166015625
    }
   },
   "tokens": {
@@ -412,5 +412,10 @@
    "status": "REFUSED",
    "reason": "{\"data\":{\"position\":4,\"prompt\":{\"ids\":[760,6511,314,9338,369],\"name\":null,\"tokens\":[\"The\",\" capital\",\" of\",\" France\",\" is\"]},\"runs\":[{\"generated\":[],\"interventions\":{\"cache_rows\":{\"declared\":0,\"fired\":0},\"edges\":{\"declared\":0,\"dense_fallbacks\":0,\"fired\":0,\"k_rows_skipped\":0,\"keys_not_scored\":0,\"q_rows_skipped\":0,\"sources_read\":0},\"heads\":{\"declared\":0,\"fired\":0},\"residual\":{\"declared\":0,\"fired\":0}},\"layer\":null,\"notes\":[],\"probes\":[],\"score\":null,\"top\":[{\"id\":11751,\"logprob\":-0.6961824398316416,\"token\":\" Paris\"},{\"id\":279,\"logprob\":-3.0567781429566416,\"token\":\" the\"},{\"id\":264,\"logprob\":-3.360"
   }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 4.048449776306029e-05,
+  "n64": 5.335595107425206e-05,
+  "n300": 0.0003259658168097701
  }
 }

@@ -191,22 +191,19 @@ fn an_ungated_ffn_applies_silu_to_the_up_projection_alone() {
     );
 }
 
-/// The device FFN refuses an activation it has no kernel for, in both
-/// the gated and the ungated shape, naming which shape refused.
+/// The device FFN refuses a gated activation it has no kernel for, naming
+/// the shape and the activation. Every ungated activation has one.
 #[test]
-fn an_ffn_with_an_unsupported_activation_refuses_gated_and_ungated() {
+fn a_gated_ffn_with_an_unsupported_activation_is_refused_by_name() {
     let backend = DevicePlanBackend::new(LoopDevice, "loop-device-activation", WeightFormat::F32);
     let up = lcg_values(FFN_INTERMEDIATE * FFN_HIDDEN, 17);
     let down = lcg_values(FFN_HIDDEN * FFN_INTERMEDIATE, 18);
     let x = lcg_values(FFN_HIDDEN, 19);
-    for (shape, gate, activation) in [
-        ("gated", Some(WeightSlice::F32(&up)), Activation::Gelu),
-        ("ungated", None, Activation::Relu),
-    ] {
+    for activation in [Activation::Gelu, Activation::Relu] {
         let err = backend
             .ffn(ffn_call(
                 &x,
-                gate,
+                Some(WeightSlice::F32(&up)),
                 WeightSlice::F32(&up),
                 WeightSlice::F32(&down),
                 activation,
@@ -214,15 +211,14 @@ fn an_ffn_with_an_unsupported_activation_refuses_gated_and_ungated() {
             .unwrap_err();
         let message = err.to_string();
         assert!(
-            message.contains(&format!("{shape}-FFN"))
-                && message.contains(&format!("{activation:?}")),
-            "{shape}: {message}"
+            message.contains("gated-FFN") && message.contains(&format!("{activation:?}")),
+            "{message}"
         );
     }
 }
 
 /// The up bias lands before the nonlinearity and the down bias after the
-/// down projection, under the exact GELU as well as the tanh one.
+/// down projection, under every ungated activation these families declare.
 #[test]
 fn an_ungated_ffn_adds_its_projection_biases_around_the_activation() {
     let backend = DevicePlanBackend::new(LoopDevice, "loop-device-biased", WeightFormat::F32);
@@ -231,9 +227,10 @@ fn an_ungated_ffn_adds_its_projection_biases_around_the_activation() {
     let x = lcg_values(FFN_HIDDEN, 23);
     let up_bias = lcg_values(FFN_INTERMEDIATE, 24);
     let down_bias = lcg_values(FFN_HIDDEN, 25);
-    for activation in [Activation::GeluTanh, Activation::Gelu] {
+    for activation in [Activation::GeluTanh, Activation::Gelu, Activation::Relu] {
         let f = |v: f32| match activation {
             Activation::Gelu => larql_compute::ffn::gelu_exact(v),
+            Activation::Relu => v.max(0.0),
             _ => larql_compute::ffn::gelu_tanh(v),
         };
         let mut call = ffn_call(

@@ -2,9 +2,9 @@
  "schema": "model-qualification/1",
  "repo": "allenai/OLMo-2-0425-1B",
  "revision": "a1847dff35000b4271fa70afc5db10fd29fedbdf",
- "started": "2026-12-24T01:56:42.364033+00:00",
+ "started": "2026-12-24T05:41:20.088759+00:00",
  "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
- "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
   "admission": {
@@ -18,91 +18,91 @@
    "reference": {
     "status": "REFUSED",
     "case": "n8",
-    "reason": "weights resident in 6.1 s \u2014 layers 0..16 of 16 | Error: parse error: full-projection QK norm has no judged reference execution yet"
+    "reason": "weights resident in 4.3 s \u2014 layers 0..16 of 16 | Error: parse error: full-projection QK norm has no judged reference execution yet"
    },
    "production-stored": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0001727268775013613,
-      "median_abs_logprob": 0.00010472084480817045,
+      "max_abs_logprob": 3.272845660973189e-05,
+      "median_abs_logprob": 1.4207526303877671e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.00018129414477385808,
-      "median_abs_logprob": 9.416928389427426e-05,
+      "max_abs_logprob": 3.272845660973189e-05,
+      "median_abs_logprob": 1.175518343643489e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00024044791735633453,
-      "median_abs_logprob": 0.0001259010784266934,
+      "max_abs_logprob": 3.496728112395431e-05,
+      "median_abs_logprob": 1.4822359577948419e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00024044791735633453
+    "max_abs_logprob": 3.496728112395431e-05
    },
    "production": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0001727268775013613,
-      "median_abs_logprob": 0.00010472084480817045,
+      "max_abs_logprob": 3.272845660973189e-05,
+      "median_abs_logprob": 1.4207526303877671e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.00018129414477385808,
-      "median_abs_logprob": 9.416928389427426e-05,
+      "max_abs_logprob": 3.272845660973189e-05,
+      "median_abs_logprob": 1.175518343643489e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00024044791735633453,
-      "median_abs_logprob": 0.0001259010784266934,
+      "max_abs_logprob": 3.496728112395431e-05,
+      "median_abs_logprob": 1.4822359577948419e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00024044791735633453
+    "max_abs_logprob": 3.496728112395431e-05
    },
    "metal-device": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.03156040768282864,
-      "median_abs_logprob": 0.015951822141126115,
+      "max_abs_logprob": 0.031603636182474304,
+      "median_abs_logprob": 0.015928135196359605,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.03156996022756786,
-      "median_abs_logprob": 0.01459649063309243,
+      "max_abs_logprob": 0.031603636182474304,
+      "median_abs_logprob": 0.014598940766118673,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.03155364029329988,
-      "median_abs_logprob": 0.014291751184043022,
+      "max_abs_logprob": 0.031603636182474304,
+      "median_abs_logprob": 0.014341567301681124,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.03156996022756786
+    "max_abs_logprob": 0.031603636182474304
    },
    "metal-lowered-f16": {
     "status": "REFUSED",
@@ -113,21 +113,21 @@
   "performance": {
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 141.0,
-    "peak_memory_bytes": 3567590024,
-    "load_average_1m": 70.57568359375
+    "steady_ms_per_token": 94.0,
+    "peak_memory_bytes": 3566738032,
+    "load_average_1m": 18.802734375
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 171.0,
-    "peak_memory_bytes": 3567229576,
-    "load_average_1m": 70.9384765625
+    "steady_ms_per_token": 121.0,
+    "peak_memory_bytes": 3566443120,
+    "load_average_1m": 18.498046875
    },
    "metal-device": {
     "status": "PASS",
-    "steady_ms_per_token": 33.0,
-    "peak_memory_bytes": 5317661160,
-    "load_average_1m": 71.17822265625
+    "steady_ms_per_token": 35.0,
+    "peak_memory_bytes": 5318414800,
+    "load_average_1m": 21.1005859375
    }
   },
   "tokens": {
@@ -339,6 +339,7 @@
   },
   "ablation": {
    "status": "PASS",
+   "head": "L0H5",
    "untouched": {
     "12366": -0.28737697765725034,
     "2663": -3.2241635696639337,
@@ -347,16 +348,21 @@
     "264": -4.827056266521386
    },
    "ablated": {
-    "12366": -0.23570653683723153,
-    "2663": -3.324129669733655,
-    "279": -3.6813558030802125,
-    "3967": -4.716136782236706,
-    "264": -5.1609664846140255
+    "12366": -0.19762749589737405,
+    "2663": -3.255880307329259,
+    "279": -4.068876694810948,
+    "3967": -4.555184315813145,
+    "27173": -5.463361691606602
    }
   },
   "edge": {
    "status": "REFUSED",
    "reason": "{\"data\":{\"position\":4,\"prompt\":{\"ids\":[791,6864,315,9822,374],\"name\":null,\"tokens\":[\"The\",\" capital\",\" of\",\" France\",\" is\"]},\"runs\":[{\"generated\":[],\"interventions\":{\"cache_rows\":{\"declared\":0,\"fired\":0},\"edges\":{\"declared\":0,\"dense_fallbacks\":0,\"fired\":0,\"k_rows_skipped\":0,\"keys_not_scored\":0,\"q_rows_skipped\":0,\"sources_read\":0},\"heads\":{\"declared\":0,\"fired\":0},\"residual\":{\"declared\":0,\"fired\":0}},\"layer\":null,\"notes\":[],\"probes\":[],\"score\":null,\"top\":[{\"id\":12366,\"logprob\":-0.28737697765725034,\"token\":\" Paris\"},{\"id\":2663,\"logprob\":-3.2241635696639337,\"token\":\" called\"},{\"id\":279,\"logprob\":-"
   }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 0.00018381549450907642,
+  "n64": 0.0001862524847666691,
+  "n300": 0.0002305451322257568
  }
 }

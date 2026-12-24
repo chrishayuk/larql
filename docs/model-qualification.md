@@ -22,33 +22,33 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 
 | Checkpoint | HF f32 | Reference | Production (CPU) | Metal (interpreter) | Metal (lowered f16) | Tokens | Attention, lens | Transplant | Head ablation | Edge patch |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `allenai/OLMo-2-0425-1B` @ a1847dff | - | refused | 2.4e-04 (to 300) | 3.2e-02 (to 300) | refused | pass | pass | pass | pass | refused |
-| `bigscience/bloom-560m` @ ac2ae5fa | 1.7e-03 | 1.7e-03 (to 300, over its gate) | 6.9e-04 (to 300) | refused | refused | pass | pass | pass | pass | pass |
-| `EleutherAI/pythia-160m` @ 50f5173d | 4.8e-02 | 1.1e-02 (to 300, over its gate) | 3.1e-02 (to 300) | refused | 1.8e-02 (to 300) | pass | pass | pass | pass | pass |
-| `EleutherAI/pythia-1b` @ f73d7dcc | - | 6.1e-05 (to 8) | 1.2e-04 (to 300) | refused | 1.5e-04 (to 300) | pass | pass | pass | pass | pass |
-| `EleutherAI/pythia-410m` @ 9879c9b5 | 7.4e-03 | 1.8e-03 (to 64, over its gate) | 5.9e-03 (to 300) | refused | 6.2e-03 (to 300) | pass | pass | pass | pass | pass |
-| `EleutherAI/pythia-70m` @ a39f36b1 | 1.6e-02 | 1.4e-02 (to 300, over its gate) | 1.8e-02 (to 300) | refused | 2.0e-02 (to 300) | pass | pass | pass | pass | pass |
-| `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | refused | refused | pass | pass | pass | pass | pass |
-| `google/gemma-3-1b-it` @ dcc83ea8 | - | 1.4e-04 (to 64) | 2.7e-04 (to 528) | 2.8e-04 (to 528) | 3.2e-04 (to 528) | pass | pass | pass | pass | pass |
+| `allenai/OLMo-2-0425-1B` @ a1847dff | 2.3e-04 | refused | 3.5e-05 (to 300) | 3.2e-02 (to 300) | refused | pass | pass | pass | pass | refused |
+| `bigscience/bloom-560m` @ ac2ae5fa | 1.7e-03 | 1.7e-03 (to 300, over its gate) | 6.9e-04 (to 300) | 6.3e-04 (to 300) | refused | pass | pass | pass | pass | pass |
+| `EleutherAI/pythia-160m` @ 50f5173d | 4.8e-02 | 1.1e-02 (to 300, over its gate) | 3.1e-02 (to 300) | 2.5e-02 (to 300) | 1.8e-02 (to 300) | pass | pass | pass | pass | pass |
+| `EleutherAI/pythia-1b` @ f73d7dcc | 1.4e-04 | 8.4e-05 (to 64) | 4.4e-05 (to 300) | 3.6e-05 (to 300) | 3.7e-05 (to 300) | pass | pass | pass | pass | pass |
+| `EleutherAI/pythia-410m` @ 9879c9b5 | 7.4e-03 | 1.8e-03 (to 64, over its gate) | 5.9e-03 (to 300) | 7.7e-03 (to 300) | 6.2e-03 (to 300) | pass | pass | pass | pass | pass |
+| `EleutherAI/pythia-70m` @ a39f36b1 | 1.6e-02 | 1.4e-02 (to 300, over its gate) | 1.8e-02 (to 300) | 1.9e-02 (to 300) | 2.0e-02 (to 300) | pass | pass | pass | pass | pass |
+| `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | 1.1e-05 (to 300) | refused | pass | pass | pass | pass | pass |
+| `google/gemma-3-1b-it` @ dcc83ea8 | 2.7e-04 | 1.1e-04 (to 64) | 2.3e-04 (to 528) | 1.6e-04 (to 528) | 1.3e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-270m` @ 9b0cfec8 | 5.6e-03 | 2.1e-04 (to 300) | 1.5e-04 (to 528) | 2.8e-04 (to 528) | 1.9e-03 (to 528) | pass | pass | pass | pass | pass |
-| `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | refused | refused | pass | pass | pass | pass | pass |
-| `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | - | 7.5e-05 (to 8) | 2.2e-04 (to 300) | 2.7e-04 (to 300) | 2.3e-04 (to 300) | pass | pass | pass | pass | pass |
+| `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | 2.4e-04 (to 300) | refused | pass | pass | pass | pass | pass |
+| `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | 2.4e-04 | 2.6e-04 (to 8) | 4.4e-05 (to 300) | 4.6e-05 (to 300) | 3.8e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M` @ 93efa2f0 | 2.3e-04 | 2.1e-04 (to 300) | 9.2e-05 (to 300) | 4.1e-05 (to 300) | 6.0e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M-Instruct` @ 12fd25f7 | 8.6e-05 | 7.2e-05 (to 64) | 3.1e-05 (to 300) | 3.4e-05 (to 300) | 2.8e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-360M` @ f8027fd0 | 1.6e-04 | 1.7e-04 (to 64) | 3.3e-05 (to 300) | 2.6e-05 (to 300) | 2.5e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-360M-Instruct` @ a10cc151 | 1.8e-04 | 7.6e-05 (to 64) | 5.3e-05 (to 300) | 5.7e-05 (to 300) | 5.4e-05 (to 300) | pass | pass | pass | pass | pass |
-| `meta-llama/Llama-3.2-1B` @ 4e20de36 | - | 9.2e-05 (to 8) | 1.2e-04 (to 300) | 1.2e-04 (to 300) | 1.2e-04 (to 300) | pass | pass | pass | pass | pass |
-| `openai-community/gpt2` @ 607a30d7 | 8.7e-04 | 8.7e-04 (to 300) | 1.7e-04 (to 300) | refused | 1.3e-01 (to 300, over its gate) | pass | pass | pass | pass | pass |
-| `openai-community/gpt2-large` @ 32b71b12 | 1.6e-04 | 6.0e-05 (to 8) | 2.2e-05 (to 300) | refused | 1.8e-02 (to 300) | pass | pass | pass | pass | pass |
-| `openai-community/gpt2-medium` @ 6dcaa7a9 | - | 2.1e-04 (to 64) | 1.0e-03 (to 300) | refused | 4.0e-01 (to 300, over its gate) | pass | pass | pass | pass | pass |
-| `openai-community/gpt2-xl` @ 15ea56de | 1.8e-04 | 5.5e-05 (to 8) | 6.5e-05 (to 300) | refused | 3.5e-02 (to 300) | pass | pass | pass | pass | pass |
-| `openai-community/openai-gpt` @ 1e0d4f30 | 5.5e-05 | 6.4e-05 (to 300) | 1.3e-05 (to 300) | refused | 1.4e-02 (to 300) | pass | pass | pass | pass | pass |
-| `Qwen/Qwen3.5-0.8B` @ 2fc06364 | - | 5.0e-05 (to 64) | 1.0e-04 (to 300) | refused | refused | pass | pass | pass | pass | refused |
-| `Qwen/Qwen3.5-2B` @ 15852e8c | - | 3.5e-05 (to 8) | 3.5e-04 (to 300) | refused | refused | pass | pass | pass | pass | refused |
-| `roneneldan/TinyStories-1M` @ 77f1b168 | 1.5e-04 | 1.6e-04 (to 300) | 1.3e-04 (to 300) | refused | 5.6e-02 (to 300, over its gate) | pass | pass | pass | pass | pass |
-| `roneneldan/TinyStories-33M` @ 2ad0a164 | 1.1e-04 | 1.2e-04 (to 300) | 3.4e-05 (to 300) | refused | 2.6e-02 (to 300) | pass | pass | pass | pass | pass |
-| `roneneldan/TinyStories-8M` @ 8612e3b1 | 8.9e-05 | 7.7e-05 (to 64) | 3.9e-05 (to 300) | refused | 1.9e-02 (to 300) | pass | pass | pass | pass | pass |
-| `TinyLlama/TinyLlama-1.1B-Chat-v1.0` @ fe8a4ea1 | - | 4.2e-05 (to 8) | 1.9e-04 (to 300) | 1.8e-04 (to 300) | 1.8e-04 (to 300) | pass | pass | pass | pass | pass |
+| `meta-llama/Llama-3.2-1B` @ 4e20de36 | 1.2e-04 | 8.3e-05 (to 8) | 3.7e-05 (to 300) | 2.7e-05 (to 300) | 3.3e-05 (to 300) | pass | pass | pass | pass | pass |
+| `openai-community/gpt2` @ 607a30d7 | 8.7e-04 | 8.7e-04 (to 300) | 1.7e-04 (to 300) | 1.3e-01 (to 300, over its gate) | 1.3e-01 (to 300, over its gate) | pass | pass | pass | pass | pass |
+| `openai-community/gpt2-large` @ 32b71b12 | 1.6e-04 | 6.0e-05 (to 8) | 2.2e-05 (to 300) | 1.8e-02 (to 300) | 1.8e-02 (to 300) | pass | pass | pass | pass | pass |
+| `openai-community/gpt2-medium` @ 6dcaa7a9 | 1.2e-03 | 4.2e-04 (to 64) | 2.0e-04 (to 300) | 4.0e-01 (to 300, over its gate) | 4.0e-01 (to 300, over its gate) | pass | pass | pass | pass | pass |
+| `openai-community/gpt2-xl` @ 15ea56de | 1.8e-04 | 5.5e-05 (to 8) | 6.5e-05 (to 300) | 3.5e-02 (to 300) | 3.5e-02 (to 300) | pass | pass | pass | pass | pass |
+| `openai-community/openai-gpt` @ 1e0d4f30 | 5.5e-05 | 6.4e-05 (to 300) | 1.3e-05 (to 300) | 1.4e-02 (to 300) | 1.4e-02 (to 300) | pass | pass | pass | pass | pass |
+| `Qwen/Qwen3.5-0.8B` @ 2fc06364 | 9.2e-05 | 6.6e-05 (to 64) | 6.3e-05 (to 300) | refused | refused | pass | pass | pass | pass | refused |
+| `Qwen/Qwen3.5-2B` @ 15852e8c | 3.3e-04 | 3.7e-05 (to 8) | 8.0e-05 (to 300) | refused | refused | pass | pass | pass | pass | refused |
+| `roneneldan/TinyStories-1M` @ 77f1b168 | 1.5e-04 | 1.6e-04 (to 300) | 1.3e-04 (to 300) | 5.6e-02 (to 300, over its gate) | 5.6e-02 (to 300, over its gate) | pass | pass | pass | pass | pass |
+| `roneneldan/TinyStories-33M` @ 2ad0a164 | 1.1e-04 | 1.2e-04 (to 300) | 3.4e-05 (to 300) | 2.6e-02 (to 300) | 2.6e-02 (to 300) | pass | pass | pass | pass | pass |
+| `roneneldan/TinyStories-8M` @ 8612e3b1 | 8.9e-05 | 7.7e-05 (to 64) | 3.9e-05 (to 300) | 1.9e-02 (to 300) | 1.9e-02 (to 300) | pass | pass | pass | pass | pass |
+| `TinyLlama/TinyLlama-1.1B-Chat-v1.0` @ fe8a4ea1 | 1.9e-04 | 1.9e-04 (to 8) | 2.4e-05 (to 300) | 3.8e-05 (to 300) | 3.5e-05 (to 300) | pass | pass | pass | pass | pass |
 
 The Pythia-70M training steps have records too, and are below.
 
@@ -106,8 +106,13 @@ Those of step 143000 equal `main`, which stores them as f16.
   no execution for a Q/K norm over the full projection.
 - **Qwen3.5** is refused by both Metal arms: its output gate is read from a fused
   query projection, and the interpreter arm has no kernel for it.
-- **The interpreter Metal arm** refuses FFN projection biases, so it refuses
-  every GPT-2, GPT-Neo and Pythia checkpoint.
+- **The interpreter Metal arm** is over the gate on the same three checkpoints as
+  the lowered one (GPT-2 Small and Medium, TinyStories-1M), because it also
+  holds the f32 weights as f16. A bias on a gated up projection is refused.
+- **OPT, BLOOM and GPT-J** run on the interpreter Metal arm (`larql run --metal`)
+  and are refused by the lowered arms.
+- **The Pythia-70M training steps** were measured before the interpreter Metal arm
+  had FFN biases, so their records still show it refusing.
 - **Performance entries** in the records are single runs on a shared machine,
   each with its load average. They are not benchmarks.
 

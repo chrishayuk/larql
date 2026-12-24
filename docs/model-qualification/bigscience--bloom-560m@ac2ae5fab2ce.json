@@ -2,8 +2,8 @@
  "schema": "model-qualification/1",
  "repo": "bigscience/bloom-560m",
  "revision": "ac2ae5fab2ce3f9f40dc79b5ca9f637430d24971",
- "started": "2026-12-24T05:37:42.306442+00:00",
- "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
+ "started": "2026-12-24T07:18:57.613334+00:00",
+ "larql": "larql 0.7.0 (commit undeclared, aarch64-apple-darwin)",
  "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
@@ -100,9 +100,32 @@
     "max_abs_logprob": 0.0006913280071216832
    },
    "metal-device": {
-    "status": "REFUSED",
-    "case": "n8",
-    "reason": "weights resident in 1.3 s \u2014 layers 0..24 of 24 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00010177198184635472,
+      "median_abs_logprob": 6.536468481499469e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0002047970872922633,
+      "median_abs_logprob": 6.56470648472407e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.0006314248976764247,
+      "median_abs_logprob": 0.00010675679829574847,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0006314248976764247
    },
    "metal-lowered-f16": {
     "status": "REFUSED",
@@ -113,21 +136,27 @@
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 915.0,
-    "peak_memory_bytes": 4069102248,
-    "load_average_1m": 25.19921875
+    "steady_ms_per_token": 380.0,
+    "peak_memory_bytes": 4070756984,
+    "load_average_1m": 4.66162109375
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 63.0,
-    "peak_memory_bytes": 4077195944,
-    "load_average_1m": 23.6181640625
+    "steady_ms_per_token": 29.0,
+    "peak_memory_bytes": 4074934976,
+    "load_average_1m": 4.66162109375
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 41.0,
-    "peak_memory_bytes": 4075016872,
-    "load_average_1m": 22.767578125
+    "steady_ms_per_token": 29.0,
+    "peak_memory_bytes": 4073820840,
+    "load_average_1m": 4.9287109375
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 25.0,
+    "peak_memory_bytes": 3904982448,
+    "load_average_1m": 4.9287109375
    }
   },
   "tokens": {

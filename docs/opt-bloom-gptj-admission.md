@@ -46,9 +46,6 @@ more, and refuses the container.
   `layer_norm_elementwise_affine: false`, and an activation LARQL does not
   know.
 - Lowered Metal: "the lowering has no ungated kernel for activation Relu".
-- The Metal interpreter: "FFN projection biases are not lowered on this
-  backend; run the reference or production backend". Without biases it names
-  the activation.
 - `opt-350m`'s config: "word_embed_proj_dim — parsed, but VINDEX3 carries a
   different value at Component.hidden_size", and no placement rule owns
   `project_in` or `project_out`.
@@ -100,8 +97,6 @@ six heads so that both slope series run.
 - An embedding norm that is missing or lacks its bias, and ALiBi beside a
   score softcap or attention sinks.
 - Lowered Metal: the embedding norm, then ALiBi.
-- The Metal interpreter: "FFN projection biases are not lowered on this
-  backend; run the reference or production backend".
 - GGUF export, attention-head and source-head replay, and
   `INSERT ... MODE COMPOSE`.
 
@@ -159,8 +154,6 @@ policy, and refuses the container.
   among them), and a head bias beside an output multiplier or logit softcap.
 - Lowered Metal: "a bias on the logits, which the head step does not add",
   then "an interleaved rotary: adjacent pairs over N dimensions".
-- The Metal interpreter: "FFN projection biases are not lowered on this
-  backend; run the reference or production backend".
 - GGUF export and attention-head replay (parallel branches, then the head's
   bias), and `INSERT ... MODE COMPOSE`.
 - The V2 path: "an interleaved rotary (adjacent pairs over N dimensions) is

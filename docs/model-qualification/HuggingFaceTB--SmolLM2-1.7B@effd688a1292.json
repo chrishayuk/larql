@@ -2,9 +2,9 @@
  "schema": "model-qualification/1",
  "repo": "HuggingFaceTB/SmolLM2-1.7B",
  "revision": "effd688a12921b4cc83e3312b6feb579f70f9c71",
- "started": "2026-12-24T02:05:06.277969+00:00",
+ "started": "2026-12-24T05:46:47.452905+00:00",
  "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
- "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
   "admission": {
@@ -20,8 +20,8 @@
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 7.544112079571619e-05,
-      "median_abs_logprob": 6.030528172296101e-05,
+      "max_abs_logprob": 0.00025891763666052725,
+      "median_abs_logprob": 8.085721434269999e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      }
@@ -30,151 +30,151 @@
      "n64",
      "n300"
     ],
-    "max_abs_logprob": 7.544112079571619e-05
+    "max_abs_logprob": 0.00025891763666052725
    },
    "production-stored": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.00022118335860454863,
-      "median_abs_logprob": 9.276257212498251e-05,
+      "max_abs_logprob": 3.761716671846216e-05,
+      "median_abs_logprob": 2.2881428892063127e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.0002134211876700931,
-      "median_abs_logprob": 6.496244217935043e-05,
+      "max_abs_logprob": 3.761716671846216e-05,
+      "median_abs_logprob": 2.0663956000532835e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00021033941465731232,
-      "median_abs_logprob": 7.393796800547747e-05,
+      "max_abs_logprob": 4.372301945210211e-05,
+      "median_abs_logprob": 2.152249215114921e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00022118335860454863
+    "max_abs_logprob": 4.372301945210211e-05
    },
    "production": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.00022118335860454863,
-      "median_abs_logprob": 9.276257212498251e-05,
+      "max_abs_logprob": 3.761716671846216e-05,
+      "median_abs_logprob": 2.2881428892063127e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.0002134211876700931,
-      "median_abs_logprob": 6.496244217935043e-05,
+      "max_abs_logprob": 3.761716671846216e-05,
+      "median_abs_logprob": 2.0663956000532835e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00021033941465731232,
-      "median_abs_logprob": 7.393796800547747e-05,
+      "max_abs_logprob": 4.372301945210211e-05,
+      "median_abs_logprob": 2.152249215114921e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00022118335860454863
+    "max_abs_logprob": 4.372301945210211e-05
    },
    "metal-device": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0002661785822084539,
-      "median_abs_logprob": 8.446633581193908e-05,
+      "max_abs_logprob": 4.576241058273922e-05,
+      "median_abs_logprob": 1.1486082582834456e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.00019820461047359572,
-      "median_abs_logprob": 6.249470912145227e-05,
+      "max_abs_logprob": 4.576241058273922e-05,
+      "median_abs_logprob": 9.94990027081144e-06,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00019820461047359572,
-      "median_abs_logprob": 7.308930138094638e-05,
+      "max_abs_logprob": 4.576241058273922e-05,
+      "median_abs_logprob": 1.3051417777631968e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.0002661785822084539
+    "max_abs_logprob": 4.576241058273922e-05
    },
    "metal-lowered-f16": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0002329752041418942,
-      "median_abs_logprob": 8.124047209534524e-05,
+      "max_abs_logprob": 3.787520158837765e-05,
+      "median_abs_logprob": 1.0250925328136873e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.0002018524866542748,
-      "median_abs_logprob": 6.235327542469804e-05,
+      "max_abs_logprob": 3.787520158837765e-05,
+      "median_abs_logprob": 9.599787805569804e-06,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00019887944322860562,
-      "median_abs_logprob": 7.329602607519803e-05,
+      "max_abs_logprob": 3.787520158837765e-05,
+      "median_abs_logprob": 1.2413247961973184e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.0002329752041418942
+    "max_abs_logprob": 3.787520158837765e-05
    }
   },
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 3754.0,
-    "peak_memory_bytes": 1640684000,
-    "load_average_1m": 106.14306640625
+    "steady_ms_per_token": 1886.0,
+    "peak_memory_bytes": 1635670472,
+    "load_average_1m": 15.0244140625
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 603.0,
-    "peak_memory_bytes": 4500623080,
-    "load_average_1m": 101.1279296875
+    "steady_ms_per_token": 71.0,
+    "peak_memory_bytes": 4500999912,
+    "load_average_1m": 15.02197265625
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 543.0,
-    "peak_memory_bytes": 4500606648,
-    "load_average_1m": 102.93310546875
+    "steady_ms_per_token": 71.0,
+    "peak_memory_bytes": 4500836024,
+    "load_average_1m": 15.10009765625
    },
    "metal-device": {
     "status": "PASS",
-    "steady_ms_per_token": 43.0,
-    "peak_memory_bytes": 4687253488,
-    "load_average_1m": 102.21728515625
+    "steady_ms_per_token": 45.0,
+    "peak_memory_bytes": 4688007176,
+    "load_average_1m": 15.10009765625
    },
    "metal-lowered-f16": {
     "status": "PASS",
-    "steady_ms_per_token": 22.27,
-    "peak_memory_bytes": 4681224128,
-    "load_average_1m": 98.6923828125
+    "steady_ms_per_token": 23.62,
+    "peak_memory_bytes": 4681682976,
+    "load_average_1m": 16.1328125
    }
   },
   "tokens": {
@@ -474,5 +474,10 @@
    "shared_top": 5,
    "top1_kept": true
   }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 0.0002360110935768489,
+  "n64": 0.00019900851402354647,
+  "n300": 0.00020243893210647457
  }
 }
