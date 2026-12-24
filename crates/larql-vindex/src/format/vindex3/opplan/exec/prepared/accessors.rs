@@ -626,7 +626,7 @@ impl PreparedOperands {
 }
 
 /// The refusal of a position a learned position table has no row for.
-fn past_position_table(position: usize, rows: usize) -> VindexError {
+pub(in super::super) fn past_position_table(position: usize, rows: usize) -> VindexError {
     VindexError::Parse(format!(
         "position {position} is past the learned position table's {rows} rows — \
          the model has no encoding for it"

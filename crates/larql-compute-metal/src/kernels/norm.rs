@@ -57,6 +57,9 @@ pub struct NormKernels {
     // LayerNorm (StarCoder2 / GPT-2 family).
     pub layer_norm_pipeline: ComputePipelineState,
     pub layer_norm_no_bias_pipeline: ComputePipelineState,
+    /// Cooperative LayerNorm over `[rows, len]`, one threadgroup per row —
+    /// the lowering's LayerNorm for one position and for a block.
+    pub layer_norm_rows_pipeline: ComputePipelineState,
 
     // Parameter-free RMSNorm on the V projection (Gemma 4).
     pub v_norm_pipeline: ComputePipelineState,
@@ -133,6 +136,7 @@ impl NormKernels {
 
             layer_norm_pipeline: r::<shaders::layer_norm::Kernel>(device, library),
             layer_norm_no_bias_pipeline: r::<shaders::layer_norm::NoBiasKernel>(device, library),
+            layer_norm_rows_pipeline: r::<shaders::layer_norm::RowsKernel>(device, library),
 
             v_norm_pipeline: r::<shaders::v_norm::Kernel>(device, library),
             v_norm_batched_pipeline: r::<shaders::v_norm::BatchedKernel>(device, library),

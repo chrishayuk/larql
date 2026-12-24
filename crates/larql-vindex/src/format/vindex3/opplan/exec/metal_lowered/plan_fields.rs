@@ -12,8 +12,8 @@ use larql_models::{ExpertRoutingPolicy, MoeRouterKind};
 
 use crate::error::VindexError;
 use crate::format::vindex3::opplan::{
-    AttentionOp, ComponentOpPlan, EmbeddingOp, HybridFfnOp, LayerFfn, LayerPlan, NormOp, OutputOp,
-    QkNormOp, RoutedFfnOp,
+    AttentionOp, ComponentOpPlan, EmbeddingOp, FfnOp, HybridFfnOp, LayerFfn, LayerPlan, NormOp,
+    OutputOp, QkNormOp, RoutedFfnOp,
 };
 
 /// The weight offset the descriptor MoE path applies to its own input norm:
@@ -29,7 +29,8 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
         residual_topology,
         embedding,
         layers,
-        final_norm,
+        // Every fact of it is read by `resident_norm`.
+        final_norm: _,
         hyper_connection_head,
         attention_residual_exit,
         output,
@@ -53,14 +54,12 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
             }),
         scale: _,
         vocab_size: _,
-        // Refused by `refuse_unlowered_glue`.
+        // Loaded in `new`; a position past its last row is refused by the
+        // step that would run it.
         position: _,
     }) = embedding
     {
         rms_only("the embedding norm", *kind)?;
-    }
-    if let Some(norm) = final_norm {
-        lowered_norm("the final norm", norm)?;
     }
     if let Some(OutputOp {
         projection: _,
@@ -74,10 +73,12 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
 fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
     let LayerPlan {
         layer: index,
-        pre_attention_norm,
-        declared_norm_eps,
+        // Every fact of these two is read by `resident_norm`.
+        pre_attention_norm: _,
+        post_attention_norm: _,
+        // The Q/K norm's epsilon.
+        declared_norm_eps: _,
         attention,
-        post_attention_norm,
         pre_ffn_norm,
         ffn,
         post_ffn_norm,
@@ -86,7 +87,7 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
         residual_scale: _,
         hyper_connection,
         attention_residual,
-        // Refused by `refuse_unlowered_glue`, through `block_departure`.
+        // Refused by `refuse_unlowered_block`, through `block_departure`.
         sublayer_order: _,
         carrier_norms: _,
         // The planner's closure count, not an operation.
@@ -100,26 +101,6 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
             "a residual site other than plain addition",
         ));
     }
-    for (norm, site) in [
-        (pre_attention_norm, "'s pre-attention norm"),
-        (post_attention_norm, "'s post-attention norm"),
-        (pre_ffn_norm, "'s pre-FFN norm"),
-        (post_ffn_norm, "'s post-FFN norm"),
-    ] {
-        if let Some(norm) = norm {
-            lowered_norm(&at(site), norm)?;
-        }
-    }
-    // The encoder runs this norm and the Q/K norm at the layer's one
-    // declared epsilon.
-    if let Some(norm) = pre_attention_norm {
-        same_eps(
-            &at("'s pre-attention norm"),
-            norm.eps,
-            "the layer's declared",
-            *declared_norm_eps,
-        )?;
-    }
     if let Some(op) = attention.softmax() {
         refuse_attention(&at(""), op)?;
     }
@@ -131,7 +112,9 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
             if post_ffn_norm.is_some() {
                 return Err(refusal(&at(""), "a post-FFN norm on a routed FFN"));
             }
+            // It rides the served MoE encode, whose own input norm is RMS.
             if let Some(norm) = pre_ffn_norm {
+                plain_rms(&at("'s pre-FFN norm"), norm)?;
                 if norm.weight_offset != ROUTED_NORM_WEIGHT_OFFSET {
                     return Err(refusal(
                         &at(""),
@@ -144,11 +127,34 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
             }
             Ok(())
         }
-        Some(LayerFfn::Hybrid(op)) => refuse_hybrid(&at(""), op),
-        // Its activation and gate policy are checked in `new`, its biases by
-        // `refuse_unlowered_glue`.
-        Some(LayerFfn::Dense(_)) | None => Ok(()),
+        Some(LayerFfn::Hybrid(op)) => {
+            if let Some(norm) = pre_ffn_norm {
+                plain_rms(&at("'s pre-FFN norm"), norm)?;
+            }
+            refuse_hybrid(&at(""), op)
+        }
+        Some(LayerFfn::Dense(op)) => refuse_dense(&at(""), op),
+        None => Ok(()),
     }
+}
+
+fn refuse_dense(at: &str, op: &FfnOp) -> Result<(), VindexError> {
+    let FfnOp {
+        intermediate_size: _,
+        // The pair is checked in `new`, against the kernels there are.
+        activation: _,
+        gate_policy: _,
+        gate,
+        up: _,
+        down: _,
+        up_bias,
+        down_bias: _,
+    } = op;
+    // The production interpreter refuses it too: the form is not judged.
+    if gate.is_some() && up_bias.is_some() {
+        return Err(refusal(at, "an up-projection bias on a gated FFN"));
+    }
+    Ok(())
 }
 
 fn refuse_attention(at: &str, op: &AttentionOp) -> Result<(), VindexError> {
@@ -248,27 +254,33 @@ fn refuse_routed(at: &str, op: &RoutedFfnOp) -> Result<(), VindexError> {
 
 fn refuse_hybrid(at: &str, op: &HybridFfnOp) -> Result<(), VindexError> {
     let HybridFfnOp {
-        // Checked in `new`, as a dense layer's op is.
-        dense: _,
+        dense,
         routed,
         pre_experts_norm,
         post_dense_norm,
         post_experts_norm,
     } = op;
     refuse_routed(at, routed)?;
+    refuse_dense(at, dense)?;
+    if dense.up_bias.is_some() || dense.down_bias.is_some() {
+        return Err(refusal(
+            at,
+            "projection biases on a hybrid FFN's dense half",
+        ));
+    }
     if routed.router_bias.is_some() {
         return Err(refusal(at, "a router bias on a hybrid FFN"));
     }
     // One epsilon and one offset serve all three branch norms and the
     // router's own.
     let branch = format!("{at}'s pre-experts norm");
-    lowered_norm(&branch, pre_experts_norm)?;
+    plain_rms(&branch, pre_experts_norm)?;
     for (norm, site) in [
         (post_dense_norm, "post-dense norm"),
         (post_experts_norm, "post-experts norm"),
     ] {
         let site = format!("{at}'s {site}");
-        lowered_norm(&site, norm)?;
+        plain_rms(&site, norm)?;
         same_eps(
             &site,
             norm.eps,
@@ -296,8 +308,8 @@ fn refuse_hybrid(at: &str, op: &HybridFfnOp) -> Result<(), VindexError> {
     Ok(())
 }
 
-/// A norm the kernel runs as declared: RMS, with no bias.
-fn lowered_norm(site: &str, norm: &NormOp) -> Result<(), VindexError> {
+/// A norm at a site whose encoder runs only the bias-free RMS form.
+fn plain_rms(site: &str, norm: &NormOp) -> Result<(), VindexError> {
     let NormOp {
         kind,
         eps: _,

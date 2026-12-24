@@ -29,6 +29,7 @@ use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::stack::{
     Checkpoint, LayerFfnLowering, LayerLowering, StackScratch,
 };
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
 use larql_compute_metal::MetalBackend;
 use larql_models::quant::nvfp4;
@@ -220,22 +221,20 @@ fn ffn_case(gpu: &MetalBackend, c: &FfnCase) -> (Vec<f32>, Vec<f32>) {
     let h = det(ROWS * HIDDEN, 6, 1.0);
     let post_single = gpu.lowering_scratch(HIDDEN);
     let w = FfnWeights {
-        gate: gate.lowered(),
+        gate: Some(gate.lowered()),
         up: up.lowered(),
         down: down.lowered(),
-        norm_weight: &norm,
+        up_bias: None,
+        down_bias: None,
+        norm: LoweredNorm::rms(&norm, EPS, OFFSET),
         post_norm: c.post_norm.then_some(PostNorm {
-            weight: &post,
-            eps: POST_EPS,
-            weight_offset: OFFSET,
+            norm: LoweredNorm::rms(&post, POST_EPS, OFFSET),
             scratch: &post_single,
         }),
     };
     let shape = FfnShape {
         hidden: HIDDEN,
         intermediate: INTER,
-        norm_eps: EPS,
-        norm_weight_offset: OFFSET,
         activation: c.activation,
         residual_scale: c.residual_scale,
     };
@@ -261,7 +260,7 @@ fn ffn_case(gpu: &MetalBackend, c: &FfnCase) -> (Vec<f32>, Vec<f32>) {
     let h_out = gpu.lowering_scratch(ROWS * HIDDEN);
     let post_rows = gpu.lowering_scratch(ROWS * HIDDEN);
     run(gpu, |enc| {
-        gpu.encode_gated_ffn_rows(
+        gpu.encode_plan_ffn_rows(
             &mut SingleEncoder(enc),
             &h_in,
             &h_out,
@@ -291,7 +290,7 @@ fn ffn_case(gpu: &MetalBackend, c: &FfnCase) -> (Vec<f32>, Vec<f32>) {
     let outs: Vec<metal::Buffer> = (0..ROWS).map(|_| gpu.lowering_scratch(HIDDEN)).collect();
     run(gpu, |enc| {
         for (i, o) in ins.iter().zip(&outs) {
-            gpu.encode_gated_ffn(&mut SingleEncoder(enc), i, o, &w, &single_scratch, &shape);
+            gpu.encode_plan_ffn(&mut SingleEncoder(enc), i, o, &w, &single_scratch, &shape);
         }
     });
     let each = outs
@@ -348,13 +347,11 @@ fn head_case(
     let h = det(ROWS * HIDDEN, 9, 1.0);
     let w = HeadWeights {
         projection: proj.lowered(),
-        norm_weight: &norm,
+        norm: LoweredNorm::rms(&norm, EPS, HEAD_OFFSET),
     };
     let shape = HeadShape {
         hidden: HIDDEN,
         vocab: VOCAB,
-        norm_eps: EPS,
-        norm_weight_offset: HEAD_OFFSET,
         multiplier,
         softcap,
     };
@@ -476,8 +473,6 @@ fn attn_shape(l: usize, position_index: usize) -> AttnShape {
         num_q_heads: NUM_Q,
         num_kv_heads: NUM_KV,
         head_dim: HEAD_DIM,
-        norm_eps: EPS,
-        norm_weight_offset: OFFSET,
         qk_norm_eps: EPS,
         parameter_free_q: true,
         parameter_free_k: true,
@@ -535,33 +530,29 @@ fn layers<'a>(
                     o_bias: None,
                     sinks: None,
                     qk_norm: None,
-                    norm_weight: &d.norms[0],
+                    norm: LoweredNorm::rms(&d.norms[0], EPS, OFFSET),
                     post_norm: four_norm.then_some(PostNorm {
-                        weight: &d.norms[1],
-                        eps: POST_EPS,
-                        weight_offset: OFFSET,
+                        norm: LoweredNorm::rms(&d.norms[1], POST_EPS, OFFSET),
                         scratch: post_attn,
                     }),
                 },
                 attn_shape: attn_shape(l, position_index),
                 ffn: LayerFfnLowering::Dense {
                     weights: FfnWeights {
-                        gate: d.mats[4].lowered(),
+                        gate: Some(d.mats[4].lowered()),
                         up: d.mats[5].lowered(),
                         down: d.mats[6].lowered(),
-                        norm_weight: &d.norms[2],
+                        up_bias: None,
+                        down_bias: None,
+                        norm: LoweredNorm::rms(&d.norms[2], EPS, OFFSET),
                         post_norm: four_norm.then_some(PostNorm {
-                            weight: &d.norms[3],
-                            eps: POST_EPS,
-                            weight_offset: OFFSET,
+                            norm: LoweredNorm::rms(&d.norms[3], POST_EPS, OFFSET),
                             scratch: post_ffn,
                         }),
                     },
                     shape: FfnShape {
                         hidden: HIDDEN,
                         intermediate: INTER,
-                        norm_eps: EPS,
-                        norm_weight_offset: OFFSET,
                         activation,
                         residual_scale: None,
                     },

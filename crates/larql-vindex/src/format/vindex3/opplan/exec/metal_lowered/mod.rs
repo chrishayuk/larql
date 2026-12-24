@@ -22,8 +22,8 @@ use std::collections::HashMap;
 
 use crate::error::VindexError;
 use crate::format::vindex3::opplan::exec::backend::WeightFormat;
-use crate::format::vindex3::opplan::ComponentOpPlan;
-use larql_compute_metal::lowering::ffn::FfnActivation;
+use crate::format::vindex3::opplan::{ComponentOpPlan, FfnOp};
+use larql_compute_metal::lowering::ffn::{FfnActivation, PlainActivation};
 use larql_compute_metal::lowering::{DeviceBuffer, LoweredMatrix};
 use larql_compute_metal::MetalBackend;
 
@@ -41,7 +41,7 @@ mod verify;
 pub use step::host_argmax;
 
 use profile::{StageBytes, StageLedger};
-use resident::Ablation;
+use resident::{Ablation, LookupTable, NormResident};
 use routed::FfnResident;
 
 mod construct;
@@ -108,10 +108,10 @@ struct LayerResident {
     sinks: Option<DeviceBuffer>,
     gate: Option<DeviceMatrix>,
     ffn: FfnResident,
-    pre_attn_norm: DeviceBuffer,
-    post_attn_norm: Option<(DeviceBuffer, f32, f32)>,
-    pre_ffn_norm: DeviceBuffer,
-    post_ffn_norm: Option<(DeviceBuffer, f32, f32)>,
+    pre_attn_norm: NormResident,
+    post_attn_norm: Option<NormResident>,
+    pre_ffn_norm: NormResident,
+    post_ffn_norm: Option<NormResident>,
     k_cache: DeviceBuffer,
     v_cache: DeviceBuffer,
     /// Weighted per-head Q/K norm weights and their offset, when the plan
@@ -130,10 +130,17 @@ pub struct LoweredSession<'a> {
     plan: &'a ComponentOpPlan,
     hidden: usize,
     /// Embedding stays f32 on the host: it is a row lookup, not matrix
-    /// traffic, and only one row per token crosses to the device.
-    embed_table: Vec<f32>,
+    /// traffic, and only one row per token crosses to the device. Its device
+    /// view, for the 1c gather path, exists only when the plan carries no
+    /// judged embedding norm — the host computes that in f64, which the f32
+    /// kernel cannot reproduce, so those plans keep the host embed.
+    embed_table: LookupTable,
+    /// The learned input position table, when the plan adds one: row `t`
+    /// joins the token embedded at position `t`, after the embedding's
+    /// scale and norm. Its rows bound the positions this session can run.
+    position_table: Option<LookupTable>,
     layers: Vec<LayerResident>,
-    final_norm: Option<(DeviceBuffer, f32, f32)>,
+    final_norm: Option<NormResident>,
     head: Option<DeviceMatrix>,
     head_multiplier: Option<f32>,
     head_softcap: Option<f32>,
@@ -165,12 +172,6 @@ pub struct LoweredSession<'a> {
     /// reads step t's id, so they must not share the output word.
     /// `None` without a head.
     argmax: Option<[DeviceBuffer; 4]>,
-    /// The embedding table resident on the device (zero-copy over the
-    /// host allocation), for the 1c gather path. `None` when the plan
-    /// carries a judged embedding norm — the host computes that in f64,
-    /// which the f32 kernel cannot reproduce, so those plans keep the
-    /// host embed.
-    device_embed: Option<DeviceBuffer>,
     /// The id the device argmax produced for the most recent completed
     /// step; a decode step whose input token equals it can gather the
     /// embedding on the device instead of uploading a host row.
@@ -277,8 +278,8 @@ impl<'a> LoweredSession<'a> {
             let (dense, experts) = l.ffn.bytes_per_token();
             b.dense_ffn += dense;
             b.experts += experts;
-            if let FfnResident::Dense { gate, up, down } = &l.ffn {
-                b.dense_gate_up += gate.bytes() + up.bytes();
+            if let FfnResident::Dense { gate, up, down, .. } = &l.ffn {
+                b.dense_gate_up += gate.as_ref().map_or(0, DeviceMatrix::bytes) + up.bytes();
                 b.dense_down += down.bytes();
             }
         }
@@ -317,12 +318,42 @@ impl<'a> LoweredSession<'a> {
 /// are the head's vocabulary-sized pair).
 const HYBRID_SCRATCH_BASE: usize = 18;
 
+/// The lowering's activation for a dense FFN op, or why there is none.
+fn ffn_activation(op: &FfnOp) -> Result<FfnActivation, VindexError> {
+    if op.gate.is_some() {
+        return gated_activation(op.activation, op.gate_policy);
+    }
+    plain_activation(op.activation, op.gate_policy).map(FfnActivation::Ungated)
+}
+
+/// The nonlinearity an ungated FFN applies to its up branch. The two GELUs
+/// are different functions; neither stands in for the other.
+fn plain_activation(
+    activation: larql_models::config::Activation,
+    gate_policy: larql_models::ExpertGatePolicy,
+) -> Result<PlainActivation, VindexError> {
+    use larql_models::config::Activation;
+    if !matches!(gate_policy, larql_models::ExpertGatePolicy::Gated) {
+        return Err(VindexError::Parse(format!(
+            "an FFN with no gate declares the gate policy {gate_policy:?}; refusing"
+        )));
+    }
+    match activation {
+        Activation::Silu => Ok(PlainActivation::Silu),
+        Activation::GeluTanh => Ok(PlainActivation::GeluTanh),
+        Activation::Gelu => Ok(PlainActivation::Gelu),
+        other => Err(VindexError::Parse(format!(
+            "the lowering has no ungated kernel for activation {other:?}; refusing"
+        ))),
+    }
+}
+
 /// The lowering's gate/up combine for the plan's, or why there is none.
 ///
 /// Reads the POLICY first: a policy that is not plain gating owns the
 /// whole combine and the nonlinearity beside it is inert, so asking the
 /// activation first would answer for a field the layer never reads.
-fn ffn_activation(
+fn gated_activation(
     activation: larql_models::config::Activation,
     gate_policy: larql_models::ExpertGatePolicy,
 ) -> Result<FfnActivation, VindexError> {

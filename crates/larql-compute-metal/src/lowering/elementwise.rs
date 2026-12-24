@@ -174,6 +174,27 @@ impl MetalBackend {
         );
     }
 
+    /// Encode `x[i] += table[row][i]` over a `[rows, len]` table — one
+    /// row of a learned input position table joining the embedded token.
+    pub fn encode_table_row_add(
+        &self,
+        enc: &ComputeCommandEncoderRef,
+        x: &Buffer,
+        table: &Buffer,
+        row: usize,
+        len: usize,
+    ) {
+        enc.set_compute_pipeline_state(&self.attention.bias_add_pipeline);
+        enc.set_buffer(0, Some(x), 0);
+        enc.set_buffer(
+            1,
+            Some(table),
+            (row * len * std::mem::size_of::<f32>()) as u64,
+        );
+        set_u32(enc, 2, len as u32);
+        dispatch_linear(enc, &self.attention.bias_add_pipeline, len);
+    }
+
     /// Encode `out = a + b_scale * b`.
     pub fn encode_residual_add(
         &self,
@@ -239,18 +260,7 @@ impl MetalBackend {
     ) {
         let addend = match post {
             Some(p) => {
-                crate::stages::input_norm::encode_f32(
-                    enc,
-                    &self.norms.rms_norm_pipeline,
-                    branch,
-                    0,
-                    p.weight,
-                    p.scratch,
-                    0,
-                    hidden,
-                    p.eps,
-                    p.weight_offset,
-                );
+                self.encode_norm(enc, &p.norm, branch, p.scratch, hidden);
                 p.scratch
             }
             None => branch,
@@ -279,18 +289,7 @@ impl MetalBackend {
     ) {
         let addend = match post {
             Some(p) => {
-                self.encode_rms_norm_rows(
-                    enc,
-                    branch,
-                    0,
-                    p.weight,
-                    post_scratch,
-                    0,
-                    hidden,
-                    rows,
-                    p.eps,
-                    p.weight_offset,
-                );
+                self.encode_norm_rows(enc, &p.norm, branch, post_scratch, hidden, rows);
                 post_scratch
             }
             None => branch,

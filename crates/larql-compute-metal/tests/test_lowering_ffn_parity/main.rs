@@ -37,6 +37,7 @@
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnScratch, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::LoweredMatrix;
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_models::quant::nvfp4;
 
 const HIDDEN: usize = 512;
@@ -276,13 +277,13 @@ fn run_lowered_scaled(
     let post_buf = post_norm_w.map(|w| gpu.lowering_upload(w).expect("upload"));
     let post_scratch = gpu.lowering_scratch(HIDDEN);
     let w = FfnWeights {
-        gate: LoweredMatrix::Nvfp4 {
+        gate: Some(LoweredMatrix::Nvfp4 {
             packed: &gpu.lowering_weight(&gate.packed),
             packed_offset: 0,
             scales: &gpu.lowering_weight(&gate.scales),
             scales_offset: 0,
             tensor_scale: gate.tensor_scale,
-        },
+        }),
         up: LoweredMatrix::Nvfp4 {
             packed: &gpu.lowering_weight(&up.packed),
             packed_offset: 0,
@@ -297,13 +298,13 @@ fn run_lowered_scaled(
             scales_offset: 0,
             tensor_scale: down.tensor_scale,
         },
-        norm_weight: &norm_buf,
+        up_bias: None,
+        down_bias: None,
+        norm: LoweredNorm::rms(&norm_buf, EPS, offset),
         post_norm: post_buf
             .as_ref()
             .map(|b| larql_compute_metal::lowering::PostNorm {
-                weight: b,
-                eps: post_eps,
-                weight_offset: NORM_OFFSET,
+                norm: LoweredNorm::rms(b, post_eps, NORM_OFFSET),
                 scratch: &post_scratch,
             }),
     };
@@ -317,15 +318,13 @@ fn run_lowered_scaled(
     let shape = FfnShape {
         hidden: HIDDEN,
         intermediate: INTER,
-        norm_eps: EPS,
-        norm_weight_offset: offset,
         activation,
         residual_scale,
     };
 
     let cmd = gpu.new_lowering_command_buffer();
     let enc = cmd.new_compute_command_encoder();
-    gpu.encode_gated_ffn(&mut SingleEncoder(enc), &h_in, &h_out, &w, &s, &shape);
+    gpu.encode_plan_ffn(&mut SingleEncoder(enc), &h_in, &h_out, &w, &s, &shape);
     enc.end_encoding();
     cmd.commit();
     cmd.wait_until_completed();

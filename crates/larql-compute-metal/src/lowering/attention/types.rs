@@ -1,6 +1,6 @@
 //! Position, weights, scratch and shape for one lowered attention op.
 
-use super::super::{LoweredMatrix, PostNorm};
+use super::super::{LoweredMatrix, LoweredNorm, PostNorm};
 use metal::Buffer;
 
 #[allow(unused_imports)]
@@ -56,8 +56,8 @@ pub struct AttnWeights<'a> {
     /// after the projections and before the query scale and rotation,
     /// with the plan's weight offset. `None` = the op is absent.
     pub qk_norm: Option<QkNormWeights<'a>>,
-    /// Pre-attention norm weight (f32).
-    pub norm_weight: &'a Buffer,
+    /// The pre-attention norm.
+    pub norm: LoweredNorm<'a>,
     /// The post-attention norm, under four-norm placement. `None` =
     /// absent.
     pub post_norm: Option<PostNorm<'a>>,
@@ -101,8 +101,6 @@ pub struct AttnShape {
     pub num_q_heads: usize,
     pub num_kv_heads: usize,
     pub head_dim: usize,
-    pub norm_eps: f32,
-    pub norm_weight_offset: f32,
     pub qk_norm_eps: f32,
     pub parameter_free_q: bool,
     pub parameter_free_k: bool,

@@ -37,6 +37,7 @@ use larql_compute_metal::lowering::attention::{AttnShape, AttnWeights, LoweredPo
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::stack::{LayerLowering, StackScratch};
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
 use larql_models::quant::nvfp4;
 
@@ -393,11 +394,9 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                     o_bias: None,
                     sinks: None,
                     qk_norm: None,
-                    norm_weight: &d.norms[l][0],
+                    norm: LoweredNorm::rms(&d.norms[l][0], EPS, OFFSET),
                     post_norm: Some(PostNorm {
-                        weight: &d.norms[l][1],
-                        eps: POST_EPS,
-                        weight_offset: OFFSET,
+                        norm: LoweredNorm::rms(&d.norms[l][1], POST_EPS, OFFSET),
                         scratch: &d.post_a,
                     }),
                 },
@@ -406,8 +405,6 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                     num_q_heads: NUM_Q,
                     num_kv_heads: NUM_KV,
                     head_dim: HEAD_DIM,
-                    norm_eps: EPS,
-                    norm_weight_offset: OFFSET,
                     qk_norm_eps: QK_EPS,
                     parameter_free_q: true,
                     parameter_free_k: true,
@@ -427,13 +424,13 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                 },
                 ffn: larql_compute_metal::lowering::stack::LayerFfnLowering::Dense {
                     weights: FfnWeights {
-                        gate: LoweredMatrix::Nvfp4 {
+                        gate: Some(LoweredMatrix::Nvfp4 {
                             packed: &d.keep[b + 10],
                             packed_offset: 0,
                             scales: &d.keep[b + 11],
                             scales_offset: 0,
                             tensor_scale: w.fg.tensor_scale,
-                        },
+                        }),
                         up: LoweredMatrix::Nvfp4 {
                             packed: &d.keep[b + 12],
                             packed_offset: 0,
@@ -448,19 +445,17 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                             scales_offset: 0,
                             tensor_scale: w.fd.tensor_scale,
                         },
-                        norm_weight: &d.norms[l][2],
+                        up_bias: None,
+                        down_bias: None,
+                        norm: LoweredNorm::rms(&d.norms[l][2], EPS, OFFSET),
                         post_norm: Some(PostNorm {
-                            weight: &d.norms[l][3],
-                            eps: POST_EPS,
-                            weight_offset: OFFSET,
+                            norm: LoweredNorm::rms(&d.norms[l][3], POST_EPS, OFFSET),
                             scratch: &d.post_f,
                         }),
                     },
                     shape: FfnShape {
                         hidden: HIDDEN,
                         intermediate: INTER,
-                        norm_eps: EPS,
-                        norm_weight_offset: OFFSET,
                         activation: FfnActivation::Silu,
                         residual_scale: None,
                     },

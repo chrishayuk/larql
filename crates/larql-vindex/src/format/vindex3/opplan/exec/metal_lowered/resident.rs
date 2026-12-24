@@ -7,9 +7,9 @@ use crate::format::vindex3::opplan::exec::backend::{Nvfp4Activation, WeightForma
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::exec::weights::{load_weight, AlignedBytes, LoadedWeight};
 use crate::format::vindex3::opplan::{NormOp, OperandRef};
-use larql_compute_metal::lowering::DeviceBuffer;
+use larql_compute_metal::lowering::{DeviceBuffer, LoweredNorm, LoweredNormKind};
 use larql_compute_metal::MetalBackend;
-use larql_models::config::{PositionPolicy, RotaryFrequencyBasis};
+use larql_models::config::{NormType, PositionPolicy, RotaryFrequencyBasis};
 
 use super::DeviceMatrix;
 
@@ -462,14 +462,99 @@ pub(super) fn rope_inv_freq_table(position: &PositionPolicy, head_dim: usize) ->
     }
 }
 
+/// One norm op resident on the device, every fact of it.
+pub(super) struct NormResident {
+    kind: LoweredNormKind,
+    weight: DeviceBuffer,
+    bias: Option<DeviceBuffer>,
+    eps: f32,
+    weight_offset: f32,
+}
+
+impl NormResident {
+    pub(super) fn as_lowered(&self) -> LoweredNorm<'_> {
+        LoweredNorm {
+            kind: self.kind,
+            weight: &self.weight,
+            bias: self.bias.as_ref(),
+            eps: self.eps,
+            weight_offset: self.weight_offset,
+        }
+    }
+}
+
+/// Load a norm op. Destructured without `..`, so a fact added to
+/// `NormOp` does not compile until this lowering carries it.
 pub(super) fn resident_norm(
     gpu: &MetalBackend,
     store: &OperandStore,
     op: &NormOp,
-) -> Result<(DeviceBuffer, f32, f32), VindexError> {
-    let w = store.load(&op.weight)?;
-    let buf = gpu
-        .lowering_upload(&w)
-        .ok_or_else(|| VindexError::Parse("norm weight upload failed".into()))?;
-    Ok((buf, op.eps as f32, op.weight_offset))
+) -> Result<NormResident, VindexError> {
+    let NormOp {
+        kind,
+        eps,
+        weight_offset,
+        weight,
+        bias,
+    } = op;
+    let weight = store.load(weight)?;
+    Ok(NormResident {
+        kind: match kind {
+            NormType::RmsNorm => LoweredNormKind::Rms,
+            NormType::LayerNorm => LoweredNormKind::LayerNorm,
+        },
+        weight: gpu
+            .lowering_upload(&weight)
+            .ok_or_else(|| VindexError::Parse("norm weight upload failed".into()))?,
+        bias: resident_vector(gpu, store, bias.as_ref())?,
+        eps: *eps as f32,
+        weight_offset: *weight_offset,
+    })
+}
+
+/// An f32 lookup table a token reads one row of: the embedding, or a
+/// learned input position table. Held on the host for the host arm, and —
+/// for a plan the device gather arm can run — bound by the device over the
+/// same floats, so a lookup on the GPU reads only its row's bytes and
+/// residency does not change.
+pub(super) struct LookupTable {
+    /// Aliased by `device`; never mutated.
+    host: Vec<f32>,
+    device: Option<DeviceBuffer>,
+    width: usize,
+}
+
+impl LookupTable {
+    pub(super) fn new(gpu: &MetalBackend, host: Vec<f32>, width: usize, gathered: bool) -> Self {
+        let device = gathered.then(|| {
+            // SAFETY: an f32 slice viewed as bytes, same length; the Vec
+            // moves into `Self` without reallocating and lives for the
+            // session, outliving the buffer's use.
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    host.as_ptr() as *const u8,
+                    std::mem::size_of_val(host.as_slice()),
+                )
+            };
+            gpu.lowering_weight(bytes)
+        });
+        Self {
+            host,
+            device,
+            width,
+        }
+    }
+
+    pub(super) fn rows(&self) -> usize {
+        self.host.len().checked_div(self.width).unwrap_or(0)
+    }
+
+    pub(super) fn row(&self, row: usize) -> Option<&[f32]> {
+        self.host.chunks_exact(self.width.max(1)).nth(row)
+    }
+
+    /// The device view, when the gather arm can use this table.
+    pub(super) fn device(&self) -> Option<&DeviceBuffer> {
+        self.device.as_ref()
+    }
 }

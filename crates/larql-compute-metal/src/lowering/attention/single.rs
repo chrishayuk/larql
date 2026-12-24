@@ -27,18 +27,7 @@ impl MetalBackend {
 
         // 1. pre-attention norm.
         let enc = encs.stage(Stage::AttnNorm);
-        crate::stages::input_norm::encode_f32(
-            enc,
-            &self.norms.rms_norm_pipeline,
-            h_in,
-            0,
-            w.norm_weight,
-            s.normed,
-            0,
-            shape.hidden,
-            shape.norm_eps,
-            shape.norm_weight_offset,
-        );
+        self.encode_norm(enc, &w.norm, h_in, s.normed, shape.hidden);
         // 2. projections. K and V land in their cache slots directly;
         //    a projection's bias joins its output there, before anything
         //    downstream reads it.

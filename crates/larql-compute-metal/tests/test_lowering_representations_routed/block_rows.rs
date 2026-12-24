@@ -74,7 +74,7 @@ fn gpu_stack_rows(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture], block: bo
                 o_bias: None,
                 sinks: None,
                 qk_norm: None,
-                norm_weight: &d.attn_norm,
+                norm: LoweredNorm::rms(&d.attn_norm, EPS, NORM_OFFSET),
                 post_norm: None,
             },
             attn_shape: AttnShape {

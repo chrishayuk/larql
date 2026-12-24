@@ -8,7 +8,7 @@ use super::*;
 /// The norm applied to a *branch output* before it joins the residual
 /// stream, under four-norm (`NormPlacement::PrePost`) placement.
 ///
-/// Its own weight and epsilon because they are not the pre-norm's:
+/// Its own operand because its facts are not the pre-norm's:
 /// Muse-Glimmer uses eps 1e-5 before its blocks and **1e-8** after them,
 /// three orders of magnitude apart, and reusing the pre-norm epsilon
 /// produces superficially plausible output while lowering a different
@@ -17,9 +17,7 @@ use super::*;
 /// `None` means the op is absent (two-norm placement) — a different
 /// claim from a norm with a neutral weight.
 pub struct PostNorm<'a> {
-    pub weight: &'a Buffer,
-    pub eps: f32,
-    pub weight_offset: f32,
+    pub norm: LoweredNorm<'a>,
     /// `hidden` floats of scratch. Separate from the branch output
     /// because the norm reduces over the whole vector before writing,
     /// so writing in place would race its own reduction.

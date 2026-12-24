@@ -28,6 +28,7 @@
 //! continued here.
 
 use crate::error::VindexError;
+use crate::format::vindex3::opplan::exec::prepared::past_position_table;
 use larql_compute_metal::lowering::head::{ArgmaxScratch, HeadScratch, HeadShape, HeadWeights};
 use larql_compute_metal::lowering::profile::{
     gpu_span_ms, SingleEncoder, Stage, StageEncoders, StageProfiler, StageSamples,
@@ -200,9 +201,11 @@ impl LoweredSession<'_> {
         Ok((logits, embedding, layers_out))
     }
 
-    /// The embedding row for `token`, scaled and (if the plan judges it)
-    /// weightlessly normalised — the one host computation a token needs.
-    pub(super) fn embed(&self, token: u32) -> Result<Vec<f32>, VindexError> {
+    /// The embedding row for `token` at `position`: scaled, (if the plan
+    /// judges it) weightlessly normalised, then joined by the position's row
+    /// of the learned table, when the plan adds one — the one host
+    /// computation a token needs.
+    pub(super) fn embed(&self, token: u32, position: usize) -> Result<Vec<f32>, VindexError> {
         let row = self.embed_row(token)?;
         let embedding = self
             .plan
@@ -226,6 +229,12 @@ impl LoweredSession<'_> {
             let inv = 1.0 / (ms + norm.eps).sqrt();
             h0.iter_mut().for_each(|v| *v = (*v as f64 * inv) as f32);
         }
+        if let Some(table) = &self.position_table {
+            let row = table
+                .row(position)
+                .ok_or_else(|| past_position_table(position, table.rows()))?;
+            h0.iter_mut().zip(row).for_each(|(v, p)| *v += p);
+        }
         Ok(h0)
     }
 
@@ -233,7 +242,8 @@ impl LoweredSession<'_> {
     ///
     /// The K/V buffers hold `max_positions` rows and the kernels index them
     /// by position with no bound of their own, so the position has to be
-    /// checked here. A token id indexes the embedding table the same way.
+    /// checked here. A token id indexes the embedding table the same way, and
+    /// a position the learned position table.
     fn admit(&self, tokens: &[u32]) -> Result<(), VindexError> {
         if tokens.len() > self.max_positions.saturating_sub(self.position) {
             return Err(VindexError::Parse(format!(
@@ -242,22 +252,34 @@ impl LoweredSession<'_> {
                 self.max_positions
             )));
         }
+        self.admit_encodable(tokens.len())?;
         tokens
             .iter()
             .try_for_each(|&token| self.embed_row(token).map(drop))
     }
 
+    /// Refuse a run of `len` positions from the current one that the plan's
+    /// learned position table has no rows for. Wrapping or clamping would run
+    /// a different model.
+    pub(super) fn admit_encodable(&self, len: usize) -> Result<(), VindexError> {
+        let Some(table) = &self.position_table else {
+            return Ok(());
+        };
+        let rows = table.rows();
+        if len > rows.saturating_sub(self.position) {
+            return Err(past_position_table(self.position.max(rows), rows));
+        }
+        Ok(())
+    }
+
     /// `token`'s stored embedding row.
     fn embed_row(&self, token: u32) -> Result<&[f32], VindexError> {
-        self.embed_table
-            .chunks_exact(self.hidden)
-            .nth(token as usize)
-            .ok_or_else(|| {
-                VindexError::Parse(format!(
-                    "token {token} is outside the embedding table's {} rows",
-                    self.embed_table.len() / self.hidden
-                ))
-            })
+        self.embed_table.row(token as usize).ok_or_else(|| {
+            VindexError::Parse(format!(
+                "token {token} is outside the embedding table's {} rows",
+                self.embed_table.rows()
+            ))
+        })
     }
 
     fn step_impl(
@@ -298,7 +320,7 @@ impl LoweredSession<'_> {
         if !prepared.gather {
             // The one input the encode could not know: the embedding row,
             // written into the bound buffer before commit.
-            h0 = self.embed(token)?;
+            h0 = self.embed(token, t)?;
             write_f32(&prepared.h_in, &h0)?;
         }
         self.last_encode_ms = prepared.encode_ms;
@@ -308,15 +330,15 @@ impl LoweredSession<'_> {
         }
 
         // Overlap: encode the next position while this one executes. Only
-        // within the session's KV capacity, and never for a capturing
+        // within the positions this session can run, and never for a capturing
         // step (its caller may be dumping a fixed prompt). When this step
         // carries a device argmax, the next step gathers its embedding
         // from it on the device and is COMMITTED now, before this step
         // completes — the queue pipelines and the host leaves the token
         // loop entirely (1c).
-        if capture.is_none() && t + 1 < self.max_positions {
+        if capture.is_none() && t + 1 < self.max_positions() {
             let gather_next = self.decode_chain
-                && self.device_embed.is_some()
+                && self.embed_table.device().is_some()
                 && self.argmax.is_some()
                 && self.ledger.is_none()
                 && gather_enabled();
@@ -487,7 +509,7 @@ impl LoweredSession<'_> {
             (None, None) => unreachable!("one of profiler / single encoder exists"),
         };
         if gather {
-            let (table, am) = match (&self.device_embed, &self.argmax) {
+            let (table, am) = match (self.embed_table.device(), &self.argmax) {
                 (Some(tb), Some(am)) => (tb, am),
                 _ => {
                     return Err(VindexError::Parse(
@@ -507,26 +529,32 @@ impl LoweredSession<'_> {
             let enc = encs.stage(Stage::AttnNorm);
             self.gpu
                 .encode_embed_gather(enc, table, idx, &h_in, self.hidden, scale);
+            // The host arm's order: the position row joins the scaled row.
+            if let Some(positions) = &self.position_table {
+                let table = positions.device().ok_or_else(|| {
+                    VindexError::Parse("gather prepare without a device position table".into())
+                })?;
+                self.gpu
+                    .encode_table_row_add(enc, &h_in, table, t, self.hidden);
+            }
         }
         let h_final = self
             .gpu
             .encode_stack(encs, &h_in, &layers, &scratch, &checkpoints);
 
         let has_logits = match (&self.final_norm, &self.head) {
-            (Some((nw, eps, off)), Some(head)) if t >= self.first_read_position => {
+            (Some(norm), Some(head)) if t >= self.first_read_position => {
                 let hs = HeadScratch {
                     normed: &s[15],
                     raw_logits: &s[17],
                 };
                 let hw = HeadWeights {
                     projection: head.as_lowered(),
-                    norm_weight: nw,
+                    norm: norm.as_lowered(),
                 };
                 let shape = HeadShape {
                     hidden: self.hidden,
                     vocab: self.vocab,
-                    norm_eps: *eps,
-                    norm_weight_offset: *off,
                     multiplier: self.head_multiplier,
                     softcap: self.head_softcap,
                 };

@@ -48,22 +48,10 @@ impl MetalBackend {
             kv_len: base + i + 1,
             ..shape.clone()
         };
-        let h_off = |i: usize| (i * hidden) as u64 * f;
         let q_off = |i: usize| (i * q_rows) as u64 * f;
 
         let enc = encs.stage(Stage::AttnNorm);
-        self.encode_rms_norm_rows(
-            enc,
-            h_in,
-            0,
-            w.norm_weight,
-            s.normed,
-            0,
-            hidden,
-            rows,
-            shape.norm_eps,
-            shape.norm_weight_offset,
-        );
+        self.encode_norm_rows(enc, &w.norm, h_in, s.normed, hidden, rows);
         let enc = encs.stage(Stage::AttnProj);
         let slot = shape.kv_slot_offset();
         for (m, out, off, n) in [
@@ -204,9 +192,7 @@ impl MetalBackend {
             },
         )?;
         if let Some(b) = w.o_bias {
-            for i in 0..rows {
-                self.encode_bias_add(enc, s.attn_out, h_off(i), b, hidden);
-            }
+            self.encode_bias_add_rows(enc, s.attn_out, b, hidden, rows);
         }
         self.encode_branch_norm_then_residual_rows(
             enc,

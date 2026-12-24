@@ -33,6 +33,7 @@
 use larql_compute_metal::lowering::head::{HeadScratch, HeadShape, HeadWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::LoweredMatrix;
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_models::quant::nvfp4;
 
 const HIDDEN: usize = 256;
@@ -149,7 +150,7 @@ fn run_lowered(
             scales_offset: 0,
             tensor_scale: proj.tensor_scale,
         },
-        norm_weight: &n_buf,
+        norm: LoweredNorm::rms(&n_buf, eps, offset),
     };
     let s = HeadScratch {
         normed: &normed,
@@ -158,8 +159,6 @@ fn run_lowered(
     let shape = HeadShape {
         hidden: HIDDEN,
         vocab: VOCAB,
-        norm_eps: eps,
-        norm_weight_offset: offset,
         multiplier,
         softcap,
     };
