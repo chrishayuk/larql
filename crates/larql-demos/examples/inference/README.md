@@ -34,6 +34,7 @@ cargo run -p larql-demos --example attention_demo
 | `observatory_record --gwkey1-capture` | Capture frozen L24H1 natural Q and every conditioned source K/V vector with bit-exact source replay. | `CONTAINER PREREG HEAD_CAPTURE_MANIFEST OUTPUT_DIR` · frozen roles + real model |
 | `observatory_record --gwkey1-train-search` | Build leave-one-semantic-edge-out source K/V references and directly execute all 4,096 K/V role-mask pairs on train only. | `CONTAINER PREREG SOURCE_CAPTURE HEAD_CAPTURE OUTPUT_DIR` · frozen roles + real model |
 | `observatory_record --gwkey1-heldout` | Execute the frozen K, V, and joint necessity/sufficiency arms on validation/test and transport each carrier through the canonical later model. | `CONTAINER PREREG SELECTION SOURCE_CAPTURE HEAD_CAPTURE OUTPUT_DIR` · frozen selection + real model |
+| `oracle_token_bank` | Tokenise a frozen comparison's prompts and passage once, so every engine compared reads the same ids. | `FREEZE.json PASSAGE.txt OUT.json NAME=DIR ...` · tokenizer files only |
 | `sampling_demo` | Greedy vs temperature vs top-p on one prompt. | `--vindex PATH` · 9s |
 | `streaming_demo` | Print each token as the model emits it. | needs a vindex · 5s |
 

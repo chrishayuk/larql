@@ -164,6 +164,10 @@ name = "pair_matching_demo"
 path = "examples/inference/pair_matching_demo.rs"
 
 [[example]]
+name = "oracle_token_bank"
+path = "examples/inference/oracle_token_bank.rs"
+
+[[example]]
 name = "sampling_demo"
 path = "examples/inference/sampling_demo.rs"
 
