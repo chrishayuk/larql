@@ -101,6 +101,20 @@ pub(super) fn probe_activation(component: &Component, ctx: &ProbeContext<'_>) ->
     serde_json::to_value(activation).ok()
 }
 
+/// `hidden_act`, answered in the checkpoint's word when the surface records
+/// that its family reads that word as the activation that runs. Only this
+/// key: `hidden_activation` was introduced to state the activation
+/// literally, and `transformers` releases disagree on whether it is read, so
+/// a word there that is not what runs stays a disagreement.
+pub(super) fn probe_hidden_act(component: &Component, ctx: &ProbeContext<'_>) -> Option<Value> {
+    let ffn = component.execution.as_ref()?.ffn.as_ref();
+    let word = ffn.and_then(|ffn| ffn.legacy_activation_word.as_deref());
+    if word.is_some() && word == ctx.declared.as_str() {
+        return Some(json!(word));
+    }
+    probe_activation(component, ctx)
+}
+
 /// GPT-1's `afn`, answered in the checkpoint's word when its own table
 /// maps that word to the activation that runs.
 pub(super) fn probe_afn(component: &Component, ctx: &ProbeContext<'_>) -> Option<Value> {

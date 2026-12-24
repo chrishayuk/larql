@@ -47,6 +47,8 @@ pub struct ExplainEmbedding {
     pub vocab_size: usize,
     pub scaled: bool,
     pub normed: bool,
+    /// Whether a learned projection takes the row to the stack's width.
+    pub projected: bool,
     pub table: ExplainOperand,
 }
 
@@ -163,6 +165,7 @@ impl ExplainPlan {
                 vocab_size: embedding.vocab_size,
                 scaled: embedding.scale.is_some(),
                 normed: embedding.norm.is_some(),
+                projected: embedding.projection.is_some(),
                 table: operand("table", &embedding.table),
             },
             layers: plan

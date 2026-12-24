@@ -17,32 +17,36 @@ use serde_json::json;
 /// What the forward computes; the default is the declared model, and each
 /// field changed is what a build that ignored one declaration would do.
 #[derive(Clone, Copy)]
-struct Run {
-    row_offset: usize,
-    act: fn(f64) -> f64,
-    norms_before: bool,
-    final_norm: bool,
-    biases: bool,
+pub(super) struct Run {
+    pub(super) row_offset: usize,
+    pub(super) act: fn(f64) -> f64,
+    pub(super) norms_before: bool,
+    pub(super) final_norm: bool,
+    pub(super) biases: bool,
 }
 
 fn relu(x: f64) -> f64 {
     x.max(0.0)
 }
 
+impl Run {
+    pub(super) const DECLARED: Self = Self {
+        row_offset: OPT_ROW_OFFSET,
+        act: relu,
+        norms_before: true,
+        final_norm: true,
+        biases: true,
+    };
+}
+
 impl Default for Run {
     fn default() -> Self {
-        Self {
-            row_offset: OPT_ROW_OFFSET,
-            act: relu,
-            norms_before: true,
-            final_norm: true,
-            biases: true,
-        }
+        Self::DECLARED
     }
 }
 
 /// `OPTForCausalLM.forward`, the last position's logits.
-fn forward(m: &OptMiniature, tokens: &[u32], run: Run) -> Vec<f32> {
+pub(super) fn forward(m: &OptMiniature, tokens: &[u32], run: Run) -> Vec<f32> {
     let h = OPT_HIDDEN;
     let zeros = [0.0f32; OPT_INNER];
     let bias = |stored: &[f32]| -> Vec<f32> {
@@ -56,13 +60,16 @@ fn forward(m: &OptMiniature, tokens: &[u32], run: Run) -> Vec<f32> {
         .iter()
         .enumerate()
         .map(|(p, &t)| {
-            let token = &m.embed_tokens[t as usize * h..][..h];
+            let w = m.token_width;
+            let token = widen(&m.embed_tokens[t as usize * w..][..w]);
             let position = &m.embed_positions[(p + run.row_offset) * h..][..h];
-            token
-                .iter()
-                .zip(position)
-                .map(|(a, b)| f64::from(*a) + f64::from(*b))
-                .collect()
+            let mut row = if w == h {
+                token
+            } else {
+                linear(&token, &m.project_in, &zeros[..h])
+            };
+            add(&mut row, &widen(position));
+            row
         })
         .collect();
     for l in &m.layers {
@@ -109,15 +116,21 @@ fn forward(m: &OptMiniature, tokens: &[u32], run: Run) -> Vec<f32> {
         }
     }
     let last = xs.last().unwrap();
+    let mut read = last.clone();
     if run.final_norm {
-        let normed = layer_norm(last, &m.final_norm_w, &m.final_norm_b, OPT_EPS);
-        unembed(&normed, &m.embed_tokens)
-    } else {
-        unembed(last, &m.embed_tokens)
+        read = layer_norm(last, &m.final_norm_w, &m.final_norm_b, OPT_EPS);
     }
+    if m.token_width != h {
+        read = linear(&read, &m.project_out, &zeros[..m.token_width]);
+    }
+    unembed(&read, &m.embed_tokens)
 }
 
-fn with_config(config: serde_json::Value) -> OptForm {
+fn widen(row: &[f32]) -> Vec<f64> {
+    row.iter().map(|v| f64::from(*v)).collect()
+}
+
+pub(super) fn with_config(config: serde_json::Value) -> OptForm {
     OptForm {
         config,
         ..Default::default()
@@ -267,7 +280,6 @@ fn a_position_table_without_the_offset_rows_is_refused() {
 #[test]
 fn what_is_not_implemented_is_refused_by_name() {
     for (key, value) in [
-        ("word_embed_proj_dim", json!(OPT_HIDDEN / 2)),
         ("layer_norm_elementwise_affine", json!(false)),
         ("activation_function", json!("quick_gelu")),
     ] {

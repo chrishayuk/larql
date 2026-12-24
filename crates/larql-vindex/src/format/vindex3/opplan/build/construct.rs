@@ -735,6 +735,10 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
         });
     }
 
+    let head_projection = input
+        .projections
+        .as_ref()
+        .map(|p| operand(&p.output.0, &p.output.1));
     let plan = ComponentOpPlan {
         component: component.id.clone(),
         residual_topology: surface.residual_topology,
@@ -756,6 +760,10 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             norm: surface.head.as_ref().and_then(|h| h.embedding_norm),
             scale: surface.head.as_ref().and_then(|h| h.embed_scale),
             vocab_size: vocab.unwrap_or(0),
+            projection: input
+                .projections
+                .as_ref()
+                .map(|p| operand(&p.input.0, &p.input.1)),
             norm_operands: input.norm.map(|(object, weight, bias)| AffineOperands {
                 weight: operand(&object, &weight),
                 bias: operand(&object, &bias),
@@ -774,6 +782,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
         }),
         output: head_tensor.map(|(object, tensor, bias)| OutputOp {
             projection: operand(&object, &tensor),
+            input_projection: head_projection,
             bias: bias.map(|b| operand(&object, &b)),
             multiplier: surface.head.as_ref().and_then(|h| h.output_multiplier),
             softcapping: surface

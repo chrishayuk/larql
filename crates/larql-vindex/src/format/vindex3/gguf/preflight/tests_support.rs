@@ -44,6 +44,7 @@ pub fn qwen_shaped_surface() -> ExecutionSurface {
             gate_policy: larql_models::ExpertGatePolicy::default(),
             moe: None,
             bias: None,
+            legacy_activation_word: None,
         }),
         norm: NormSurface {
             pre: NormSpec {

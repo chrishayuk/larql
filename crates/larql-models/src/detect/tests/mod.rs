@@ -10,6 +10,7 @@ mod disk_path;
 mod families_dense;
 mod families_moe;
 mod family_config_defaults;
+mod gemma1_semantics;
 mod gemma4;
 mod gpt2_aliases;
 mod gpt2_semantics;

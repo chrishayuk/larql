@@ -301,6 +301,7 @@ pub fn surface_from_resolved(
                 },
             }),
             bias: execution.ffn_bias,
+            legacy_activation_word: execution.legacy_activation_word.clone(),
         }),
         norm: NormSurface {
             pre: execution.norm_pre,
@@ -437,6 +438,7 @@ pub fn head_from_resolved(inventory: &ArchitectureInventory) -> Result<HeadSurfa
         final_logit_softcapping: execution.final_logit_softcapping,
         head_reuses_embedding: execution.head_reuses_embedding,
         bias: execution.head_bias,
+        projected_width: execution.projected_embedding_width,
         input_position: execution.input_position,
     })
 }

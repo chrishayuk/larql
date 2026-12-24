@@ -129,6 +129,17 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
                 .to_string(),
         ));
     }
+    if plan
+        .embedding
+        .as_ref()
+        .is_some_and(|e| e.projection.is_some())
+    {
+        return Err(RoleRefusal(
+            "the token table is projected to the stack's width — the dense GGUF lowering has no \
+             such projection"
+                .to_string(),
+        ));
+    }
     if let Some(n) = &plan.final_norm {
         assign(
             &mut out,

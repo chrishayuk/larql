@@ -49,8 +49,16 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
             &format!("a {residual_topology:?} residual topology, not a single stream"),
         ));
     }
+    if embedding.as_ref().is_some_and(|e| e.projection.is_some()) {
+        return Err(refusal(
+            "the embedding",
+            "a projection to the stack's width, which the embed step does not apply",
+        ));
+    }
     if let Some(EmbeddingOp {
         table: _,
+        // Refused above.
+        projection: _,
         norm:
             Some(EmbeddingNorm {
                 kind,
@@ -77,11 +85,18 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
     }
     if let Some(OutputOp {
         projection: _,
+        input_projection,
         bias,
         multiplier: _,
         softcapping: _,
     }) = output
     {
+        if input_projection.is_some() {
+            return Err(refusal(
+                "the output head",
+                "a projection of its input, which the head step does not apply",
+            ));
+        }
         if bias.is_some() {
             return Err(refusal(
                 "the output head",

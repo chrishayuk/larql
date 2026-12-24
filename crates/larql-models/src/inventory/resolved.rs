@@ -251,6 +251,7 @@ pub fn resolve_with_tensor_evidence(
         norm_bias: arch.norm_bias(),
         block_form: arch.block_form(),
         ffn_bias: arch.ffn_bias(),
+        legacy_activation_word: arch.legacy_activation_word().map(str::to_string),
         input_position: arch.input_position_encoding(),
         moe: arch.is_moe().then(|| MoeExecution {
             branch_scale: cfg.routed_scaling_factor,
@@ -331,6 +332,7 @@ pub fn resolve_with_tensor_evidence(
         residual_topology_refusal: residual_topology.err(),
         head_reuses_embedding: arch.output_head_reuses_embedding(),
         head_bias: arch.output_head_bias(),
+        projected_embedding_width: arch.projected_embedding_width(),
     };
     let topology = ResolvedTopology {
         context_length: cfg.max_position_embeddings,

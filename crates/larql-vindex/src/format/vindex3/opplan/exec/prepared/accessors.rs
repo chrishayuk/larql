@@ -11,6 +11,7 @@ use crate::error::VindexError;
 use larql_models::config::{HyperConnection, ResidualTopology};
 
 use super::head_bias::HeadBias;
+use super::width_projection::WidthProjection;
 #[allow(unused_imports)]
 use super::*;
 
@@ -213,11 +214,12 @@ impl PreparedOperands {
     ) -> Result<Option<Vec<f32>>, VindexError> {
         match self.output() {
             Some((output, weight)) => {
+                let read = self.project_for_head(backend, final_hidden)?;
                 let logits = backend.output_head(
                     weight.slice(),
                     output.projection.shape[0],
-                    self.hidden(),
-                    final_hidden,
+                    self.head_width(),
+                    &read,
                     output.multiplier,
                     output.softcapping,
                 )?;
@@ -328,7 +330,7 @@ impl PreparedOperands {
                     .into(),
             )
         })?;
-        let rows = table.len().checked_div(self.hidden()).unwrap_or(0);
+        let rows = table.len().checked_div(self.token_width()).unwrap_or(0);
         if let Some(token) = tokens.iter().find(|token| **token as usize >= rows) {
             return Err(VindexError::Parse(format!(
                 "token id {token} is outside the embedding table"
@@ -358,23 +360,55 @@ impl PreparedOperands {
         let table = self.embed_table().ok_or_else(|| {
             VindexError::Parse("this prepared image has no embedding table".into())
         })?;
-        let hidden = self.hidden();
         self.admit_tokens(&[token], position)?;
-        let mut row = backend.embed(table, hidden, token, embedding.scale);
-        self.normalise_embedding(backend, &mut row);
+        let mut row = self.lookup_token(backend, table, token, embedding.scale)?;
         self.add_input_position(backend, &mut row, position)?;
         Ok(row)
     }
 
-    /// Apply the declared embedding norm to one looked-up row — after the
-    /// scale, which belongs to the table, and before the position row.
-    pub(in super::super) fn normalise_embedding<B: PlanBackend + ?Sized>(
+    /// One token's row of `table` as it enters the stack, before its
+    /// position row: scaled, then normed, then projected to the stack's
+    /// width — each where the plan declares it.
+    pub(in super::super) fn lookup_token<B: PlanBackend + ?Sized>(
         &self,
         backend: &B,
-        row: &mut Vec<f32>,
-    ) {
+        table: &[f32],
+        token: u32,
+        scale: Option<f32>,
+    ) -> Result<Vec<f32>, VindexError> {
+        let mut row = backend.embed(table, self.token_width(), token, scale);
         if let Some(norm) = &self.embedding_norm {
-            *row = norm.apply(backend, row);
+            row = norm.apply(backend, &row);
+        }
+        match &self.input_projection {
+            Some(projection) => projection.apply(backend, &row),
+            None => Ok(row),
+        }
+    }
+
+    /// Width of one row of the token table.
+    fn token_width(&self) -> usize {
+        self.input_projection
+            .as_ref()
+            .map_or(self.hidden, WidthProjection::in_dim)
+    }
+
+    /// Width of the vector the output head reads.
+    fn head_width(&self) -> usize {
+        self.output_projection
+            .as_ref()
+            .map_or(self.hidden, WidthProjection::out_dim)
+    }
+
+    /// The normed carrier at the head's width.
+    fn project_for_head<'x, B: PlanBackend + ?Sized>(
+        &self,
+        backend: &B,
+        normed: &'x [f32],
+    ) -> Result<std::borrow::Cow<'x, [f32]>, VindexError> {
+        match &self.output_projection {
+            Some(projection) => Ok(projection.apply(backend, normed)?.into()),
+            None => Ok(normed.into()),
         }
     }
 
@@ -481,8 +515,8 @@ impl PreparedOperands {
         let logits = backend.output_head(
             weight.slice(),
             op.projection.shape[0],
-            self.hidden,
-            &normalized,
+            self.head_width(),
+            &self.project_for_head(backend, &normalized)?,
             op.multiplier,
             op.softcapping,
         )?;
@@ -504,7 +538,7 @@ impl PreparedOperands {
         let mut selected = SelectedOutputHead::gather(
             weight.slice(),
             op.projection.shape[0],
-            self.hidden,
+            self.head_width(),
             token_ids,
             op.multiplier,
             op.softcapping,
@@ -524,7 +558,7 @@ impl PreparedOperands {
         carrier: &[f32],
         head: &SelectedOutputHead,
     ) -> Result<Vec<f32>, VindexError> {
-        if head.hidden != self.hidden {
+        if head.hidden != self.head_width() {
             return Err(VindexError::Parse(
                 "selected output head and prepared carrier widths differ".into(),
             ));
@@ -533,8 +567,8 @@ impl PreparedOperands {
         let logits = backend.output_head(
             head.projection.slice(),
             head.token_ids.len(),
-            self.hidden,
-            &normalized,
+            self.head_width(),
+            &self.project_for_head(backend, &normalized)?,
             head.multiplier,
             head.softcapping,
         )?;

@@ -29,7 +29,7 @@ fn build_v3_stats(model: &crate::vindex3::V3Model) -> serde_json::Value {
         "mode": "full",
         "component": plan.component,
         "layers": plan.layers.len(),
-        "hidden_size": plan.embedding.as_ref().map(|e| e.table.shape[1]),
+        "hidden_size": plan.embedding.as_ref().map(|e| e.stream_width()),
         "vocab_size": plan.embedding.as_ref().map(|e| e.table.shape[0]),
         "has_output_head": plan.output.is_some(),
         "path": model.path.display().to_string(),

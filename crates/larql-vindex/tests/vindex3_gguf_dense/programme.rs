@@ -19,7 +19,9 @@ use larql_vindex::format::vindex3::gguf::dense::tensors::{plan_tensors, ShapeFac
 use larql_vindex::format::vindex3::gguf::dense::{export_dense, DenseExportOptions};
 use larql_vindex::format::vindex3::graph::policy::AttentionSpan;
 use larql_vindex::format::vindex3::inspect::inspect_container;
-use larql_vindex::format::vindex3::opplan::{plan_component_ops, ComponentOpPlan, LayerFfn};
+use larql_vindex::format::vindex3::opplan::{
+    plan_component_ops, AffineOperands, ComponentOpPlan, LayerFfn,
+};
 
 use super::common::Fixture;
 
@@ -440,4 +442,43 @@ fn operators_and_ffns_the_dense_lowering_has_no_roles_for_refuse() {
     );
     let routed = assign_roles(&plan_of(miniature_routed)).unwrap_err();
     assert!(routed.to_string().contains("routed FFN"), "{routed}");
+}
+
+/// Each would run as a different model if the export dropped it.
+#[test]
+fn embedding_steps_the_dense_lowering_has_no_slot_for_refuse() {
+    let (_fx, plan) = fixture_plan();
+    let table = plan.embedding.as_ref().unwrap().table.clone();
+
+    let mut projected = plan.clone();
+    projected.embedding.as_mut().unwrap().projection = Some(table.clone());
+    let refused = assign_roles(&projected).unwrap_err().to_string();
+    assert!(
+        refused.contains("projected to the stack's width"),
+        "{refused}"
+    );
+
+    let mut normed = plan;
+    normed.embedding.as_mut().unwrap().norm_operands = Some(AffineOperands {
+        weight: table.clone(),
+        bias: table,
+    });
+    let refused = assign_roles(&normed).unwrap_err().to_string();
+    assert!(refused.contains("learned weight and bias"), "{refused}");
+}
+
+#[test]
+fn a_biased_head_and_a_layer_without_an_ffn_refuse() {
+    let (_fx, plan) = fixture_plan();
+
+    let mut biased = plan.clone();
+    let head = biased.output.as_mut().unwrap();
+    head.bias = Some(head.projection.clone());
+    let refused = assign_roles(&biased).unwrap_err().to_string();
+    assert!(refused.contains("output head carries a bias"), "{refused}");
+
+    let mut bare = plan;
+    bare.layers[0].ffn = None;
+    let refused = assign_roles(&bare).unwrap_err().to_string();
+    assert!(refused.contains("has no FFN"), "{refused}");
 }

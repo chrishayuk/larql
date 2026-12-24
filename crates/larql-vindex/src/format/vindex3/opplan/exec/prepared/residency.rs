@@ -403,6 +403,12 @@ impl PreparedOperands {
         if let Some(norm) = &self.final_norm {
             census.glue.widened_f32 += std::mem::size_of_val(&norm.weight[..]);
         }
+        for projection in [&self.input_projection, &self.output_projection]
+            .into_iter()
+            .flatten()
+        {
+            census.glue.widened_f32 += projection.bytes();
+        }
         if let Some(bias) = &self.head_bias {
             census.glue.widened_f32 += bias.bytes();
         }

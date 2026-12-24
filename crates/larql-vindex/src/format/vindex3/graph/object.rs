@@ -23,6 +23,13 @@ pub enum ObjectKind {
     /// first layer (BLOOM's `word_embeddings_layernorm`) — the operands of
     /// a head surface whose `embedding_norm` is `affine`.
     EmbeddingNorm,
+    /// `[hidden, embedding]`: takes a token row to the stack's width
+    /// (OPT's `project_in`). Present iff the head surface declares a
+    /// `projected_width`.
+    InputProjection,
+    /// `[embedding, hidden]`: takes the stack's output to the head's width
+    /// (OPT's `project_out`). Present iff `InputProjection` is.
+    OutputProjection,
     /// The per-layer transformer stack (attention + FFN + norms).
     DecoderStack,
     /// The final norm before the output head.
@@ -85,6 +92,8 @@ impl ObjectKind {
             Self::Embedding => "embedding",
             Self::PositionEmbedding => "position_embedding",
             Self::EmbeddingNorm => "embedding_norm",
+            Self::InputProjection => "input_projection",
+            Self::OutputProjection => "output_projection",
             Self::DecoderStack => "decoder_stack",
             Self::FinalNorm => "final_norm",
             Self::OutputHead => "output_head",

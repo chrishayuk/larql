@@ -101,12 +101,14 @@ pub(super) fn probe_final_norm_removed(
     ))
 }
 
-/// The width the stack reads token rows at (`word_embed_proj_dim`).
+/// The width of the token table (`word_embed_proj_dim`): the declared
+/// projected width, or the stack's own when nothing is projected.
 pub(super) fn probe_embedding_width(
     component: &Component,
     _ctx: &ProbeContext<'_>,
 ) -> Option<Value> {
-    Some(json!(component.hidden_size))
+    let head = component.execution.as_ref()?.head.as_ref()?;
+    Some(json!(head.projected_width.unwrap_or(component.hidden_size)))
 }
 
 /// Whether every attention and FFN projection is biased (`enable_bias`);

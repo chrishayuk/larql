@@ -4,7 +4,7 @@
     "f16": {
       "artifact": {
         "repo": "larql/pythia-1b",
-        "revision": "ba9424575eb9bfd60c35276fd8f53d11e4c4d2eb"
+        "revision": "fe43e952ff125921e2e977b9b4f304017dc08821"
       },
       "abi": 1,
       "source": {

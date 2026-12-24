@@ -158,6 +158,7 @@ pub fn surface_from_nested(
             // A perception tower's operator set is not executed here;
             // its biases are unjudged.
             bias: None,
+            legacy_activation_word: None,
         }),
         norm: NormSurface {
             pre: NormSpec {

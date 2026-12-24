@@ -27,6 +27,7 @@ pub const OPT_TOKENS: [u32; 8] = [3, 17, 28, 0, 11, 5, 9, 2];
 const TOKEN_SCALE: f32 = 20.0;
 const POSITION_SCALE: f32 = 10.0;
 const MLP_SCALE: f32 = 20.0;
+const PROJECTION_SCALE: f32 = 20.0;
 
 /// One layer's stored tensors; every projection `[out, in]`.
 pub struct OptLayer {
@@ -49,7 +50,14 @@ pub struct OptLayer {
 }
 
 pub struct OptMiniature {
+    /// Width of one `embed_tokens` row.
+    pub token_width: usize,
+    /// `[OPT_VOCAB, token_width]`.
     pub embed_tokens: Vec<f32>,
+    /// `[hidden, token_width]`, shipped when the form says so.
+    pub project_in: Vec<f32>,
+    /// `[token_width, hidden]`, shipped beside it.
+    pub project_out: Vec<f32>,
     /// `[OPT_POSITIONS + OPT_ROW_OFFSET, hidden]`.
     pub embed_positions: Vec<f32>,
     pub layers: Vec<OptLayer>,
@@ -69,6 +77,10 @@ pub struct OptForm {
     pub final_norm: bool,
     /// Rows the shipped position table holds.
     pub position_rows: usize,
+    /// Width of the shipped token table. The config is left to say so.
+    pub token_width: usize,
+    /// Ship `project_in` and `project_out`.
+    pub projections: bool,
 }
 
 impl Default for OptForm {
@@ -78,6 +90,8 @@ impl Default for OptForm {
             biases: true,
             final_norm: true,
             position_rows: OPT_POSITIONS + OPT_ROW_OFFSET,
+            token_width: OPT_HIDDEN,
+            projections: false,
         }
     }
 }
@@ -87,7 +101,7 @@ fn scaled(n: usize, seed: u64, by: f32) -> Vec<f32> {
 }
 
 impl OptMiniature {
-    pub fn seeded() -> Self {
+    pub fn seeded(token_width: usize) -> Self {
         let h = OPT_HIDDEN;
         let layers = (0..OPT_LAYERS)
             .map(|layer| {
@@ -113,7 +127,10 @@ impl OptMiniature {
             })
             .collect();
         Self {
-            embed_tokens: scaled(OPT_VOCAB * h, 1, TOKEN_SCALE),
+            token_width,
+            embed_tokens: scaled(OPT_VOCAB * token_width, 1, TOKEN_SCALE),
+            project_in: scaled(h * token_width, 5, PROJECTION_SCALE),
+            project_out: scaled(token_width * h, 6, PROJECTION_SCALE),
             embed_positions: scaled((OPT_POSITIONS + OPT_ROW_OFFSET) * h, 2, POSITION_SCALE),
             layers,
             final_norm_w: norm_values(h, 3),
@@ -162,14 +179,23 @@ pub fn miniature_opt_with(dir: &Path, form: OptForm) -> OptMiniature {
     }
     std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
 
-    let model = OptMiniature::seeded();
+    let model = OptMiniature::seeded(form.token_width);
     let (h, inner) = (OPT_HIDDEN, OPT_INNER);
     let mut shard = ShardBuilder::new();
     shard.push(
         "model.decoder.embed_tokens.weight",
-        &[OPT_VOCAB, h],
+        &[OPT_VOCAB, form.token_width],
         &model.embed_tokens,
     );
+    if form.projections {
+        let w = form.token_width;
+        for (name, shape, values) in [
+            ("project_in", [h, w], &model.project_in),
+            ("project_out", [w, h], &model.project_out),
+        ] {
+            shard.push(&format!("model.decoder.{name}.weight"), &shape, values);
+        }
+    }
     shard.push(
         "model.decoder.embed_positions.weight",
         &[form.position_rows, h],

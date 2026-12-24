@@ -71,6 +71,7 @@ mod position_table;
 mod residual_sites;
 mod selection;
 mod system_clock;
+mod width_projection;
 pub use census::*;
 pub(super) use mixers::*;
 pub use mla::*;

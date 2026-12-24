@@ -325,6 +325,8 @@ pub fn plan_component_ops(
                 | ObjectKind::Embedding
                 | ObjectKind::PositionEmbedding
                 | ObjectKind::EmbeddingNorm
+                | ObjectKind::InputProjection
+                | ObjectKind::OutputProjection
                 | ObjectKind::FinalNorm
                 | ObjectKind::OutputHead
                 | ObjectKind::HyperConnectionHead
@@ -657,9 +659,16 @@ pub fn plan_component_ops(
     };
 
     let vocab = surface.head.as_ref().map(|h| h.vocab_size);
+    // The token table's and the head's width: the stack's, unless the head
+    // surface declares a projection on each side.
+    let head_width = surface
+        .head
+        .as_ref()
+        .and_then(|h| h.projected_width)
+        .unwrap_or(hidden);
     let embedding_tensor = single(
         ObjectKind::Embedding,
-        vocab.map(|v| vec![v, hidden]),
+        vocab.map(|v| vec![v, head_width]),
         &mut defects,
     );
     // The final norm: one weight, plus its bias when the surface declares
@@ -675,7 +684,7 @@ pub fn plan_component_ops(
         surface.head.as_ref(),
         &tables,
         &component.id,
-        hidden,
+        head_width,
         embedding_tensor.as_ref(),
         &mut defects,
     );

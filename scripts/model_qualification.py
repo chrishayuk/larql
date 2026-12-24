@@ -296,6 +296,8 @@ def main() -> None:
     ap.add_argument("--out-dir", required=True, type=Path)
     ap.add_argument("--arms", default=",".join(ARMS))
     ap.add_argument("--reference-max-length", type=int, default=LONGEST_CASE)
+    ap.add_argument("--reference-activation", metavar="NAME",
+                    help="run Hugging Face with this hidden_act, for a config word its versions read differently")
     args = ap.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -338,6 +340,9 @@ def main() -> None:
     # A composite checkpoint's text sub-config carries its own dtype, which
     # wins over the argument: asked for f32, Qwen3.5 loads as bf16.
     text = getattr(config, "text_config", None) or config
+    if args.reference_activation:
+        record["reference_activation"] = {"declared": text.hidden_act, "ran": args.reference_activation}
+        text.hidden_act = args.reference_activation
     oracle = forward(source, text, ids, torch.float64)
     f32 = forward(source, text, ids, torch.float32)
     # What Hugging Face's own f32 forward is off by, so a reader can tell an

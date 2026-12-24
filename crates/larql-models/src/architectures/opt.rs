@@ -10,9 +10,10 @@
 //!   (the 350M checkpoint alone) norms the carrier after each residual add,
 //!   as GPT-1 does, and builds no final norm.
 //! - **ReLU**, by default and in every released checkpoint.
-//! - **`word_embed_proj_dim`**: a token embedding narrower than the stack
-//!   brings a `project_in` and a `project_out` this build has no operator
-//!   for, so only a width equal to `hidden_size` is representable.
+//! - **`word_embed_proj_dim`**: a token embedding whose width is not the
+//!   stack's (the 350M checkpoint alone) is projected up by `project_in`
+//!   before the position row is added, and the stack's output is projected
+//!   down by `project_out` before the tied head. Neither has a bias.
 //! - **`enable_bias`** (default `true`) biases Q, K, V, the output
 //!   projection and both FFN projections together.
 //!
@@ -130,5 +131,13 @@ impl FeedForward for OptArch {
 }
 
 impl LatentAttention for OptArch {}
-impl Embeddings for OptArch {}
+impl Embeddings for OptArch {
+    /// `OPTDecoder` builds `project_in` and `project_out` exactly when
+    /// `word_embed_proj_dim != hidden_size`.
+    fn projected_embedding_width(&self) -> Option<usize> {
+        self.config()
+            .word_embed_proj_dim
+            .filter(|width| *width != self.config().hidden_size)
+    }
+}
 impl ModelArchitecture for OptArch {}

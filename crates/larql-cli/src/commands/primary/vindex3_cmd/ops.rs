@@ -51,6 +51,14 @@ pub(super) fn run_ops(args: OpsArgs) -> Result<(), Box<dyn std::error::Error>> {
                     }
                 );
             }
+            if let Some(projection) = &embedding.projection {
+                println!(
+                    "embedding projection: {} to {} from {}",
+                    embedding.table_width(),
+                    embedding.stream_width(),
+                    projection.object
+                );
+            }
             if let Some(position) = &embedding.position {
                 println!(
                     "input position: {:?} from {}",
@@ -140,7 +148,11 @@ pub(super) fn run_ops(args: OpsArgs) -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "output: {}{} multiplier {}{}",
                 output.projection.object,
-                if output.bias.is_some() { " +bias" } else { "" },
+                match (&output.input_projection, &output.bias) {
+                    (Some(_), _) => " after a projection of its input",
+                    (None, Some(_)) => " +bias",
+                    (None, None) => "",
+                },
                 scalar(output.multiplier),
                 output
                     .softcapping

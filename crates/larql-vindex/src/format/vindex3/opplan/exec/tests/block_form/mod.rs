@@ -17,6 +17,7 @@ mod gptj;
 mod independent;
 mod neox;
 mod opt;
+mod opt_projected;
 mod real;
 mod records;
 mod refusals;

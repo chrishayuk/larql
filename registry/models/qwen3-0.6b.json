@@ -4,7 +4,7 @@
     "bf16": {
       "artifact": {
         "repo": "larql/qwen3-0.6b",
-        "revision": "54d71417e9063a4f7154ee6b1b7cc1b3eea2b499"
+        "revision": "86d2c1df11eb0c13221eb1d8a5adf7b7eb0dbcd5"
       },
       "abi": 1,
       "source": {
