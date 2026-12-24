@@ -6,6 +6,7 @@
 
 #![cfg(target_os = "macos")]
 
+use larql_compute_metal::lowering::Rotation;
 use larql_compute_metal::MetalBackend;
 
 const ROWS: usize = 5;
@@ -16,6 +17,10 @@ const BASE_POSITION: usize = 37;
 const EPS: f32 = 1e-6;
 const WEIGHT_OFFSET: f32 = 1.0;
 const ROPE_THETA: f64 = 10_000.0;
+const ROTATION: Rotation = Rotation {
+    rotary_dim: HEAD_DIM,
+    amplitude: 1.0,
+};
 
 fn values(seed: usize, len: usize) -> Vec<f32> {
     (0..len)
@@ -99,7 +104,7 @@ fn rope_rows_is_bit_identical_to_per_position_rope() {
             HEAD_DIM,
             &inv,
             BASE_POSITION,
-            1.0,
+            ROTATION,
             ROWS,
         );
         for r in 0..ROWS {
@@ -111,7 +116,7 @@ fn rope_rows_is_bit_identical_to_per_position_rope() {
                 HEAD_DIM,
                 &inv,
                 BASE_POSITION + r,
-                1.0,
+                ROTATION,
             );
         }
     });

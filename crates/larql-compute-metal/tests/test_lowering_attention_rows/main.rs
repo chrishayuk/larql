@@ -45,7 +45,8 @@ use larql_compute_metal::lowering::attention::{
     AttnScratch, AttnShape, AttnWeights, LoweredPosition, QkNormWeights,
 };
 use larql_compute_metal::lowering::profile::SingleEncoder;
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::LoweredNorm;
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_compute_metal::ops::kv_seqpar::SeqparRequest;
 use larql_compute_metal::ops::kv_splitk::{ml_part_len, SplitKScratch, SPLITK_MAX_CHUNKS};
 use larql_compute_metal::{route_witness, MetalBackend};
@@ -297,8 +298,6 @@ fn shape(c: &Case, position_index: usize) -> AttnShape {
         num_q_heads: c.geom.num_q,
         num_kv_heads: c.geom.num_kv,
         head_dim: c.geom.head_dim,
-        norm_eps: EPS,
-        norm_weight_offset: OFFSET,
         qk_norm_eps: QK_EPS,
         parameter_free_q: c.variant == Variant::Plain,
         parameter_free_k: c.variant == Variant::Plain,
@@ -387,11 +386,10 @@ fn run_case(gpu: &MetalBackend, c: &Case) -> Outcome {
             k: &k_norm,
             weight_offset: OFFSET,
         }),
-        norm_weight: &norm,
+        norm: Some(LoweredNorm::rms(&norm, EPS, OFFSET)),
         post_norm: full.then_some(PostNorm {
-            weight: &post,
-            eps: POST_EPS,
-            weight_offset: OFFSET,
+            site: PostNormSite::Branch,
+            norm: LoweredNorm::rms(&post, POST_EPS, OFFSET),
             scratch: &post_single,
         }),
     };

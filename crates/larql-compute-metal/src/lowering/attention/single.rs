@@ -27,18 +27,7 @@ impl MetalBackend {
 
         // 1. pre-attention norm.
         let enc = encs.stage(Stage::AttnNorm);
-        crate::stages::input_norm::encode_f32(
-            enc,
-            &self.norms.rms_norm_pipeline,
-            h_in,
-            0,
-            w.norm_weight,
-            s.normed,
-            0,
-            shape.hidden,
-            shape.norm_eps,
-            shape.norm_weight_offset,
-        );
+        let projected = self.encode_pre_norm(enc, w.norm.as_ref(), h_in, s.normed, shape.hidden);
         // 2. projections. K and V land in their cache slots directly;
         //    a projection's bias joins its output there, before anything
         //    downstream reads it.
@@ -56,7 +45,7 @@ impl MetalBackend {
             .collect();
         match fused {
             Some(segments) => {
-                self.encode_nvfp4_matvec_segments(enc, s.normed, shape.hidden, &segments)
+                self.encode_nvfp4_matvec_segments(enc, projected, shape.hidden, &segments)
             }
             None => {
                 for (p, _, out, off, n) in &projections {
@@ -64,7 +53,7 @@ impl MetalBackend {
                         enc,
                         p,
                         &MatvecTarget {
-                            x: s.normed,
+                            x: projected,
                             out,
                             out_offset: *off,
                             n: *n,
@@ -80,13 +69,13 @@ impl MetalBackend {
             }
         }
         if let Some(g) = &w.gate {
-            // The gate reads the *attention input* — the same normalised
+            // The gate reads the *attention input* — the same
             // vector the projections read, per `GateSource::AttentionInput`.
             self.encode_matvec(
                 enc,
                 g,
                 &MatvecTarget {
-                    x: s.normed,
+                    x: projected,
                     out: s.gate,
                     out_offset: 0,
                     n: q_rows,
@@ -159,7 +148,7 @@ impl MetalBackend {
         //    the op is absent and nothing is encoded — not rotation by
         //    a zero angle, which would also be a no-op here but would
         //    be the wrong reason.
-        if let Some(amplitude) = shape.position.amplitude() {
+        if let Some(rotation) = shape.position.rotation(shape.head_dim) {
             self.encode_rope(
                 enc,
                 s.q,
@@ -168,7 +157,7 @@ impl MetalBackend {
                 shape.head_dim,
                 s.inv_freq,
                 shape.position_index,
-                amplitude,
+                rotation,
             );
             self.encode_rope(
                 enc,
@@ -178,7 +167,7 @@ impl MetalBackend {
                 shape.head_dim,
                 s.inv_freq,
                 shape.position_index,
-                amplitude,
+                rotation,
             );
         }
         // 6. attention over the cache.

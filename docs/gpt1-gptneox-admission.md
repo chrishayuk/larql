@@ -45,8 +45,10 @@ bf16 saved as F16 on 1B. transformers recomputes it, and so does LARQL.
 - Under parallel branches, changing the attention write cannot change the
   same layer's FFN input. `CAPTURE SITE ffn.input` therefore reads the
   residual that entered the layer.
-- Refused by name on both forms: the Metal-lowered backend, GGUF export,
-  attention-head replay, dense-FFN reconciliation, routed block sessions.
+- The Metal-lowered backend runs both forms with a dense FFN, and refuses a
+  routed or hybrid one by name.
+- Refused by name on both forms: GGUF export, attention-head replay,
+  dense-FFN reconciliation, routed block sessions.
 
 ## Parity on the real checkpoints
 

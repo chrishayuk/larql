@@ -64,6 +64,7 @@ use larql_compute_metal::lowering::attention::{
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnScratch, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::LoweredMatrix;
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_models::quant::nvfp4;
 
 const HIDDEN: usize = 512;
@@ -429,11 +430,10 @@ fn run_lowered(
         o_bias: None,
         sinks: None,
         qk_norm: None,
-        norm_weight: &attn_norm_buf,
+        norm: Some(LoweredNorm::rms(&attn_norm_buf, EPS, NORM_OFFSET)),
         post_norm: Some(larql_compute_metal::lowering::PostNorm {
-            weight: &attn_post_buf,
-            eps: POST_EPS,
-            weight_offset: NORM_OFFSET,
+            site: larql_compute_metal::lowering::PostNormSite::Branch,
+            norm: LoweredNorm::rms(&attn_post_buf, POST_EPS, NORM_OFFSET),
             scratch: &attn_post_scratch,
         }),
     };
@@ -454,8 +454,6 @@ fn run_lowered(
         num_q_heads: NUM_Q,
         num_kv_heads: NUM_KV,
         head_dim: HEAD_DIM,
-        norm_eps: EPS,
-        norm_weight_offset: NORM_OFFSET,
         qk_norm_eps: QK_EPS,
         parameter_free_q: true,
         parameter_free_k: true,
@@ -477,13 +475,13 @@ fn run_lowered(
     let down_buf = gpu.lowering_weight(&f.down.packed);
     let down_sc = gpu.lowering_weight(&f.down.scales);
     let fw = FfnWeights {
-        gate: LoweredMatrix::Nvfp4 {
+        gate: Some(LoweredMatrix::Nvfp4 {
             packed: &gate_buf,
             packed_offset: 0,
             scales: &gate_sc,
             scales_offset: 0,
             tensor_scale: f.gate.tensor_scale,
-        },
+        }),
         up: LoweredMatrix::Nvfp4 {
             packed: &up_buf,
             packed_offset: 0,
@@ -498,11 +496,12 @@ fn run_lowered(
             scales_offset: 0,
             tensor_scale: f.down.tensor_scale,
         },
-        norm_weight: &ffn_norm_buf,
+        up_bias: None,
+        down_bias: None,
+        norm: Some(LoweredNorm::rms(&ffn_norm_buf, EPS, NORM_OFFSET)),
         post_norm: Some(larql_compute_metal::lowering::PostNorm {
-            weight: &ffn_post_buf,
-            eps: POST_EPS,
-            weight_offset: NORM_OFFSET,
+            site: larql_compute_metal::lowering::PostNormSite::Branch,
+            norm: LoweredNorm::rms(&ffn_post_buf, POST_EPS, NORM_OFFSET),
             scratch: &ffn_post_scratch,
         }),
     };
@@ -516,8 +515,6 @@ fn run_lowered(
     let fshape = FfnShape {
         hidden: HIDDEN,
         intermediate: INTER,
-        norm_eps: EPS,
-        norm_weight_offset: NORM_OFFSET,
         activation: FfnActivation::Silu,
         residual_scale: None,
     };
@@ -527,7 +524,7 @@ fn run_lowered(
             let cmd = gpu.new_lowering_command_buffer();
             let enc = cmd.new_compute_command_encoder();
             gpu.encode_attention(&mut SingleEncoder(enc), &h0, &h1, &aw, &ascratch, &ashape);
-            gpu.encode_gated_ffn(&mut SingleEncoder(enc), &h1, &h2, &fw, &fscratch, &fshape);
+            gpu.encode_plan_ffn(&mut SingleEncoder(enc), &h1, &h2, &fw, &fscratch, &fshape);
             enc.end_encoding();
             cmd.commit();
             cmd.wait_until_completed();
@@ -542,7 +539,7 @@ fn run_lowered(
 
             let c2 = gpu.new_lowering_command_buffer();
             let e2 = c2.new_compute_command_encoder();
-            gpu.encode_gated_ffn(&mut SingleEncoder(e2), &h1, &h2, &fw, &fscratch, &fshape);
+            gpu.encode_plan_ffn(&mut SingleEncoder(e2), &h1, &h2, &fw, &fscratch, &fshape);
             e2.end_encoding();
             c2.commit();
             c2.wait_until_completed();

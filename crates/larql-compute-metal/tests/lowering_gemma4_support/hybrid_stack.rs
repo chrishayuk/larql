@@ -334,8 +334,6 @@ impl StackLayer {
             num_q_heads: self.geom.num_q,
             num_kv_heads: self.geom.num_kv,
             head_dim: self.geom.head_dim,
-            norm_eps: EPS,
-            norm_weight_offset: CENTRED_OFFSET,
             qk_norm_eps: EPS,
             parameter_free_q: false,
             parameter_free_k: false,

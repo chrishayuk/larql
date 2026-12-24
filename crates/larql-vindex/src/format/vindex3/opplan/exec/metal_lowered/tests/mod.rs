@@ -4,8 +4,10 @@
 mod admission;
 mod bank_manufacture;
 mod gate_source;
+mod parity;
 mod plan_fields;
 mod prefill;
 mod profile;
 mod rope_table;
 mod route_guard;
+mod ungated_activation;

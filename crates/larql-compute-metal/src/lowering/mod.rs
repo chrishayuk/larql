@@ -50,6 +50,8 @@ pub use metal::CommandBuffer as DeviceCommandBuffer;
 mod elementwise;
 mod matmul;
 mod matvec;
+mod norm;
 mod operands;
 pub use elementwise::*;
+pub use norm::{LoweredNorm, LoweredNormKind};
 pub use operands::*;

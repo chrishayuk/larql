@@ -4,14 +4,14 @@ use crate::error::VindexError;
 use crate::format::vindex3::opplan::exec::backend::WeightFormats;
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::exec::weights::LoadedWeight;
-use crate::format::vindex3::opplan::ComponentOpPlan;
+use crate::format::vindex3::opplan::{ComponentOpPlan, PositionTableOp};
 use larql_compute::backend::MatMul;
 use larql_compute_metal::lowering::DeviceBuffer;
 use larql_compute_metal::MetalBackend;
-use larql_models::config::PositionPolicy;
+use larql_models::config::{InputPositionEncoding, PositionPolicy};
 use resident::{
-    resident_attn, resident_matrix, resident_norm, resident_vector, rope_inv_freq_table,
-    rope_table_key, Ablation,
+    optional_norm, post_norm, resident_attn, resident_matrix, resident_vector, rope_inv_freq_table,
+    rope_table_key, Ablation, LookupTable,
 };
 use routed::build_ffn;
 use std::collections::HashMap;
@@ -50,15 +50,13 @@ impl<'a> LoweredSession<'a> {
         // with no kernel still refuses BY NAME, naming its parameters.
         // Gemma 4's semantics are lowered (G4.3): K≡V binds the K matrix
         // as V, the V norm and the weighted Q/K norms ride the served
-        // norm kernels, the proportional partial rotary rides a per-layer
-        // table, the hybrid FFN is composed in `encode_stack`. What the
-        // lowering still has no kernel for is refused, typed, here: a
-        // rotary-width partial rotary (a prefix rotated as its own block)
+        // norm kernels, either partial rotary rides a per-layer table, the
+        // hybrid FFN is composed in `encode_stack`. What the lowering still
+        // has no kernel for is refused, typed, here: a multi-axis rotary
         // and a gate activation other than SiLU / tanh-GELU.
         // FIRST, because it is the one refusal whose absence would not fail
         // loudly: see `refuse_unlowered_gate_source`.
         refuse_unlowered_gate_source(plan)?;
-        refuse_unlowered_glue(plan)?;
         plan_fields::refuse_unlowered_fields(plan)?;
         // No DeltaNet kernel exists on this path. Refuse the whole plan
         // rather than lower the 16 softmax layers of a 64-layer hybrid and
@@ -73,21 +71,12 @@ impl<'a> LoweredSession<'a> {
         if let Some(l) = plan.layers.iter().find(|l| {
             matches!(
                 l.attention.softmax().map(|op| &op.position),
-                // M-RoPE joins the refusal on the same ground: its
-                // rotary block is prefix-shaped, and its per-slot axis
-                // assignment is a second thing the rope kernel does not
-                // express.
-                Some(
-                    PositionPolicy::PartialRope {
-                        basis: larql_models::config::RotaryFrequencyBasis::RotaryWidth,
-                        ..
-                    } | PositionPolicy::MRope { .. }
-                )
+                Some(PositionPolicy::MRope { .. })
             )
         }) {
             return Err(VindexError::Parse(format!(
-                "layer {} carries {:?}, whose prefix-block rotation the rope kernel does not \
-                 express; refusing rather than rotating the whole head",
+                "layer {} carries {:?}, whose per-slot position axes the rope kernel does not \
+                 express; refusing rather than rotating every slot by one position",
                 l.layer,
                 l.attention.softmax().map(|op| &op.position)
             )));
@@ -121,17 +110,13 @@ impl<'a> LoweredSession<'a> {
             )));
         }
         for l in &plan.layers {
-            let activation = match &l.ffn {
-                Some(crate::format::vindex3::opplan::LayerFfn::Dense(op)) => {
-                    Some((op.activation, op.gate_policy))
-                }
-                Some(crate::format::vindex3::opplan::LayerFfn::Hybrid(op)) => {
-                    Some((op.dense.activation, op.dense.gate_policy))
-                }
+            let dense = match &l.ffn {
+                Some(crate::format::vindex3::opplan::LayerFfn::Dense(op)) => Some(op.as_ref()),
+                Some(crate::format::vindex3::opplan::LayerFfn::Hybrid(op)) => Some(&op.dense),
                 Some(crate::format::vindex3::opplan::LayerFfn::Routed(_)) | None => None,
             };
-            if let Some((activation, gate_policy)) = activation {
-                ffn_activation(activation, gate_policy)
+            if let Some(op) = dense {
+                ffn_activation(op)
                     .map_err(|e| VindexError::Parse(format!("layer {}: {e}", l.layer)))?;
             }
         }
@@ -141,6 +126,14 @@ impl<'a> LoweredSession<'a> {
             .ok_or_else(|| VindexError::Parse("plan carries no embedding op".into()))?;
         let embed_table = store.load(&embedding.table)?;
         let hidden = embed_table.len() / embedding.vocab_size;
+        // A judged embedding norm keeps the lookup on the host, and with it
+        // the position row that is added after the norm.
+        let gathered = embedding.norm.is_none();
+        let embed_table = LookupTable::new(gpu, embed_table, hidden, gathered);
+        let position_table = match &embedding.position {
+            Some(op) => Some(position_table(gpu, store, op, hidden, gathered)?),
+            None => None,
+        };
 
         let mut layers = Vec::with_capacity(plan.layers.len());
         for layer in &plan.layers {
@@ -204,41 +197,22 @@ impl<'a> LoweredSession<'a> {
                     None => None,
                 },
                 ffn: build_ffn(gpu, store, layer, formats, keep)?,
-                // The Metal trunk applies a norm before attention. A
-                // post-norm stack has none, and this path refuses rather
-                // than lowering an identity norm that would read as one.
-                pre_attn_norm: resident_norm(
+                // An absent pre-norm is an absent op: the branch reads the
+                // residual stream as it is.
+                pre_attn_norm: optional_norm(gpu, store, layer.pre_attention_norm.as_ref())?,
+                post_attn_norm: post_norm(
                     gpu,
                     store,
-                    layer.pre_attention_norm.as_ref().ok_or_else(|| {
-                        VindexError::Parse(format!(
-                            "layer {} carries no pre-attention norm (post-norm placement); the \
-                             Metal trunk has no lowering for it",
-                            layer.layer
-                        ))
-                    })?,
-                )?
-                .0,
-                post_attn_norm: match &layer.post_attention_norm {
-                    Some(op) => Some(resident_norm(gpu, store, op)?),
-                    None => None,
-                },
-                pre_ffn_norm: resident_norm(
+                    layer.post_attention_norm.as_ref(),
+                    layer.carrier_norms.as_ref().map(|n| &n.attention),
+                )?,
+                pre_ffn_norm: optional_norm(gpu, store, layer.pre_ffn_norm.as_ref())?,
+                post_ffn_norm: post_norm(
                     gpu,
                     store,
-                    layer.pre_ffn_norm.as_ref().ok_or_else(|| {
-                        VindexError::Parse(format!(
-                            "layer {} carries no pre-FFN norm (mixer-only); the Metal \
-                             lowering has no arm for it",
-                            layer.layer
-                        ))
-                    })?,
-                )?
-                .0,
-                post_ffn_norm: match &layer.post_ffn_norm {
-                    Some(op) => Some(resident_norm(gpu, store, op)?),
-                    None => None,
-                },
+                    layer.post_ffn_norm.as_ref(),
+                    layer.carrier_norms.as_ref().map(|n| &n.ffn),
+                )?,
                 k_cache: gpu
                     .lowering_upload(&zeros)
                     .ok_or_else(|| VindexError::Parse("KV cache allocation failed".into()))?,
@@ -248,10 +222,7 @@ impl<'a> LoweredSession<'a> {
             });
         }
 
-        let final_norm = match &plan.final_norm {
-            Some(op) => Some(resident_norm(gpu, store, op)?),
-            None => None,
-        };
+        let final_norm = optional_norm(gpu, store, plan.final_norm.as_ref())?;
         let (head, vocab, head_multiplier, head_softcap) = match &plan.output {
             Some(out) => {
                 let m = resident_matrix(gpu, store, &out.projection, formats.head, keep)?;
@@ -399,22 +370,6 @@ impl<'a> LoweredSession<'a> {
             wiring.elapsed().as_secs_f64()
         );
 
-        // The embedding table as a device buffer over the same host
-        // floats — a row lookup on the GPU reads only the sampled row's
-        // 4·hidden bytes, so residency does not change. Refused when the
-        // plan judges a weightless embedding norm (host f64 semantics).
-        let device_embed = (plan.embedding.as_ref().is_some_and(|e| e.norm.is_none())).then(|| {
-            // SAFETY: an f32 slice viewed as bytes, same length; the Vec
-            // lives in `Self` for the session, outliving the buffer's use.
-            let bytes = unsafe {
-                std::slice::from_raw_parts(
-                    embed_table.as_ptr() as *const u8,
-                    std::mem::size_of_val(embed_table.as_slice()),
-                )
-            };
-            gpu.lowering_weight(bytes)
-        });
-
         // Argmax scratch sized for the head's vocabulary. The control arm
         // (`LARQL_LOWERED_HOST_ARGMAX=1`) keeps the argmax on the host so
         // the device kernel can be A/B'd under one power state.
@@ -434,6 +389,7 @@ impl<'a> LoweredSession<'a> {
             plan,
             hidden,
             embed_table,
+            position_table,
             layers,
             final_norm,
             head,
@@ -451,7 +407,6 @@ impl<'a> LoweredSession<'a> {
             prepared: None,
             max_positions,
             argmax,
-            device_embed,
             last_device_id: None,
             decode_chain: false,
             first_read_position: 0,
@@ -490,62 +445,24 @@ pub(super) fn refuse_unlowered_gate_source(plan: &ComponentOpPlan) -> Result<(),
     }
 }
 
-/// Judged operations this lowering has no slot for: a block that is not
-/// the sequential branch-normed one, a learned input position table, a
-/// norm bias, and dense-FFN projection biases. Each is
-/// refused by name rather than dropped — the reference and production
-/// backends execute all three.
-fn refuse_unlowered_glue(plan: &ComponentOpPlan) -> Result<(), VindexError> {
-    if let Some((layer, departure)) = plan
-        .layers
-        .iter()
-        .find_map(|l| l.block_departure().map(|d| (l.layer, d)))
-    {
+/// Load the learned input position table: `[rows, hidden]`, one row per
+/// position the model can encode.
+fn position_table(
+    gpu: &MetalBackend,
+    store: &OperandStore,
+    op: &PositionTableOp,
+    hidden: usize,
+    gathered: bool,
+) -> Result<LookupTable, VindexError> {
+    let PositionTableOp { encoding, table } = op;
+    let InputPositionEncoding::LearnedAbsolute { max_positions } = *encoding;
+    let table = store.load(table)?;
+    if table.len() != max_positions * hidden {
         return Err(VindexError::Parse(format!(
-            "layer {layer} {departure}, which this lowering does not express; refusing"
+            "the learned input position table holds {} values, not the declared \
+             {max_positions} rows of {hidden}",
+            table.len()
         )));
     }
-    if plan
-        .embedding
-        .as_ref()
-        .is_some_and(|e| e.position.is_some())
-    {
-        return Err(VindexError::Parse(
-            "the plan adds a learned input position table, which this lowering does not \
-             express; refusing"
-                .to_string(),
-        ));
-    }
-    let norm_biased = |n: &Option<crate::format::vindex3::opplan::NormOp>| {
-        n.as_ref().is_some_and(|n| n.bias.is_some())
-    };
-    if norm_biased(&plan.final_norm)
-        || plan.layers.iter().any(|l| {
-            norm_biased(&l.pre_attention_norm)
-                || norm_biased(&l.post_attention_norm)
-                || norm_biased(&l.pre_ffn_norm)
-                || norm_biased(&l.post_ffn_norm)
-        })
-    {
-        return Err(VindexError::Parse(
-            "the plan carries norm biases, which this lowering does not express; refusing"
-                .to_string(),
-        ));
-    }
-    if plan.layers.iter().any(|l| match &l.ffn {
-        Some(crate::format::vindex3::opplan::LayerFfn::Dense(op)) => {
-            op.up_bias.is_some() || op.down_bias.is_some()
-        }
-        Some(crate::format::vindex3::opplan::LayerFfn::Hybrid(op)) => {
-            op.dense.up_bias.is_some() || op.dense.down_bias.is_some()
-        }
-        _ => false,
-    }) {
-        return Err(VindexError::Parse(
-            "the plan carries dense-FFN projection biases, which this lowering does not \
-             express; refusing"
-                .to_string(),
-        ));
-    }
-    Ok(())
+    Ok(LookupTable::new(gpu, table, hidden, gathered))
 }

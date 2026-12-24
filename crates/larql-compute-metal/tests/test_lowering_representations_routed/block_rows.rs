@@ -12,7 +12,13 @@ const BLOCK_BASE: usize = 1;
 /// (`StackScratch::routed_block`), without it row by row. Returns the
 /// final `[rows, hidden]` hidden state. Layers and caches are uploaded
 /// fresh per call, so two calls never share device state.
-fn gpu_stack_rows(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture], block: bool) -> Vec<f32> {
+fn gpu_stack_rows(
+    gpu: &MetalBackend,
+    h0: &[f32],
+    fx: &[LayerFixture],
+    block: bool,
+    order: BlockOrder,
+) -> Result<Vec<f32>, String> {
     let dev: Vec<LayerDevice> = fx
         .iter()
         .enumerate()
@@ -54,6 +60,7 @@ fn gpu_stack_rows(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture], block: bo
         .iter()
         .zip(fx)
         .map(|(d, w)| LayerLowering {
+            order,
             attn: AttnWeights {
                 q: LoweredMatrix::F16 {
                     bytes: &d.weights[0],
@@ -74,7 +81,7 @@ fn gpu_stack_rows(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture], block: bo
                 o_bias: None,
                 sinks: None,
                 qk_norm: None,
-                norm_weight: &d.attn_norm,
+                norm: Some(LoweredNorm::rms(&d.attn_norm, EPS, NORM_OFFSET)),
                 post_norm: None,
             },
             attn_shape: AttnShape {
@@ -95,12 +102,21 @@ fn gpu_stack_rows(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture], block: bo
         .collect();
     let mut out = None;
     run_once(gpu, |enc| {
-        out = Some(
-            gpu.encode_stack_rows(&mut SingleEncoder(enc), &h_a, &layers, &scratch, r)
-                .expect("the routed stack encodes as a block"),
-        );
+        out = Some(gpu.encode_stack_rows(&mut SingleEncoder(enc), &h_a, &layers, &scratch, r));
     });
-    gpu.lowering_readback(out.unwrap(), r * HIDDEN).unwrap()
+    out.unwrap()
+        .map(|h| gpu.lowering_readback(h, r * HIDDEN).unwrap())
+}
+
+/// The routed encode reads and writes one residual stream, so a parallel
+/// block around it is refused rather than run in sequence.
+#[test]
+fn a_routed_ffn_in_a_parallel_block_is_refused() {
+    let gpu = device();
+    let h0 = det(BLOCK_ROWS * HIDDEN, 4242, HIDDEN_AMPLITUDE);
+    let fx = [build_layer(0, None)];
+    let why = gpu_stack_rows(&gpu, &h0, &fx, false, BlockOrder::Parallel).unwrap_err();
+    assert_eq!(why, "only a dense FFN has a parallel-block lowering");
 }
 
 /// **VERIFY-N rungs 5a/5b at stack level.** A routed MXFP4 stack run as a
@@ -113,8 +129,11 @@ fn routed_stack_block_with_the_grouped_expert_pass_matches_the_per_row_block() {
     let gpu = device();
     let h0 = det(BLOCK_ROWS * HIDDEN, 4242, HIDDEN_AMPLITUDE);
     let fx: Vec<LayerFixture> = (0..LAYERS as u32).map(|l| build_layer(l, None)).collect();
-    let per_row = gpu_stack_rows(&gpu, &h0, &fx, false);
-    let grouped = gpu_stack_rows(&gpu, &h0, &fx, true);
+    let run = |block| {
+        gpu_stack_rows(&gpu, &h0, &fx, block, BlockOrder::Sequential)
+            .expect("the routed stack encodes as a block")
+    };
+    let (per_row, grouped) = (run(false), run(true));
     assert!(per_row.iter().all(|v| v.is_finite()));
     // Distinct rows must end distinct, or a block that computed row 0 for
     // every row could pass.

@@ -1,16 +1,18 @@
 //! `LoweredSession::layer_lowering`: one layer's lowered op plan.
 
 use crate::format::vindex3::graph::policy::AttentionSpan;
+use crate::format::vindex3::opplan::exec::kernels::partial_rotary_slice;
 use crate::format::vindex3::opplan::LayerPlan;
 use larql_compute_metal::lowering::attention::{
     AttnShape, AttnWeights, LoweredPosition, QkNormWeights,
 };
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::stack::{
-    HybridFfnLowering, LayerFfnLowering, LayerLowering, RoutedFfnLowering,
+    BlockOrder, HybridFfnLowering, LayerFfnLowering, LayerLowering, RoutedFfnLowering,
 };
 use larql_compute_metal::lowering::{DeviceBuffer, PostNorm};
-use larql_models::config::PositionPolicy;
+use larql_models::config::{PositionPolicy, RotaryFrequencyBasis, SublayerOrder};
+use resident::{NormResident, PostNormResident};
 use routed::FfnResident;
 
 #[allow(unused_imports)]
@@ -29,15 +31,18 @@ impl<'a> LoweredSession<'a> {
                 plan_layer.layer
             )
         });
-        let post = |slot: &'b Option<(DeviceBuffer, f32, f32)>, scratch: &'b DeviceBuffer| {
-            slot.as_ref().map(|(w, eps, off)| PostNorm {
-                weight: w,
-                eps: *eps,
-                weight_offset: *off,
+        let post = |slot: &'b Option<PostNormResident>, scratch: &'b DeviceBuffer| {
+            slot.as_ref().map(|post| PostNorm {
+                norm: post.norm.as_lowered(),
+                site: post.site,
                 scratch,
             })
         };
         LayerLowering {
+            order: match plan_layer.sublayer_order {
+                SublayerOrder::Sequential => BlockOrder::Sequential,
+                SublayerOrder::Parallel => BlockOrder::Parallel,
+            },
             attn: AttnWeights {
                 q: r.q.as_lowered(),
                 k: r.k.as_lowered(),
@@ -60,7 +65,7 @@ impl<'a> LoweredSession<'a> {
                         weight_offset: *offset,
                     },
                 ),
-                norm_weight: &r.pre_attn_norm,
+                norm: r.pre_attn_norm.as_ref().map(NormResident::as_lowered),
                 post_norm: post(&r.post_attn_norm, &self.scratch[7])
                     .filter(|_| !self.ablate.no_post_norms),
             },
@@ -69,14 +74,6 @@ impl<'a> LoweredSession<'a> {
                 num_q_heads: a.num_q_heads,
                 num_kv_heads: a.num_kv_heads,
                 head_dim: a.head_dim,
-                norm_eps: plan_layer.declared_norm_eps as f32,
-                // The weight offset of the norm that conditions the
-                // attention input. Under post-norm placement no norm does,
-                // so the offset that would scale nothing is the identity.
-                norm_weight_offset: plan_layer
-                    .pre_attention_norm
-                    .as_ref()
-                    .map_or(0.0, |n| n.weight_offset),
                 // The component's declared epsilon, which QK norm runs at.
                 // Read from the layer's own field rather than off a norm
                 // site that a post-norm stack does not carry.
@@ -132,11 +129,22 @@ impl<'a> LoweredSession<'a> {
                     PositionPolicy::Relative { .. } => LoweredPosition::None,
                     PositionPolicy::None => LoweredPosition::None,
                     // The proportional table (zeros above the fraction)
-                    // rides this layer's own inv_freq at unit amplitude;
-                    // the rotary-width basis was refused in `new`.
-                    PositionPolicy::PartialRope { theta, .. } => LoweredPosition::Scaled {
+                    // rides this layer's own inv_freq at unit amplitude.
+                    PositionPolicy::PartialRope {
+                        theta,
+                        basis: RotaryFrequencyBasis::HeadWidth,
+                        ..
+                    } => LoweredPosition::Scaled {
                         theta,
                         amplitude: 1.0,
+                    },
+                    PositionPolicy::PartialRope {
+                        theta,
+                        rotary_fraction,
+                        basis: RotaryFrequencyBasis::RotaryWidth,
+                    } => LoweredPosition::Prefix {
+                        theta,
+                        rotary_dim: partial_rotary_slice(a.head_dim, rotary_fraction),
                     },
                 },
                 // A window applies only to a sliding span; a full layer
@@ -151,12 +159,20 @@ impl<'a> LoweredSession<'a> {
                 kv_len: t + 1,
             },
             ffn: match &r.ffn {
-                FfnResident::Dense { gate, up, down } => LayerFfnLowering::Dense {
+                FfnResident::Dense {
+                    gate,
+                    up,
+                    down,
+                    up_bias,
+                    down_bias,
+                } => LayerFfnLowering::Dense {
                     weights: FfnWeights {
-                        gate: gate.as_lowered(),
+                        gate: gate.as_ref().map(DeviceMatrix::as_lowered),
                         up: up.as_lowered(),
                         down: down.as_lowered(),
-                        norm_weight: &r.pre_ffn_norm,
+                        up_bias: up_bias.as_ref(),
+                        down_bias: down_bias.as_ref(),
+                        norm: r.pre_ffn_norm.as_ref().map(NormResident::as_lowered),
                         post_norm: post(&r.post_ffn_norm, &self.scratch[14])
                             .filter(|_| !self.ablate.no_post_norms),
                     },
@@ -167,23 +183,13 @@ impl<'a> LoweredSession<'a> {
                             .as_ref()
                             .and_then(|f| f.dense())
                             .map_or(self.hidden, |f| f.intermediate_size),
-                        norm_eps: plan_layer
-                            .pre_ffn_norm
+                        activation: plan_layer
+                            .ffn
                             .as_ref()
-                            .expect("dense resident implies a pre-FFN norm")
-                            .eps as f32,
-                        norm_weight_offset: plan_layer
-                            .pre_ffn_norm
-                            .as_ref()
-                            .expect("dense resident implies a pre-FFN norm")
-                            .weight_offset,
-                        activation: plan_layer.ffn.as_ref().and_then(|f| f.dense()).map_or(
-                            FfnActivation::Silu,
-                            |f| {
-                                ffn_activation(f.activation, f.gate_policy)
-                                    .expect("checked in `new`")
-                            },
-                        ),
+                            .and_then(|f| f.dense())
+                            .map_or(FfnActivation::Silu, |f| {
+                                ffn_activation(f).expect("checked in `new`")
+                            }),
                         residual_scale: plan_layer.residual_scale,
                     },
                 },
@@ -203,10 +209,13 @@ impl<'a> LoweredSession<'a> {
                         .expect("resident matches the plan");
                     LayerFfnLowering::Hybrid(Box::new(HybridFfnLowering {
                         dense: FfnWeights {
-                            gate: h.gate.as_lowered(),
+                            gate: Some(h.gate.as_lowered()),
                             up: h.up.as_lowered(),
                             down: h.down.as_lowered(),
-                            norm_weight: &r.pre_ffn_norm,
+                            // Refused on a hybrid by `plan_fields`.
+                            up_bias: None,
+                            down_bias: None,
+                            norm: r.pre_ffn_norm.as_ref().map(NormResident::as_lowered),
                             // The hybrid applies the layer's post-FFN norm
                             // itself, after summing the branches.
                             post_norm: None,
@@ -214,18 +223,7 @@ impl<'a> LoweredSession<'a> {
                         dense_shape: FfnShape {
                             hidden: self.hidden,
                             intermediate: op.dense.intermediate_size,
-                            norm_eps: plan_layer
-                                .pre_ffn_norm
-                                .as_ref()
-                                .expect("hybrid resident implies a pre-FFN norm")
-                                .eps as f32,
-                            norm_weight_offset: plan_layer
-                                .pre_ffn_norm
-                                .as_ref()
-                                .expect("hybrid resident implies a pre-FFN norm")
-                                .weight_offset,
-                            activation: ffn_activation(op.dense.activation, op.dense.gate_policy)
-                                .expect("checked in `new`"),
+                            activation: ffn_activation(&op.dense).expect("checked in `new`"),
                             residual_scale: plan_layer.residual_scale,
                         },
                         routed: RoutedFfnLowering {
