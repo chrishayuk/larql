@@ -219,13 +219,18 @@ class Plan(unittest.TestCase):
         self.assertEqual({r["arm"] for r in e1}, {"A32", "A32-rep2", "A64"})
         self.assertEqual({r["arm"] for r in e2}, {"C", "D", "C-batched", "D-batched"})
 
+    def test_neox_omits_only_the_float32_angle_arms(self):
+        self.assertEqual(ex.plan("E1", hln.NEOX), ex.plan("E1"))
+        self.assertEqual({r["arm"] for r in ex.plan("E2")} - {r["arm"] for r in ex.plan("E2", hln.NEOX)},
+                         {"C32a", "D32a"})
+
     def test_every_arm_the_admission_test_reads_is_planned(self):
         for f in fam.FAMILIES:
             arms = {r["arm"] for e in ("E1", "E2") for r in ex.plan(e, f)}
             self.assertLessEqual({"A32", "A64", "C", "D"}, arms, f)
 
     def test_the_other_families_plans_are_unchanged(self):
-        for f in set(fam.FAMILIES) - {hln.GPT1}:
+        for f in set(fam.FAMILIES) - set(FAMILIES):
             for e in ("E1", "E2", "E3", "N1"):
                 self.assertEqual(ex.plan(e, f), ex.plan(e), (f, e))
 

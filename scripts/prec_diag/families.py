@@ -63,6 +63,11 @@ FAMILIES = {
         "modeling_sha256": "f65fa451a89e572f066ed585214b237e1d79244eda7d7dac4f2092f72a74d3ab",
         "captures": False,
         "oracle_module": "hf_layernorm.py",
+        # The first Pythia freezes (2026-12-24) planned these two; every run was refused by LARQL.
+        "omitted_arms": {
+            "C32a": "LARQL's --rope-angles hf-f32 refuses partial rotary",
+            "D32a": "LARQL's --rope-angles hf-f32 refuses partial rotary",
+        },
     },
     "openai-gpt": {
         "modeling": "openai",
