@@ -1,0 +1,170 @@
+# LQL, the server, the command line, the demos and the Python bindings on
+# macOS, in one job. See mac-libraries.yml for why.
+#
+# Every step runs even when an earlier one failed, so one red crate does not
+# hide another. Format checks and benchmark runs stay on Linux: neither depends
+# on the platform, and clippy here still compiles the bench targets.
+
+name: mac-applications
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - '!crates/larql-experts/**'
+      - 'verifier/conformance/**'
+      - 'docs/generated/**'
+      - 'registry/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'Makefile'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/mac-applications.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - '!crates/larql-experts/**'
+      - 'verifier/conformance/**'
+      - 'docs/generated/**'
+      - 'registry/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'Makefile'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/mac-applications.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Line tables keep panic locations. Full debug info for this many crates in
+# one target directory is gigabytes that no step reads.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  test:
+    name: applications - macos-15
+    runs-on: macos-15
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry (downloads only, never target/)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: macOS-cargo-reg2-mac-applications-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            macOS-cargo-reg2-mac-applications-
+
+      - name: No compiled workspace artefacts may be restored
+        run: |
+          # A target/ restored from another commit can satisfy a link against
+          # stale code. Fail loudly rather than build on one.
+          if [ -e target ]; then
+            echo "::error::target/ was restored from cache - the cache key or path is wrong"
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: larql-lql - clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-lql --all-targets --no-deps -- -D warnings
+
+      - name: larql-lql - tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p larql-lql
+
+      - name: larql-server - clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-server --lib --bins --tests --no-deps -- -D warnings
+
+      - name: larql-server - tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p larql-server
+
+      - name: larql-cli - clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-cli --bins --tests --no-deps -- -D warnings
+
+      - name: larql-cli - clippy in the release shape (gpu without research)
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-cli --bins --tests --no-default-features --features gpu --no-deps -- -D warnings
+
+      - name: larql-cli - tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p larql-cli
+
+      - name: Format CLI documentation authority
+        if: ${{ !cancelled() }}
+        run: cargo test -p vindex-cli --bin vindex current_documentation_facts
+
+      - name: Registry check
+        if: ${{ !cancelled() }}
+        run: cargo run -p larql-cli -- registry check
+
+      - name: larql-demos - clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-demos --all-targets --no-deps -- -D warnings
+
+      - name: larql-demos - run the weight-free demos
+        if: ${{ !cancelled() }}
+        run: |
+          cargo run -p larql-demos --example edge_demo
+          cargo run -p larql-demos --example graph_demo
+          cargo run -p larql-demos --example algorithm_demo
+          cargo run -p larql-demos --example filter_demo
+          cargo run -p larql-demos --example serialization_demo
+          cargo run -p larql-demos --example encode_decode
+          cargo run -p larql-demos --example gate_decision
+
+      # The dev profile, to reuse what the steps above built. larql-python.yml
+      # tests the release profile on Linux.
+      - name: larql-python - build and run pytest
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_BIN: ${{ github.workspace }}/target/debug/larql
+        run: |
+          cargo build --locked -p larql-cli --bin larql
+          cd crates/larql-python
+          python -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install 'maturin>=1.7' 'pytest>=8' 'numpy>=1.26'
+          maturin develop
+          python -m pytest tests/ -q
+
+      # An ARM64 host running an x86_64 binary under Rosetta: the target-matched
+      # plugin builds and loads across that boundary. It is not a test on native
+      # x86_64 hardware, which the Linux and Windows jobs cover.
+      - name: x86_64 plugin fixture from an ARM64 host
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_SPIN_POOL: '0'
+        run: |
+          rustup target add x86_64-apple-darwin
+          arch -x86_64 /usr/bin/true
+          cargo test --locked -p larql-cli --no-default-features --target x86_64-apple-darwin --test test_continuation_plugin_cli
+
+      - name: Disk left on the runner
+        if: ${{ !cancelled() }}
+        run: df -h .

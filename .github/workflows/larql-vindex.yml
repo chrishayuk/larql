@@ -14,8 +14,6 @@ on:
       - 'crates/larql-vindex/**'
       # tests/weight_patch/vlp_numerics{,_v2}.rs include the frozen VLP numerics vectors
       - 'conformance/vlp-numerics/**'
-      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
-      - 'crates/larql-compute-metal/**'
       - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
       - 'crates/larql-compute/src/cpu/ops/q4k_q8k_dot.rs'
       - 'Cargo.toml'
@@ -28,8 +26,6 @@ on:
       - 'crates/larql-vindex/**'
       # tests/weight_patch/vlp_numerics{,_v2}.rs include the frozen VLP numerics vectors
       - 'conformance/vlp-numerics/**'
-      # the macOS `gpu` check compiles against larql-compute-metal's API (#508)
-      - 'crates/larql-compute-metal/**'
       - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
       - 'crates/larql-compute/src/cpu/ops/q4k_q8k_dot.rs'
       - 'Cargo.toml'
@@ -64,6 +60,8 @@ env:
   LARQL_EXTRACT_STRICT: 1
 
 jobs:
+  # The macOS run is in mac-libraries.yml: one Mac builds the shared
+  # dependencies once for every crate there.
   test:
     name: test - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -72,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v7
@@ -136,20 +134,6 @@ jobs:
       - name: Check examples
         run: cargo check -p larql-vindex --examples
 
-      # The `gpu` feature pulls in larql-compute-metal, so this can only
-      # build on macOS. It is a TYPE-CHECK, not a test run: the gate it
-      # guards (`opplan::exec::tests::kimi_moe_metal`) needs a ~245 MiB
-      # fixture that only exists on a developer machine, so it is
-      # `#[ignore]`d.
-      #
-      # Why it earns a CI step anyway: Kimi execution now depends on the
-      # bf16 Metal API, and nothing else in CI compiles this module. A
-      # rename or signature change in larql-compute-metal would break it
-      # silently and stay broken until someone next ran it by hand.
-      - name: Check gpu feature (macOS only)
-        if: runner.os == 'macOS'
-        run: cargo check -p larql-vindex --features gpu --all-targets
-
       - name: Clippy
         run: cargo clippy -p larql-vindex --all-targets -- -D warnings
 
@@ -165,20 +149,8 @@ jobs:
       - name: E0 - VINDEX2 preservation (generation boundary)
         run: cargo test -p larql-vindex --test e0_generation_boundary
 
-      # macOS runs the suite WITH `gpu`, a superset of the default one: the
-      # gpu-gated modules carry device-free unit tests that no other job
-      # runs — the Metal lowered session's (`opplan::exec::metal_lowered`,
-      # moved here from larql-cli, whose default features used to run
-      # them) plus 51 fixture-gated Metal tests that skip without their
-      # fixtures. Replacing the macOS test run rather than adding a second
-      # keeps the job's cost where it was.
       - name: Tests
-        if: runner.os != 'macOS'
         run: cargo test -p larql-vindex
-
-      - name: Tests (with gpu feature, macOS)
-        if: runner.os == 'macOS'
-        run: cargo test -p larql-vindex --features gpu
 
       # Linux only. These are generic criterion targets with no
       # platform-specific code path, so compiling them a second and third
