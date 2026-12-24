@@ -153,7 +153,7 @@ jobs:
     #
     # So: this job checks the workspace minus that crate (covering the
     # cfg(linux) OpenBLAS paths in larql-compute and larql-inference), and
-    # `msrv-metal.yml` checks the crate Linux cannot. Between them every
+    # `larql-compute-metal.yml` checks the crate Linux cannot. Between them every
     # member crate is still MSRV-gated with no silent hole.
     #
     # That second leg used to be a macos-14 entry in a matrix here. It was

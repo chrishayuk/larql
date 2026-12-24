@@ -60,6 +60,8 @@ env:
   LARQL_SPIN_POOL: 0
 
 jobs:
+  # The macOS run is in mac-libraries.yml: one Mac builds the shared
+  # dependencies once for every crate there.
   test:
     name: test · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -68,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v7
