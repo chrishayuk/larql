@@ -178,8 +178,12 @@ def parity(larql: Path, container: Path, ids: dict, oracle: dict, work: Path, ar
 
 def forward(source: Path, text, ids: dict, dtype) -> dict:
     text.dtype = dtype
-    model, info = AutoModelForCausalLM.from_pretrained(source, config=text, dtype=dtype,
-                                                       attn_implementation="eager", output_loading_info=True)
+    load = dict(dtype=dtype, attn_implementation="eager", output_loading_info=True)
+    model, info = AutoModelForCausalLM.from_pretrained(source, config=text, **load)
+    if info["missing_keys"]:
+        # A checkpoint with an image half can hold the text weights under names
+        # only its full class maps. Text input alone never runs that half.
+        model, info = AutoModelForCausalLM.from_pretrained(source, **load)
     if info["missing_keys"] or info["mismatched_keys"]:
         raise SystemExit(f"the oracle did not load: {info}")
     if {p.dtype for p in model.parameters()} != {dtype}:
