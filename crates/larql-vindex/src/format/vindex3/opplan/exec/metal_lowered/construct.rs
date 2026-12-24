@@ -10,7 +10,7 @@ use larql_compute_metal::lowering::DeviceBuffer;
 use larql_compute_metal::MetalBackend;
 use larql_models::config::{InputPositionEncoding, PositionPolicy};
 use resident::{
-    resident_attn, resident_matrix, resident_norm, resident_vector, rope_inv_freq_table,
+    optional_norm, post_norm, resident_attn, resident_matrix, resident_vector, rope_inv_freq_table,
     rope_table_key, Ablation, LookupTable,
 };
 use routed::build_ffn;
@@ -50,15 +50,13 @@ impl<'a> LoweredSession<'a> {
         // with no kernel still refuses BY NAME, naming its parameters.
         // Gemma 4's semantics are lowered (G4.3): K≡V binds the K matrix
         // as V, the V norm and the weighted Q/K norms ride the served
-        // norm kernels, the proportional partial rotary rides a per-layer
-        // table, the hybrid FFN is composed in `encode_stack`. What the
-        // lowering still has no kernel for is refused, typed, here: a
-        // rotary-width partial rotary (a prefix rotated as its own block)
+        // norm kernels, either partial rotary rides a per-layer table, the
+        // hybrid FFN is composed in `encode_stack`. What the lowering still
+        // has no kernel for is refused, typed, here: a multi-axis rotary
         // and a gate activation other than SiLU / tanh-GELU.
         // FIRST, because it is the one refusal whose absence would not fail
         // loudly: see `refuse_unlowered_gate_source`.
         refuse_unlowered_gate_source(plan)?;
-        refuse_unlowered_block(plan)?;
         plan_fields::refuse_unlowered_fields(plan)?;
         // No DeltaNet kernel exists on this path. Refuse the whole plan
         // rather than lower the 16 softmax layers of a 64-layer hybrid and
@@ -73,21 +71,12 @@ impl<'a> LoweredSession<'a> {
         if let Some(l) = plan.layers.iter().find(|l| {
             matches!(
                 l.attention.softmax().map(|op| &op.position),
-                // M-RoPE joins the refusal on the same ground: its
-                // rotary block is prefix-shaped, and its per-slot axis
-                // assignment is a second thing the rope kernel does not
-                // express.
-                Some(
-                    PositionPolicy::PartialRope {
-                        basis: larql_models::config::RotaryFrequencyBasis::RotaryWidth,
-                        ..
-                    } | PositionPolicy::MRope { .. }
-                )
+                Some(PositionPolicy::MRope { .. })
             )
         }) {
             return Err(VindexError::Parse(format!(
-                "layer {} carries {:?}, whose prefix-block rotation the rope kernel does not \
-                 express; refusing rather than rotating the whole head",
+                "layer {} carries {:?}, whose per-slot position axes the rope kernel does not \
+                 express; refusing rather than rotating every slot by one position",
                 l.layer,
                 l.attention.softmax().map(|op| &op.position)
             )));
@@ -208,39 +197,22 @@ impl<'a> LoweredSession<'a> {
                     None => None,
                 },
                 ffn: build_ffn(gpu, store, layer, formats, keep)?,
-                // The Metal trunk applies a norm before attention. A
-                // post-norm stack has none, and this path refuses rather
-                // than lowering an identity norm that would read as one.
-                pre_attn_norm: resident_norm(
+                // An absent pre-norm is an absent op: the branch reads the
+                // residual stream as it is.
+                pre_attn_norm: optional_norm(gpu, store, layer.pre_attention_norm.as_ref())?,
+                post_attn_norm: post_norm(
                     gpu,
                     store,
-                    layer.pre_attention_norm.as_ref().ok_or_else(|| {
-                        VindexError::Parse(format!(
-                            "layer {} carries no pre-attention norm (post-norm placement); the \
-                             Metal trunk has no lowering for it",
-                            layer.layer
-                        ))
-                    })?,
+                    layer.post_attention_norm.as_ref(),
+                    layer.carrier_norms.as_ref().map(|n| &n.attention),
                 )?,
-                post_attn_norm: match &layer.post_attention_norm {
-                    Some(op) => Some(resident_norm(gpu, store, op)?),
-                    None => None,
-                },
-                pre_ffn_norm: resident_norm(
+                pre_ffn_norm: optional_norm(gpu, store, layer.pre_ffn_norm.as_ref())?,
+                post_ffn_norm: post_norm(
                     gpu,
                     store,
-                    layer.pre_ffn_norm.as_ref().ok_or_else(|| {
-                        VindexError::Parse(format!(
-                            "layer {} carries no pre-FFN norm (mixer-only); the Metal \
-                             lowering has no arm for it",
-                            layer.layer
-                        ))
-                    })?,
+                    layer.post_ffn_norm.as_ref(),
+                    layer.carrier_norms.as_ref().map(|n| &n.ffn),
                 )?,
-                post_ffn_norm: match &layer.post_ffn_norm {
-                    Some(op) => Some(resident_norm(gpu, store, op)?),
-                    None => None,
-                },
                 k_cache: gpu
                     .lowering_upload(&zeros)
                     .ok_or_else(|| VindexError::Parse("KV cache allocation failed".into()))?,
@@ -250,10 +222,7 @@ impl<'a> LoweredSession<'a> {
             });
         }
 
-        let final_norm = match &plan.final_norm {
-            Some(op) => Some(resident_norm(gpu, store, op)?),
-            None => None,
-        };
+        let final_norm = optional_norm(gpu, store, plan.final_norm.as_ref())?;
         let (head, vocab, head_multiplier, head_softcap) = match &plan.output {
             Some(out) => {
                 let m = resident_matrix(gpu, store, &out.projection, formats.head, keep)?;
@@ -496,20 +465,4 @@ fn position_table(
         )));
     }
     Ok(LookupTable::new(gpu, table, hidden, gathered))
-}
-
-/// Refuse a block that is not the sequential, branch-normed one: this
-/// lowering would run a different program from the declared one, with
-/// finite and plausible output.
-fn refuse_unlowered_block(plan: &ComponentOpPlan) -> Result<(), VindexError> {
-    match plan
-        .layers
-        .iter()
-        .find_map(|l| l.block_departure().map(|d| (l.layer, d)))
-    {
-        Some((layer, departure)) => Err(VindexError::Parse(format!(
-            "layer {layer} {departure}, which this lowering does not express; refusing"
-        ))),
-        None => Ok(()),
-    }
 }

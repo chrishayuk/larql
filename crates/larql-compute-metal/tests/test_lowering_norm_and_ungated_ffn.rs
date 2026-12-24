@@ -217,13 +217,13 @@ fn an_ungated_ffn_is_up_bias_activation_down_bias() {
                 down: LoweredMatrix::F16 { bytes: &down_buf },
                 up_bias: biased.then_some(&up_b_buf),
                 down_bias: biased.then_some(&down_b_buf),
-                norm: LoweredNorm {
+                norm: Some(LoweredNorm {
                     kind: LoweredNormKind::LayerNorm,
                     weight: &norm_w_buf,
                     bias: Some(&norm_b_buf),
                     eps: EPS,
                     weight_offset: 0.0,
-                },
+                }),
                 post_norm: None,
             };
             let shape = FfnShape {
@@ -318,7 +318,7 @@ fn an_ungated_ffn_cannot_carry_a_gate_combine() {
         down: LoweredMatrix::F16 { bytes: &m },
         up_bias: None,
         down_bias: None,
-        norm: LoweredNorm::rms(&b, EPS, 0.0),
+        norm: Some(LoweredNorm::rms(&b, EPS, 0.0)),
         post_norm: None,
     };
     let s = FfnScratch {

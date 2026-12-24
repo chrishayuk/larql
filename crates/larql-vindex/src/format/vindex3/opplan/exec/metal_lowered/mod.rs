@@ -41,7 +41,7 @@ mod verify;
 pub use step::host_argmax;
 
 use profile::{StageBytes, StageLedger};
-use resident::{Ablation, LookupTable, NormResident};
+use resident::{Ablation, LookupTable, NormResident, PostNormResident};
 use routed::FfnResident;
 
 mod construct;
@@ -108,10 +108,10 @@ struct LayerResident {
     sinks: Option<DeviceBuffer>,
     gate: Option<DeviceMatrix>,
     ffn: FfnResident,
-    pre_attn_norm: NormResident,
-    post_attn_norm: Option<NormResident>,
-    pre_ffn_norm: NormResident,
-    post_ffn_norm: Option<NormResident>,
+    pre_attn_norm: Option<NormResident>,
+    post_attn_norm: Option<PostNormResident>,
+    pre_ffn_norm: Option<NormResident>,
+    post_ffn_norm: Option<PostNormResident>,
     k_cache: DeviceBuffer,
     v_cache: DeviceBuffer,
     /// Weighted per-head Q/K norm weights and their offset, when the plan

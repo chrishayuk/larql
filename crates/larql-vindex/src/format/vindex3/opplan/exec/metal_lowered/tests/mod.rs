@@ -10,3 +10,4 @@ mod prefill;
 mod profile;
 mod rope_table;
 mod route_guard;
+mod ungated_activation;

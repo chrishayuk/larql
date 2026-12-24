@@ -314,7 +314,7 @@ fn run_lowered(
         o_bias: Some(&ob),
         sinks: with_sink.then_some(&sinks),
         qk_norm: None,
-        norm: LoweredNorm::rms(&norm_buf, EPS, 0.0),
+        norm: Some(LoweredNorm::rms(&norm_buf, EPS, 0.0)),
         post_norm: None,
     };
     let s = AttnScratch {

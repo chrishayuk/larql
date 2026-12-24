@@ -300,10 +300,11 @@ fn run_lowered_scaled(
         },
         up_bias: None,
         down_bias: None,
-        norm: LoweredNorm::rms(&norm_buf, EPS, offset),
+        norm: Some(LoweredNorm::rms(&norm_buf, EPS, offset)),
         post_norm: post_buf
             .as_ref()
             .map(|b| larql_compute_metal::lowering::PostNorm {
+                site: larql_compute_metal::lowering::PostNormSite::Branch,
                 norm: LoweredNorm::rms(b, post_eps, NORM_OFFSET),
                 scratch: &post_scratch,
             }),

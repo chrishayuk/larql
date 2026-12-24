@@ -27,6 +27,7 @@ use larql_compute_metal::lowering::profile::{SingleEncoder, StageEncoders, Stage
 use larql_compute_metal::lowering::stack::{LayerLowering, StackScratch};
 use larql_compute_metal::lowering::DeviceBuffer;
 
+use super::resident::NormResident;
 use super::routed::FfnResident;
 use super::step::{read_u32, write_f32};
 use super::{LoweredSession, PROFILE_MAX_STAGE_RUNS};
@@ -113,7 +114,7 @@ impl LoweredSession<'_> {
             )));
         }
         self.admit_encodable(rows)?;
-        if self.final_norm.is_none() || self.head.is_none() {
+        if self.head.is_none() {
             return Err(VindexError::Parse("verify needs an output head".into()));
         }
         self.ensure_verify_scratch(rows);
@@ -232,7 +233,7 @@ impl LoweredSession<'_> {
         scratch: &StackScratch<'_>,
         rows: usize,
     ) -> Result<(), String> {
-        let (Some(norm), Some(head)) = (&self.final_norm, &self.head) else {
+        let Some(head) = &self.head else {
             return Err("verify needs an output head".into());
         };
         let s = &v.slots;
@@ -251,7 +252,7 @@ impl LoweredSession<'_> {
             &s[SLOT_LOGITS],
             &HeadWeights {
                 projection: head.as_lowered(),
-                norm: norm.as_lowered(),
+                norm: self.final_norm.as_ref().map(NormResident::as_lowered),
             },
             &HeadScratch {
                 normed: &s[SLOT_HEAD_NORMED],

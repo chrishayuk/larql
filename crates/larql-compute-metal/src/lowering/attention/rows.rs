@@ -51,7 +51,8 @@ impl MetalBackend {
         let q_off = |i: usize| (i * q_rows) as u64 * f;
 
         let enc = encs.stage(Stage::AttnNorm);
-        self.encode_norm_rows(enc, &w.norm, h_in, s.normed, hidden, rows);
+        let projected =
+            self.encode_pre_norm_rows(enc, w.norm.as_ref(), h_in, s.normed, hidden, rows);
         let enc = encs.stage(Stage::AttnProj);
         let slot = shape.kv_slot_offset();
         for (m, out, off, n) in [
@@ -63,7 +64,7 @@ impl MetalBackend {
                 enc,
                 m,
                 &MatmulRowsTarget {
-                    x: s.normed,
+                    x: projected,
                     x_offset: 0,
                     out,
                     out_offset: off,
@@ -147,7 +148,7 @@ impl MetalBackend {
         if let Some(scale) = shape.query_scale {
             self.encode_scale_vector(enc, s.q, rows * q_rows, scale);
         }
-        if let Some(amplitude) = shape.position.amplitude() {
+        if let Some(rotation) = shape.position.rotation(shape.head_dim) {
             self.encode_rope_rows(
                 enc,
                 s.q,
@@ -156,7 +157,7 @@ impl MetalBackend {
                 shape.head_dim,
                 s.inv_freq,
                 base,
-                amplitude,
+                rotation,
                 rows,
             );
             self.encode_rope_rows(
@@ -167,7 +168,7 @@ impl MetalBackend {
                 shape.head_dim,
                 s.inv_freq,
                 base,
-                amplitude,
+                rotation,
                 rows,
             );
         }

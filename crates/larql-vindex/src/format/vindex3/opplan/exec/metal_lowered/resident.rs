@@ -7,7 +7,7 @@ use crate::format::vindex3::opplan::exec::backend::{Nvfp4Activation, WeightForma
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
 use crate::format::vindex3::opplan::exec::weights::{load_weight, AlignedBytes, LoadedWeight};
 use crate::format::vindex3::opplan::{NormOp, OperandRef};
-use larql_compute_metal::lowering::{DeviceBuffer, LoweredNorm, LoweredNormKind};
+use larql_compute_metal::lowering::{DeviceBuffer, LoweredNorm, LoweredNormKind, PostNormSite};
 use larql_compute_metal::MetalBackend;
 use larql_models::config::{NormType, PositionPolicy, RotaryFrequencyBasis};
 
@@ -437,9 +437,7 @@ pub(super) fn rope_inv_freq_table(position: &PositionPolicy, head_dim: usize) ->
         }
         PositionPolicy::Relative { .. } | PositionPolicy::None => Vec::new(),
         // Head-width basis: the interpreter's own table (zeros above the
-        // fraction → identity rotation on those pairs). The rotary-width
-        // basis rotates a prefix as its own block, which the rope kernel
-        // does not express — refused in `LoweredSession::new`.
+        // fraction → identity rotation on those pairs).
         PositionPolicy::PartialRope {
             theta,
             rotary_fraction,
@@ -452,10 +450,19 @@ pub(super) fn rope_inv_freq_table(position: &PositionPolicy, head_dim: usize) ->
         .iter()
         .map(|f| *f as f32)
         .collect(),
+        // Rotary-width basis: the prefix is its own block, so its table is
+        // the plain one over the prefix's width.
         PositionPolicy::PartialRope {
+            theta,
+            rotary_fraction,
             basis: RotaryFrequencyBasis::RotaryWidth,
-            ..
-        } => unreachable!("RotaryWidth partial rotary is refused before the session is built"),
+        } => rope_inv_freq_table(
+            &PositionPolicy::Rope { theta: *theta },
+            crate::format::vindex3::opplan::exec::kernels::partial_rotary_slice(
+                head_dim,
+                *rotary_fraction,
+            ),
+        ),
         PositionPolicy::MRope { .. } => {
             unreachable!("M-RoPE is refused before the session is built")
         }
@@ -483,9 +490,44 @@ impl NormResident {
     }
 }
 
+/// A norm that acts after a branch, and on what.
+pub(super) struct PostNormResident {
+    pub(super) norm: NormResident,
+    pub(super) site: PostNormSite,
+}
+
+/// Load a norm the plan may not carry.
+pub(super) fn optional_norm(
+    gpu: &MetalBackend,
+    store: &OperandStore,
+    op: Option<&NormOp>,
+) -> Result<Option<NormResident>, VindexError> {
+    op.map(|op| resident_norm(gpu, store, op)).transpose()
+}
+
+/// Load the norm after one branch: on its output, or on the residual
+/// stream once it has joined.
+pub(super) fn post_norm(
+    gpu: &MetalBackend,
+    store: &OperandStore,
+    branch: Option<&NormOp>,
+    carrier: Option<&NormOp>,
+) -> Result<Option<PostNormResident>, VindexError> {
+    let (op, site) = match (branch, carrier) {
+        (None, None) => return Ok(None),
+        (Some(op), None) => (op, PostNormSite::Branch),
+        (None, Some(op)) => (op, PostNormSite::Carrier),
+        (Some(_), Some(_)) => {
+            unreachable!("a layer carrying both is refused before the session is built")
+        }
+    };
+    let norm = resident_norm(gpu, store, op)?;
+    Ok(Some(PostNormResident { norm, site }))
+}
+
 /// Load a norm op. Destructured without `..`, so a fact added to
 /// `NormOp` does not compile until this lowering carries it.
-pub(super) fn resident_norm(
+fn resident_norm(
     gpu: &MetalBackend,
     store: &OperandStore,
     op: &NormOp,

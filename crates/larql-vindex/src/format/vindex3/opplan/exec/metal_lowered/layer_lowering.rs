@@ -1,17 +1,18 @@
 //! `LoweredSession::layer_lowering`: one layer's lowered op plan.
 
 use crate::format::vindex3::graph::policy::AttentionSpan;
+use crate::format::vindex3::opplan::exec::kernels::partial_rotary_slice;
 use crate::format::vindex3::opplan::LayerPlan;
 use larql_compute_metal::lowering::attention::{
     AttnShape, AttnWeights, LoweredPosition, QkNormWeights,
 };
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::stack::{
-    HybridFfnLowering, LayerFfnLowering, LayerLowering, RoutedFfnLowering,
+    BlockOrder, HybridFfnLowering, LayerFfnLowering, LayerLowering, RoutedFfnLowering,
 };
 use larql_compute_metal::lowering::{DeviceBuffer, PostNorm};
-use larql_models::config::PositionPolicy;
-use resident::NormResident;
+use larql_models::config::{PositionPolicy, RotaryFrequencyBasis, SublayerOrder};
+use resident::{NormResident, PostNormResident};
 use routed::FfnResident;
 
 #[allow(unused_imports)]
@@ -30,13 +31,18 @@ impl<'a> LoweredSession<'a> {
                 plan_layer.layer
             )
         });
-        let post = |slot: &'b Option<NormResident>, scratch: &'b DeviceBuffer| {
-            slot.as_ref().map(|norm| PostNorm {
-                norm: norm.as_lowered(),
+        let post = |slot: &'b Option<PostNormResident>, scratch: &'b DeviceBuffer| {
+            slot.as_ref().map(|post| PostNorm {
+                norm: post.norm.as_lowered(),
+                site: post.site,
                 scratch,
             })
         };
         LayerLowering {
+            order: match plan_layer.sublayer_order {
+                SublayerOrder::Sequential => BlockOrder::Sequential,
+                SublayerOrder::Parallel => BlockOrder::Parallel,
+            },
             attn: AttnWeights {
                 q: r.q.as_lowered(),
                 k: r.k.as_lowered(),
@@ -59,7 +65,7 @@ impl<'a> LoweredSession<'a> {
                         weight_offset: *offset,
                     },
                 ),
-                norm: r.pre_attn_norm.as_lowered(),
+                norm: r.pre_attn_norm.as_ref().map(NormResident::as_lowered),
                 post_norm: post(&r.post_attn_norm, &self.scratch[7])
                     .filter(|_| !self.ablate.no_post_norms),
             },
@@ -123,11 +129,22 @@ impl<'a> LoweredSession<'a> {
                     PositionPolicy::Relative { .. } => LoweredPosition::None,
                     PositionPolicy::None => LoweredPosition::None,
                     // The proportional table (zeros above the fraction)
-                    // rides this layer's own inv_freq at unit amplitude;
-                    // the rotary-width basis was refused in `new`.
-                    PositionPolicy::PartialRope { theta, .. } => LoweredPosition::Scaled {
+                    // rides this layer's own inv_freq at unit amplitude.
+                    PositionPolicy::PartialRope {
+                        theta,
+                        basis: RotaryFrequencyBasis::HeadWidth,
+                        ..
+                    } => LoweredPosition::Scaled {
                         theta,
                         amplitude: 1.0,
+                    },
+                    PositionPolicy::PartialRope {
+                        theta,
+                        rotary_fraction,
+                        basis: RotaryFrequencyBasis::RotaryWidth,
+                    } => LoweredPosition::Prefix {
+                        theta,
+                        rotary_dim: partial_rotary_slice(a.head_dim, rotary_fraction),
                     },
                 },
                 // A window applies only to a sliding span; a full layer
@@ -155,7 +172,7 @@ impl<'a> LoweredSession<'a> {
                         down: down.as_lowered(),
                         up_bias: up_bias.as_ref(),
                         down_bias: down_bias.as_ref(),
-                        norm: r.pre_ffn_norm.as_lowered(),
+                        norm: r.pre_ffn_norm.as_ref().map(NormResident::as_lowered),
                         post_norm: post(&r.post_ffn_norm, &self.scratch[14])
                             .filter(|_| !self.ablate.no_post_norms),
                     },
@@ -198,7 +215,7 @@ impl<'a> LoweredSession<'a> {
                             // Refused on a hybrid by `plan_fields`.
                             up_bias: None,
                             down_bias: None,
-                            norm: r.pre_ffn_norm.as_lowered(),
+                            norm: r.pre_ffn_norm.as_ref().map(NormResident::as_lowered),
                             // The hybrid applies the layer's post-FFN norm
                             // itself, after summing the branches.
                             post_norm: None,

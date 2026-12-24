@@ -5,8 +5,19 @@ use metal::{Buffer, ComputeCommandEncoderRef};
 #[allow(unused_imports)]
 use super::*;
 
-/// The norm applied to a *branch output* before it joins the residual
-/// stream, under four-norm (`NormPlacement::PrePost`) placement.
+/// Where a [`PostNorm`] acts. The two are different programs over the same
+/// operands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PostNormSite {
+    /// The branch output, before it joins the residual stream:
+    /// `h' = h + norm(branch)`.
+    Branch,
+    /// The residual stream itself, after the branch joined it:
+    /// `h' = norm(h + branch)`.
+    Carrier,
+}
+
+/// The norm applied after a branch, at its declared [`PostNormSite`].
 ///
 /// Its own operand because its facts are not the pre-norm's:
 /// Muse-Glimmer uses eps 1e-5 before its blocks and **1e-8** after them,
@@ -18,9 +29,11 @@ use super::*;
 /// claim from a norm with a neutral weight.
 pub struct PostNorm<'a> {
     pub norm: LoweredNorm<'a>,
-    /// `hidden` floats of scratch. Separate from the branch output
-    /// because the norm reduces over the whole vector before writing,
-    /// so writing in place would race its own reduction.
+    pub site: PostNormSite,
+    /// `hidden` floats of scratch: the normalised branch, or the summed
+    /// stream the norm then reads. Separate from the norm's other end
+    /// because it reduces over the whole vector before writing, so
+    /// writing in place would race its own reduction.
     pub scratch: &'a Buffer,
 }
 

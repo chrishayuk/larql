@@ -31,7 +31,7 @@ use larql_compute::{
 use larql_compute_metal::lowering::attention::{AttnShape, AttnWeights, LoweredPosition};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::stack::{
-    Checkpoint, LayerFfnLowering, LayerLowering, RoutedFfnLowering, StackScratch,
+    BlockOrder, Checkpoint, LayerFfnLowering, LayerLowering, RoutedFfnLowering, StackScratch,
 };
 use larql_compute_metal::lowering::LoweredNorm;
 use larql_compute_metal::lowering::{LoweredMatrix, MatvecTarget};
@@ -532,6 +532,7 @@ fn gpu_stack(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture]) -> Vec<Vec<f32
         .iter()
         .zip(fx)
         .map(|(d, w)| LayerLowering {
+            order: BlockOrder::Sequential,
             attn: AttnWeights {
                 q: LoweredMatrix::F16 {
                     bytes: &d.weights[0],
@@ -552,7 +553,7 @@ fn gpu_stack(gpu: &MetalBackend, h0: &[f32], fx: &[LayerFixture]) -> Vec<Vec<f32
                 o_bias: None,
                 sinks: None,
                 qk_norm: None,
-                norm: LoweredNorm::rms(&d.attn_norm, EPS, NORM_OFFSET),
+                norm: Some(LoweredNorm::rms(&d.attn_norm, EPS, NORM_OFFSET)),
                 post_norm: None,
             },
             attn_shape: attn_shape(),

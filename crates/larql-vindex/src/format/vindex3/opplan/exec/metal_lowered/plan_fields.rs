@@ -7,10 +7,13 @@
 //! interpreters execute all of the facts refused below, so dropping one
 //! gives finite, plausible, wrong logits.
 
-use larql_models::config::{EmbeddingNorm, NormType, PositionPolicy, QkNormScope};
+use larql_models::config::{
+    EmbeddingNorm, NormType, PositionPolicy, QkNormScope, RotaryFrequencyBasis,
+};
 use larql_models::{ExpertRoutingPolicy, MoeRouterKind};
 
 use crate::error::VindexError;
+use crate::format::vindex3::opplan::exec::kernels::partial_rotary_slice;
 use crate::format::vindex3::opplan::{
     AttentionOp, ComponentOpPlan, EmbeddingOp, FfnOp, HybridFfnOp, LayerFfn, LayerPlan, NormOp,
     OutputOp, QkNormOp, RoutedFfnOp,
@@ -19,6 +22,8 @@ use crate::format::vindex3::opplan::{
 /// The weight offset the descriptor MoE path applies to its own input norm:
 /// it has no slot for another.
 const ROUTED_NORM_WEIGHT_OFFSET: f32 = 0.0;
+/// Coordinates one rotary frequency turns.
+const ROTATED_PAIR: usize = 2;
 /// A routed sum multiplied by this is the sum itself.
 const UNSCALED_BRANCH: f32 = 1.0;
 
@@ -73,9 +78,9 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
 fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
     let LayerPlan {
         layer: index,
-        // Every fact of these two is read by `resident_norm`.
+        // Every fact of these is read by `resident_norm`.
         pre_attention_norm: _,
-        post_attention_norm: _,
+        post_attention_norm,
         // The Q/K norm's epsilon.
         declared_norm_eps: _,
         attention,
@@ -87,9 +92,11 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
         residual_scale: _,
         hyper_connection,
         attention_residual,
-        // Refused by `refuse_unlowered_block`, through `block_departure`.
+        // Read by the encoder, and `carrier_norms` by `resident_norm`; the
+        // pairings they have no arm for are refused below, the order
+        // through `block_departure`.
         sublayer_order: _,
-        carrier_norms: _,
+        carrier_norms,
         // The planner's closure count, not an operation.
         operands_accounted: _,
         operands_present: _,
@@ -99,6 +106,23 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
         return Err(refusal(
             &at(""),
             "a residual site other than plain addition",
+        ));
+    }
+    // Both of the other FFN forms read and write one residual stream inside
+    // their own encode.
+    if let (Some(departure), Some(LayerFfn::Routed(_) | LayerFfn::Hybrid(_))) =
+        (layer.block_departure(), ffn)
+    {
+        return Err(refusal(
+            &at(""),
+            &format!("a routed or hybrid FFN in a block that {departure}"),
+        ));
+    }
+    // One post-norm slot per branch, with one site.
+    if carrier_norms.is_some() && (post_attention_norm.is_some() || post_ffn_norm.is_some()) {
+        return Err(refusal(
+            &at(""),
+            "a norm on a branch output beside one on the residual stream",
         ));
     }
     if let Some(op) = attention.softmax() {
@@ -161,7 +185,7 @@ fn refuse_attention(at: &str, op: &AttentionOp) -> Result<(), VindexError> {
     let AttentionOp {
         num_q_heads: _,
         num_kv_heads: _,
-        head_dim: _,
+        head_dim,
         query_scale: _,
         score_scale: _,
         logit_softcapping: _,
@@ -186,6 +210,20 @@ fn refuse_attention(at: &str, op: &AttentionOp) -> Result<(), VindexError> {
     } = op;
     if let PositionPolicy::Relative { .. } = position {
         return Err(refusal(at, &format!("a relative position: {position:?}")));
+    }
+    if let PositionPolicy::PartialRope {
+        rotary_fraction,
+        basis: RotaryFrequencyBasis::RotaryWidth,
+        ..
+    } = position
+    {
+        let width = partial_rotary_slice(*head_dim, *rotary_fraction);
+        if width < ROTATED_PAIR {
+            return Err(refusal(
+                at,
+                &format!("a rotary block of width {width}, which rotates nothing"),
+            ));
+        }
     }
     if let Some(QkNormOp {
         scope: QkNormScope::FullProjection,

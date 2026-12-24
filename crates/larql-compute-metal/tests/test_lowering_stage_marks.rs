@@ -22,7 +22,7 @@ use larql_compute_metal::lowering::attention::{
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnScratch, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::{Stage, StageEncoders};
 use larql_compute_metal::lowering::LoweredNorm;
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_compute_metal::MetalBackend;
 use larql_models::quant::nvfp4;
 use metal::ComputeCommandEncoderRef;
@@ -110,8 +110,9 @@ fn ffn_runs(post_norm: bool) -> Vec<Stage> {
         down: resident(&gpu, HIDDEN, INTER, 4),
         up_bias: None,
         down_bias: None,
-        norm: LoweredNorm::rms(&norm_w, EPS, 0.0),
+        norm: Some(LoweredNorm::rms(&norm_w, EPS, 0.0)),
         post_norm: post_norm.then_some(PostNorm {
+            site: PostNormSite::Branch,
             norm: LoweredNorm::rms(&post_w, EPS, 0.0),
             scratch: &post_scratch,
         }),
@@ -212,7 +213,7 @@ fn attn_tail_runs(case: AttnCase) -> Vec<Stage> {
         o_bias: case.o_bias.then_some(&o_bias),
         sinks: None,
         qk_norm: None,
-        norm: LoweredNorm::rms(&norm_w, EPS, 0.0),
+        norm: Some(LoweredNorm::rms(&norm_w, EPS, 0.0)),
         post_norm: None,
     };
     let s = AttnScratch {

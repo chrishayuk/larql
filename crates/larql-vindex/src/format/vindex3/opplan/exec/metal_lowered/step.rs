@@ -36,6 +36,7 @@ use larql_compute_metal::lowering::profile::{
 use larql_compute_metal::lowering::stack::{HybridScratch, LayerLowering, StackScratch};
 use larql_compute_metal::lowering::{DeviceBuffer, DeviceCommandBuffer};
 
+use super::resident::NormResident;
 use super::{LoweredSession, HYBRID_SCRATCH_BASE, PROFILE_MAX_STAGE_RUNS};
 
 /// A position's command buffer, encoded but not committed: its input
@@ -542,15 +543,15 @@ impl LoweredSession<'_> {
             .gpu
             .encode_stack(encs, &h_in, &layers, &scratch, &checkpoints);
 
-        let has_logits = match (&self.final_norm, &self.head) {
-            (Some(norm), Some(head)) if t >= self.first_read_position => {
+        let has_logits = match &self.head {
+            Some(head) if t >= self.first_read_position => {
                 let hs = HeadScratch {
                     normed: &s[15],
                     raw_logits: &s[17],
                 };
                 let hw = HeadWeights {
                     projection: head.as_lowered(),
-                    norm: norm.as_lowered(),
+                    norm: self.final_norm.as_ref().map(NormResident::as_lowered),
                 };
                 let shape = HeadShape {
                     hidden: self.hidden,

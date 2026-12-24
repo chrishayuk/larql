@@ -54,9 +54,11 @@ pub struct FfnWeights<'a> {
     /// and the residual. `None` = the plan carries none.
     pub up_bias: Option<&'a Buffer>,
     pub down_bias: Option<&'a Buffer>,
-    /// The pre-FFN norm.
-    pub norm: LoweredNorm<'a>,
-    /// The post-FFN norm, under four-norm placement. `None` = absent.
+    /// The pre-FFN norm. `None` = absent: the branch reads its input as it
+    /// is.
+    pub norm: Option<LoweredNorm<'a>>,
+    /// The norm after the branch, on its output or on the stream it
+    /// joined. `None` = absent.
     pub post_norm: Option<PostNorm<'a>>,
 }
 
@@ -136,6 +138,26 @@ impl MetalBackend {
         s: &FfnScratch<'_>,
         shape: &FfnShape,
     ) {
+        self.encode_plan_ffn_from(encs, h_in, h_in, h_out, w, s, shape);
+    }
+
+    /// [`Self::encode_plan_ffn`] with the branch reading `x` and its output
+    /// joining `h_in`: `h_out = h_in + ffn(x)`. A parallel block's FFN
+    /// reads the stream entering the layer, not the one attention wrote.
+    ///
+    /// `x` and `h_out` may be the same buffer: the only dispatch that
+    /// writes `h_out` is the last, and nothing in it reads `x`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn encode_plan_ffn_from(
+        &self,
+        encs: &mut dyn StageEncoders,
+        x: &Buffer,
+        h_in: &Buffer,
+        h_out: &Buffer,
+        w: &FfnWeights<'_>,
+        s: &FfnScratch<'_>,
+        shape: &FfnShape,
+    ) {
         // A-5b rung 2a: under two-norm placement the residual add folds
         // into the down-projection write (bit-identical), one dispatch
         // fewer per layer. Four-norm placement keeps the branch norm.
@@ -151,9 +173,9 @@ impl MetalBackend {
         // `SingleEncoder` ignores the marks.
         let enc = encs.stage(Stage::DenseFfn);
         // 1. pre-FFN norm.
-        self.encode_norm(enc, &w.norm, h_in, s.normed, shape.hidden);
+        let x = self.encode_pre_norm(enc, w.norm.as_ref(), x, s.normed, shape.hidden);
         let enc = encs.stage(Stage::FfnGateUp);
-        self.encode_gate_up_from_normed(enc, w, s, shape);
+        self.encode_gate_up(enc, x, w, s, shape);
         let enc = encs.stage(Stage::DenseFfn);
         self.encode_ffn_activation(enc, w, s, shape, shape.intermediate);
         let enc = encs.stage(Stage::FfnDown);
@@ -189,9 +211,9 @@ impl MetalBackend {
                 // 4. down projection.
                 self.encode_ffn_down(enc, w, s, shape);
                 let enc = encs.stage(Stage::DenseFfn);
-                // 5. post-FFN norm (four-norm placement only), then the
-                //    residual, scaled by the plan's residual-scale op when
-                //    it carries one (Granite `residual_multiplier`).
+                // 5. the residual, scaled by the plan's residual-scale op
+                //    when it carries one (Granite `residual_multiplier`),
+                //    with the post-FFN norm on its declared side of it.
                 self.encode_branch_norm_then_residual(
                     enc,
                     h_in,
@@ -232,7 +254,7 @@ impl MetalBackend {
         s: &FfnScratch<'_>,
         shape: &FfnShape,
     ) {
-        self.encode_gate_up_act_from_normed(enc, w, s, shape);
+        self.encode_gate_up_act(enc, s.normed, w, s, shape);
         self.encode_ffn_down(enc, w, s, shape);
     }
 
@@ -271,27 +293,29 @@ impl MetalBackend {
         shape: &FfnShape,
     ) {
         // 1. pre-FFN norm.
-        self.encode_norm(enc, &w.norm, h_in, s.normed, shape.hidden);
-        self.encode_gate_up_act_from_normed(enc, w, s, shape);
+        let x = self.encode_pre_norm(enc, w.norm.as_ref(), h_in, s.normed, shape.hidden);
+        self.encode_gate_up_act(enc, x, w, s, shape);
     }
 
-    /// Steps 2–3: gate/up over `s.normed`, activation into `s.act`.
-    fn encode_gate_up_act_from_normed(
+    /// Steps 2–3: gate/up over `x`, activation into `s.act`.
+    fn encode_gate_up_act(
         &self,
         enc: &ComputeCommandEncoderRef,
+        x: &Buffer,
         w: &FfnWeights<'_>,
         s: &FfnScratch<'_>,
         shape: &FfnShape,
     ) {
-        self.encode_gate_up_from_normed(enc, w, s, shape);
+        self.encode_gate_up(enc, x, w, s, shape);
         self.encode_ffn_activation(enc, w, s, shape, shape.intermediate);
     }
 
-    /// Step 2: the gate (when there is one) and up projections over
-    /// `s.normed`, then the up bias.
-    fn encode_gate_up_from_normed(
+    /// Step 2: the gate (when there is one) and up projections over `x`,
+    /// then the up bias.
+    fn encode_gate_up(
         &self,
         enc: &ComputeCommandEncoderRef,
+        x: &Buffer,
         w: &FfnWeights<'_>,
         s: &FfnScratch<'_>,
         shape: &FfnShape,
@@ -307,16 +331,14 @@ impl MetalBackend {
             gate_segment,
             nvfp4_segment(&w.up, s.up, 0, shape.intermediate),
         ) {
-            (Some(g), Some(u)) => {
-                self.encode_nvfp4_matvec_segments(enc, s.normed, shape.hidden, &[g, u])
-            }
+            (Some(g), Some(u)) => self.encode_nvfp4_matvec_segments(enc, x, shape.hidden, &[g, u]),
             _ => {
                 if let Some(gate) = &w.gate {
                     self.encode_matvec(
                         enc,
                         gate,
                         &MatvecTarget {
-                            x: s.normed,
+                            x,
                             out: s.gate,
                             out_offset: 0,
                             n: shape.intermediate,
@@ -328,7 +350,7 @@ impl MetalBackend {
                     enc,
                     &w.up,
                     &MatvecTarget {
-                        x: s.normed,
+                        x,
                         out: s.up,
                         out_offset: 0,
                         n: shape.intermediate,
@@ -420,15 +442,32 @@ impl MetalBackend {
         shape: &FfnShape,
         rows: usize,
     ) -> Result<(), String> {
+        self.encode_plan_ffn_rows_from(encs, h_in, h_in, h_out, w, s, post_scratch, shape, rows)
+    }
+
+    /// VERIFY-N: [`Self::encode_plan_ffn_from`] over `rows` positions.
+    #[allow(clippy::too_many_arguments)]
+    pub fn encode_plan_ffn_rows_from(
+        &self,
+        encs: &mut dyn StageEncoders,
+        x: &Buffer,
+        h_in: &Buffer,
+        h_out: &Buffer,
+        w: &FfnWeights<'_>,
+        s: &FfnScratch<'_>,
+        post_scratch: &Buffer,
+        shape: &FfnShape,
+        rows: usize,
+    ) -> Result<(), String> {
         let enc = encs.stage(Stage::DenseFfn);
-        self.encode_norm_rows(enc, &w.norm, h_in, s.normed, shape.hidden, rows);
+        let x = self.encode_pre_norm_rows(enc, w.norm.as_ref(), x, s.normed, shape.hidden, rows);
         let gate = w.gate.as_ref().map(|gate| (gate, s.gate));
         for (m, out) in gate.into_iter().chain([(&w.up, s.up)]) {
             self.encode_matmul_rows(
                 enc,
                 m,
                 &MatmulRowsTarget {
-                    x: s.normed,
+                    x,
                     x_offset: 0,
                     out,
                     out_offset: 0,

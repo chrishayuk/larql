@@ -339,10 +339,11 @@ fn run_lowered(
         o_bias: None,
         sinks: None,
         qk_norm: None,
-        norm: LoweredNorm::rms(&norm_buf, EPS, NORM_OFFSET),
+        norm: Some(LoweredNorm::rms(&norm_buf, EPS, NORM_OFFSET)),
         post_norm: post_buf
             .as_ref()
             .map(|b| larql_compute_metal::lowering::PostNorm {
+                site: larql_compute_metal::lowering::PostNormSite::Branch,
                 norm: LoweredNorm::rms(b, POST_EPS, NORM_OFFSET),
                 scratch: &post_scratch,
             }),

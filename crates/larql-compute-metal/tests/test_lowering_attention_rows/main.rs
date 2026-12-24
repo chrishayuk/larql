@@ -46,7 +46,7 @@ use larql_compute_metal::lowering::attention::{
 };
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::LoweredNorm;
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_compute_metal::ops::kv_seqpar::SeqparRequest;
 use larql_compute_metal::ops::kv_splitk::{ml_part_len, SplitKScratch, SPLITK_MAX_CHUNKS};
 use larql_compute_metal::{route_witness, MetalBackend};
@@ -386,8 +386,9 @@ fn run_case(gpu: &MetalBackend, c: &Case) -> Outcome {
             k: &k_norm,
             weight_offset: OFFSET,
         }),
-        norm: LoweredNorm::rms(&norm, EPS, OFFSET),
+        norm: Some(LoweredNorm::rms(&norm, EPS, OFFSET)),
         post_norm: full.then_some(PostNorm {
+            site: PostNormSite::Branch,
             norm: LoweredNorm::rms(&post, POST_EPS, OFFSET),
             scratch: &post_single,
         }),

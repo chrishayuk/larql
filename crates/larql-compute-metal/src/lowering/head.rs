@@ -29,8 +29,9 @@ use crate::MetalBackend;
 pub struct HeadWeights<'a> {
     pub projection: LoweredMatrix<'a>,
     /// The final norm, with its own offset: Glimmer's is **uncentred**
-    /// (0.0) where its branch norms are centred (1.0).
-    pub norm: LoweredNorm<'a>,
+    /// (0.0) where its branch norms are centred (1.0). `None` = absent:
+    /// the head projects the residual stream as the last layer left it.
+    pub norm: Option<LoweredNorm<'a>>,
 }
 
 /// Device scratch: `hidden` then `vocab` floats.
@@ -61,12 +62,12 @@ impl MetalBackend {
         shape: &HeadShape,
     ) {
         let enc = encs.stage(Stage::Head);
-        self.encode_norm(enc, &w.norm, h_final, s.normed, shape.hidden);
+        let x = self.encode_pre_norm(enc, w.norm.as_ref(), h_final, s.normed, shape.hidden);
         self.encode_matvec(
             enc,
             &w.projection,
             &MatvecTarget {
-                x: s.normed,
+                x,
                 out: s.raw_logits,
                 out_offset: 0,
                 n: shape.vocab,
@@ -104,12 +105,13 @@ impl MetalBackend {
         rows: usize,
     ) -> Result<(), String> {
         let enc = encs.stage(Stage::Head);
-        self.encode_norm_rows(enc, &w.norm, h_final, s.normed, shape.hidden, rows);
+        let x =
+            self.encode_pre_norm_rows(enc, w.norm.as_ref(), h_final, s.normed, shape.hidden, rows);
         self.encode_matmul_rows(
             enc,
             &w.projection,
             &MatmulRowsTarget {
-                x: s.normed,
+                x,
                 x_offset: 0,
                 out: s.raw_logits,
                 out_offset: 0,

@@ -27,10 +27,10 @@ use larql_compute_metal::lowering::ffn::{FfnActivation, FfnScratch, FfnShape, Ff
 use larql_compute_metal::lowering::head::{HeadScratch, HeadShape, HeadWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::stack::{
-    Checkpoint, LayerFfnLowering, LayerLowering, StackScratch,
+    BlockOrder, Checkpoint, LayerFfnLowering, LayerLowering, StackScratch,
 };
 use larql_compute_metal::lowering::LoweredNorm;
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_compute_metal::MetalBackend;
 use larql_models::quant::nvfp4;
 
@@ -226,8 +226,9 @@ fn ffn_case(gpu: &MetalBackend, c: &FfnCase) -> (Vec<f32>, Vec<f32>) {
         down: down.lowered(),
         up_bias: None,
         down_bias: None,
-        norm: LoweredNorm::rms(&norm, EPS, OFFSET),
+        norm: Some(LoweredNorm::rms(&norm, EPS, OFFSET)),
         post_norm: c.post_norm.then_some(PostNorm {
+            site: PostNormSite::Branch,
             norm: LoweredNorm::rms(&post, POST_EPS, OFFSET),
             scratch: &post_single,
         }),
@@ -347,7 +348,7 @@ fn head_case(
     let h = det(ROWS * HIDDEN, 9, 1.0);
     let w = HeadWeights {
         projection: proj.lowered(),
-        norm: LoweredNorm::rms(&norm, EPS, HEAD_OFFSET),
+        norm: Some(LoweredNorm::rms(&norm, EPS, HEAD_OFFSET)),
     };
     let shape = HeadShape {
         hidden: HIDDEN,
@@ -518,6 +519,7 @@ fn layers<'a>(
                 FfnActivation::GeluTanh
             };
             LayerLowering {
+                order: BlockOrder::Sequential,
                 attn: AttnWeights {
                     q: d.mats[0].lowered(),
                     k: d.mats[1].lowered(),
@@ -530,8 +532,9 @@ fn layers<'a>(
                     o_bias: None,
                     sinks: None,
                     qk_norm: None,
-                    norm: LoweredNorm::rms(&d.norms[0], EPS, OFFSET),
+                    norm: Some(LoweredNorm::rms(&d.norms[0], EPS, OFFSET)),
                     post_norm: four_norm.then_some(PostNorm {
+                        site: PostNormSite::Branch,
                         norm: LoweredNorm::rms(&d.norms[1], POST_EPS, OFFSET),
                         scratch: post_attn,
                     }),
@@ -544,8 +547,9 @@ fn layers<'a>(
                         down: d.mats[6].lowered(),
                         up_bias: None,
                         down_bias: None,
-                        norm: LoweredNorm::rms(&d.norms[2], EPS, OFFSET),
+                        norm: Some(LoweredNorm::rms(&d.norms[2], EPS, OFFSET)),
                         post_norm: four_norm.then_some(PostNorm {
+                            site: PostNormSite::Branch,
                             norm: LoweredNorm::rms(&d.norms[3], POST_EPS, OFFSET),
                             scratch: post_ffn,
                         }),

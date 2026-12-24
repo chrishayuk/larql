@@ -36,9 +36,9 @@
 use larql_compute_metal::lowering::attention::{AttnShape, AttnWeights, LoweredPosition};
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
-use larql_compute_metal::lowering::stack::{LayerLowering, StackScratch};
+use larql_compute_metal::lowering::stack::{BlockOrder, LayerLowering, StackScratch};
 use larql_compute_metal::lowering::LoweredNorm;
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_models::quant::nvfp4;
 
 const LAYERS: usize = 4;
@@ -382,6 +382,7 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                 tensor_scale: ts,
             };
             LayerLowering {
+                order: BlockOrder::Sequential,
                 attn: AttnWeights {
                     q: pr(0, w.q.tensor_scale),
                     k: pr(2, w.k.tensor_scale),
@@ -394,8 +395,9 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                     o_bias: None,
                     sinks: None,
                     qk_norm: None,
-                    norm: LoweredNorm::rms(&d.norms[l][0], EPS, OFFSET),
+                    norm: Some(LoweredNorm::rms(&d.norms[l][0], EPS, OFFSET)),
                     post_norm: Some(PostNorm {
+                        site: PostNormSite::Branch,
                         norm: LoweredNorm::rms(&d.norms[l][1], POST_EPS, OFFSET),
                         scratch: &d.post_a,
                     }),
@@ -447,8 +449,9 @@ fn step(d: &Device<'_>, ws: &[LayerW], h0: &[f32], t: usize, share: bool) -> Vec
                         },
                         up_bias: None,
                         down_bias: None,
-                        norm: LoweredNorm::rms(&d.norms[l][2], EPS, OFFSET),
+                        norm: Some(LoweredNorm::rms(&d.norms[l][2], EPS, OFFSET)),
                         post_norm: Some(PostNorm {
+                            site: PostNormSite::Branch,
                             norm: LoweredNorm::rms(&d.norms[l][3], POST_EPS, OFFSET),
                             scratch: &d.post_f,
                         }),

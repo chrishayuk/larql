@@ -430,8 +430,9 @@ fn run_lowered(
         o_bias: None,
         sinks: None,
         qk_norm: None,
-        norm: LoweredNorm::rms(&attn_norm_buf, EPS, NORM_OFFSET),
+        norm: Some(LoweredNorm::rms(&attn_norm_buf, EPS, NORM_OFFSET)),
         post_norm: Some(larql_compute_metal::lowering::PostNorm {
+            site: larql_compute_metal::lowering::PostNormSite::Branch,
             norm: LoweredNorm::rms(&attn_post_buf, POST_EPS, NORM_OFFSET),
             scratch: &attn_post_scratch,
         }),
@@ -497,8 +498,9 @@ fn run_lowered(
         },
         up_bias: None,
         down_bias: None,
-        norm: LoweredNorm::rms(&ffn_norm_buf, EPS, NORM_OFFSET),
+        norm: Some(LoweredNorm::rms(&ffn_norm_buf, EPS, NORM_OFFSET)),
         post_norm: Some(larql_compute_metal::lowering::PostNorm {
+            site: larql_compute_metal::lowering::PostNormSite::Branch,
             norm: LoweredNorm::rms(&ffn_post_buf, POST_EPS, NORM_OFFSET),
             scratch: &ffn_post_scratch,
         }),

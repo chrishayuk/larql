@@ -127,6 +127,40 @@ impl MetalBackend {
         }
     }
 
+    /// Encode a branch's pre-norm of `x` and return what the branch then
+    /// reads: `normed`, or `x` itself when the plan carries no pre-norm.
+    pub(super) fn encode_pre_norm<'b>(
+        &self,
+        enc: &ComputeCommandEncoderRef,
+        norm: Option<&LoweredNorm<'_>>,
+        x: &'b Buffer,
+        normed: &'b Buffer,
+        len: usize,
+    ) -> &'b Buffer {
+        let Some(norm) = norm else {
+            return x;
+        };
+        self.encode_norm(enc, norm, x, normed, len);
+        normed
+    }
+
+    /// VERIFY-N: [`Self::encode_pre_norm`] over `rows` positions.
+    pub(super) fn encode_pre_norm_rows<'b>(
+        &self,
+        enc: &ComputeCommandEncoderRef,
+        norm: Option<&LoweredNorm<'_>>,
+        x: &'b Buffer,
+        normed: &'b Buffer,
+        len: usize,
+        rows: usize,
+    ) -> &'b Buffer {
+        let Some(norm) = norm else {
+            return x;
+        };
+        self.encode_norm_rows(enc, norm, x, normed, len, rows);
+        normed
+    }
+
     /// The cooperative LayerNorm, one threadgroup per row.
     fn encode_layer_norm_rows(
         &self,

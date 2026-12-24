@@ -5,6 +5,7 @@
 //! to values f16 holds exactly: both sides then run the same weights and the
 //! comparison is of the arithmetic alone.
 
+mod blocks;
 mod input_position;
 mod ops;
 
@@ -205,5 +206,9 @@ fn max_diff(a: &[Vec<f32>], b: &[Vec<f32>]) -> f32 {
 
 fn assert_close(what: &str, want: &[Vec<f32>], got: &[Vec<f32>]) {
     let drift = max_diff(want, got);
-    assert!(drift < TOLERANCE, "{what} drifts by {drift}");
+    let largest = want.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
+    assert!(
+        drift < TOLERANCE,
+        "{what} drifts by {drift} on logits of up to {largest}"
+    );
 }

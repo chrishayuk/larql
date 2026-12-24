@@ -238,20 +238,7 @@ fn load_weight_as(
                 let k = operand.shape.get(1).copied().unwrap_or(0);
                 return nvfp4_from_stored(&raw.bytes, rows, k, &operand.tensor);
             }
-            match raw.dtype.as_str() {
-                DTYPE_BF16 => Ok(LoadedWeight::F16(bf16_bytes_to_f16(
-                    &raw.bytes,
-                    &operand.tensor,
-                )?)),
-                DTYPE_F32 => Ok(LoadedWeight::F16(f32_bytes_to_f16(
-                    &raw.bytes,
-                    &operand.tensor,
-                )?)),
-                other => Err(VindexError::Parse(format!(
-                    "tensor `{}`: no judged f16 narrowing for dtype `{other}`",
-                    operand.tensor
-                ))),
-            }
+            narrow_to_f16(&raw, &operand.tensor)
         }
     }
 }
@@ -384,12 +371,14 @@ pub(super) fn nvfp4_from_stored(
 }
 
 /// Bind an already-read float operand as f16, the narrowing the F16 arm
-/// performs. Shared so the stored-precision path cannot drift from it.
+/// performs. Shared so the stored-precision path cannot drift from it. An
+/// operand stored in f16 has nothing to narrow and binds verbatim.
 pub(super) fn narrow_to_f16(
     raw: &super::super::operands::RawOperand,
     name: &str,
 ) -> Result<LoadedWeight, VindexError> {
     match raw.dtype.as_str() {
+        DTYPE_F16 => Ok(LoadedWeight::F16(AlignedBytes::from_bytes(&raw.bytes))),
         DTYPE_BF16 => Ok(LoadedWeight::F16(bf16_bytes_to_f16(&raw.bytes, name)?)),
         DTYPE_F32 => Ok(LoadedWeight::F16(f32_bytes_to_f16(&raw.bytes, name)?)),
         other => Err(VindexError::Parse(format!(

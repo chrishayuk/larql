@@ -150,7 +150,7 @@ fn run_lowered(
             scales_offset: 0,
             tensor_scale: proj.tensor_scale,
         },
-        norm: LoweredNorm::rms(&n_buf, eps, offset),
+        norm: Some(LoweredNorm::rms(&n_buf, eps, offset)),
     };
     let s = HeadScratch {
         normed: &normed,

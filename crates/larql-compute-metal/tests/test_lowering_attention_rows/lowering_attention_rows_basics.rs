@@ -222,7 +222,7 @@ fn attention_rows_refuses_the_output_gate_by_name() {
         o_bias: None,
         sinks: None,
         qk_norm: None,
-        norm: LoweredNorm::rms(&buf, EPS, OFFSET),
+        norm: Some(LoweredNorm::rms(&buf, EPS, OFFSET)),
         post_norm: None,
     };
     let s = AttnScratch {
