@@ -2,9 +2,9 @@
  "schema": "model-qualification/1",
  "repo": "EleutherAI/pythia-410m",
  "revision": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
- "started": "2026-12-24T03:20:11.300679+00:00",
+ "started": "2026-12-24T04:01:52.585701+00:00",
  "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
- "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
   "admission": {
@@ -20,15 +20,15 @@
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.001423339815797675,
-      "median_abs_logprob": 0.0006651639476515925,
+      "max_abs_logprob": 0.0005936420799130815,
+      "median_abs_logprob": 0.0003878891746396107,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.0030187107394397117,
-      "median_abs_logprob": 0.0011665937723996933,
+      "max_abs_logprob": 0.001766048906802098,
+      "median_abs_logprob": 0.0005855222111197378,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      }
@@ -36,122 +36,122 @@
     "skipped": [
      "n300"
     ],
-    "max_abs_logprob": 0.0030187107394397117
+    "max_abs_logprob": 0.001766048906802098
    },
    "production-stored": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0013554849196921737,
-      "median_abs_logprob": 0.0006692950654656471,
+      "max_abs_logprob": 0.0008124175765438224,
+      "median_abs_logprob": 0.00037558735130094334,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.003414840099878802,
-      "median_abs_logprob": 0.0013135532530128557,
+      "max_abs_logprob": 0.0015849916377010942,
+      "median_abs_logprob": 0.0006241682266043824,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00901036657567289,
-      "median_abs_logprob": 0.0019269549256986096,
+      "max_abs_logprob": 0.005911794535496284,
+      "median_abs_logprob": 0.0010662400899690283,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00901036657567289
+    "max_abs_logprob": 0.005911794535496284
    },
    "production": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0013554849196921737,
-      "median_abs_logprob": 0.0006692950654656471,
+      "max_abs_logprob": 0.0008124175765438224,
+      "median_abs_logprob": 0.00037558735130094334,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.003414840099878802,
-      "median_abs_logprob": 0.0013135532530128557,
+      "max_abs_logprob": 0.0015849916377010942,
+      "median_abs_logprob": 0.0006241682266043824,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00901036657567289,
-      "median_abs_logprob": 0.0019269549256986096,
+      "max_abs_logprob": 0.005911794535496284,
+      "median_abs_logprob": 0.0010662400899690283,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00901036657567289
+    "max_abs_logprob": 0.005911794535496284
    },
    "metal-device": {
     "status": "REFUSED",
     "case": "n8",
-    "reason": "weights resident in 0.6 s \u2014 layers 0..24 of 24 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
+    "reason": "weights resident in 0.4 s \u2014 layers 0..24 of 24 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
    },
    "metal-lowered-f16": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 0.0010498303032537848,
-      "median_abs_logprob": 0.0007487926205707041,
+      "max_abs_logprob": 0.0011630092618339916,
+      "median_abs_logprob": 0.0005111694301520586,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 0.0036020914486574185,
-      "median_abs_logprob": 0.0012377587547733881,
+      "max_abs_logprob": 0.0016913411741938944,
+      "median_abs_logprob": 0.0006039188481121727,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.010775693937826958,
-      "median_abs_logprob": 0.0019342789026310925,
+      "max_abs_logprob": 0.006238442660869481,
+      "median_abs_logprob": 0.0010680447176110164,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.010775693937826958
+    "max_abs_logprob": 0.006238442660869481
    }
   },
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 951.0,
-    "peak_memory_bytes": 1192183896,
-    "load_average_1m": 34.48779296875
+    "steady_ms_per_token": 516.0,
+    "peak_memory_bytes": 1194805336,
+    "load_average_1m": 33.8984375
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 59.0,
-    "peak_memory_bytes": 1195952216,
-    "load_average_1m": 34.43798828125
+    "steady_ms_per_token": 41.0,
+    "peak_memory_bytes": 1196034160,
+    "load_average_1m": 33.8984375
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 47.0,
-    "peak_memory_bytes": 1195804784,
-    "load_average_1m": 34.48291015625
+    "steady_ms_per_token": 43.0,
+    "peak_memory_bytes": 1195968624,
+    "load_average_1m": 32.865234375
    },
    "metal-lowered-f16": {
     "status": "PASS",
-    "steady_ms_per_token": 4.07,
-    "peak_memory_bytes": 1436649176,
-    "load_average_1m": 34.48291015625
+    "steady_ms_per_token": 3.68,
+    "peak_memory_bytes": 1435010776,
+    "load_average_1m": 32.865234375
    }
   },
   "tokens": {
@@ -451,5 +451,10 @@
    "shared_top": 5,
    "top1_kept": true
   }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 0.001297091956530494,
+  "n64": 0.0030336922163272106,
+  "n300": 0.0073684897746773
  }
 }
