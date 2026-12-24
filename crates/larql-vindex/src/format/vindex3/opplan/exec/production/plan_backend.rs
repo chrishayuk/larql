@@ -174,7 +174,7 @@ impl PlanBackend for ProductionBackend {
         tap: &mut dyn FnMut(&[f32]),
     ) -> Result<Vec<f32>, VindexError> {
         require_executable_gate("production", call.gate_policy)?;
-        refuse_gated_up_bias(call.gate.is_some(), call.up_bias)?;
+        refuse_gated_up_bias("production", call.gate.is_some(), call.up_bias)?;
         let mut up = project_matrix(&call.up, call.x, call.intermediate, call.hidden)?;
         if let Some(bias) = call.up_bias {
             add_bias_in_place(&mut up, bias);
@@ -207,7 +207,7 @@ impl PlanBackend for ProductionBackend {
     /// `slabs/call` 5.03 -> 2.81 and a 42% loss against serial decode.
     fn ffn_many(&self, call: FfnManyCall<'_>) -> Result<Vec<Vec<f32>>, VindexError> {
         require_executable_gate("production", call.gate_policy)?;
-        refuse_gated_up_bias(call.gate.is_some(), call.up_bias)?;
+        refuse_gated_up_bias("production", call.gate.is_some(), call.up_bias)?;
         let mut ups = project_matrix_many(&call.up, call.xs, call.intermediate, call.hidden)?;
         if let Some(bias) = call.up_bias {
             for up in ups.iter_mut() {
@@ -493,15 +493,4 @@ impl ProductionBackend {
         }
         result
     }
-}
-
-/// An up-projection bias beside a GATED FFN has no judged form here — no
-/// family declares one, and which branch it biases would be a guess.
-fn refuse_gated_up_bias(gated: bool, up_bias: Option<&[f32]>) -> Result<(), VindexError> {
-    if gated && up_bias.is_some() {
-        return Err(VindexError::Parse(
-            "production: an up-projection bias on a GATED FFN has no judged form".to_string(),
-        ));
-    }
-    Ok(())
 }

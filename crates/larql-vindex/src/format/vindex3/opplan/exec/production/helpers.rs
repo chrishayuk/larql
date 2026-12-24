@@ -42,7 +42,7 @@ pub(in super::super) fn add_output_bias(call: &AttentionCall<'_>, out: &mut [f32
 
 /// `x[i] += b[i]`; a length mismatch is a geometry bug closure refuses,
 /// so it panics rather than pads.
-pub(super) fn add_bias_in_place(x: &mut [f32], b: &[f32]) {
+pub(in super::super) fn add_bias_in_place(x: &mut [f32], b: &[f32]) {
     assert_eq!(
         x.len(),
         b.len(),
@@ -360,4 +360,19 @@ pub(in super::super) struct ProjectedAttention {
     /// the query projection. `None` for a gate with its own operand, and
     /// for a layer with no gate at all.
     pub(in super::super) gate: Option<Vec<f32>>,
+}
+
+/// An up-projection bias beside a GATED FFN has no judged form here — no
+/// family declares one, and which branch it biases would be a guess.
+pub(in super::super) fn refuse_gated_up_bias(
+    backend: &str,
+    gated: bool,
+    up_bias: Option<&[f32]>,
+) -> Result<(), VindexError> {
+    if gated && up_bias.is_some() {
+        return Err(VindexError::Parse(format!(
+            "{backend}: an up-projection bias on a GATED FFN has no judged form"
+        )));
+    }
+    Ok(())
 }

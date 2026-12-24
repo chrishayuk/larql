@@ -122,12 +122,13 @@ impl ProductionBackend {
 }
 
 /// The FFN's elementwise middle, shared by the one-position and
-/// many-position arms so the two cannot drift into different arithmetic.
+/// many-position arms and the device backend, so none can drift into
+/// different arithmetic.
 ///
 /// The activation ONLY. The three projections around it are timed by the
 /// executor, and a timer that spanned them would make this class the
 /// whole FFN.
-fn ffn_activation(
+pub(super) fn ffn_activation(
     gate: Option<&[f32]>,
     up: &[f32],
     activation: Activation,
@@ -178,7 +179,7 @@ fn ffn_activation(
 /// Naming what is missing, rather than silently reusing the reference's
 /// scalar loop: two backends that share arithmetic agree by construction,
 /// and that agreement is exactly what this rung must not manufacture.
-pub(super) fn unsupported_activation(shape: &str, activation: Activation) -> VindexError {
+fn unsupported_activation(shape: &str, activation: Activation) -> VindexError {
     VindexError::Parse(format!(
         "no production {shape}-FFN kernel for activation {activation:?} — refusing rather \
          than borrowing the reference backend's arithmetic"

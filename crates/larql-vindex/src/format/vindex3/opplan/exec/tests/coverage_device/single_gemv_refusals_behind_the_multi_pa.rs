@@ -199,44 +199,87 @@ fn an_ffn_with_an_unsupported_activation_refuses_gated_and_ungated() {
     let up = lcg_values(FFN_INTERMEDIATE * FFN_HIDDEN, 17);
     let down = lcg_values(FFN_HIDDEN * FFN_INTERMEDIATE, 18);
     let x = lcg_values(FFN_HIDDEN, 19);
-    for (shape, gate) in [("gated", Some(WeightSlice::F32(&up))), ("ungated", None)] {
+    for (shape, gate, activation) in [
+        ("gated", Some(WeightSlice::F32(&up)), Activation::Gelu),
+        ("ungated", None, Activation::Relu),
+    ] {
         let err = backend
             .ffn(ffn_call(
                 &x,
                 gate,
                 WeightSlice::F32(&up),
                 WeightSlice::F32(&down),
-                Activation::Gelu,
+                activation,
             ))
             .unwrap_err();
         let message = err.to_string();
         assert!(
-            message.contains(&format!("{shape}-FFN")) && message.contains("Gelu"),
+            message.contains(&format!("{shape}-FFN"))
+                && message.contains(&format!("{activation:?}")),
             "{shape}: {message}"
         );
     }
 }
 
-/// The device backend does not lower FFN projection biases; a plan that
-/// carries them is refused by name, never run unbiased.
+/// The up bias lands before the nonlinearity and the down bias after the
+/// down projection, under the exact GELU as well as the tanh one.
 #[test]
-fn ffn_projection_biases_are_refused_by_name() {
+fn an_ungated_ffn_adds_its_projection_biases_around_the_activation() {
     let backend = DevicePlanBackend::new(LoopDevice, "loop-device-biased", WeightFormat::F32);
     let up = lcg_values(FFN_INTERMEDIATE * FFN_HIDDEN, 21);
     let down = lcg_values(FFN_HIDDEN * FFN_INTERMEDIATE, 22);
     let x = lcg_values(FFN_HIDDEN, 23);
+    let up_bias = lcg_values(FFN_INTERMEDIATE, 24);
+    let down_bias = lcg_values(FFN_HIDDEN, 25);
+    for activation in [Activation::GeluTanh, Activation::Gelu] {
+        let f = |v: f32| match activation {
+            Activation::Gelu => larql_compute::ffn::gelu_exact(v),
+            _ => larql_compute::ffn::gelu_tanh(v),
+        };
+        let mut call = ffn_call(
+            &x,
+            None,
+            WeightSlice::F32(&up),
+            WeightSlice::F32(&down),
+            activation,
+        );
+        call.up_bias = Some(&up_bias);
+        call.down_bias = Some(&down_bias);
+        let got = backend.ffn(call).unwrap();
+        let inner: Vec<f32> = matvec_rows(&up, FFN_INTERMEDIATE, FFN_HIDDEN, &x)
+            .into_iter()
+            .zip(&up_bias)
+            .map(|(u, b)| f(u + b))
+            .collect();
+        let expected: Vec<f32> = matvec_rows(&down, FFN_HIDDEN, FFN_INTERMEDIATE, &inner)
+            .into_iter()
+            .zip(&down_bias)
+            .map(|(d, b)| d + b)
+            .collect();
+        assert!(
+            max_abs(&got, &expected) < LOOP_NOISE_CEILING,
+            "{activation:?}: biased FFN diverges from down · f(up · x + b) + c"
+        );
+    }
+}
+
+/// No family declares an up bias beside a gate, so which branch it biases
+/// is unjudged: refused by name.
+#[test]
+fn an_up_bias_on_a_gated_ffn_is_refused_by_name() {
+    let backend = DevicePlanBackend::new(LoopDevice, "loop-device-gated-bias", WeightFormat::F32);
+    let up = lcg_values(FFN_INTERMEDIATE * FFN_HIDDEN, 26);
+    let down = lcg_values(FFN_HIDDEN * FFN_INTERMEDIATE, 27);
+    let x = lcg_values(FFN_HIDDEN, 28);
     let bias = vec![0.5; FFN_INTERMEDIATE];
     let mut call = ffn_call(
         &x,
-        None,
+        Some(WeightSlice::F32(&up)),
         WeightSlice::F32(&up),
         WeightSlice::F32(&down),
-        Activation::GeluTanh,
+        Activation::Silu,
     );
     call.up_bias = Some(&bias);
     let err = backend.ffn(call).unwrap_err().to_string();
-    assert!(
-        err.contains("FFN projection biases are not lowered"),
-        "{err}"
-    );
+    assert!(err.contains("up-projection bias on a GATED FFN"), "{err}");
 }
