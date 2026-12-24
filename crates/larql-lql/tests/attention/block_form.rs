@@ -1,11 +1,12 @@
 //! The site statements on the two blocks that are not sequential pre-norm: GPT-1, whose norms act on the residual
-//! stream itself, and GPT-NeoX, whose attention and FFN both read the residual that entered the layer. OPT, a
-//! sequential pre-norm block with a biased ReLU FFN and an offset position table, runs beside them.
+//! stream itself, and GPT-NeoX, whose attention and FFN both read the residual that entered the layer. OPT and
+//! BLOOM, sequential pre-norm blocks whose position is an offset table and ALiBi, run beside them.
 
 use std::path::Path;
 
 use larql_lql::{run_batch_json_in, Session};
 use larql_vindex::format::vindex3::fixtures::encode_fixture_container;
+use larql_vindex::format::vindex3::fixtures_bloom::miniature_bloom;
 use larql_vindex::format::vindex3::fixtures_gpt_neox::miniature_gpt_neox;
 use larql_vindex::format::vindex3::fixtures_openai_gpt::miniature_openai_gpt;
 use larql_vindex::format::vindex3::fixtures_opt::miniature_opt;
@@ -39,6 +40,10 @@ fn opt(dir: &Path) {
     miniature_opt(dir);
 }
 
+fn bloom(dir: &Path) {
+    miniature_bloom(dir);
+}
+
 fn neox(dir: &Path) {
     miniature_gpt_neox(dir);
 }
@@ -57,7 +62,7 @@ fn score(s: &mut Session, prompt: &str, with: &str) -> Value {
 /// What `CAPTURE SITE` reads at each point is what the block reads or writes there: put back, it changes nothing.
 #[test]
 fn a_captured_site_put_back_is_the_run_itself_on_every_block() {
-    for write in [gpt1 as fn(&Path), neox, opt] {
+    for write in [gpt1 as fn(&Path), neox, opt, bloom] {
         with_session(write, |s| {
             let plain = score(s, ONE, "");
             for site in SITES {

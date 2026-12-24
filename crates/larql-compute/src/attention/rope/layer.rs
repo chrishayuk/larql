@@ -57,6 +57,13 @@ pub fn layer_rope_plan(
                 "relative position (d_rel {d_rel}, extent {extent}) is declared but not implemented"
             )))
         }
+        PositionPolicy::Alibi => {
+            return Err(refuse(
+                "ALiBi (a per-head distance bias on the attention scores) is declared but not \
+                 implemented on this path"
+                    .to_string(),
+            ))
+        }
         PositionPolicy::Rope { theta }
         | PositionPolicy::Linear { theta, .. }
         | PositionPolicy::Llama3 { theta, .. }

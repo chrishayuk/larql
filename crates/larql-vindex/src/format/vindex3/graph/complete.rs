@@ -89,7 +89,10 @@ fn implies_stack_ops(kind: ObjectKind) -> bool {
 fn implies_head_ops(kind: ObjectKind) -> bool {
     matches!(
         kind,
-        ObjectKind::Embedding | ObjectKind::PositionEmbedding | ObjectKind::OutputHead
+        ObjectKind::Embedding
+            | ObjectKind::PositionEmbedding
+            | ObjectKind::EmbeddingNorm
+            | ObjectKind::OutputHead
     )
 }
 

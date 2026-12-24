@@ -153,6 +153,9 @@ pub(super) const ROLE_TABLE: &[(&str, OperandRole)] = &[
     // are spelled canonically above.
     ("attention.dense.weight", OperandRole::AttnO),
     ("attention.dense.bias", OperandRole::AttnOBias),
+    // BLOOM (`BloomBlock`), whose MLP and norms are spelled as GPT-NeoX's.
+    ("self_attention.dense.weight", OperandRole::AttnO),
+    ("self_attention.dense.bias", OperandRole::AttnOBias),
     ("mlp.dense_h_to_4h.weight", OperandRole::FfnUp),
     ("mlp.dense_h_to_4h.bias", OperandRole::FfnUpBias),
     ("mlp.dense_4h_to_h.weight", OperandRole::FfnDown),

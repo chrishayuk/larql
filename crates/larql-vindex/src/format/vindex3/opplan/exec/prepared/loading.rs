@@ -99,6 +99,7 @@ impl PreparedOperands {
                 hidden,
                 embed_table: None,
                 position_table: None,
+                embedding_norm: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
@@ -131,6 +132,7 @@ impl PreparedOperands {
                 hidden,
                 embed_table: None,
                 position_table: None,
+                embedding_norm: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
@@ -158,6 +160,11 @@ impl PreparedOperands {
                 hidden,
             )?),
             _ => None,
+        };
+        let embedding_norm = if whole {
+            super::embedding_norm::PreparedEmbeddingNorm::load(embedding, store)?
+        } else {
+            None
         };
         let topology = plan.residual_topology;
         let hyper_connection = match topology {
@@ -368,6 +375,7 @@ impl PreparedOperands {
             hidden,
             embed_table,
             position_table,
+            embedding_norm,
             first_layer,
             layers,
             final_norm,

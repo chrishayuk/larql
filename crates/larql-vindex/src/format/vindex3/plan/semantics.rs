@@ -403,6 +403,8 @@ pub const TENSOR_SEMANTIC_KEYS: &[&str] = &[
     // GPT-2 aliases of shape fields above (`hidden_size`, `num_hidden_layers`,
     // `intermediate_size`, `num_attention_heads` respectively).
     "n_embd",
+    // BLOOM's spelling of `hidden_size`.
+    "n_embed",
     "n_layer",
     "n_inner",
     // OPT's spelling of `intermediate_size`.

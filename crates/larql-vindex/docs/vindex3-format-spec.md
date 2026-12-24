@@ -1294,6 +1294,16 @@ of the table that no position reads (OPT: 2). The table holds
 is not zero. A reader that predates it expects `max_positions` rows and
 refuses the longer table. The planner semantics version goes to 27.
 
+### 17.8 Within schema 6 — ALiBi and an affine embedding norm (2026-12)
+
+BLOOM adds three things. `PositionPolicy::Alibi` says each head's scores lose
+a fixed amount per position of distance; it has no parameter, because the
+slopes follow from the head count. `EmbeddingNorm.affine`, serialised only
+when true, says the norm between the token table and layer 0 has a weight and
+a bias. The object kind `embedding_norm` holds those two tensors. A reader
+that predates them does not know the policy or the object kind and fails to
+parse the graph.
+
 ## 18. Operations, observation, and the independent reader
 
 ### 18.1 The operations surface

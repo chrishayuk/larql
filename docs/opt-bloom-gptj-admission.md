@@ -1,6 +1,6 @@
 # OPT, BLOOM and GPT-J admission
 
-Status: OPT is implemented on the CPU backends. Precedent:
+Status: OPT and BLOOM are implemented on the CPU backends. Precedent:
 [GPT-1 and GPT-NeoX](gpt1-gptneox-admission.md).
 
 ## OPT: reference semantics
@@ -54,6 +54,62 @@ more, and refuses the container.
   `project_in` or `project_out`.
 - GGUF export, attention-head replay, and `INSERT ... MODE COMPOSE`.
 
+## BLOOM: reference semantics
+
+Read from `bigscience/bloom-560m`'s config and tensors, and transformers 5.5.0
+(`modeling_bloom.py`).
+
+| | BLOOM |
+|---|---|
+| Block | sequential pre-norm, as GPT-2's |
+| Position | ALiBi: a score loses `slope[head]` per position of distance. No key states it |
+| Token embedding | through a LayerNorm with weight and bias before layer 0 |
+| Q, K, V | fused inside each head, as GPT-NeoX's |
+| FFN | tanh GELU, width `4 * hidden_size`. No key states either |
+| Biases | every projection and every norm |
+| Output head | tied |
+
+The slopes for `n` heads: with `p` the largest power of two up to `n`, the
+first `p` heads take `2^(-8/p)`, `2^(-16/p)` and so on. The rest take the
+first, third, fifth and later odd terms of the series `2p` heads would have.
+
+The reference adds `slope * key_position` where LARQL subtracts
+`slope * distance`. The two differ by a constant within each row, which the
+softmax removes.
+
+## BLOOM: ways to be silently wrong, and what stops each
+
+Controls are in `opplan/exec/tests/block_form/bloom.rs`, whose miniature has
+six heads so that both slope series run.
+
+| Mistake | What stops it |
+|---|---|
+| No position at all | `PositionPolicy::Alibi`, which every executor either applies or refuses; control |
+| A rotary at the parser's default base | the family states its policy; resolution test |
+| One slope series for a head count that is not a power of two | slopes held to the reference's own values; controls for one series and for consecutive terms |
+| The bias added with the wrong sign | control |
+| The embedding norm skipped, or its bias dropped | closure requires both tensors when the norm is declared, and refuses them when it is not; controls |
+| `query_key_value` split in thirds | `FusedOrder::PerHead`; control |
+| The exact GELU | control |
+| Branches added to their norms' outputs | `apply_residual_connection_post_layernorm: true` refused; control |
+
+## BLOOM: refusals
+
+- The plan names the key: `apply_residual_connection_post_layernorm: true`
+  and `slow_but_exact: true`.
+- An embedding norm that is missing or lacks its bias, and ALiBi beside a
+  score softcap or attention sinks.
+- Lowered Metal: the embedding norm, then ALiBi.
+- The Metal interpreter: "FFN projection biases are not lowered on this
+  backend; run the reference or production backend".
+- GGUF export, attention-head and source-head replay, and
+  `INSERT ... MODE COMPOSE`.
+
+Six Megatron keys are preserved and change nothing, because the reference
+reads none of them: `attention_softmax_in_fp32`, `bias_dropout_fusion`,
+`masked_softmax_fusion`, `offset_alibi`, `skip_bias_add` and
+`skip_bias_add_qkv`.
+
 ## Parity on the real checkpoints
 
 `scripts/model_qualification.py` against Hugging Face float64. Each number is
@@ -64,7 +120,26 @@ position. The records are in [model-qualification/](model-qualification/).
 |---|---|---|---|---|---|
 | OPT 125M | `reference` | 1.3e-4 | 1.3e-4 | 1.3e-4 | 1.2e-4 |
 | OPT 125M | `production` | 7.9e-6 | 7.9e-6 | 1.6e-5 | 1.2e-4 |
+| BLOOM 560M | `reference` | 8.5e-4 | **1.1e-3** | **1.7e-3** | 1.7e-3 |
+| BLOOM 560M | `production` | 1.2e-4 | 1.2e-4 | 6.9e-4 | 1.7e-3 |
 
-The repository ships a pickle and no `tokenizer.json`. The driver converts the
+The top token agrees at every position of every run.
+
+**BLOOM's `reference` is over its 1e-3 gate at 64 and 300 tokens, and the gate
+is unchanged.** The cause is f32 rounding in the output head. BLOOM's logits
+reach 439 at 64 tokens, and `reference` sums each one in a single f32
+accumulator. Compared with the float64 forward at 64 tokens:
+
+| Forward | Largest difference |
+|---|---|
+| float64 throughout, but the output head summed in f32 as `reference` sums it | 1.16e-3 |
+| `reference` | 1.10e-3 |
+| Hugging Face in float32 | 1.19e-3 |
+| `production`, whose f32 kernel sums in blocks | 1.2e-4 |
+
+At 8 tokens, `reference` stays within 3e-6 relative of the float64 residual
+after each layer the comparison covers (0 to 23 of 24).
+
+OPT's repository ships a pickle and no `tokenizer.json`. The driver converts the
 first with `weights_only=True` and has transformers build the second; LARQL
 itself reads only safetensors.

@@ -23,6 +23,7 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | Checkpoint | HF f32 | Reference | Production (CPU) | Metal (interpreter) | Metal (lowered f16) | Tokens | Attention, lens | Transplant | Head ablation | Edge patch |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `allenai/OLMo-2-0425-1B` @ a1847dff | - | refused | 2.4e-04 (to 300) | 3.2e-02 (to 300) | refused | pass | pass | pass | pass | refused |
+| `bigscience/bloom-560m` @ ac2ae5fa | 1.7e-03 | 1.7e-03 (to 300, over its gate) | 6.9e-04 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-160m` @ 50f5173d | - | 5.8e-02 (to 300, over its gate) | 1.7e-02 (to 300) | refused | 3.0e-02 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-1b` @ f73d7dcc | - | 6.1e-05 (to 8) | 1.2e-04 (to 300) | refused | 1.5e-04 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-410m` @ 9879c9b5 | - | 3.0e-03 (to 64, over its gate) | 9.0e-03 (to 300) | refused | 1.1e-02 (to 300) | pass | pass | pass | pass | pass |
@@ -65,6 +66,10 @@ is due a rerun. GPT-1 is not in the table yet. Its parity is in
   comparison is.** Against a float64 forward at 300 tokens, Hugging Face's f32 is
   off by 4.8e-2 on 160M and LARQL's `reference` by 1.1e-2. On 410M the figures
   are 7.4e-3 and 3.7e-3. The gate is unchanged.
+- **BLOOM 560M is over the `reference` gate for the same reason.** Its logits
+  reach 439, and Hugging Face's own f32 forward is off by 1.7e-3 at 300 tokens.
+  A float64 forward whose output head alone is summed as `reference` sums it is
+  off by 1.2e-3 at 64. `production` is within 7e-4.
 - **OLMo 2** is refused by `reference` and by the lowered Metal arms, which have
   no execution for a Q/K norm over the full projection.
 - **Qwen3.5** is refused by both Metal arms: its output gate is read from a fused

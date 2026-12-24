@@ -397,6 +397,9 @@ impl PreparedOperands {
             }
             census.glue.widened_f32 += layer.glue_bytes();
         }
+        if let Some(norm) = &self.embedding_norm {
+            census.glue.widened_f32 += norm.bytes();
+        }
         if let Some(norm) = &self.final_norm {
             census.glue.widened_f32 += std::mem::size_of_val(&norm.weight[..]);
         }

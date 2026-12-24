@@ -9,6 +9,7 @@
 //! make, and each must land far outside the tolerance the executors meet —
 //! otherwise the fixture could not have told the two apart.
 
+mod bloom;
 mod common;
 mod contradictions;
 mod gpt1;

@@ -403,7 +403,8 @@ pub(super) fn condition_qk_in_place_keeping(
                  executable: no backend implements it"
             )))
         }
-        PositionPolicy::None => {}
+        // ALiBi acts on the scores (`aggregate_head`), not on Q and K.
+        PositionPolicy::Alibi | PositionPolicy::None => {}
         // Partial rotary through the served planners: the proportional
         // (head-width) plan is head-sized with zero pairs above the
         // fraction, applied over the whole head; the plain (rotary-width)

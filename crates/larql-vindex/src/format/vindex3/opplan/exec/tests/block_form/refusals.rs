@@ -2,6 +2,7 @@
 //! by name rather than reading them as one.
 
 use super::common::{encoded, Encoded};
+use crate::format::vindex3::fixtures_bloom::miniature_bloom;
 use crate::format::vindex3::fixtures_gpt_neox::miniature_gpt_neox;
 use crate::format::vindex3::fixtures_openai_gpt::miniature_openai_gpt;
 use crate::format::vindex3::fixtures_opt::miniature_opt;
@@ -28,11 +29,10 @@ fn a_normed_carrier_is_refused_by_name() {
     refuse_by_name(&encoded(miniature_openai_gpt), "normalises the residual");
 }
 
-/// OPT's block is the ordinary sequential one. What the two consumers have
-/// no slot for is its biases and its position table.
-#[test]
-fn a_biased_block_with_a_position_table_is_refused_by_name() {
-    let run = encoded(miniature_opt);
+/// OPT's and BLOOM's blocks are the ordinary sequential one. What the two
+/// consumers have no slot for is their biases and what each does to the
+/// token embedding.
+fn refuse_biases_and_input<M>(run: &Encoded<M>, input: &str) {
     let backend = ProductionBackend::new();
     let prepared =
         PreparedOperands::load(&run.plan, &run.store, &backend, ExecutionSlice::Full).unwrap();
@@ -42,7 +42,16 @@ fn a_biased_block_with_a_position_table_is_refused_by_name() {
         .to_string();
     assert!(err.contains("bias"), "{err}");
     let err = assign_roles(&run.plan).unwrap_err().to_string();
-    assert!(err.contains("position table"), "{err}");
+    assert!(err.contains(input), "{err}");
+}
+
+#[test]
+fn a_biased_block_with_its_own_input_operator_is_refused_by_name() {
+    refuse_biases_and_input(&encoded(miniature_opt), "position table");
+    refuse_biases_and_input(
+        &encoded(miniature_bloom),
+        "normalised with a learned weight and bias",
+    );
 }
 
 #[test]

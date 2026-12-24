@@ -6,6 +6,7 @@ use std::path::Path;
 use larql_compute_metal::MetalBackend;
 
 use super::{miniature, Miniature};
+use crate::format::vindex3::fixtures_bloom::{miniature_bloom, BLOOM_TOKENS};
 use crate::format::vindex3::fixtures_opt::{
     miniature_opt, miniature_opt_with, OptForm, OptMiniature, OPT_TOKENS,
 };
@@ -76,4 +77,21 @@ fn relu_is_refused_by_name_on_both_arms() {
         why.contains("ungated-FFN kernel for activation Relu"),
         "{why}"
     );
+}
+
+/// The lowering stops at BLOOM's embedding norm; with that gone, at ALiBi.
+/// The interpreter shares the host's scores and stops at the FFN biases.
+#[test]
+fn bloom_is_refused_by_name_on_both_arms() {
+    let mut run = miniature(miniature_bloom);
+    let why = run.refused();
+    assert!(why.contains("the embedding norm"), "{why}");
+    let why = interpreter_refusal(&run, &BLOOM_TOKENS);
+    assert!(
+        why.contains("FFN projection biases are not lowered"),
+        "{why}"
+    );
+    run.plan.embedding.as_mut().unwrap().norm = None;
+    let why = run.refused();
+    assert!(why.contains("ALiBi"), "{why}");
 }

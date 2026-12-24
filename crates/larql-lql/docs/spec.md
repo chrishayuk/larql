@@ -609,7 +609,7 @@ INSERT INTO EDGES
 --   install to fixed-point the down magnitudes. Validated 10/10
 --   retrieval, 0/4 regression bleed on Gemma 3 4B (exp 14).
 --   Refused, before anything is captured or staged, on a layer whose
---   dense FFN declares an up or down bias (GPT-1, GPT-2, GPT-Neo, GPT-NeoX, OPT) or has no
+--   dense FFN declares an up or down bias (GPT-1, GPT-2, GPT-Neo, GPT-NeoX, OPT, BLOOM) or has no
 --   gate: a slot edit rewrites the gate/up rows and the down column but
 --   not the bias, so the feature would fire with the replaced slot's
 --   bias, and on an ungated FFN the gate and up rows land on one matrix.

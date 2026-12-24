@@ -39,10 +39,9 @@ pub struct NormSpec {
 /// A normalisation applied to the embedding table's output, before the
 /// residual stream begins.
 ///
-/// **Weightless by construction.** A normalisation with learned weights
-/// ships a tensor, and that tensor would arrive at operand closure as an
-/// unclassified operand — which refuses, and forces the judgment. This
-/// type exists for the case no tensor can evidence: Muse-Glimmer's
+/// **Declared, because the weightless form leaves no evidence.** A
+/// normalisation with learned weights ships them, and closure refuses a
+/// tensor no declaration claims. Muse-Glimmer's
 /// `MuseGlimmerTextNormedEmbedding` RMS-normalises every looked-up row
 /// with `with_scale=False`, so nothing in the checkpoint records that it
 /// happens at all.
@@ -61,6 +60,12 @@ pub struct NormSpec {
 pub struct EmbeddingNorm {
     pub kind: NormType,
     pub eps: f64,
+    /// Whether the norm carries a weight and a bias (BLOOM's
+    /// `word_embeddings_layernorm`). Those are operands, so closure holds
+    /// the declaration to them in both directions; the weightless form has
+    /// nothing to be held to. Written only when true.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub affine: bool,
 }
 
 /// Which epsilon the post-norms of a four-norm stack use.

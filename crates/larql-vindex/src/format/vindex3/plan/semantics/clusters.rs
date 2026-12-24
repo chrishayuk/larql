@@ -313,6 +313,7 @@ pub(super) const CLUSTER_KEYS: &[(SemanticCluster, &[&str])] = &[
             "max_position_embeddings",
             "n_head",
             "n_embd",
+            "n_embed",
             "n_layer",
             "n_inner",
             "ffn_dim",

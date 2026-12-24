@@ -4,6 +4,7 @@
 //! the suite can exercise `detect`-private items (`config_io`) through the
 //! module tree.
 
+mod bloom_semantics;
 mod declared_scalars;
 mod disk_path;
 mod families_dense;

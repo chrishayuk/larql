@@ -62,6 +62,7 @@ pub(super) use accessors::past_position_table;
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 pub(super) use position_table::rows_by_position;
 mod census;
+mod embedding_norm;
 mod mixers;
 mod mla;
 mod observation;

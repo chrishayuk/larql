@@ -19,6 +19,10 @@ pub enum ObjectKind {
     /// embedding object holding both would leave the op plan to tell them
     /// apart by name.
     PositionEmbedding,
+    /// The weight and bias of the norm between the token table and the
+    /// first layer (BLOOM's `word_embeddings_layernorm`) — the operands of
+    /// a head surface whose `embedding_norm` is `affine`.
+    EmbeddingNorm,
     /// The per-layer transformer stack (attention + FFN + norms).
     DecoderStack,
     /// The final norm before the output head.
@@ -80,6 +84,7 @@ impl ObjectKind {
         match self {
             Self::Embedding => "embedding",
             Self::PositionEmbedding => "position_embedding",
+            Self::EmbeddingNorm => "embedding_norm",
             Self::DecoderStack => "decoder_stack",
             Self::FinalNorm => "final_norm",
             Self::OutputHead => "output_head",

@@ -5,6 +5,7 @@
 //! and returns its own `model_type` from `family()`.
 
 pub mod bitnet;
+pub mod bloom;
 pub mod deepseek;
 pub mod deepseek_v4;
 pub mod exaone4;

@@ -1,5 +1,6 @@
 //! The f32 reference backend operations.
 
+use super::super::alibi::DistanceBias;
 use super::super::backend::{
     AttentionCall, AttentionStepCall, AttentionStepOut, GateCall, ProjectedQkv, QkNormCall,
 };
@@ -230,7 +231,8 @@ impl ReferenceBackend {
                      executable: no backend implements it"
                 )))
             }
-            PositionPolicy::None => {}
+            // ALiBi acts on the scores ([`DistanceBias`]), not on Q and K.
+            PositionPolicy::Alibi | PositionPolicy::None => {}
             // Partial rotary, transcribed: head-width basis is the full
             // rotate-half table with the top frequencies zero; rotary-width
             // basis rotates the prefix as its own block.
@@ -355,6 +357,7 @@ impl ReferenceBackend {
         for q_head in 0..call.num_q_heads {
             let kv_head = q_head / group;
             let q_slice = &query[q_head * head_dim..(q_head + 1) * head_dim];
+            let bias = DistanceBias::of_head(call.position, q_head, call.num_q_heads);
             let mut scores: Vec<f32> = (start..=position)
                 .map(|key_position| {
                     let k_slice =
@@ -367,7 +370,7 @@ impl ReferenceBackend {
                     if let Some(cap) = call.logit_softcapping {
                         score = softcap(score, cap);
                     }
-                    score
+                    bias.apply(score, position - key_position)
                 })
                 .collect();
             match &call.sinks {

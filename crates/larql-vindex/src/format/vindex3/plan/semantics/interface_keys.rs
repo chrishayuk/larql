@@ -379,6 +379,19 @@ pub const GENERATION_POLICY_KEYS: &[&str] = &[
     // `modeling_openai` and `configuration_openai` read neither.
     "n_special",
     "predict_special_tokens",
+    // Megatron's training-kernel switches, exported into every BLOOM config:
+    // which fused kernel training used, whether a layer returns its bias
+    // apart from its output for that kernel to add, and how many extra
+    // columns the training loop kept in its cached ALiBi table.
+    // `modeling_bloom` and `configuration_bloom` read none of them.
+    // `attention_softmax_in_fp32` names the precision of the attention
+    // softmax, which no executor here runs below f32.
+    "attention_softmax_in_fp32",
+    "bias_dropout_fusion",
+    "masked_softmax_fusion",
+    "offset_alibi",
+    "skip_bias_add",
+    "skip_bias_add_qkv",
     // Text a pipeline prepends to a prompt before tokenising it (OPT ships
     // `</s>`, which its tokenizer adds as the BOS). It names an input, not
     // an operation on one.
@@ -498,6 +511,15 @@ pub const INERT_AT_VALUE: &[(&str, InertValue)] = &[
     // every site, which is what the graph builds and closure requires.
     // `false` builds norms with neither.
     ("layer_norm_elementwise_affine", InertValue::Bool(true)),
+    // BLOOM: `true` adds each branch to its NORM's output and not to the
+    // residual that entered it, a block no surface here can state.
+    (
+        "apply_residual_connection_post_layernorm",
+        InertValue::Bool(false),
+    ),
+    // BLOOM: `true` sums the output projections slice by slice, as
+    // `pretraining_tp` training ranks did, which rounds differently.
+    ("slow_but_exact", InertValue::Bool(false)),
 ];
 
 /// The inert value registered for this leaf, if any.

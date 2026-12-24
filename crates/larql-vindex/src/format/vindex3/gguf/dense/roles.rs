@@ -118,6 +118,17 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
             position.encoding
         )));
     }
+    if plan
+        .embedding
+        .as_ref()
+        .is_some_and(|e| e.norm_operands.is_some())
+    {
+        return Err(RoleRefusal(
+            "the embedding is normalised with a learned weight and bias — the dense GGUF lowering \
+             has no such input norm"
+                .to_string(),
+        ));
+    }
     if let Some(n) = &plan.final_norm {
         assign(
             &mut out,

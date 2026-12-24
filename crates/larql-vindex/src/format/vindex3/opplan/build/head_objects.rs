@@ -1,11 +1,11 @@
-//! Closure of the head-side objects the GPT-2 lineage added: the learned
-//! input position table and the final norm's bias, plus the attention
-//! bias declarations' contradictions.
+//! Closure of the head-side objects beside the token table and the head:
+//! the learned input position table, the embedding norm's operands and the
+//! final norm's bias, plus the attention bias declarations' contradictions.
 
 use std::collections::BTreeMap;
 
 use super::super::super::encode::segment::SegmentTensor;
-use super::super::super::graph::surface::AttentionSurface;
+use super::super::super::graph::surface::{AttentionSurface, ExecutionSurface};
 use super::super::super::graph::{LogicalObject, ObjectKind};
 use super::super::ClosureDefect;
 use larql_models::config::InputPositionEncoding;
@@ -37,9 +37,63 @@ pub(super) fn bias_contradictions(
     }
 }
 
+/// The operands of what runs between the token lookup and layer 0.
+pub(super) struct InputOperands {
+    pub position: Option<(InputPositionEncoding, String, SegmentTensor)>,
+    /// The embedding norm's object, weight and bias.
+    pub norm: Option<(String, SegmentTensor, SegmentTensor)>,
+}
+
+pub(super) fn input_operands(
+    surface: &ExecutionSurface,
+    tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
+    component: &str,
+    hidden: usize,
+    defects: &mut Vec<ClosureDefect>,
+) -> InputOperands {
+    let head = surface.head.as_ref();
+    let position = head.and_then(|h| h.input_position);
+    let affine = head
+        .and_then(|h| h.embedding_norm)
+        .is_some_and(|n| n.affine);
+    InputOperands {
+        position: position_table(position, tables, component, hidden, defects),
+        norm: embedding_norm(affine, tables, component, hidden, defects),
+    }
+}
+
+/// The embedding norm's weight and bias: present iff the head surface
+/// declares an affine one.
+fn embedding_norm(
+    affine: bool,
+    tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
+    component: &str,
+    hidden: usize,
+    defects: &mut Vec<ClosureDefect>,
+) -> Option<(String, SegmentTensor, SegmentTensor)> {
+    let kind = ObjectKind::EmbeddingNorm;
+    let detail = match (affine, tables.contains_key(&kind)) {
+        (true, true) => return weight_and_bias(kind, tables, hidden, defects),
+        (false, false) => return None,
+        (true, false) => {
+            "the head surface declares an embedding norm with a weight and a bias, and the \
+             component owns no embedding-norm object"
+        }
+        (false, true) => {
+            "an embedding-norm object is present and the head surface declares no embedding \
+             norm with operands — they would be read by nothing"
+        }
+    };
+    defects.push(ClosureDefect::ObjectShape {
+        object: format!("{component}.{}", kind.name()),
+        detail: detail.to_string(),
+    });
+    None
+}
+
 /// The learned input position table: present iff the head surface
 /// declares one, as exactly one `[table_rows, hidden]` tensor.
-pub(super) fn position_table(
+fn position_table(
     input_position: Option<InputPositionEncoding>,
     tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
     component: &str,
@@ -89,13 +143,24 @@ pub(super) fn position_table(
 }
 
 /// The final norm's weight and bias, under a surface that declares norm
-/// biases: exactly two `[hidden]` tensors, one per leaf.
+/// biases.
 pub(super) fn final_norm_with_bias(
     tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
     hidden: usize,
     defects: &mut Vec<ClosureDefect>,
 ) -> Option<(String, SegmentTensor, Option<SegmentTensor>)> {
-    let (object, tensors) = tables.get(&ObjectKind::FinalNorm)?;
+    let (object, weight, bias) = weight_and_bias(ObjectKind::FinalNorm, tables, hidden, defects)?;
+    Some((object, weight, Some(bias)))
+}
+
+/// A norm object of exactly two `[hidden]` tensors, one per leaf.
+fn weight_and_bias(
+    kind: ObjectKind,
+    tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
+    hidden: usize,
+    defects: &mut Vec<ClosureDefect>,
+) -> Option<(String, SegmentTensor, SegmentTensor)> {
+    let (object, tensors) = tables.get(&kind)?;
     let leaf = |t: &&SegmentTensor, name: &str| t.name.rsplit('.').next() == Some(name);
     let weight = tensors.iter().find(|t| leaf(t, "weight"));
     let bias = tensors.iter().find(|t| leaf(t, "bias"));
@@ -118,5 +183,5 @@ pub(super) fn final_norm_with_bias(
             });
         }
     }
-    Some((object.id.clone(), weight.clone(), Some(bias.clone())))
+    Some((object.id.clone(), weight.clone(), bias.clone()))
 }

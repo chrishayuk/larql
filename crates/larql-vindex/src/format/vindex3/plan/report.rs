@@ -474,8 +474,10 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// **27** — OPT is represented. A learned position table may start past
 /// rows no position reads (`row_offset`), and the block switches
 /// (`do_layer_norm_before`, `_remove_final_layer_norm`, `enable_bias`) and
-/// `word_embed_proj_dim` are read and carried. It moves from inadmissible
-/// to admissible; no other family's verdict moves.
+/// `word_embed_proj_dim` are read and carried. BLOOM is represented: ALiBi
+/// is a position policy, an embedding norm may carry a weight and a bias,
+/// and `n_embed` spells the hidden width. Both move from inadmissible to
+/// admissible; no other family's verdict moves.
 pub const PLANNER_SEMANTICS_VERSION: u32 = 27;
 
 /// Who judged a plan.

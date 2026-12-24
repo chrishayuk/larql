@@ -3,6 +3,7 @@
 //! architecture is built, and what it supports.
 
 use crate::architectures::bitnet::BitnetArch;
+use crate::architectures::bloom::BloomArch;
 use crate::architectures::deepseek::DeepSeekArch;
 use crate::architectures::deepseek_v4::DeepSeekV4Arch;
 use crate::architectures::exaone4::Exaone4Arch;
@@ -354,6 +355,26 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
         // OPT's tokenizer prepends `</s>`, its declared BOS, so the prompt
         // rule every other family is served by is the right one here.
         config_defaults: ConfigDefaults::STANDARD,
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "bloom",
+        patterns: &[ModelTypeMatch::Exact("bloom")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(BloomArch::from_config(c)),
+        config_defaults: ConfigDefaults {
+            // `BloomMLP` is `4 * hidden_size` wide and reads no key; the
+            // released configs write `n_inner: null`.
+            intermediate_size: IntermediateSize::HiddenMultiple(4),
+            // The tokenizer's post-processor adds nothing, although the
+            // config declares a BOS id.
+            tokenizer_adds_bos: Some(false),
+            ..ConfigDefaults::STANDARD
+        },
         gguf: GgufTranslation::NONE,
         layer_bands: &[],
         chat_format: None,

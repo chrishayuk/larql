@@ -20,6 +20,7 @@ pub const CONSUMED_LEAF_KEYS: &[&str] = &[
     "model_type",
     "hidden_size",
     "n_embd",
+    "n_embed",
     "num_hidden_layers",
     "n_layer",
     "intermediate_size",
@@ -432,6 +433,9 @@ pub const METADATA_LEAF_KEYS: &[&str] = &[
     "bos_token_id",
     "eos_token_id",
     "pad_token_id",
+    // Which id the tokenizer gives unknown text (BLOOM); the ids it hands
+    // over are embedded like any others.
+    "unk_token_id",
     "initializer_range",
     "use_cache",
     "attention_dropout",

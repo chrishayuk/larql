@@ -122,6 +122,9 @@ const GROUP_PATTERNS: &[(GroupClass, &[&str])] = &[
         GroupClass::PositionEmbedding,
         &["wpe", "positions_embed", "embed_positions"],
     ),
+    // A norm of the token embeddings, before the fragments of both words:
+    // read as either, it would join the token table or the final norm.
+    (GroupClass::EmbeddingNorm, &["word_embeddings_layernorm"]),
     (
         GroupClass::Embedding,
         &[
@@ -206,6 +209,7 @@ enum GroupClass {
     PerceptionAdapter,
     Embedding,
     PositionEmbedding,
+    EmbeddingNorm,
     Head,
     Norm,
     Stack,

@@ -198,6 +198,13 @@ pub enum PositionPolicy {
     /// instead of inventing a rotation, and so execution refuses
     /// explicitly rather than running the wrong operator.
     Relative { d_rel: usize, extent: usize },
+    /// ALiBi (BLOOM): each head's scores lose [`alibi_slope`] per position
+    /// of distance, before the softmax. Nothing rotates and nothing joins
+    /// the residual stream. It carries no parameter: the slopes are a
+    /// function of the head count the layer already states.
+    ///
+    /// [`alibi_slope`]: super::alibi_slope
+    Alibi,
     /// No positional encoding — the layer attends position-agnostically.
     None,
 }
@@ -380,8 +387,8 @@ impl PositionPolicy {
             | Self::Llama3 { theta, .. }
             | Self::PartialRope { theta, .. }
             | Self::MRope { theta, .. } => Some(theta),
-            // A relative scheme has no base: it does not rotate.
-            Self::Relative { .. } | Self::None => None,
+            // Neither a relative scheme nor ALiBi rotates: no base.
+            Self::Relative { .. } | Self::Alibi | Self::None => None,
         }
     }
 
@@ -403,6 +410,7 @@ impl PositionPolicy {
             | Self::Yarn { .. }
             | Self::Llama3 { .. }
             | Self::Relative { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -437,6 +445,7 @@ impl PositionPolicy {
             }
             | Self::Rope { .. }
             | Self::Relative { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -457,6 +466,7 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -472,6 +482,7 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -489,6 +500,7 @@ impl PositionPolicy {
             | Self::PartialRope { .. }
             | Self::MRope { .. }
             | Self::Relative { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
@@ -509,13 +521,14 @@ impl PositionPolicy {
             | Self::Llama3 { .. }
             | Self::PartialRope { .. }
             | Self::Relative { .. }
+            | Self::Alibi
             | Self::None => None,
         }
     }
 
     /// Whether the layer rotates at all (plain or scaled).
     pub fn is_rotary(self) -> bool {
-        !matches!(self, Self::None)
+        !matches!(self, Self::None | Self::Alibi)
     }
 }
 

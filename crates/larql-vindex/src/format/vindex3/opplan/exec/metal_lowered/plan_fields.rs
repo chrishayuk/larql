@@ -56,7 +56,10 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
                 kind,
                 // Read by the host embed.
                 eps: _,
+                // Its operands are refused below.
+                affine: _,
             }),
+        norm_operands,
         scale: _,
         vocab_size: _,
         // Loaded in `new`; a position past its last row is refused by the
@@ -65,6 +68,12 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
     }) = embedding
     {
         rms_only("the embedding norm", *kind)?;
+        if norm_operands.is_some() {
+            return Err(refusal(
+                "the embedding norm",
+                "a learned weight and bias, which the embed step does not read",
+            ));
+        }
     }
     if let Some(OutputOp {
         projection: _,
@@ -210,6 +219,9 @@ fn refuse_attention(at: &str, op: &AttentionOp) -> Result<(), VindexError> {
     } = op;
     if let PositionPolicy::Relative { .. } = position {
         return Err(refusal(at, &format!("a relative position: {position:?}")));
+    }
+    if *position == PositionPolicy::Alibi {
+        return Err(refusal(at, "ALiBi: a per-head distance bias on the scores"));
     }
     if let PositionPolicy::PartialRope {
         rotary_fraction,

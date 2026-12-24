@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use larql_models::config::{FinalNorm, ResidualTopology};
+use larql_models::config::{FinalNorm, PositionPolicy, ResidualTopology};
 
 use super::super::super::encode::segment::SegmentTensor;
 use super::super::super::graph::component::Component;
@@ -11,9 +11,11 @@ use super::super::super::graph::surface::ExecutionSurface;
 use super::super::super::graph::{LogicalObject, NormPlacement, ObjectKind};
 use super::super::ClosureDefect;
 
-/// Two disagreements, each a defect: a final norm shipped by a stack that
-/// declares it has none, and a carrier-normed or parallel block under a
-/// residual that is not one vector (no reference runs that combination).
+/// Three disagreements, each a defect: a final norm shipped by a stack that
+/// declares it has none; a carrier-normed or parallel block under a
+/// residual that is not one vector; and ALiBi beside another change to the
+/// attention scores. No reference runs either of the last two, so nothing
+/// says which of the pair would act first.
 pub(super) fn block_form_defects(
     surface: &ExecutionSurface,
     component: &Component,
@@ -32,6 +34,22 @@ pub(super) fn block_form_defects(
                 ),
             });
         }
+    }
+    let alibi = component
+        .attention
+        .as_ref()
+        .is_some_and(|table| table.iter().any(|l| l.position == PositionPolicy::Alibi));
+    let rescored = surface
+        .attention
+        .as_ref()
+        .is_some_and(|a| a.logit_softcapping.is_some() || a.sinks.is_some());
+    if alibi && rescored {
+        defects.push(ClosureDefect::ContradictoryDeclaration {
+            component: component.id.clone(),
+            detail: "ALiBi is declared beside a score softcap or attention sinks, and no \
+                     reference orders the two"
+                .to_string(),
+        });
     }
     let one_vector = matches!(surface.residual_topology, ResidualTopology::SingleStream);
     if !one_vector

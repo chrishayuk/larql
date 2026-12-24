@@ -38,6 +38,7 @@ pub use multimodal::{
 };
 pub use validation::{ConfigValidationError, ConfigValidationResult};
 
+pub use architectures::bloom::BloomArch;
 pub use architectures::deepseek::DeepSeekArch;
 pub use architectures::gemma2::Gemma2Arch;
 pub use architectures::gemma3::Gemma3Arch;
