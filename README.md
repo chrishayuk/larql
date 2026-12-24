@@ -335,6 +335,8 @@ and key experiment as a script with pinned output. Statement design:
 [410M](https://huggingface.co/larql/pythia-410m),
 [1B](https://huggingface.co/larql/pythia-1b)) are hosted as VINDEX3 containers.
 They are base models: they continue text and don't answer questions.
+The other hosted models, including Gemma, Llama 3.2, Qwen and SmolLM2, are at
+[huggingface.co/larql](https://huggingface.co/larql/models).
 
 ```bash
 larql run hf://larql/pythia-160m "The capital of France is" --max-tokens 6
