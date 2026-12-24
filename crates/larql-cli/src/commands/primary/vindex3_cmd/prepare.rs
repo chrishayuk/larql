@@ -523,3 +523,19 @@ pub(crate) fn with_lowerings<V: BackendVisitor>(
     let provider = lowerings.provider_shared(identity)?;
     visitor.visit(&provider)
 }
+
+/// What to say when a run makes its representation from the stored weights
+/// instead of reading a compiled pack.
+///
+/// The conversion is lossy and nothing measured it for this checkpoint. How
+/// much it costs depends on the model: at NVFP4 throughout, GPT-2 Small and
+/// Pythia-70M keep almost none of their top tokens.
+pub(super) fn requantised_notice(want: &str, made_at_load: u64) -> Option<String> {
+    (made_at_load > 0).then(|| {
+        format!(
+            "note: {made_at_load} tensor(s) were converted to {want} from the stored weights for \
+             this run. That is lossy and unqualified for this model, and can make small models \
+             unusable; check it against `--backend production` before trusting the output"
+        )
+    })
+}
