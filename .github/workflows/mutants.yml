@@ -45,7 +45,33 @@ permissions:
   contents: read
 
 jobs:
+  # Asked on Linux, so a pull request that leaves the Metal crate alone never
+  # waits for a Mac to be told there is nothing to do.
+  scope:
+    name: does the diff touch larql-compute-metal
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      legs: ${{ steps.legs.outputs.legs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Choose the legs
+        id: legs
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          linux='{"os":"ubuntu-latest","label":"","package_args":"","diff_paths":".","openblas":true}'
+          metal='{"os":"macos-15","label":" · larql-compute-metal","package_args":"-p larql-compute-metal","diff_paths":"crates/larql-compute-metal","openblas":false}'
+          if git diff --quiet "$BASE...HEAD" -- crates/larql-compute-metal; then
+            echo "legs=[$linux]" >> "$GITHUB_OUTPUT"
+          else
+            echo "legs=[$linux,$metal]" >> "$GITHUB_OUTPUT"
+          fi
+
   mutants:
+    needs: scope
     name: cargo-mutants${{ matrix.label }} (informational)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -63,17 +89,7 @@ jobs:
       # to `-p larql-compute-metal`, is the only way this workspace's
       # mutation testing ever sees that code at all.
       matrix:
-        include:
-          - os: ubuntu-latest
-            label: ""
-            package_args: ""
-            diff_paths: "."
-            openblas: true
-          - os: macos-15
-            label: " · larql-compute-metal"
-            package_args: "-p larql-compute-metal"
-            diff_paths: "crates/larql-compute-metal"
-            openblas: false
+        include: ${{ fromJSON(needs.scope.outputs.legs) }}
     steps:
       - uses: actions/checkout@v7
         with:

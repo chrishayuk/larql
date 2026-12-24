@@ -4,7 +4,8 @@
 # enables Metal on every member crate, which only resolves on macOS, so
 # Linux/Windows runs use `--no-default-features --features research`: the
 # CPU-only surface, with the research tooling still built and tested.
-# macOS runs include defaults so the Metal feature path is checked too.
+# mac-applications.yml runs the defaults, so the Metal feature path is
+# checked too.
 #
 # Tagged release binaries are built WITHOUT `research` (release.yml), so
 # each OS also runs clippy on that exact release shape.
@@ -78,6 +79,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The macOS run is in mac-applications.yml: one Mac builds the shared
+  # dependencies once for every crate there.
   test:
     name: test - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -86,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v7
@@ -143,13 +146,8 @@ jobs:
       - name: Format check
         run: cargo fmt -p larql-cli -- --check
 
-      - name: Check (CPU only) on Linux/Windows
-        if: runner.os != 'macOS'
+      - name: Check (CPU only)
         run: cargo check -p larql-cli --bins --tests --no-default-features --features research
-
-      - name: Check (default features incl. gpu) on macOS
-        if: runner.os == 'macOS'
-        run: cargo check -p larql-cli --bins --tests
 
       # Re-enabled 2026-08-06 (issue #169). The backlog this step was
       # disabled for on 2026-05-10 — ~82 errors under default features and
@@ -164,32 +162,17 @@ jobs:
       # The feature split mirrors the Check steps above, and for the same
       # reason: `gpu` pulls in larql-compute-metal, which only exists on
       # macOS.
-      - name: Clippy (CPU only) on Linux/Windows
-        if: runner.os != 'macOS'
+      - name: Clippy (CPU only)
         run: cargo clippy -p larql-cli --bins --tests --no-default-features --features research --no-deps -- -D warnings
-
-      - name: Clippy (default features incl. gpu) on macOS
-        if: runner.os == 'macOS'
-        run: cargo clippy -p larql-cli --bins --tests --no-deps -- -D warnings
 
       # The shapes release.yml ships: no `research` feature. A research-only
       # helper left reachable from a shipped verb (or dead without it) reds
       # here, not in a tagged release build.
-      - name: Clippy (release shape, no research) on Linux/Windows
-        if: runner.os != 'macOS'
+      - name: Clippy (release shape, no research)
         run: cargo clippy -p larql-cli --bins --tests --no-default-features --no-deps -- -D warnings
 
-      - name: Clippy (release shape, gpu without research) on macOS
-        if: runner.os == 'macOS'
-        run: cargo clippy -p larql-cli --bins --tests --no-default-features --features gpu --no-deps -- -D warnings
-
-      - name: Tests (CPU only) on Linux/Windows
-        if: runner.os != 'macOS'
+      - name: Tests (CPU only)
         run: cargo test -p larql-cli --no-default-features --features research
-
-      - name: Tests (default features) on macOS
-        if: runner.os == 'macOS'
-        run: cargo test -p larql-cli
 
       - name: Format CLI documentation authority
         run: cargo test -p vindex-cli --bin vindex current_documentation_facts
@@ -199,16 +182,12 @@ jobs:
       # code production_registry() uses (include_str! embeds whatever
       # this checkout has at build time) — never a parallel checker
       # that could drift from what the shipped binary actually accepts.
-      # Runs on all three OSes so a platform-specific path bug (the
+      # Runs on all three OSes (the Mac in mac-applications.yml) so a
+      # platform-specific path bug (the
       # Windows-absolute-path class registry/reference.rs already hit
       # once) shows up here too, not just in unit tests.
-      - name: Registry check (CPU only) on Linux/Windows
-        if: runner.os != 'macOS'
+      - name: Registry check (CPU only)
         run: cargo run -p larql-cli --no-default-features --features research -- registry check
-
-      - name: Registry check (default features) on macOS
-        if: runner.os == 'macOS'
-        run: cargo run -p larql-cli -- registry check
 
   coverage:
     name: coverage - ubuntu
