@@ -115,6 +115,10 @@ pub(super) fn expected_shape(
         | OperandRole::MoeRouterScale => Some(vec![hidden]),
         OperandRole::MoeRouterPerExpertScale => Some(vec![moe?.experts]),
         OperandRole::LayerScalar => Some(vec![1]),
+        // Held to the declared stream by `layer_input_shape`.
+        OperandRole::LayerInputGate
+        | OperandRole::LayerInputProjection
+        | OperandRole::PostLayerInputNorm => None,
         OperandRole::AttnQNorm | OperandRole::AttnKNorm => match qk_scope {
             QkNormScope::PerHead => Some(vec![head_dim]),
             // Full-projection shape contract unpinned until a real

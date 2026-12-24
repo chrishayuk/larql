@@ -7,7 +7,7 @@ use backend::PlanBackend;
 use hyper_connection::{Bundle, Mutation, SinkhornSplit, SiteReduction};
 use larql_models::config::HyperConnection;
 use observe::{CarrierForm, CarrierTransition, HcSite, HistoryWriteMode};
-use prepared::{PreparedAttnResSite, PreparedHcSite, PreparedNorm};
+use prepared::{LayerInputSite, PreparedAttnResSite, PreparedHcSite, PreparedNorm};
 use std::borrow::Cow;
 use weights::LoadedWeight;
 
@@ -61,6 +61,8 @@ pub(super) struct BatchSiteContext<'p> {
     /// The norm that replaces every row after this site's write, on a
     /// post-residual layer; applied here, as decode's `leave_site` does.
     pub(super) carrier_norm: Option<&'p PreparedNorm>,
+    /// Each row's read of the per-token input stream, as on decode's context.
+    pub(super) layer_input: Option<&'p [LayerInputSite<'p>]>,
     /// The provider's position when the traversal began: batch row `i`
     /// is absolute position `base + i` (RESIDUAL-BUS-2 A2).
     pub(super) base: usize,
@@ -442,6 +444,15 @@ pub(super) fn leave_batch_site<B: PlanBackend + ?Sized>(
                     .map(|row| norm.apply(backend, row))
                     .collect()
             });
+            let layer_input: Option<Vec<Vec<f32>>> = context
+                .layer_input
+                .map(|sites| {
+                    rows.par_iter()
+                        .zip(sites)
+                        .map(|(row, site)| site.delta(backend, row))
+                        .collect()
+                })
+                .transpose()?;
             sink(PlaneEvent::CarrierWrite(CarrierWritePlane {
                 layer: context.layer,
                 site: context.site,
@@ -450,7 +461,21 @@ pub(super) fn leave_batch_site<B: PlanBackend + ?Sized>(
                 after: rows,
                 layer_scale: context.layer_scale,
                 normalised: normalised.as_deref(),
+                layer_input: layer_input.as_deref(),
             }))?;
+            if let Some(deltas) = layer_input {
+                rows.par_iter_mut()
+                    .zip(&deltas)
+                    .for_each(|(row, delta)| backend.residual_add(row, delta));
+                each_position(
+                    sink,
+                    context.layer,
+                    context.base,
+                    CarrierForm::Single,
+                    rows.len(),
+                    CarrierTransition::LayerInput,
+                )?;
+            }
             let Some(normalised) = normalised else {
                 return Ok(());
             };

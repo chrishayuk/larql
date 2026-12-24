@@ -149,9 +149,32 @@ pub enum CarrierTransition {
     /// The whole carrier replaced by its norm, after this site's write
     /// (post-residual placement: `h = norm(h + branch(h))`).
     Normalise { site: SublayerSite },
+    /// The layer's read of the per-token input stream added to the carrier,
+    /// after the FFN site's write and before the layer scalar.
+    LayerInput,
     /// The whole carrier multiplied by the layer scalar, after the FFN
     /// site's write.
     Scale,
+}
+
+/// The carrier a layer hands on, from the one its last write left: the
+/// input-stream read added, then the layer scalar.
+pub fn leaving<'a>(
+    carrier: &'a [f32],
+    layer_input: Option<&[f32]>,
+    layer_scale: Option<f32>,
+) -> std::borrow::Cow<'a, [f32]> {
+    if layer_input.is_none() && layer_scale.is_none() {
+        return carrier.into();
+    }
+    let mut next = carrier.to_vec();
+    if let Some(delta) = layer_input {
+        next.iter_mut().zip(delta).for_each(|(v, d)| *v += d);
+    }
+    if let Some(scale) = layer_scale {
+        next.iter_mut().for_each(|v| *v *= scale);
+    }
+    next.into()
 }
 
 /// What a history write did to the prefix.
@@ -205,17 +228,21 @@ pub struct CarrierWriteRecord<'a> {
     /// consumer that chains from `after` on such a component is chaining
     /// from a vector the next operation never reads.
     pub normalised: Option<&'a [f32]>,
+    /// What the layer's read of the per-token input stream adds to the
+    /// carrier after this write and before `layer_scale`, on the FFN site of
+    /// a component that declares one. `after` does not include it.
+    pub layer_input: Option<&'a [f32]>,
 }
 
 impl<'a> CarrierWriteRecord<'a> {
     /// The carrier the next operation reads: `after`, once this layer's
-    /// carrier norm and layer scalar have acted on it.
+    /// carrier norm, input-stream read and layer scalar have acted on it.
     pub fn leaving(&self) -> std::borrow::Cow<'a, [f32]> {
-        let carrier = self.normalised.unwrap_or(self.after);
-        match self.layer_scale {
-            Some(scale) => carrier.iter().map(|v| v * scale).collect(),
-            None => carrier.into(),
-        }
+        leaving(
+            self.normalised.unwrap_or(self.after),
+            self.layer_input,
+            self.layer_scale,
+        )
     }
 }
 

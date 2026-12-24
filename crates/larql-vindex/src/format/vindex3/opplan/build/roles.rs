@@ -290,6 +290,9 @@ pub(super) fn required_roles(ops: &LayerOps) -> Vec<OperandRole> {
             roles.push(OperandRole::FfnDownBias);
         }
     }
+    if ops.layer_input {
+        roles.extend(LAYER_INPUT_ROLES);
+    }
     if ops.hybrid {
         roles.extend([
             OperandRole::PreExpertsNorm,

@@ -554,6 +554,14 @@ impl StepObserver for SiteCapture {
     }
 
     fn carrier_write(&mut self, record: CarrierWriteRecord<'_>) {
+        if record.layer_input.is_some() {
+            self.fail(CaptureFault::Unsupported(format!(
+                "layer {} adds a per-token input after its FFN; the residual site would not be \
+                 the layer output",
+                record.layer
+            )));
+            return;
+        }
         if record.layer_scale.is_some() {
             self.fail(CaptureFault::Unsupported(format!(
                 "layer {} carries a layer scale; the residual site would not be the layer output",

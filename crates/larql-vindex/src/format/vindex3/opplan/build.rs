@@ -42,6 +42,7 @@ mod head_objects;
 mod layer_closure;
 mod layer_inputs;
 mod mla;
+mod operand_ref;
 mod retained;
 mod roles;
 mod shapes;
@@ -52,6 +53,7 @@ use closures::*;
 use construct::*;
 use head_objects::*;
 use layer_closure::*;
+use layer_inputs::*;
 use mla::mla_op;
 use retained::{check_retained, retained_in};
 use roles::*;
@@ -264,12 +266,6 @@ pub fn plan_component_ops(
         surface.residual_topology,
         ResidualTopology::AttentionResidual { .. }
     );
-    if let Some(defect) = layer_inputs::unimplemented_stream(component) {
-        return Ok(OpPlanOutcome {
-            plan: None,
-            defects: vec![defect],
-        });
-    }
     if let Some(reason) = placement.unimplemented_reason() {
         return Ok(OpPlanOutcome {
             plan: None,
@@ -340,6 +336,9 @@ pub fn plan_component_ops(
                 | ObjectKind::EmbeddingNorm
                 | ObjectKind::InputProjection
                 | ObjectKind::OutputProjection
+                | ObjectKind::LayerInputTable
+                | ObjectKind::LayerInputProjection
+                | ObjectKind::LayerInputNorm
                 | ObjectKind::FinalNorm
                 | ObjectKind::OutputHead
                 | ObjectKind::HyperConnectionHead
@@ -697,6 +696,7 @@ pub fn plan_component_ops(
     };
     // What the head surface declares between the token lookup and layer 0.
     let input = input_operands(surface, &tables, &component.id, hidden, &mut defects);
+    let stream = stream_operands(surface, component, placement, &tables, &mut defects);
     let head_tensor = output_head(
         surface.head.as_ref(),
         &tables,
@@ -779,6 +779,7 @@ pub fn plan_component_ops(
         embedding_tensor,
         final_norm_tensor,
         input,
+        stream,
         head_tensor,
         hc_head_tensors,
         attn_res_exit_tensors,

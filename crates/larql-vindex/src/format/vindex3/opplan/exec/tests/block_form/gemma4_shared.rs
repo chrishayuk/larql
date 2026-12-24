@@ -62,8 +62,53 @@ fn gelu_tanh(x: f64) -> f64 {
     0.5 * x * (1.0 + (scale * (x + 0.044715 * x * x * x)).tanh())
 }
 
+/// The per-layer input stream as the model runs it, or one mistake.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Stream {
+    Declared,
+    Skipped,
+    /// Added once the layer scalar has been applied.
+    AfterScalar,
+    /// The per-token table's half alone.
+    TableOnly,
+    /// Every layer reads the first layer's slice.
+    FirstSlice,
+}
+
+/// Every layer's slice for one token.
+fn slices(s: &StreamWeights, token: usize, embedding: &[f64], stream: Stream) -> Vec<f64> {
+    let all = s.width * SHARED_FULL.len();
+    let looked_up = &s.table[token * all..][..all];
+    let shrink = (SHARED_HIDDEN as f64).sqrt().recip();
+    let projected: Vec<f64> = matvec(&s.projection, all, embedding)
+        .iter()
+        .map(|v| v * shrink)
+        .collect();
+    let normed = projected
+        .chunks_exact(s.width)
+        .flat_map(|slice| rms_norm(slice, Some(&s.norm)));
+    let keep = if stream == Stream::TableOnly {
+        0.0
+    } else {
+        1.0
+    };
+    looked_up
+        .iter()
+        .zip(normed)
+        .map(|(t, n)| (f64::from(*t) * (s.width as f64).sqrt() + keep * n) * 0.5f64.sqrt())
+        .collect()
+}
+
 /// The last position's logits. `sources` says whose rows each layer reads.
 fn forward(m: &SharedMiniature, sources: &[Option<usize>]) -> Vec<f32> {
+    forward_with(m, sources, Stream::Declared)
+}
+
+pub(super) fn forward_with(
+    m: &SharedMiniature,
+    sources: &[Option<usize>],
+    stream: Stream,
+) -> Vec<f32> {
     let scale = (SHARED_HIDDEN as f64).sqrt();
     let row = |token: usize| &m.embed[token * SHARED_HIDDEN..][..SHARED_HIDDEN];
     let mut h: Rows = SHARED_TOKENS
@@ -75,6 +120,14 @@ fn forward(m: &SharedMiniature, sources: &[Option<usize>]) -> Vec<f32> {
                 .collect()
         })
         .collect();
+    let inputs: Rows = match &m.stream {
+        Some(s) => SHARED_TOKENS
+            .iter()
+            .zip(&h)
+            .map(|(t, h)| slices(s, *t as usize, h, stream))
+            .collect(),
+        None => Vec::new(),
+    };
     // Per layer, per position, per head.
     let mut kept: Vec<(Vec<Rows>, Vec<Rows>)> = Vec::new();
     for (index, w) in m.layers.iter().enumerate() {
@@ -136,6 +189,29 @@ fn forward(m: &SharedMiniature, sources: &[Option<usize>]) -> Vec<f32> {
                 .collect();
             let out = rms_norm(&matvec(&w.down, SHARED_HIDDEN, &inner), Some(&w.norms[3]));
             h[p].iter_mut().zip(out).for_each(|(h, d)| *h += d);
+            let scalar = f64::from(w.scalar.unwrap_or(1.0));
+            if stream == Stream::AfterScalar {
+                h[p].iter_mut().for_each(|v| *v *= scalar);
+            }
+            if let (Some([gate, project, norm]), true) = (&w.layer_input, stream != Stream::Skipped)
+            {
+                let width = gate.len() / SHARED_HIDDEN;
+                let layer = if stream == Stream::FirstSlice {
+                    0
+                } else {
+                    index
+                };
+                let gated: Vec<f64> = matvec(gate, width, &h[p])
+                    .iter()
+                    .zip(&inputs[p][layer * width..])
+                    .map(|(g, input)| gelu_tanh(*g) * input)
+                    .collect();
+                let out = rms_norm(&matvec(project, SHARED_HIDDEN, &gated), Some(norm));
+                h[p].iter_mut().zip(out).for_each(|(h, d)| *h += d);
+            }
+            if stream != Stream::AfterScalar {
+                h[p].iter_mut().for_each(|v| *v *= scalar);
+            }
         }
     }
     let last = rms_norm(h.last().unwrap(), Some(&m.final_norm));
@@ -145,7 +221,7 @@ fn forward(m: &SharedMiniature, sources: &[Option<usize>]) -> Vec<f32> {
         .collect()
 }
 
-fn run(form: SharedForm) -> Encoded<SharedMiniature> {
+pub(super) fn run(form: SharedForm) -> Encoded<SharedMiniature> {
     encoded(|dir| miniature_gemma4_shared(dir, form))
 }
 
@@ -260,7 +336,7 @@ fn assert_runs_on<B: PlanBackend>(run: &Encoded<SharedMiniature>, backend: &B, w
     assert_ways_match(run, backend, backend, want);
 }
 
-fn assert_ways_match<B: PlanBackend>(
+pub(super) fn assert_ways_match<B: PlanBackend>(
     run: &Encoded<SharedMiniature>,
     backend: &B,
     stepping: &B,

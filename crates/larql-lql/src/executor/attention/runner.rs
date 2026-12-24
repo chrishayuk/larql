@@ -12,7 +12,7 @@ use larql_vindex::format::vindex3::opplan::exec::intervene_rows::{
     CacheRowAddress, CacheRowCapture,
 };
 use larql_vindex::format::vindex3::opplan::exec::observe::{
-    AttentionHeadRecord, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
+    leaving, AttentionHeadRecord, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
 use larql_vindex::format::vindex3::opplan::exec::observe_heads::HeadWrite;
 
@@ -180,16 +180,15 @@ pub(super) struct Write {
     pub(super) layer_scale: Option<f32>,
     /// The residual once the block's own norm has replaced it, where the program's norms act on the residual.
     pub(super) normalised: Option<Vec<f32>>,
+    /// What the layer's read of a per-token input stream adds after this write, where the program has one.
+    pub(super) layer_input: Option<Vec<f32>>,
 }
 
 impl Write {
     /// What the next operation reads: `after`, normalised and scaled where the program does either.
     pub(super) fn leaving(&self) -> Vec<f32> {
         let residual = self.normalised.as_ref().unwrap_or(&self.after);
-        match self.layer_scale {
-            Some(scale) => residual.iter().map(|v| v * scale).collect(),
-            None => residual.clone(),
-        }
+        leaving(residual, self.layer_input.as_deref(), self.layer_scale).into_owned()
     }
 }
 
@@ -236,6 +235,7 @@ impl StepObserver for Tap<'_> {
                     delta: record.delta.to_vec(),
                     layer_scale: record.layer_scale,
                     normalised: record.normalised.map(<[f32]>::to_vec),
+                    layer_input: record.layer_input.map(<[f32]>::to_vec),
                 },
             );
         }

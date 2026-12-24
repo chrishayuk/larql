@@ -294,9 +294,9 @@ fn k_eq_v_is_carried_on_the_full_layer_and_judged() {
 }
 
 /// The knobs the graph represents only as absent agree at their absent
-/// value and block at any other: PLE width and the double-wide MLP. Each
-/// is a declared fact, so the mismatch names the declared value rather than
-/// dropping it. KV-shared layers are counted from the graph.
+/// value and block at any other: the double-wide MLP. It is a declared fact,
+/// so the mismatch names the declared value rather than dropping it.
+/// KV-shared layers and the per-layer input's width are read from the graph.
 #[test]
 fn absent_only_knobs_agree_when_off_and_block_when_on() {
     let dir = tempfile::tempdir().unwrap();
@@ -333,19 +333,11 @@ fn absent_only_knobs_agree_when_off_and_block_when_on() {
     let shared = finding_for(&plan, "text_config.num_kv_shared_layers");
     assert_eq!(shared.category, FindingCategory::Mismatched);
     assert_eq!(shared.resolved, Some(serde_json::json!(1)));
-    for subject in [
-        "text_config.hidden_size_per_layer_input",
-        "text_config.use_double_wide_mlp",
-    ] {
-        let f = finding_for(&plan, subject);
-        assert_eq!(
-            f.category,
-            FindingCategory::Mismatched,
-            "{subject}: {}",
-            f.detail
-        );
-        assert!(f.blocks());
-    }
+    let width = finding_for(&plan, "text_config.hidden_size_per_layer_input");
+    assert_eq!(width.category, FindingCategory::Representable);
+    let doubled = finding_for(&plan, "text_config.use_double_wide_mlp");
+    assert_eq!(doubled.category, FindingCategory::Mismatched);
+    assert!(doubled.blocks());
     assert!(!plan.admissible);
 }
 

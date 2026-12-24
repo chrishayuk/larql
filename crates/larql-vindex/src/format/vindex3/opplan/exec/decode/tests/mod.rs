@@ -31,6 +31,7 @@ fn context() -> SiteContext<'static> {
         intervention: None,
         layer_scale: None,
         carrier_norm: None,
+        layer_input: None,
     }
 }
 

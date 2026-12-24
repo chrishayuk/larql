@@ -48,6 +48,9 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     // Only the last position's output of this layer is read: every row
     // still fills the continuation state, then the plane keeps one row.
     last_row_only: bool,
+    // Each position's slices of the per-token input stream, on a plan that
+    // declares one.
+    layer_inputs: Option<&[Vec<f32>]>,
 ) -> Result<LayerTrace, VindexError> {
     // ── Attention site: enter ──
     //
@@ -437,6 +440,7 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             mutation,
             layer_scale: None,
             carrier_norm: prepared.carrier_norms.as_ref().map(|n| &n.attention),
+            layer_input: None,
             base,
         },
         sink,
@@ -566,6 +570,9 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             out
         })
         .collect();
+    // A final layer read at its last row keeps that row alone, so the rows
+    // left line up with the end of the stream's.
+    let layer_input_sites = prepared.layer_input_sites(index, layer_inputs, deltas.len())?;
     leave_batch_site(
         backend,
         h,
@@ -578,6 +585,7 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             mutation,
             layer_scale: prepared.layer_scale,
             carrier_norm: prepared.carrier_norms.as_ref().map(|n| &n.ffn),
+            layer_input: layer_input_sites.as_deref(),
             base,
         },
         sink,

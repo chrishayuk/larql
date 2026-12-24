@@ -39,7 +39,14 @@ pub(super) fn refuse_unlowered_fields(plan: &ComponentOpPlan) -> Result<(), Vind
         hyper_connection_head,
         attention_residual_exit,
         output,
+        layer_inputs,
     } = plan;
+    if layer_inputs.is_some() {
+        return Err(refusal(
+            "the plan",
+            "a per-token input stream read by every layer, which no step computes",
+        ));
+    }
     if !residual_topology.is_single_stream()
         || hyper_connection_head.is_some()
         || attention_residual_exit.is_some()
@@ -121,6 +128,8 @@ fn refuse_layer(layer: &LayerPlan) -> Result<(), VindexError> {
         post_ffn_norm,
         // Read by the encoder; its unsupported pairings are refused in `new`.
         layer_scale: _,
+        // Refused with the plan's stream.
+        layer_input: _,
         residual_scale: _,
         hyper_connection,
         attention_residual,

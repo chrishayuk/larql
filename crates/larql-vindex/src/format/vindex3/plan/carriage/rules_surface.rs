@@ -425,13 +425,9 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
     },
     CarriageRule {
         leaf: "hidden_size_per_layer_input",
-        reaches: Carriage::Represented,
-        // Per-layer-input embeddings (Gemma 3n/4 E2B): a second embedding
-        // table gated into every layer. The graph states it
-        // (`layer_input_stream`) and no op runs it, so only `0` agrees and
-        // any width blocks.
-        site: "Component.layer_input_stream — represented, no op executes it; only 0 is runnable",
-        probe: Some(probe_zero),
+        reaches: Carriage::Lowered,
+        site: "Component.layer_input_stream.width → LayerInputStreamOp.stream, LayerInputOp",
+        probe: Some(probe_layer_input_width),
     },
     CarriageRule {
         leaf: "use_double_wide_mlp",

@@ -22,6 +22,8 @@ use super::super::super::graph::component::Component;
 use super::super::super::graph::surface::{AttentionSurface, ExecutionSurface, FfnSurface};
 use super::super::super::graph::AttentionLayerPolicy;
 use super::absent::StackGeometry;
+use super::layer_inputs::{layer_input_op, StreamOperands};
+use super::operand_ref::{norm_op, operand};
 
 #[allow(unused_imports)]
 use super::*;
@@ -49,6 +51,7 @@ pub(super) struct ClosedComponent<'a> {
     pub(super) embedding_tensor: Option<(String, SegmentTensor)>,
     pub(super) final_norm_tensor: Option<(String, SegmentTensor, Option<SegmentTensor>)>,
     pub(super) input: InputOperands,
+    pub(super) stream: Option<StreamOperands>,
     pub(super) head_tensor: Option<(String, SegmentTensor, Option<SegmentTensor>)>,
     pub(super) hc_head_tensors: Option<(String, SegmentTensor, SegmentTensor, SegmentTensor)>,
     pub(super) attn_res_exit_tensors: Option<(String, SegmentTensor, SegmentTensor)>,
@@ -76,28 +79,12 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
         embedding_tensor,
         final_norm_tensor,
         input,
+        stream,
         head_tensor,
         hc_head_tensors,
         attn_res_exit_tensors,
     } = c;
     // ── Plan construction (closure holds; lookups are now total) ──
-    let operand = |object: &str, tensor: &SegmentTensor| OperandRef {
-        object: object.to_string(),
-        tensor: tensor.name.clone(),
-        dtype: tensor.dtype.clone(),
-        shape: tensor.shape.clone(),
-    };
-    // The spec travels whole: kind, epsilon and weight offset all come
-    // from the site being built, never from a model-scope answer.
-    let norm_op =
-        |spec: larql_models::config::NormSpec, object: &str, tensor: &SegmentTensor| NormOp {
-            kind: spec.kind,
-            eps: spec.eps,
-            weight_offset: spec.weight_offset,
-            weight: operand(object, tensor),
-            bias: None,
-        };
-
     let stack_id = tables
         .get(&ObjectKind::DecoderStack)
         .map(|(o, _)| o.id.clone())
@@ -161,6 +148,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
                 ffn: None,
                 post_ffn_norm: None,
                 layer_scale: None,
+                layer_input: None,
                 hyper_connection: None,
                 // A one-sublayer block carries neither of the topology's
                 // two sites; `absent_op` refuses the operands on it by
@@ -210,6 +198,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
                 ffn: None,
                 post_ffn_norm: None,
                 layer_scale: None,
+                layer_input: None,
                 hyper_connection: None,
                 // A one-sublayer block carries neither of the topology's
                 // two sites; `absent_op` refuses the operands on it by
@@ -710,6 +699,9 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             carrier_norms,
             sublayer_order,
             layer_scale,
+            layer_input: component
+                .layer_input_stream
+                .map(|stream| layer_input_op(stream, surface.norm.pre, &stack_id, slot)),
             hyper_connection: hyper_connection_sites,
             attention_residual: attention_residual_sites,
             residual_scale: surface.residual_scale,
@@ -758,6 +750,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
                     table: operand(&object, &tensor),
                 }),
         }),
+        layer_inputs: stream.map(|operands| operands.op(surface.norm.pre)),
         layers,
         final_norm: final_norm_tensor.map(|(object, weight, bias)| NormOp {
             bias: bias.map(|b| operand(&object, &b)),

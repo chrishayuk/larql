@@ -8,6 +8,7 @@ use super::super::operands::OperandSource;
 use super::super::shared_kv::SharedKvOperands;
 use super::super::weights::load_weight;
 use super::super::AttentionOperands;
+use super::layer_inputs::{PreparedInputStream, PreparedLayerInput};
 use super::width_projection::WidthProjection;
 use crate::error::VindexError;
 use crate::format::vindex3::opplan::planned::Operation;
@@ -103,6 +104,7 @@ impl PreparedOperands {
                 position_table: None,
                 embedding_norm: None,
                 input_projection: None,
+                layer_inputs: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
@@ -139,6 +141,7 @@ impl PreparedOperands {
                 position_table: None,
                 embedding_norm: None,
                 input_projection: None,
+                layer_inputs: None,
                 layers: Vec::new(),
                 final_norm: None,
                 output: None,
@@ -178,6 +181,10 @@ impl PreparedOperands {
             WidthProjection::load(embedding.projection.as_ref(), store)?
         } else {
             None
+        };
+        let layer_inputs = match &plan.layer_inputs {
+            Some(op) if whole => Some(PreparedInputStream::load(op, store)?),
+            _ => None,
         };
         let topology = plan.residual_topology;
         let hyper_connection = match topology {
@@ -329,6 +336,11 @@ impl PreparedOperands {
                             .and_then(|v| super::super::layer_scalar_of(&v))
                     })
                     .transpose()?,
+                layer_input: layer
+                    .layer_input
+                    .as_ref()
+                    .map(|op| PreparedLayerInput::load(op, store))
+                    .transpose()?,
                 hyper_connection: PreparedHyperConnection::for_layer(
                     layer,
                     hyper_connection,
@@ -403,6 +415,7 @@ impl PreparedOperands {
             position_table,
             embedding_norm,
             input_projection,
+            layer_inputs,
             first_layer,
             layers,
             final_norm,

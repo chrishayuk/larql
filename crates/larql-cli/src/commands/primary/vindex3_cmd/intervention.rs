@@ -586,6 +586,7 @@ impl StepObserver for Tee<'_, '_> {
                 after: record.after,
                 layer_scale: record.layer_scale,
                 normalised: record.normalised,
+                layer_input: record.layer_input,
             });
         }
         self.recorder.carrier_write(record);

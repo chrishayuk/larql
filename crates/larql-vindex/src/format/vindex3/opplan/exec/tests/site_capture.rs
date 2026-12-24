@@ -547,10 +547,31 @@ fn a_layer_scale_is_unsupported() {
         after: &row,
         layer_scale: Some(0.5),
         normalised: None,
+        layer_input: None,
     });
     assert!(matches!(
         capture.finish(),
         Err(CaptureFault::Unsupported(why)) if why.contains("layer scale")
+    ));
+}
+
+#[test]
+fn a_per_token_layer_input_is_unsupported() {
+    let mut capture = hand_capture();
+    let row = [0.0; G_HIDDEN];
+    capture.carrier_write(CarrierWriteRecord {
+        layer: 0,
+        site: SublayerSite::Ffn,
+        position: 0,
+        delta: &row,
+        after: &row,
+        layer_scale: None,
+        normalised: None,
+        layer_input: Some(&row),
+    });
+    assert!(matches!(
+        capture.finish(),
+        Err(CaptureFault::Unsupported(why)) if why.contains("per-token input")
     ));
 }
 

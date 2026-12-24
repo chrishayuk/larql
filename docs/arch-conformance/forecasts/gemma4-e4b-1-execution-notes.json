@@ -53,5 +53,27 @@
       "P-PRES1 per-tensor provenance",
       "F-R2 on the real checkpoints and on the uniform 117-row cache"
     ]
+  },
+  "R4_layer_input_stream": {
+    "written": "2026-12-24, on the miniature; before any checkpoint was read and before any oracle output",
+    "what_landed": [
+      "the stream is computed from each position's text token id ahead of the stack and added after layer i's FFN residual add, before the layer scalar; batch and decode, on the reference, production and interpreter-device backends",
+      "every way of running the miniature equals an independent f64 forward, and four mistakes that fit the shapes (no stream, added after the scalar, the looked-up half alone, one slice for every layer) are shown to be visible to that comparison",
+      "the slices equal the legacy larql-compute ple.rs on identical weights",
+      "a position without a token id is refused by name: a stepped embedding, a resumed traversal, and a layer-range slice",
+      "the lookup table stays mapped and is read one row per position; an edited table is refused rather than read unedited",
+      "F-MM: image and audio input each gain a blocker on a model with a stream. Planner semantics 31."
+    ],
+    "deviations_from_the_frozen_design": [
+      {
+        "what": "the per-layer gates and projections and the model projection are held as f32",
+        "why": "they are small glue beside the table; on E4B this widens about 330 MB, to be narrowed or counted at R7 (V6)"
+      }
+    ],
+    "not_done": [
+      "the stream on the lowered Metal path, which refuses it by name (R8)",
+      "capture of a layer's write through site_capture on a model with a stream, refused by name",
+      "F-R4 on the real checkpoints and on the uniform 117-row cache"
+    ]
   }
 }

@@ -131,8 +131,10 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
     // `base + row`, as decode names it (RESIDUAL-BUS-2 A2). With no
     // provider the batch is the whole sequence and starts at zero.
     let base = kv.as_ref().map_or(0, |state| state.position());
+    let mut layer_inputs: Option<Vec<Vec<f32>>> = None;
     let (start_layer, mut h) = match resume {
         Some(point) => {
+            ops.refuse_tokenless()?;
             if point.next_layer > plan.layers.len() {
                 return Err(VindexError::Parse(format!(
                     "resume point at layer {} is past the plan's {} layers",
@@ -243,6 +245,11 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             for (offset, row) in h.iter_mut().enumerate() {
                 ops.add_input_position(backend, row, base + offset)?;
             }
+            layer_inputs = tokens
+                .par_iter()
+                .zip(&h)
+                .map(|(&token, row)| ops.layer_inputs(backend, token, row))
+                .collect::<Result<_, _>>()?;
             // The embedding enters a hyper-connected stack replicated
             // into every stream, per position — after its scale and
             // norm, which belong to the lookup.
@@ -299,6 +306,7 @@ pub(super) fn traverse<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             sink,
             mutation,
             last_row_only,
+            layer_inputs.as_deref(),
         )?;
         sink(PlaneEvent::Layer { index, trace })?;
     }

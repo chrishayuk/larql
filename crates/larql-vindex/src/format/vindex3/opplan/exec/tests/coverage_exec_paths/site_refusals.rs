@@ -77,6 +77,7 @@ fn a_row_plane_handed_site_reductions_on_the_way_out_is_refused() {
             mutation: Mutation::None,
             layer_scale: None,
             carrier_norm: None,
+            layer_input: None,
             base: 0,
         },
         &mut sink,

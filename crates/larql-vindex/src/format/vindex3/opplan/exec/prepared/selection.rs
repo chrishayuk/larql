@@ -378,6 +378,9 @@ pub struct PreparedOperands {
     /// Token width to the stack's, when the plan's embedding declares it;
     /// present only when `embed_table` is.
     pub(super) input_projection: Option<super::width_projection::WidthProjection>,
+    /// The per-token input stream, when the plan declares one; present only
+    /// when `embed_table` is.
+    pub(super) layer_inputs: Option<super::layer_inputs::PreparedInputStream>,
     /// Plan index of `layers[0]`, so a sliced image can still address
     /// the plan's per-layer ops and the KV state's layer rows.
     pub(super) first_layer: usize,

@@ -340,6 +340,12 @@ pub enum OperandRole {
     /// A per-layer scalar `[1]` the whole layer output is multiplied by
     /// (Gemma 4 `layer_scalar`).
     LayerScalar,
+    /// A layer's read of the per-token input stream: the gate over the
+    /// residual `[width, hidden]`, the projection back `[hidden, width]` and
+    /// the norm on what it adds. Present iff the component declares the stream.
+    LayerInputGate,
+    LayerInputProjection,
+    PostLayerInputNorm,
     /// Sinkhorn hyper-connection SITE operands (wave 18). A layer whose
     /// component declares `ResidualTopology::HyperConnection` wraps each
     /// of its two sublayers in one site, and a site owns three operands

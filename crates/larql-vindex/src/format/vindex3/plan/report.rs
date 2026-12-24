@@ -502,7 +502,14 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// embedding and the final norm and the third had no owner. Executing it is
 /// not implemented, so `hidden_size_per_layer_input` still blocks and no row
 /// changes verdict: Gemma 4 E2B and E4B lose the unplaced-tensor blocker.
-pub const PLANNER_SEMANTICS_VERSION: u32 = 30;
+///
+/// **31** — a per-layer input stream is executed, so
+/// `hidden_size_per_layer_input` is judged against the stream the graph
+/// states. A family whose stream this build cannot state still answers `0`
+/// and blocks. Image and audio input gain a blocker of their own on a model
+/// with a stream: their positions have no token id to look it up by. Gemma 4
+/// E4B becomes admissible for text; E2B keeps its double-wide MLP.
+pub const PLANNER_SEMANTICS_VERSION: u32 = 31;
 
 /// Who judged a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

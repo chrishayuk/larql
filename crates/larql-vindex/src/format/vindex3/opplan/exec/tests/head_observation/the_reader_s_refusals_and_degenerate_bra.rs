@@ -30,6 +30,7 @@ fn the_reader_refuses_a_write_whose_head_count_is_not_the_layers_and_stays_faile
         after: &delta,
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     };
     assert!(stats.finish_write(&write).is_none());
     let failure = HeadReader::failure(&stats)
@@ -53,6 +54,7 @@ fn the_reader_refuses_a_write_whose_head_count_is_not_the_layers_and_stays_faile
         after: &delta,
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     };
     assert!(stats.finish_write(&write_1).is_none());
     assert!(HeadReader::failure(&stats)
@@ -93,6 +95,7 @@ fn the_reader_refuses_a_layer_without_softmax_heads() {
         after: &delta,
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     };
     assert!(stats.finish_write(&write).is_none());
     let failure = HeadReader::failure(&stats).unwrap().to_string();
@@ -125,6 +128,7 @@ fn a_zero_delta_yields_an_absolute_residual_and_the_projection_is_empty_without_
         after: &zero,
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     };
     let decomposed = stats
         .finish_write(&write)

@@ -85,8 +85,9 @@ impl Sequencer {
 ///
 /// One `Enter`; then, per executed layer, one attention-site transition,
 /// one FFN-site transition when the layer runs an FFN, one `Normalise`
-/// beside each when its norms act on the carrier, one `Scale` when it
-/// declares a layer scalar, and a snapshot and a reset at each
+/// beside each when its norms act on the carrier, one `LayerInput` when
+/// it reads the per-token input stream, one `Scale` when it declares a layer
+/// scalar, and a snapshot and a reset at each
 /// attention-residual block boundary. Interventions are not counted.
 pub fn declared_transitions(plan: &ComponentOpPlan, ops: &PreparedOperands) -> usize {
     let block_size = ops.attention_residual_block_size();
@@ -107,6 +108,7 @@ pub fn declared_transitions(plan: &ComponentOpPlan, ops: &PreparedOperands) -> u
             };
             writes
                 + normalised
+                + usize::from(prepared.layer_input.is_some())
                 + usize::from(prepared.layer_scale.is_some())
                 + if boundary { 2 } else { 0 }
         })

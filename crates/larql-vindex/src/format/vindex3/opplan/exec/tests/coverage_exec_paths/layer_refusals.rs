@@ -38,6 +38,7 @@ fn run_without_provider(fixture: &Prepared, layer: usize) -> Result<(), VindexEr
         &mut sink,
         Mutation::None,
         false,
+        None,
     )
     .map(|_| ())
 }

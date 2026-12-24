@@ -1,7 +1,8 @@
 //! Gemma 4 E2B/E4B's per-layer input stream through the plan gate: its
-//! tensors are owned when the model declares it, and it still blocks.
+//! tensors are owned when the model declares it, and refused when it does not.
 
 use crate::format::vindex3::graph::{GraphFeature, ObjectKind, GRAPH_SCHEMA_FEATURES};
+use crate::format::vindex3::plan::capability::Capability;
 use crate::format::vindex3::plan::tests_support::{
     gemma4_shaped_target_with, GEMMA4_FIXTURE_LAYERS, GEMMA4_HIDDEN, GEMMA4_VOCAB,
 };
@@ -9,7 +10,7 @@ use crate::format::vindex3::plan::{plan_system, SystemPlan};
 use larql_models::config::Activation;
 
 const WIDTH: usize = 16;
-const WIDTH_KEY: &str = "text_config.hidden_size_per_layer_input";
+const IMAGE_POSITIONS: &str = "vision_config.per_layer_input_positions";
 const GROUPS: [(&str, ObjectKind); 3] = [
     ("embed_tokens_per_layer", ObjectKind::LayerInputTable),
     (
@@ -81,12 +82,20 @@ fn the_graph_states_the_arithmetic_and_asks_for_a_reader_that_knows_it() {
     assert_eq!(stream.activation, Activation::GeluTanh);
 }
 
-/// Placed is not runnable: the declaration is the one thing left blocking.
+/// Text runs. Image input does not: its positions have no token id.
 #[test]
-fn a_declared_stream_still_blocks() {
+fn a_declared_stream_admits_text_and_blocks_what_has_no_token_id() {
     let plan = plan(WIDTH);
-    assert!(!plan.admissible);
-    assert_eq!(blockers(&plan), [WIDTH_KEY]);
+    assert_eq!(blockers(&plan), [IMAGE_POSITIONS]);
+    let admits = |capability: Capability| {
+        let status = plan
+            .capabilities
+            .iter()
+            .find(|c| c.capability == capability);
+        status.unwrap().admissible
+    };
+    assert!(admits(Capability::TextGeneration));
+    assert!(!admits(Capability::ImageConditioned));
 }
 
 /// Tensors without the declaration get no owner, and no neighbour's.

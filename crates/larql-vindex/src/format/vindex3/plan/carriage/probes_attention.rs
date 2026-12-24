@@ -8,11 +8,13 @@ use serde_json::{json, Value};
 #[allow(unused_imports)]
 use super::*;
 
-/// A fact the schema represents only as absent: the built component
-/// answers `0`, so a declared `0` agrees and anything else blocks.
-pub(super) fn probe_zero(component: &Component, _ctx: &ProbeContext<'_>) -> Option<Value> {
+/// The width of the per-token input stream every layer reads; `0` is none.
+pub(super) fn probe_layer_input_width(
+    component: &Component,
+    _ctx: &ProbeContext<'_>,
+) -> Option<Value> {
     component.execution.as_ref()?;
-    Some(json!(0))
+    Some(json!(component.layer_input_stream.map_or(0, |s| s.width)))
 }
 
 /// A switch the schema represents only as off.

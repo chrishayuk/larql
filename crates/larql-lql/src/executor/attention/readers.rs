@@ -132,6 +132,7 @@ pub(super) fn head_writes<B: PlanBackend + ?Sized>(
             after: &write.after,
             layer_scale: write.layer_scale,
             normalised: write.normalised.as_deref(),
+            layer_input: write.layer_input.as_deref(),
         };
         if let Some(decomposed) = stats.finish_write(&record) {
             out.insert((layer, position), decomposed);
@@ -198,6 +199,7 @@ mod tests {
             delta: vec![0.0; hidden],
             layer_scale: None,
             normalised: None,
+            layer_input: None,
         };
         residual
             .writes
@@ -213,6 +215,7 @@ mod tests {
             delta: vec![0.0, 0.0],
             layer_scale: Some(0.5),
             normalised: None,
+            layer_input: None,
         };
         assert_eq!(write.leaving(), [0.5, -1.0]);
     }
@@ -224,6 +227,7 @@ mod tests {
             delta: vec![0.0, 0.0],
             layer_scale: None,
             normalised: Some(vec![0.25, 4.0]),
+            layer_input: None,
         };
         assert_eq!(write.leaving(), [0.25, 4.0]);
     }

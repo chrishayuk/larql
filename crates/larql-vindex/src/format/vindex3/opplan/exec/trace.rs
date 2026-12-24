@@ -328,6 +328,8 @@ pub struct CarrierWritePlane<'a> {
     /// Each row once the block's carrier norm has replaced it, as on
     /// decode's record; `None` where no norm acts on the carrier.
     pub normalised: Option<&'a [Vec<f32>]>,
+    /// Each row's read of the per-token input stream, as on decode's record.
+    pub layer_input: Option<&'a [Vec<f32>]>,
 }
 
 /// Where an interrupted execution restarts.

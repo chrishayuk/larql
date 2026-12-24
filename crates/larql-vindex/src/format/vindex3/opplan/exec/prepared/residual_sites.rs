@@ -260,6 +260,8 @@ pub(in super::super) struct PreparedLayer {
     pub(in super::super) carrier_norms: Option<PreparedCarrierNorms>,
     /// The layer's output scalar, when the plan carries one.
     pub(in super::super) layer_scale: Option<f32>,
+    /// The layer's read of the per-token input stream, when it has one.
+    pub(in super::super) layer_input: Option<super::layer_inputs::PreparedLayerInput>,
     /// The two Sinkhorn sites, present exactly when the component
     /// declares the topology (wave 19a).
     pub(in super::super) hyper_connection: Option<PreparedHyperConnection>,
@@ -283,6 +285,10 @@ impl PreparedLayer {
                 .carrier_norms
                 .as_ref()
                 .map_or(0, |n| norm(&n.attention) + norm(&n.ffn))
+            + self
+                .layer_input
+                .as_ref()
+                .map_or(0, super::layer_inputs::PreparedLayerInput::glue_bytes)
             + self
                 .attention_residual
                 .as_ref()

@@ -257,6 +257,15 @@ pub(super) const ROLE_TABLE: &[(&str, OperandRole)] = &[
         OperandRole::PostExpertsNorm,
     ),
     ("layer_scalar", OperandRole::LayerScalar),
+    ("per_layer_input_gate.weight", OperandRole::LayerInputGate),
+    (
+        "per_layer_projection.weight",
+        OperandRole::LayerInputProjection,
+    ),
+    (
+        "post_per_layer_input_norm.weight",
+        OperandRole::PostLayerInputNorm,
+    ),
     // Kimi Linear: router beside its own component name (not `mlp.`), its
     // bias-corrected-selection tensor kept apart from the router weight
     // (see module docs on `MoeRouterBias`), and the always-active shared

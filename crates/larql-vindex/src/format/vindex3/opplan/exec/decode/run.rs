@@ -76,6 +76,10 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 &CarrierTransition::Enter,
             )
         };
+        if !matches!(entry, Entry::Token(_)) {
+            ops.refuse_tokenless()?;
+        }
+        let mut layer_inputs = None;
         let mut carrier = match entry {
             Entry::Single(values) => {
                 observer.entering_carrier(position, &values);
@@ -93,6 +97,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
             }
             Entry::Token(token) => {
                 let h = ops.embed_token(self.plan, self.backend, token, position)?;
+                layer_inputs = ops.layer_inputs(self.backend, token, &h)?;
                 observer.event(StepEvent::Embedded { position });
                 // The first link of the carrier chain (V3-OBS-1, C6):
                 // what enters layer 0, before any topology wraps it.
@@ -178,6 +183,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                 intervention: None,
                 layer_scale: None,
                 carrier_norm: None,
+                layer_input: None,
             };
             // Phase one of three: before the attention site reads. The
             // reference does NOTHING here; one control moves the
@@ -483,6 +489,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     intervention: interventions.at(index, HcSite::Attention, position),
                     layer_scale: None,
                     carrier_norm: state.carrier_norms.as_ref().map(|n| &n.attention),
+                    layer_input: None,
                 },
                 observer,
             )?;
@@ -626,6 +633,7 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                         intervention: interventions.at(index, HcSite::Ffn, position),
                         layer_scale: state.layer_scale,
                         carrier_norm: state.carrier_norms.as_ref().map(|n| &n.ffn),
+                        layer_input: state.layer_input_site(index, layer_inputs.as_deref())?,
                     },
                     observer,
                 )?;

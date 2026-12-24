@@ -39,7 +39,8 @@ use super::observe::{
     HcSite, HcSiteRecord, HistoryWriteMode, StepEvent, StepObserver,
 };
 use super::prepared::{
-    PreparedAttentionResidual, PreparedAttnResSite, PreparedHcSite, PreparedNorm, PreparedOperands,
+    LayerInputSite, PreparedAttentionResidual, PreparedAttnResSite, PreparedHcSite, PreparedNorm,
+    PreparedOperands,
 };
 use crate::error::VindexError;
 use larql_models::config::{HyperConnection, SublayerOrder};
@@ -244,6 +245,9 @@ struct SiteContext<'i> {
     /// post-residual layer. Applied by [`leave_site`], after an
     /// intervention on the written carrier.
     carrier_norm: Option<&'i PreparedNorm>,
+    /// The layer's read of the per-token input stream, added after this
+    /// site's write: `Some` only at the FFN site of a layer that has one.
+    layer_input: Option<LayerInputSite<'i>>,
 }
 
 /// Enter one site: produce the `[hidden]` vector the branch consumes.
@@ -586,6 +590,10 @@ fn leave_site<B: PlanBackend + ?Sized>(
                 _ => Cow::Borrowed(delta.as_slice()),
             };
             let normalised = context.carrier_norm.map(|norm| norm.apply(backend, h));
+            let layer_input = context
+                .layer_input
+                .map(|site| site.delta(backend, h))
+                .transpose()?;
             // V3-OBS-1: the write, borrowed where it landed. Values
             // first, then the structural event that closes it.
             observer.carrier_write(CarrierWriteRecord {
@@ -596,6 +604,7 @@ fn leave_site<B: PlanBackend + ?Sized>(
                 after: h.as_slice(),
                 layer_scale: context.layer_scale,
                 normalised: normalised.as_deref(),
+                layer_input: layer_input.as_deref(),
             });
             if let Some(normalised) = normalised {
                 *h = normalised;
@@ -604,6 +613,15 @@ fn leave_site<B: PlanBackend + ?Sized>(
                     &context,
                     CarrierForm::Single,
                     CarrierTransition::Normalise { site: context.site },
+                );
+            }
+            if let Some(delta) = layer_input {
+                backend.residual_add(h, &delta);
+                name(
+                    observer,
+                    &context,
+                    CarrierForm::Single,
+                    CarrierTransition::LayerInput,
                 );
             }
             observer.event(StepEvent::CarrierWrite {

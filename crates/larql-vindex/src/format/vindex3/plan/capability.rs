@@ -192,16 +192,21 @@ fn classify(finding: &Finding, graph: &SystemGraph) -> SubjectKind {
     // built component — Gemma 4 26B-A4B declares `audio_config` and builds
     // no audio component at all. This reads the checkpoint's own declared
     // key, not a component id.
-    if let Some(modality) = subject.split('.').next().and_then(|head| match head {
-        "vision_config" => Some(Modality::Image),
-        "audio_config" => Some(Modality::Audio),
-        _ => None,
-    }) {
+    if let Some(modality) = subject.split('.').next().and_then(config_modality) {
         return SubjectKind::Transform(modality);
     }
     match finding.component.as_str() {
         "text" | "target" => SubjectKind::Language,
         _ => SubjectKind::Unclassified,
+    }
+}
+
+/// The modality a nested config block configures, by the checkpoint's own key.
+pub(super) fn config_modality(key: &str) -> Option<Modality> {
+    match key {
+        "vision_config" => Some(Modality::Image),
+        "audio_config" => Some(Modality::Audio),
+        _ => None,
     }
 }
 

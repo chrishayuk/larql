@@ -313,6 +313,14 @@ fn print_layer(component: &str, layer: &LayerPlan) {
     if let Some(op) = &layer.carrier_norms {
         norm(&op.ffn, "residual");
     }
+    if let Some(op) = &layer.layer_input {
+        println!(
+            "  LayerInput {:?}({}) ⊙ slice → {}",
+            op.activation, op.gate.tensor, op.projection.tensor
+        );
+        norm(&op.norm, "layer_input");
+        println!("  residual");
+    }
     if let Some(scale) = &layer.layer_scale {
         println!("  × layer_scale {}/{}", scale.object, scale.tensor);
     }

@@ -39,6 +39,7 @@ fn base_ops() -> LayerOps {
         moe: None,
         v_from_k: false,
         reads_kv: false,
+        layer_input: false,
         // Softmax by default: these fixtures predate the hybrid
         // ladder, and a recurrent default would silently retarget
         // every one of them at the operator they were not written for.

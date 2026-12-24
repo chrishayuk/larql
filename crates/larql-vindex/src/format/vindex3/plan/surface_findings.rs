@@ -162,6 +162,39 @@ pub(super) fn execution_surface_findings(artifact: &str, built: &BuiltGraph) -> 
     findings
 }
 
+/// Blocking finding per modality of a model whose layers read a per-token
+/// input stream: a soft token has no text token id to look one up by, and
+/// this build has no rule for the slice it should read instead.
+pub(super) fn tokenless_position_findings(
+    artifact: &str,
+    inventory: &ArchitectureInventory,
+    built: &BuiltGraph,
+) -> Vec<Finding> {
+    let streams = built
+        .graph
+        .components
+        .iter()
+        .any(|c| c.source_artifact == artifact && c.layer_input_stream.is_some());
+    inventory
+        .identity
+        .components
+        .iter()
+        .filter(|key| streams && capability::config_modality(key).is_some())
+        .map(|key| Finding {
+            category: FindingCategory::Unrepresented,
+            class: SemanticClass::ExecutionSemantic,
+            component: "root".to_string(),
+            subject: format!("{key}.per_layer_input_positions"),
+            declared: None,
+            resolved: None,
+            carriage: None,
+            detail: "every layer reads a per-token input stream looked up by text token id, and a \
+                     position this modality fills has none"
+                .to_string(),
+        })
+        .collect()
+}
+
 /// Blocking finding per interface the builder could not resolve.
 pub(super) fn unresolved_interface_findings(artifact: &str, built: &BuiltGraph) -> Vec<Finding> {
     built

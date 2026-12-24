@@ -13,6 +13,9 @@ use super::*;
 /// its op. `None` when the operand is consumed by a declared op.
 pub(super) fn absent_op(role: OperandRole, ops: &LayerOps) -> Option<&'static str> {
     match role {
+        role if LAYER_INPUT_ROLES.contains(&role) => {
+            (!ops.layer_input).then_some(LAYER_INPUT_WITHOUT_STREAM)
+        }
         // A site operand on a component whose residual is ONE vector: the
         // declaration and the estate disagree, and the operand implies an
         // operation the surface never declared. Paired with

@@ -264,6 +264,10 @@ pub struct LayerPlan {
     /// a multiply by one that a reader may assume.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer_scale: Option<OperandRef>,
+    /// The layer's read of the per-token input stream, on a component that
+    /// declares one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_input: Option<LayerInputOp>,
     /// The two Sinkhorn hyper-connection sites this layer wraps its
     /// sublayers in — present iff the component's
     /// [`ComponentOpPlan::residual_topology`] is a hyper-connection, and
@@ -512,6 +516,9 @@ pub struct ComponentOpPlan {
     pub residual_topology: ResidualTopology,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embedding: Option<EmbeddingOp>,
+    /// The per-token input stream every layer reads a slice of.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_inputs: Option<LayerInputStreamOp>,
     pub layers: Vec<LayerPlan>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub final_norm: Option<NormOp>,

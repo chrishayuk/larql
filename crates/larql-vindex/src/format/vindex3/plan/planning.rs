@@ -130,6 +130,7 @@ pub(super) fn plan_artifact(
     findings.extend(attention_policy_findings(name, built));
     findings.extend(disputed_kv_source_findings(inventory));
     findings.extend(execution_surface_findings(name, built));
+    findings.extend(tokenless_position_findings(name, inventory, built));
     findings.extend(unresolved_interface_findings(name, built));
     ArtifactPlan {
         name: name.to_string(),

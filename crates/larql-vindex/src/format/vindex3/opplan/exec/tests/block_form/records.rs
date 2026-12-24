@@ -7,15 +7,15 @@ use super::common::{encoded, Encoded};
 use crate::format::vindex3::fixtures_gpt_neox::{miniature_gpt_neox, NEOX_TOKENS};
 use crate::format::vindex3::fixtures_openai_gpt::{miniature_openai_gpt, GPT1_TOKENS};
 use crate::format::vindex3::opplan::exec::observe::{
-    CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
+    leaving, CarrierWriteRecord, StepEvent, StepObserver, SublayerSite,
 };
 use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
 use crate::format::vindex3::opplan::exec::{execute_plan_streaming, PlaneEvent};
 
-type Key = (usize, usize, SublayerSite);
+pub(super) type Key = (usize, usize, SublayerSite);
 
 #[derive(Debug, Clone, PartialEq)]
-struct Row {
+pub(super) struct Row {
     delta: Vec<f32>,
     after: Vec<f32>,
     normalised: Option<Vec<f32>>,
@@ -23,9 +23,9 @@ struct Row {
 }
 
 #[derive(Default)]
-struct Records {
+pub(super) struct Records {
     entering: Vec<Vec<f32>>,
-    rows: BTreeMap<Key, Row>,
+    pub(super) rows: BTreeMap<Key, Row>,
 }
 
 impl StepObserver for Records {
@@ -46,7 +46,7 @@ impl StepObserver for Records {
     }
 }
 
-fn stepped<M>(run: &Encoded<M>, tokens: &[u32]) -> Records {
+pub(super) fn stepped<M>(run: &Encoded<M>, tokens: &[u32]) -> Records {
     let mut records = Records::default();
     let mut session = run.session(&ReferenceBackend);
     for &token in tokens {
@@ -56,16 +56,18 @@ fn stepped<M>(run: &Encoded<M>, tokens: &[u32]) -> Records {
 }
 
 /// The whole-prompt traversal's records, in the same shape.
-fn traversed<M>(run: &Encoded<M>, tokens: &[u32]) -> BTreeMap<Key, Row> {
+pub(super) fn traversed<M>(run: &Encoded<M>, tokens: &[u32]) -> BTreeMap<Key, Row> {
     let mut rows = BTreeMap::new();
     let mut sink = |event: PlaneEvent| {
         if let PlaneEvent::CarrierWrite(w) = event {
             for (i, delta) in w.deltas.iter().enumerate() {
                 let normalised = w.normalised.map(|n| n[i].clone());
+                let carrier = normalised.as_deref().unwrap_or(&w.after[i]);
+                let input = w.layer_input.map(|d| d[i].as_slice());
                 let row = Row {
                     delta: delta.clone(),
                     after: w.after[i].clone(),
-                    leaving: normalised.clone().unwrap_or_else(|| w.after[i].clone()),
+                    leaving: leaving(carrier, input, w.layer_scale).into_owned(),
                     normalised,
                 };
                 rows.insert((w.base + i, w.layer, w.site), row);
@@ -88,7 +90,7 @@ fn traversed<M>(run: &Encoded<M>, tokens: &[u32]) -> BTreeMap<Key, Row> {
 /// Every record starts from what the one before it left, and adds its
 /// delta to that: true on both forms, and false for GPT-1 if `after` were
 /// chained instead.
-fn assert_chains(records: &Records, layers: usize) {
+pub(super) fn assert_chains(records: &Records, layers: usize) {
     for (position, entering) in records.entering.iter().enumerate() {
         let mut carrier = entering.clone();
         for layer in 0..layers {

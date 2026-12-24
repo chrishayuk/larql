@@ -415,6 +415,9 @@ impl PreparedOperands {
         {
             census.glue.widened_f32 += projection.bytes();
         }
+        if let Some(stream) = &self.layer_inputs {
+            census.glue.widened_f32 += stream.glue_bytes();
+        }
         if let Some(bias) = &self.head_bias {
             census.glue.widened_f32 += bias.bytes();
         }
@@ -448,6 +451,9 @@ impl PreparedOperands {
                 regions.push(region.clone());
             }
         });
+        if let Some(stream) = &self.layer_inputs {
+            regions.push(stream.region().clone());
+        }
         ResidencyObservation::capture(&regions)
     }
 

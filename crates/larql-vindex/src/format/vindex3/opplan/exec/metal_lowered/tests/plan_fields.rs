@@ -3,8 +3,8 @@
 //! so each refusal is about that fact alone. None of this needs a device.
 
 use larql_models::config::{
-    EmbeddingNorm, NormType, PositionPolicy, QkNormScope, ResidualTopology, RotaryFrequencyBasis,
-    SublayerOrder,
+    Activation, EmbeddingNorm, LayerInputStream, NormType, PositionPolicy, QkNormScope,
+    ResidualTopology, RotaryFrequencyBasis, SublayerOrder,
 };
 use larql_models::{ExpertRoutingPolicy, MoeRouterKind};
 
@@ -15,8 +15,8 @@ use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::exec::tests::gemma4::{closure, encoded, miniature_gemma4};
 use crate::format::vindex3::opplan::{
     plan_component_ops, AffineOperands, AttentionResidualExitOp, AttentionResidualLayerOp,
-    AttnResSiteOp, CarrierNormsOp, ComponentOpPlan, HybridFfnOp, LayerFfn, NormOp, OperandRef,
-    QkNormOp, RoutedFfnOp, SharedExpertOp,
+    AttnResSiteOp, CarrierNormsOp, ComponentOpPlan, HybridFfnOp, LayerFfn, LayerInputStreamOp,
+    NormOp, OperandRef, QkNormOp, RoutedFfnOp, SharedExpertOp,
 };
 
 /// The layer every per-layer mutation lands on; not 0, so a refusal that
@@ -128,6 +128,22 @@ fn whole_plan_facts_are_refused() {
                 p.attention_residual_exit = Some(AttentionResidualExitOp {
                     norm: operand.clone(),
                     proj: operand,
+                })
+            }),
+            ("a per-token input stream", |p| {
+                let operand = any_operand(p);
+                p.layer_inputs = Some(LayerInputStreamOp {
+                    stream: LayerInputStream {
+                        width: 1,
+                        lookup_scale: 1.0,
+                        projection_scale: 1.0,
+                        norm_eps: OTHER_EPS,
+                        combine_scale: 1.0,
+                        activation: Activation::Silu,
+                    },
+                    table: operand.clone(),
+                    projection: operand,
+                    norm: pre_ffn(p).clone(),
                 })
             }),
             ("a bias on the logits", |p| {

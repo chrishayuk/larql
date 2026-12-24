@@ -56,7 +56,11 @@ impl CarrierTransition {
             | Self::HistoryWrite { site, .. }
             | Self::Normalise { site }
             | Self::Intervene { site, .. } => Some(site),
-            Self::Enter | Self::Scale | Self::HistorySnapshot | Self::HistoryReset => None,
+            Self::Enter
+            | Self::LayerInput
+            | Self::Scale
+            | Self::HistorySnapshot
+            | Self::HistoryReset => None,
         }
     }
 }

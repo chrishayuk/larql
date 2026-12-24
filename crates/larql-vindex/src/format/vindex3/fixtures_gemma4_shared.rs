@@ -31,6 +31,10 @@ pub(crate) struct SharedForm {
     pub unused_seed: u64,
     /// `num_kv_shared_layers`.
     pub readers: usize,
+    /// `hidden_size_per_layer_input`: 0 writes no stream.
+    pub stream: usize,
+    /// Write each layer's output scalar.
+    pub scaled: bool,
 }
 
 impl Default for SharedForm {
@@ -39,6 +43,8 @@ impl Default for SharedForm {
             unused: true,
             unused_seed: 0,
             readers: READERS,
+            stream: 0,
+            scaled: false,
         }
     }
 }
@@ -56,12 +62,24 @@ pub(crate) struct SharedLayer {
     pub gate: Vec<f32>,
     pub up: Vec<f32>,
     pub down: Vec<f32>,
+    /// The gate, projection and norm of the layer's read of the stream.
+    pub layer_input: Option<[Vec<f32>; 3]>,
+    pub scalar: Option<f32>,
 }
 
 pub(crate) struct SharedMiniature {
     pub embed: Vec<f32>,
     pub layers: Vec<SharedLayer>,
     pub final_norm: Vec<f32>,
+    pub stream: Option<StreamWeights>,
+}
+
+/// What builds the per-layer input stream.
+pub(crate) struct StreamWeights {
+    pub width: usize,
+    pub table: Vec<f32>,
+    pub projection: Vec<f32>,
+    pub norm: Vec<f32>,
 }
 
 pub(crate) fn miniature_gemma4_shared(dir: &Path, form: SharedForm) -> SharedMiniature {
@@ -91,7 +109,7 @@ pub(crate) fn miniature_gemma4_shared(dir: &Path, form: SharedForm) -> SharedMin
             "head_dim": SHARED_HEAD_DIM,
             "attention_bias": false,
             "hidden_activation": "gelu_pytorch_tanh",
-            "hidden_size_per_layer_input": 0,
+            "hidden_size_per_layer_input": form.stream,
             "vocab_size_per_layer_input": SHARED_VOCAB,
             "use_double_wide_mlp": false,
             "num_kv_shared_layers": form.readers,
@@ -122,6 +140,35 @@ pub(crate) fn miniature_gemma4_shared(dir: &Path, form: SharedForm) -> SharedMin
         &final_norm,
     );
 
+    let all = layers * form.stream;
+    let stream = (form.stream > 0).then(|| StreamWeights {
+        width: form.stream,
+        table: lcg_values(SHARED_VOCAB * all, 3),
+        projection: lcg_values(all * SHARED_HIDDEN, 4),
+        norm: norm_values(form.stream, 5),
+    });
+    if let Some(stream) = &stream {
+        for (name, shape, values) in [
+            (
+                "embed_tokens_per_layer",
+                &[SHARED_VOCAB, all][..],
+                &stream.table,
+            ),
+            (
+                "per_layer_model_projection",
+                &[all, SHARED_HIDDEN],
+                &stream.projection,
+            ),
+            ("per_layer_projection_norm", &[form.stream], &stream.norm),
+        ] {
+            shard.push(
+                &format!("model.language_model.{name}.weight"),
+                shape,
+                values,
+            );
+        }
+    }
+
     let q_rows = SHARED_Q_HEADS * SHARED_HEAD_DIM;
     let kv_rows = SHARED_KV_HEADS * SHARED_HEAD_DIM;
     let mut written = Vec::with_capacity(layers);
@@ -140,7 +187,19 @@ pub(crate) fn miniature_gemma4_shared(dir: &Path, form: SharedForm) -> SharedMin
             gate: lcg_values(SHARED_INNER * SHARED_HIDDEN, seed + 10),
             up: lcg_values(SHARED_INNER * SHARED_HIDDEN, seed + 11),
             down: lcg_values(SHARED_HIDDEN * SHARED_INNER, seed + 12),
+            layer_input: (form.stream > 0).then(|| {
+                [
+                    lcg_values(form.stream * SHARED_HIDDEN, seed + 13),
+                    lcg_values(SHARED_HIDDEN * form.stream, seed + 14),
+                    norm_values(SHARED_HIDDEN, seed + 15),
+                ]
+            }),
+            scalar: form.scaled.then_some(0.5 + layer as f32 * 0.125),
         };
+        if let Some(scalar) = weights.scalar {
+            let name = format!("model.language_model.layers.{layer}.layer_scalar");
+            shard.push(&name, &[1], &[scalar]);
+        }
         let mut push = |name: &str, shape: &[usize], values: &[f32]| {
             shard.push(
                 &format!("model.language_model.layers.{layer}.{name}.weight"),
@@ -178,6 +237,15 @@ pub(crate) fn miniature_gemma4_shared(dir: &Path, form: SharedForm) -> SharedMin
             &[SHARED_HIDDEN, SHARED_INNER],
             &weights.down,
         );
+        if let Some([gate, projection, norm]) = &weights.layer_input {
+            push("per_layer_input_gate", &[form.stream, SHARED_HIDDEN], gate);
+            push(
+                "per_layer_projection",
+                &[SHARED_HIDDEN, form.stream],
+                projection,
+            );
+            push("post_per_layer_input_norm", &[SHARED_HIDDEN], norm);
+        }
         written.push(weights);
     }
     shard.write(dir);
@@ -185,5 +253,6 @@ pub(crate) fn miniature_gemma4_shared(dir: &Path, form: SharedForm) -> SharedMin
         embed,
         layers: written,
         final_norm,
+        stream,
     }
 }

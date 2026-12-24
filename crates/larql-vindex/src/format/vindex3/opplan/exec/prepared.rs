@@ -64,6 +64,7 @@ pub(super) use position_table::rows_by_position;
 mod census;
 mod embedding_norm;
 mod head_bias;
+mod layer_inputs;
 mod mixers;
 mod mla;
 mod observation;
@@ -73,6 +74,7 @@ mod selection;
 mod system_clock;
 mod width_projection;
 pub use census::*;
+pub(super) use layer_inputs::LayerInputSite;
 pub(super) use mixers::*;
 pub use mla::*;
 pub use observation::*;
@@ -217,6 +219,13 @@ impl ExecutionSlice {
                     "routed worker layer or expert range outside plan".into(),
                 ));
             }
+        }
+        if matches!(self, Self::LayerRange { .. }) && plan.layer_inputs.is_some() {
+            return Err(VindexError::Parse(format!(
+                "component `{}` feeds every layer a per-token input stream; a layer range is \
+                 handed hidden states, which do not carry it",
+                plan.component
+            )));
         }
         if let Self::Draft { end } = self {
             if *end == 0 {

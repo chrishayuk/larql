@@ -20,20 +20,21 @@ impl WidthProjection {
         operand: Option<&OperandRef>,
         store: OperandSource<'_>,
     ) -> Result<Option<Self>, VindexError> {
-        let Some(operand) = operand else {
-            return Ok(None);
-        };
+        operand.map(|operand| Self::of(operand, store)).transpose()
+    }
+
+    pub(super) fn of(operand: &OperandRef, store: OperandSource<'_>) -> Result<Self, VindexError> {
         let &[out_dim, in_dim] = operand.shape.as_slice() else {
             return Err(VindexError::Parse(format!(
                 "`{}` projects between widths and must be a matrix, not {:?}",
                 operand.tensor, operand.shape
             )));
         };
-        Ok(Some(Self {
+        Ok(Self {
             weight: store.load(operand)?,
             out_dim,
             in_dim,
-        }))
+        })
     }
 
     pub(super) fn in_dim(&self) -> usize {

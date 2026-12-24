@@ -294,7 +294,7 @@ pub(super) fn output_head(
     Some((object.id.clone(), weight.clone(), None))
 }
 
-fn hold_shape(
+pub(super) fn hold_shape(
     object: &LogicalObject,
     tensor: &SegmentTensor,
     expected: &[usize],

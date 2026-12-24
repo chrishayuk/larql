@@ -166,6 +166,7 @@ fn the_reader_decomposes_only_the_write_whose_heads_it_saw() {
         after: &delta,
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     };
     assert!(
         stats.finish_write(&ffn_write).is_none(),
@@ -179,6 +180,7 @@ fn the_reader_decomposes_only_the_write_whose_heads_it_saw() {
         after: &delta,
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     };
     assert!(
         stats.finish_write(&attention_write).is_none(),

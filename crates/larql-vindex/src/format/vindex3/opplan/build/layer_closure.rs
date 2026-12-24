@@ -163,6 +163,7 @@ pub(super) fn check_layer_closure(c: LayerClosureInputs<'_>, defects: &mut Vec<C
                 conv_qkv: surface.conv_qkv,
                 v_from_k: policy.v_from_k,
                 reads_kv: policy.kv_producer().is_some(),
+                layer_input: component.layer_input_stream.is_some(),
                 hyper_connection: hyper_connection.is_some(),
                 attention_residual,
                 // Which operand family this layer must supply, taken from
@@ -245,7 +246,10 @@ pub(super) fn check_layer_closure(c: LayerClosureInputs<'_>, defects: &mut Vec<C
                     });
                     continue;
                 }
-                if let Some(expected) = expected_shape(*role, &geometry, ffn_moe.as_ref()) {
+                let expected =
+                    layer_input_shape(*role, component.layer_input_stream, geometry.hidden)
+                        .or_else(|| expected_shape(*role, &geometry, ffn_moe.as_ref()));
+                if let Some(expected) = expected {
                     if !shape_satisfies(&tensor.shape, &expected) {
                         defects.push(ClosureDefect::GeometryMismatch {
                             tensor: format!("{object_id}/{}", tensor.name),

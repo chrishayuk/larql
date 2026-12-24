@@ -43,6 +43,7 @@ fn callbacks_pair_once_and_ffn_boundary_does_not_invent_a_write() {
         after: &[2., 3., 4.],
         layer_scale: None,
         normalised: None,
+        layer_input: None,
     });
     r.event(StepEvent::CarrierWrite {
         layer: 0,
