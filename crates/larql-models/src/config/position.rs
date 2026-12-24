@@ -215,19 +215,45 @@ pub enum PositionPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InputPositionEncoding {
-    /// `h0[p] = embed(token[p]) + table[p]` for a learned `[max_positions,
-    /// hidden]` table. A position at or beyond `max_positions` has no row
-    /// and must refuse, never wrap.
-    LearnedAbsolute { max_positions: usize },
+    /// `h0[p] = embed(token[p]) + table[p + row_offset]` for a learned
+    /// `[max_positions + row_offset, hidden]` table. A position at or beyond
+    /// `max_positions` has no row and must refuse, never wrap.
+    LearnedAbsolute {
+        max_positions: usize,
+        /// Leading rows no position reads (OPT's two, kept for padding).
+        /// Written only when there are any. A reader that predates the
+        /// field sizes the table at `max_positions` rows and refuses the
+        /// longer one, so it cannot read position 0 off the wrong row.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        row_offset: usize,
+    },
 }
 
 impl InputPositionEncoding {
-    /// Rows the table must carry.
+    /// Positions the encoding covers: the first one it has no row for.
     pub fn max_positions(self) -> usize {
         match self {
-            Self::LearnedAbsolute { max_positions } => max_positions,
+            Self::LearnedAbsolute { max_positions, .. } => max_positions,
         }
     }
+
+    /// Rows of the stored table that precede position 0's.
+    pub fn row_offset(self) -> usize {
+        match self {
+            Self::LearnedAbsolute { row_offset, .. } => row_offset,
+        }
+    }
+
+    /// Rows the stored table must carry. Saturating: a declaration too
+    /// large to count matches no stored shape, which is the refusal.
+    pub fn table_rows(self) -> usize {
+        self.max_positions().saturating_add(self.row_offset())
+    }
+}
+
+/// `skip_serializing_if` for a count whose zero is the plain form.
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// Axis index (0 = t, 1 = h, 2 = w) each frequency slot draws its

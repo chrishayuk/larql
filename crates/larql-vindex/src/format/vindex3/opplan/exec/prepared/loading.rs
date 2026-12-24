@@ -152,7 +152,11 @@ impl PreparedOperands {
             None
         };
         let position_table = match (&embedding.position, whole) {
-            (Some(position), true) => Some(store.load(&position.table)?),
+            (Some(position), true) => Some(super::position_table::rows_by_position(
+                position.encoding,
+                store.load(&position.table)?,
+                hidden,
+            )?),
             _ => None,
         };
         let topology = plan.residual_topology;

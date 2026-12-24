@@ -27,6 +27,7 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `EleutherAI/pythia-1b` @ f73d7dcc | - | 6.1e-05 (to 8) | 1.2e-04 (to 300) | refused | 1.5e-04 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-410m` @ 9879c9b5 | - | 3.0e-03 (to 64, over its gate) | 9.0e-03 (to 300) | refused | 1.1e-02 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-70m` @ 0f7e8c5c | - | 1.3e-04 (to 300) | 1.1e-04 (to 300) | refused | 1.4e-04 (to 300) | pass | pass | pass | pass | pass |
+| `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | refused | refused | pass | pass | pass | pass | pass |
 | `google/gemma-3-1b-it` @ dcc83ea8 | - | 1.4e-04 (to 64) | 2.7e-04 (to 528) | 2.8e-04 (to 528) | 3.2e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-270m` @ 9b0cfec8 | - | 9.4e-05 (to 64) | 5.6e-03 (to 528) | 5.3e-03 (to 528) | 7.6e-03 (to 528) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | - | 7.5e-05 (to 8) | 2.2e-04 (to 300) | 2.7e-04 (to 300) | 2.3e-04 (to 300) | pass | pass | pass | pass | pass |

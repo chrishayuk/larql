@@ -1286,6 +1286,14 @@ The inventory schema goes to 7: a derivation may split an axis in strides
 (`AxisSlice.blocks`), because GPT-NeoX interleaves Q, K and V inside each
 head. The planner semantics version goes to 26.
 
+### 17.7 Within schema 6 — position-table offset (2026-12)
+
+`InputPositionEncoding::LearnedAbsolute.row_offset` counts the leading rows
+of the table that no position reads (OPT: 2). The table holds
+`max_positions + row_offset` rows, and the field is serialised only when it
+is not zero. A reader that predates it expects `max_positions` rows and
+refuses the longer table. The planner semantics version goes to 27.
+
 ## 18. Operations, observation, and the independent reader
 
 ### 18.1 The operations surface

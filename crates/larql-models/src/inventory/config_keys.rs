@@ -176,6 +176,13 @@ pub const CONSUMED_LEAF_KEYS: &[&str] = &[
     "rotary_emb_base",
     "rotary_pct",
     "use_parallel_residual",
+    // OPT: its FFN width, block switches, one-key projection bias and
+    // token-embedding width.
+    "ffn_dim",
+    "do_layer_norm_before",
+    "_remove_final_layer_norm",
+    "enable_bias",
+    "word_embed_proj_dim",
     "scale_attn_weights",
     "scale_attn_by_inverse_layer_idx",
     "reorder_and_upcast_attn",

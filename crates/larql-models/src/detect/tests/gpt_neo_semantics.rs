@@ -86,7 +86,8 @@ fn gpt_neo_shares_the_gpt2_primitives() {
     assert_eq!(
         arch.input_position_encoding(),
         Some(InputPositionEncoding::LearnedAbsolute {
-            max_positions: 2048
+            max_positions: 2048,
+            row_offset: 0,
         })
     );
     assert_eq!(arch.activation(), Activation::GeluTanh);

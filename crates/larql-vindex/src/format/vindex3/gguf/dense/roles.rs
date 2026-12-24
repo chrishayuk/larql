@@ -110,6 +110,14 @@ pub fn assign_roles(plan: &ComponentOpPlan) -> Result<Vec<RoleAssignment>, RoleR
             }
         }
     }
+    // The target states no input position table, so a file without it would
+    // run every token at no position at all.
+    if let Some(position) = plan.embedding.as_ref().and_then(|e| e.position.as_ref()) {
+        return Err(RoleRefusal(format!(
+            "the embedding adds a {:?} position table — the dense GGUF lowering has no such input",
+            position.encoding
+        )));
+    }
     if let Some(n) = &plan.final_norm {
         assign(
             &mut out,

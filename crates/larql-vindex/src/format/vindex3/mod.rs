@@ -56,6 +56,7 @@ pub mod fixtures_gpt_neox;
 pub mod fixtures_hyper_connection;
 pub mod fixtures_kimi;
 pub mod fixtures_openai_gpt;
+pub mod fixtures_opt;
 pub mod fixtures_qwen;
 pub mod fixtures_routed;
 pub mod gguf;

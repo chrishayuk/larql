@@ -115,9 +115,13 @@ const GROUP_PATTERNS: &[(GroupClass, &[&str])] = &[
         ],
     ),
     // A learned absolute position table — before the token-embedding
-    // fragments, so GPT-2's `wpe` (GPT-1's `positions_embed`) is never
+    // fragments, so GPT-2's `wpe` (GPT-1's `positions_embed`, OPT's
+    // `embed_positions`) is never
     // merged into `wte`'s object.
-    (GroupClass::PositionEmbedding, &["wpe", "positions_embed"]),
+    (
+        GroupClass::PositionEmbedding,
+        &["wpe", "positions_embed", "embed_positions"],
+    ),
     (
         GroupClass::Embedding,
         &[

@@ -332,7 +332,7 @@ pub struct EmbeddingOp {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PositionTableOp {
     pub encoding: larql_models::config::InputPositionEncoding,
-    /// `[max_positions, hidden]`.
+    /// `[encoding.table_rows(), hidden]`.
     pub table: OperandRef,
 }
 

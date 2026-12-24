@@ -53,6 +53,7 @@ pub use architectures::mistral::MistralArch;
 pub use architectures::mixtral::MixtralArch;
 pub use architectures::moss_tts_realtime::MossTtsRealtimeArch;
 pub use architectures::openai_gpt::OpenAiGptArch;
+pub use architectures::opt::OptArch;
 pub use architectures::qwen::QwenArch;
 pub use architectures::starcoder2::StarCoder2Arch;
 pub use architectures::tinymodel::TinyModelArch;

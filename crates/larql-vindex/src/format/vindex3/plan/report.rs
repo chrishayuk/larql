@@ -470,7 +470,13 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// `n_special` and `predict_special_tokens` are read by nothing upstream.
 /// Both families move from inadmissible to admissible; no other family's
 /// verdict moves.
-pub const PLANNER_SEMANTICS_VERSION: u32 = 26;
+///
+/// **27** — OPT is represented. A learned position table may start past
+/// rows no position reads (`row_offset`), and the block switches
+/// (`do_layer_norm_before`, `_remove_final_layer_norm`, `enable_bias`) and
+/// `word_embed_proj_dim` are read and carried. It moves from inadmissible
+/// to admissible; no other family's verdict moves.
+pub const PLANNER_SEMANTICS_VERSION: u32 = 27;
 
 /// Who judged a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

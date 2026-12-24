@@ -175,6 +175,35 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
         probe: Some(probe_parallel_residual),
     },
     CarriageRule {
+        leaf: "do_layer_norm_before",
+        reaches: Carriage::Lowered,
+        site: "ExecutionSurface.norm.placement (NormPlacement::{PreOnly,PostResidual}) → LayerPlan.{pre_attention_norm,carrier_norms}",
+        probe: Some(probe_norms_before),
+    },
+    CarriageRule {
+        leaf: "_remove_final_layer_norm",
+        reaches: Carriage::Lowered,
+        site: "ExecutionSurface.norm.final_site → ComponentOpPlan.final_norm",
+        probe: Some(probe_final_norm_removed),
+    },
+    CarriageRule {
+        leaf: "word_embed_proj_dim",
+        reaches: Carriage::Represented,
+        // OPT-350M embeds tokens at 512 and projects them to 1024 and back.
+        // No object or operator exists for either projection, so the only
+        // width with a home is the stack's own.
+        site: "Component.hidden_size — no projection between embedding and stack exists; only `hidden_size` is representable",
+        probe: Some(probe_embedding_width),
+    },
+    CarriageRule {
+        leaf: "enable_bias",
+        reaches: Carriage::Represented,
+        // One key over attention and FFN. The FFN half is held by closure,
+        // which demands or refuses the stored biases on both.
+        site: "ExecutionSurface.{attention.attention_bias, ffn.bias} → AttentionOp.{q,k,v,o}_bias, FfnOp.{up,down}_bias (closure-paired)",
+        probe: Some(probe_every_projection_biased),
+    },
+    CarriageRule {
         leaf: "hidden_activation",
         reaches: Carriage::Lowered,
         site: "ExecutionSurface.ffn.activation → FfnOp.activation",

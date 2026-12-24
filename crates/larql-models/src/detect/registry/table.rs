@@ -29,6 +29,7 @@ use crate::architectures::muse_glimmer::MuseGlimmerArch;
 use crate::architectures::olmo2::Olmo2Arch;
 use crate::architectures::olmoe::OlmoeArch;
 use crate::architectures::openai_gpt::OpenAiGptArch;
+use crate::architectures::opt::OptArch;
 use crate::architectures::qwen::{QwenArch, QWEN_LAYER_BANDS};
 use crate::architectures::starcoder2::StarCoder2Arch;
 use crate::architectures::tinymodel::TinyModelArch;
@@ -339,6 +340,20 @@ pub static ARCHITECTURE_REGISTRY: &[ArchitectureEntry] = &[
             tokenizer_adds_bos: Some(false),
             ..ConfigDefaults::STANDARD
         },
+        gguf: GgufTranslation::NONE,
+        layer_bands: &[],
+        chat_format: None,
+    },
+    ArchitectureEntry {
+        model_type: "opt",
+        patterns: &[ModelTypeMatch::Exact("opt")],
+        attention_kind: AttentionKind::Standard,
+        quant_formats: STANDARD_QUANT_FORMATS,
+        components: &[],
+        construct: |c, _| Box::new(OptArch::from_config(c)),
+        // OPT's tokenizer prepends `</s>`, its declared BOS, so the prompt
+        // rule every other family is served by is the right one here.
+        config_defaults: ConfigDefaults::STANDARD,
         gguf: GgufTranslation::NONE,
         layer_bands: &[],
         chat_format: None,

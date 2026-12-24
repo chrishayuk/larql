@@ -33,6 +33,7 @@ pub mod muse_glimmer;
 pub mod olmo2;
 pub mod olmoe;
 pub mod openai_gpt;
+pub mod opt;
 pub mod qwen;
 pub mod starcoder2;
 pub mod tinymodel;

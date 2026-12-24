@@ -139,6 +139,11 @@ pub const TRAINING_ONLY_KEYS: &[&str] = &[
     // flag): a memory/compute trade of the training loop, never read by
     // a forward pass.
     "gradient_checkpointing",
+    // OPT's spelling of `initializer_range`, and the rate at which training
+    // skips whole layers (`OPTDecoder.forward` reads it under
+    // `self.training` alone).
+    "init_std",
+    "layerdrop",
 ];
 
 /// Redundant spellings: `alias → canonical`. An entry claims the same
@@ -374,6 +379,10 @@ pub const GENERATION_POLICY_KEYS: &[&str] = &[
     // `modeling_openai` and `configuration_openai` read neither.
     "n_special",
     "predict_special_tokens",
+    // Text a pipeline prepends to a prompt before tokenising it (OPT ships
+    // `</s>`, which its tokenizer adds as the BOS). It names an input, not
+    // an operation on one.
+    "prefix",
 ];
 
 /// Regularisation rates. Dropout is the identity at inference — the
@@ -397,6 +406,10 @@ pub const DROPOUT_KEYS: &[&str] = &[
     "classifier_dropout",
     "mlp_dropout",
     "conv_dropout",
+    // OPT: declared, and read by no module of `modeling_opt` at all.
+    "activation_dropout",
+    // OPT: the residual dropout on each branch's output.
+    "dropout",
     // MoE router noise, added to logits during training only.
     "input_jitter_noise",
     "router_jitter_noise",
@@ -481,6 +494,10 @@ pub const INERT_AT_VALUE: &[(&str, InertValue)] = &[
     // spans, an interface fact — and is classified by name as before (see
     // [`InertValue::speaks_for`]).
     ("use_bidirectional_attention", InertValue::Bool(false)),
+    // OPT: `true` is `nn.LayerNorm`'s own default, a weight and a bias at
+    // every site, which is what the graph builds and closure requires.
+    // `false` builds norms with neither.
+    ("layer_norm_elementwise_affine", InertValue::Bool(true)),
 ];
 
 /// The inert value registered for this leaf, if any.

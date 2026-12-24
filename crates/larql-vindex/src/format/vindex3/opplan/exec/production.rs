@@ -168,7 +168,7 @@ fn ffn_activation(
             Activation::Silu => Ok(up.iter().map(|u| silu(*u)).collect()),
             Activation::GeluTanh => Ok(up.iter().map(|u| gelu_tanh(*u)).collect()),
             Activation::Gelu => Ok(up.iter().map(|u| gelu_exact(*u)).collect()),
-            other => Err(unsupported_activation("ungated", other)),
+            Activation::Relu => Ok(up.iter().map(|u| u.max(0.0)).collect()),
         },
     }
 }

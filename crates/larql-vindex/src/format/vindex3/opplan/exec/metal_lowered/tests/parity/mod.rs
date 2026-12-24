@@ -6,6 +6,7 @@
 //! comparison is of the arithmetic alone.
 
 mod blocks;
+mod families;
 mod input_position;
 mod ops;
 
@@ -105,6 +106,17 @@ impl Miniature {
         let mut session =
             LoweredSession::new(&gpu, plan, &self.store, formats, CAPACITY, &mut keep).unwrap();
         body(&mut session)
+    }
+
+    /// Why the lowering will not run this plan.
+    fn refused(&self) -> String {
+        let gpu = MetalBackend::new().expect("a Metal device and its shaders");
+        let formats = WeightFormats::uniform(WeightFormat::F16);
+        let mut keep = Vec::new();
+        LoweredSession::new(&gpu, &self.plan, &self.store, formats, CAPACITY, &mut keep)
+            .err()
+            .expect("must be refused")
+            .to_string()
     }
 
     /// Every position's logits, stepped through the lowered session.

@@ -38,7 +38,7 @@ pub(super) fn bias_contradictions(
 }
 
 /// The learned input position table: present iff the head surface
-/// declares one, as exactly one `[max_positions, hidden]` tensor.
+/// declares one, as exactly one `[table_rows, hidden]` tensor.
 pub(super) fn position_table(
     input_position: Option<InputPositionEncoding>,
     tables: &BTreeMap<ObjectKind, (&LogicalObject, Vec<SegmentTensor>)>,
@@ -56,7 +56,7 @@ pub(super) fn position_table(
                 });
                 return None;
             };
-            let expected = vec![encoding.max_positions(), hidden];
+            let expected = vec![encoding.table_rows(), hidden];
             if tensor.shape != expected {
                 defects.push(ClosureDefect::GeometryMismatch {
                     tensor: format!("{}/{}", object.id, tensor.name),

@@ -14,6 +14,7 @@ use larql_vindex::format::vindex3::fixtures_gpt2::{
     miniature_gpt2, GPT2_HIDDEN, GPT2_LAYERS, GPT2_VOCAB,
 };
 use larql_vindex::format::vindex3::fixtures_gpt_neo::miniature_gpt_neo;
+use larql_vindex::format::vindex3::fixtures_opt::{miniature_opt, OPT_VOCAB};
 use larql_vindex::patch::core::encode_gate_vector;
 use larql_vindex::{PatchOp, VindexPatch};
 
@@ -118,6 +119,13 @@ fn compose_insert_on_gpt_neo_is_refused() {
         "bias-refusal-gpt-neo",
         GPT2_VOCAB,
     );
+    let mut session = open(&c);
+    assert_refused_unchanged(&mut session, &compose_insert(None));
+}
+
+#[test]
+fn compose_insert_on_opt_is_refused() {
+    let c = container(|d| drop(miniature_opt(d)), "bias-refusal-opt", OPT_VOCAB);
     let mut session = open(&c);
     assert_refused_unchanged(&mut session, &compose_insert(None));
 }

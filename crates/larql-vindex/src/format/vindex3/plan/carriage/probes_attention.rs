@@ -58,6 +58,54 @@ pub(super) fn probe_parallel_residual(
     ))
 }
 
+/// Whether each norm acts on its branch's input (`do_layer_norm_before`).
+/// No answer for a placement that is neither of the two the key chooses
+/// between.
+pub(super) fn probe_norms_before(component: &Component, _ctx: &ProbeContext<'_>) -> Option<Value> {
+    use super::super::super::graph::NormPlacement;
+    match component.execution.as_ref()?.norm.placement? {
+        NormPlacement::PreOnly => Some(json!(true)),
+        NormPlacement::PostResidual => Some(json!(false)),
+        _ => None,
+    }
+}
+
+/// Whether the stack ends without a norm (`_remove_final_layer_norm`). A
+/// stack that norms its carrier builds none whatever the key says, so there
+/// the declared value is inert and answers for itself.
+pub(super) fn probe_final_norm_removed(
+    component: &Component,
+    ctx: &ProbeContext<'_>,
+) -> Option<Value> {
+    use super::super::super::graph::NormPlacement;
+    let norm = &component.execution.as_ref()?.norm;
+    if norm.placement? == NormPlacement::PostResidual {
+        return Some(ctx.declared.clone());
+    }
+    Some(json!(
+        norm.final_site == larql_models::config::FinalNorm::Absent
+    ))
+}
+
+/// The width the stack reads token rows at (`word_embed_proj_dim`).
+pub(super) fn probe_embedding_width(
+    component: &Component,
+    _ctx: &ProbeContext<'_>,
+) -> Option<Value> {
+    Some(json!(component.hidden_size))
+}
+
+/// Whether every attention and FFN projection is biased (`enable_bias`);
+/// no answer when the two halves disagree.
+pub(super) fn probe_every_projection_biased(
+    component: &Component,
+    _ctx: &ProbeContext<'_>,
+) -> Option<Value> {
+    let surface = component.execution.as_ref()?;
+    let attention = surface.attention.as_ref()?.attention_bias?;
+    (surface.ffn.as_ref()?.bias? == attention).then(|| json!(attention))
+}
+
 /// Whether the component carries judged attention-output-gate semantics.
 ///
 /// Answers the DECLARED boolean rather than echoing it: `true` only when

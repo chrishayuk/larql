@@ -83,6 +83,7 @@ DONOR, RECIPIENT = "The capital of Italy is", "The capital of France is"
 TRANSPLANT_TOLERANCE = 1e-4
 TOP = 5
 PICKLE = "pytorch_model.bin"
+TOKENIZER = "tokenizer.json"
 GENERATE = 32
 STEADY = re.compile(r"steady \(last half\):\s+([\d.]+) ms/token")
 PEAK = re.compile(r"(\d+)\s+peak memory footprint")
@@ -91,7 +92,9 @@ PEAK = re.compile(r"(\d+)\s+peak memory footprint")
 def safetensors_source(source: Path, work: Path, name: str) -> tuple[Path, str | None]:
     """The checkpoint itself, or a safetensors copy of one that ships only a
     PyTorch pickle. `weights_only` loading runs no code from the file, and
-    tied tensors are written once, as transformers saves them."""
+    tied tensors are written once, as transformers saves them. A repository
+    that old may predate `tokenizer.json` too; transformers builds one from
+    the vocabulary files it does ship."""
     if any(source.glob("*.safetensors")):
         return source, None
     out = work / f"{name}.safetensors-copy"
@@ -105,7 +108,12 @@ def safetensors_source(source: Path, work: Path, name: str) -> tuple[Path, str |
         for key, tensor in state.items():
             seen.setdefault((tensor.data_ptr(), tuple(tensor.shape)), (key, tensor.contiguous()))
         save_file(dict(seen.values()), out / "model.safetensors", metadata={"format": "pt"})
-    return out, f"converted from {PICKLE} (weights_only); LARQL reads safetensors only"
+    note = f"converted from {PICKLE} (weights_only); LARQL reads safetensors only"
+    if not (source / TOKENIZER).exists():
+        if not (out / TOKENIZER).exists():
+            AutoTokenizer.from_pretrained(source).backend_tokenizer.save(str(out / TOKENIZER))
+        note += f"; {TOKENIZER} written by transformers from the vocabulary files"
+    return out, note
 
 
 def run(cmd: list, **kw) -> subprocess.CompletedProcess:

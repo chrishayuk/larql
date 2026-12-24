@@ -42,8 +42,10 @@ pub(super) const CONFIG_KEY_NUM_HIDDEN_LAYERS_ALIASES: &[&str] = &["num_hidden_l
 
 /// Aliases for `intermediate_size`. GPT-2 sometimes sets `n_inner`; when it
 /// doesn't, the parser fills in `4 * hidden_size` for `gpt2` model_type
-/// (HF's model-side fallback in `GPT2Config.n_inner`).
-pub(super) const CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES: &[&str] = &["intermediate_size", "n_inner"];
+/// (HF's model-side fallback in `GPT2Config.n_inner`). OPT spells it
+/// `ffn_dim`.
+pub(super) const CONFIG_KEY_INTERMEDIATE_SIZE_ALIASES: &[&str] =
+    &["intermediate_size", "n_inner", "ffn_dim"];
 /// A DERIVED checkpoint's per-layer dense-FFN width (E30 static shards):
 /// one entry per layer, each the row count of that layer's `gate_proj` /
 /// `up_proj` and the column count of its `down_proj`. LARQL's own key —

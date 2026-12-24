@@ -157,6 +157,24 @@ pub(super) const ROLE_TABLE: &[(&str, OperandRole)] = &[
     ("mlp.dense_h_to_4h.bias", OperandRole::FfnUpBias),
     ("mlp.dense_4h_to_h.weight", OperandRole::FfnDown),
     ("mlp.dense_4h_to_h.bias", OperandRole::FfnDownBias),
+    // OPT (`OPTDecoderLayer`): Q/K/V are spelled canonically above, the
+    // output projection `out_proj`, and the MLP sits directly under the
+    // layer. The layer's own `final_layer_norm` is its second norm; the
+    // stack's norm of the same name is outside any layer and never reaches
+    // this table.
+    ("self_attn.out_proj.weight", OperandRole::AttnO),
+    ("self_attn.out_proj.bias", OperandRole::AttnOBias),
+    ("self_attn_layer_norm.weight", OperandRole::PreAttentionNorm),
+    (
+        "self_attn_layer_norm.bias",
+        OperandRole::PreAttentionNormBias,
+    ),
+    ("final_layer_norm.weight", OperandRole::PostAttentionNorm),
+    ("final_layer_norm.bias", OperandRole::PostAttentionNormBias),
+    ("fc1.weight", OperandRole::FfnUp),
+    ("fc1.bias", OperandRole::FfnUpBias),
+    ("fc2.weight", OperandRole::FfnDown),
+    ("fc2.bias", OperandRole::FfnDownBias),
     // GPT-Neo's attention (`GPTNeoSelfAttention`, under `attn.attention`):
     // separate unbiased Q/K/V and a biased output projection. The Q/K/V
     // bias spellings are classified so a checkpoint shipping one is

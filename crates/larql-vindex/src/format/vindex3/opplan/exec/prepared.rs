@@ -59,10 +59,13 @@ use larql_models::config::{HyperConnection, HyperConnectionWeights};
 mod accessors;
 #[cfg(all(feature = "gpu", target_os = "macos"))]
 pub(super) use accessors::past_position_table;
+#[cfg(all(feature = "gpu", target_os = "macos"))]
+pub(super) use position_table::rows_by_position;
 mod census;
 mod mixers;
 mod mla;
 mod observation;
+mod position_table;
 mod residual_sites;
 mod selection;
 mod system_clock;

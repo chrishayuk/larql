@@ -50,7 +50,17 @@ pub trait Position: Norms {
     fn input_position_encoding(&self) -> Option<InputPositionEncoding> {
         self.position_embed_key()?;
         let max_positions = self.config().max_position_embeddings?;
-        Some(InputPositionEncoding::LearnedAbsolute { max_positions })
+        Some(InputPositionEncoding::LearnedAbsolute {
+            max_positions,
+            row_offset: self.input_position_row_offset(),
+        })
+    }
+
+    /// Rows of the learned position table that precede position 0's. No
+    /// config key states it, and the table's row count alone cannot say
+    /// which end the extra rows are at, so a family that has them says so.
+    fn input_position_row_offset(&self) -> usize {
+        0
     }
 
     /// The unscaled rotary policy at `theta`: plain, partial, or

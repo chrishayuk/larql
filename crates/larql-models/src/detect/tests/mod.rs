@@ -18,6 +18,7 @@ mod kv_recompute;
 mod norm_eps;
 mod olmo2_identity;
 mod openai_gpt_semantics;
+mod opt_semantics;
 mod qwen35_hybrid;
 mod qwen_moe_shared_expert;
 mod qwen_qkv_bias;
