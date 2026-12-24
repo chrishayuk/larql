@@ -1,0 +1,177 @@
+# The library crates on macOS, in one job.
+#
+# Each of these crates used to ask for a Mac of its own and build the same
+# dependencies again. macOS runners are the scarce ones, so the jobs mostly
+# waited. The Linux and Windows runs stay in each crate's workflow; Metal has
+# its own job in larql-compute-metal.yml.
+#
+# Every step runs even when an earlier one failed, so one red crate does not
+# hide another. Format checks and benchmark runs stay on Linux: neither depends
+# on the platform, and clippy here still compiles the bench targets.
+
+name: mac-libraries
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/larql-models/**'
+      - 'crates/larql-compute/**'
+      - 'crates/larql-compute-metal/**'
+      - 'crates/larql-vindex-spec/**'
+      - 'crates/larql-execution/**'
+      - 'crates/larql-boundary/**'
+      - 'crates/larql-core/**'
+      - 'crates/larql-vindex/**'
+      - 'crates/larql-inference/**'
+      - 'crates/larql-kv/**'
+      - 'crates/larql-router-protocol/**'
+      - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
+      - 'conformance/vlp-numerics/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'Makefile'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/mac-libraries.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/larql-models/**'
+      - 'crates/larql-compute/**'
+      - 'crates/larql-compute-metal/**'
+      - 'crates/larql-vindex-spec/**'
+      - 'crates/larql-execution/**'
+      - 'crates/larql-boundary/**'
+      - 'crates/larql-core/**'
+      - 'crates/larql-vindex/**'
+      - 'crates/larql-inference/**'
+      - 'crates/larql-kv/**'
+      - 'crates/larql-router-protocol/**'
+      - 'crates/larql-lql/src/executor/lifecycle/compile/into_vindex.rs'
+      - 'conformance/vlp-numerics/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'Makefile'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/mac-libraries.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Line tables keep panic locations. Full debug info for this many crates in
+# one target directory is gigabytes that no step reads.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  test:
+    name: libraries - macos-15
+    runs-on: macos-15
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry (downloads only, never target/)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: macOS-cargo-reg2-mac-libraries-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            macOS-cargo-reg2-mac-libraries-
+
+      - name: No compiled workspace artefacts may be restored
+        run: |
+          # A target/ restored from another commit can satisfy a link against
+          # stale code. Fail loudly rather than build on one.
+          if [ -e target ]; then
+            echo "::error::target/ was restored from cache - the cache key or path is wrong"
+            exit 1
+          fi
+
+      - name: larql-compute - clippy
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_SPIN_POOL: '0'
+        run: |
+          cargo clippy -p larql-compute --all-targets --no-deps -- -D warnings
+          cargo clippy -p larql-compute --all-targets --all-features --no-deps -- -D warnings
+
+      # The spin pool is off for the reason larql-compute.yml gives.
+      - name: larql-compute - tests
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_SPIN_POOL: '0'
+        run: |
+          cargo test -p larql-compute --lib
+          cargo test -p larql-compute --test test_backend_matmul_quant
+
+      - name: larql-vindex - clippy
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_EXTRACT_STRICT: '1'
+        run: cargo clippy -p larql-vindex --all-targets -- -D warnings
+
+      # The `gpu` feature pulls in larql-compute-metal, so this can only
+      # build on macOS. It is a TYPE-CHECK, not a test run: the gate it
+      # guards (`opplan::exec::tests::kimi_moe_metal`) needs a ~245 MiB
+      # fixture that only exists on a developer machine, so it is
+      # `#[ignore]`d.
+      #
+      # Why it earns a CI step anyway: Kimi execution now depends on the
+      # bf16 Metal API, and nothing else in CI compiles this module. A
+      # rename or signature change in larql-compute-metal would break it
+      # silently and stay broken until someone next ran it by hand.
+      - name: larql-vindex - check with the gpu feature
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_EXTRACT_STRICT: '1'
+        run: cargo check -p larql-vindex --features gpu --all-targets
+
+      - name: E0 - VINDEX2 preservation (generation boundary)
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_EXTRACT_STRICT: '1'
+        run: cargo test -p larql-vindex --features gpu --test e0_generation_boundary
+
+      # macOS runs the suite WITH `gpu`, a superset of the default one: the
+      # gpu-gated modules carry device-free unit tests that no other job
+      # runs — the Metal lowered session's (`opplan::exec::metal_lowered`,
+      # moved here from larql-cli, whose default features used to run
+      # them) plus 51 fixture-gated Metal tests that skip without their
+      # fixtures. Replacing the macOS test run rather than adding a second
+      # keeps the job's cost where it was.
+      - name: larql-vindex - tests with the gpu feature
+        if: ${{ !cancelled() }}
+        env:
+          LARQL_EXTRACT_STRICT: '1'
+        run: cargo test -p larql-vindex --features gpu
+
+      - name: larql-inference - clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-inference --lib --tests --benches --no-deps -- -D warnings
+
+      - name: larql-inference - tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p larql-inference
+
+      - name: larql-kv - clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p larql-kv --all-targets --no-deps -- -D warnings
+
+      - name: larql-kv - tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p larql-kv

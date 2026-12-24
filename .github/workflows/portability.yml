@@ -61,27 +61,6 @@ jobs:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: 'qemu-aarch64 -cpu cortex-a53 -L /'
         run: cargo test --locked -p larql-compute --no-default-features --target aarch64-unknown-linux-gnu --lib q4_matvec
 
-  cross-plugin:
-    name: x86_64 plugin fixture from an ARM64 host
-    # macos-14 was retired 2026-11-02 and no longer provisions; macos-15 is Apple silicon too.
-    # This is an ARM64 host running an x86_64 binary under Rosetta translation. It tests that the
-    # target-matched plugin builds and loads across that boundary; it is not a test on native
-    # x86_64 hardware, which the ubuntu and windows jobs cover.
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Activate the pinned Rust toolchain
-        run: rustup show active-toolchain
-      # Run rustup inside the checkout so rust-toolchain.toml selects the
-      # pinned compiler, including when stable has advanced beyond it.
-      - name: Install the consuming test's target
-        run: rustup target add x86_64-apple-darwin
-      - name: Verify Rosetta is available
-        run: arch -x86_64 /usr/bin/true
-      - name: Build and load the target-matched plugin through the CLI
-        run: cargo test --locked -p larql-cli --no-default-features --target x86_64-apple-darwin --test test_continuation_plugin_cli
-
   router-windows:
     name: MoE hedge failure on Windows
     runs-on: windows-latest

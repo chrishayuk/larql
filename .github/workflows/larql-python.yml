@@ -5,7 +5,7 @@
 # that equality fails this workflow, not a user's script. The session-service tests start the `larql` binary, so
 # it is built too.
 #
-# Linux and macOS only: the session service and its tests are Unix (a Unix-domain socket).
+# Linux here and macOS in mac-applications.yml, not Windows: the session service and its tests are Unix (a Unix-domain socket).
 
 name: larql-python
 
@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-latest]
 
     steps:
       - uses: actions/checkout@v7
