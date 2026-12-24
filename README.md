@@ -359,10 +359,10 @@ larql lql 'USE "hf://larql/pythia-160m";
 
 This is one prompt, chosen to show the statement. It isn't a benchmark, and the
 same ids are different text in GPT-1's vocabulary. The other statements above
-work on these models too. They run on the CPU only: the Metal
-backends refuse both block layouts by name. How closely they match Hugging
-Face, interventions included, is in the
-[admission record](docs/gpt1-gptneox-admission.md).
+work on these models too. On a Mac, `metal-lowered-f16` runs them on the GPU;
+plain `metal-lowered` is not accurate enough for them. How closely each one
+matches Hugging Face is in [model qualification](docs/model-qualification.md)
+and the [admission record](docs/gpt1-gptneox-admission.md).
 
 ## What is production, experimental and research
 

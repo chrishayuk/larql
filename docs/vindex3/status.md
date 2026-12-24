@@ -31,7 +31,9 @@ limitations.
 
 | Change | What it means for users | PR |
 |---|---|---|
-| GPT-1 and GPT-NeoX (Pythia) | Two new block layouts, declared in the container's graph; five hosted models; CPU only | #967 |
+| GPT-1 and GPT-NeoX (Pythia) | Two new block layouts, declared in the container's graph; five hosted models | #967 |
+| Metal for GPT-1, GPT-2, GPT-Neo and Pythia | `metal-lowered-f16` runs them; three f32 checkpoints are over tolerance there ([measurements](../model-qualification.md)) | #969 |
+| Raw-prompt BOS | SmolLM2 and gpt-oss prompts no longer start with BOS, as in Hugging Face | #969 |
 | Hosted containers on first use | `larql run`, `serve` and `USE` on an `hf://` VINDEX3 repo fetch the whole container; before, they failed until `larql pull` had run | v0.7.0 release pull request |
 | Container writers | Outputs are staged and published only once checked; `represent` onto its own output no longer empties the source | #966 |
 | Full review | Silent fallbacks and ignored clauses became refusals; some outputs changed on purpose | #968 |
