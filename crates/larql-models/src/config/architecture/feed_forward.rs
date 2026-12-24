@@ -50,6 +50,16 @@ pub trait FeedForward: Attention {
         self.config().mlp_bias
     }
 
+    /// The `hidden_act` word this family reads as another activation than
+    /// the shared table does, when the checkpoint declares it. `None` =
+    /// the word, if any, means what it says.
+    ///
+    /// Recorded in the container beside the activation that runs, so the
+    /// departure from the checkpoint's own word stays visible.
+    fn legacy_activation_word(&self) -> Option<&str> {
+        None
+    }
+
     fn activation(&self) -> Activation {
         match self.activation_declaration() {
             ActivationDeclaration::Nonlinearity(activation) => activation,

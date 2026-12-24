@@ -1316,6 +1316,15 @@ holds a `[vocab]` bias beside its weight. A reader that predates the first
 two fails to parse the graph; one that predates the third alone finds two
 tensors where it expects one and refuses.
 
+### 17.10 Within schema 6 — a reinterpreted activation word (2026-12)
+
+`FfnSurface.legacy_activation_word`, serialised only when set, holds the
+checkpoint's own `hidden_act` word when its family reads that word as another
+activation. Gemma 1's `gelu` is the one case: the activation is `gelu_tanh`,
+as Google's implementation runs it, and the word says the config read
+otherwise. Nothing executes the field, so a reader that predates it runs the
+same model. The planner semantics version goes to 28.
+
 ## 18. Operations, observation, and the independent reader
 
 ### 18.1 The operations surface

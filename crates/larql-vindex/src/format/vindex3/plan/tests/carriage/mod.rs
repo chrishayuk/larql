@@ -63,4 +63,5 @@ fn carriage_finding_for<'a>(findings: &'a [PlannedFinding], subject: &str) -> &'
 
 mod carriage_basics;
 mod carriage_basics_2;
+mod legacy_activation;
 mod probe_absences;

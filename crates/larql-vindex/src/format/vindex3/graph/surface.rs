@@ -179,6 +179,13 @@ pub struct FfnSurface {
     /// before it, none of which could carry an FFN bias.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bias: Option<bool>,
+    /// The checkpoint's own `hidden_act` word, when its family reads that
+    /// word as `activation` though the shared table does not (Gemma 1's
+    /// `gelu` is the tanh form). Nothing executes it: it records that the
+    /// activation above is an interpretation, and of what. Additive within
+    /// GRAPH_SCHEMA 6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_activation_word: Option<String>,
 }
 
 /// The routed-FFN (mixture-of-experts) semantics of a component, lifted

@@ -20,6 +20,14 @@ impl Gemma1Arch {
 
 use crate::config::architecture_prelude::*;
 
+/// The `hidden_act` the first Gemma releases shipped with. Google's own
+/// implementation runs `gelu(approximate="tanh")`, and `transformers` calls
+/// this "a legacy value of the official releases" that is "meant to target
+/// the tanh approximation" (`GemmaConfig.__post_init__`, since 2026-09;
+/// 4.39 to 4.45 ignored the key to the same effect). Some releases in
+/// between, 5.5 among them, run the exact form instead.
+const GEMMA1_LEGACY_TANH_WORD: &str = "gelu";
+
 impl ArchitectureCore for Gemma1Arch {
     fn family(&self) -> &str {
         "gemma"
@@ -51,6 +59,13 @@ impl Norms for Gemma1Arch {
 impl FeedForward for Gemma1Arch {
     fn activation(&self) -> Activation {
         Activation::GeluTanh
+    }
+
+    fn legacy_activation_word(&self) -> Option<&str> {
+        self.config
+            .hidden_act
+            .as_deref()
+            .filter(|word| *word == GEMMA1_LEGACY_TANH_WORD)
     }
 }
 

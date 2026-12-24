@@ -151,7 +151,7 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
         leaf: "hidden_act",
         reaches: Carriage::Lowered,
         site: "ExecutionSurface.ffn.activation → FfnOp.activation",
-        probe: Some(probe_activation),
+        probe: Some(probe_hidden_act),
     },
     CarriageRule {
         leaf: "activation_function",

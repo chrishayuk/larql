@@ -433,6 +433,10 @@ pub struct ResolvedExecution {
     /// (`ModelArchitecture::ffn_bias`). `None` = unjudged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ffn_bias: Option<bool>,
+    /// The `hidden_act` word the family reads as another activation
+    /// (`ModelArchitecture::legacy_activation_word`). `None` = none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_activation_word: Option<String>,
     /// How position enters at the input (a learned absolute table), when
     /// the family has one. `None` = nothing is added at the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]

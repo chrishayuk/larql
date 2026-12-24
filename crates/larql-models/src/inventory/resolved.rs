@@ -251,6 +251,7 @@ pub fn resolve_with_tensor_evidence(
         norm_bias: arch.norm_bias(),
         block_form: arch.block_form(),
         ffn_bias: arch.ffn_bias(),
+        legacy_activation_word: arch.legacy_activation_word().map(str::to_string),
         input_position: arch.input_position_encoding(),
         moe: arch.is_moe().then(|| MoeExecution {
             branch_scale: cfg.routed_scaling_factor,

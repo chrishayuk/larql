@@ -301,6 +301,7 @@ pub fn surface_from_resolved(
                 },
             }),
             bias: execution.ffn_bias,
+            legacy_activation_word: execution.legacy_activation_word.clone(),
         }),
         norm: NormSurface {
             pre: execution.norm_pre,
