@@ -4,12 +4,13 @@
 use super::common::{assert_visible, encoded, refusal, Encoded};
 use super::opt::{forward, with_config, Run};
 use crate::format::vindex3::fixtures_opt::{
-    miniature_opt_with, OptForm, OptMiniature, OPT_HIDDEN, OPT_TOKENS,
+    miniature_opt_with, OptForm, OptMiniature, OPT_HIDDEN, OPT_INNER, OPT_TOKENS, OPT_VOCAB,
 };
 use crate::format::vindex3::knowledge::KnowledgeView;
 use serde_json::json;
 
 const NARROW: usize = OPT_HIDDEN / 2;
+const BROWSE_TOLERANCE: f32 = 1e-4;
 
 /// The 350M checkpoint's declarations, at the miniature's size.
 fn narrow() -> OptForm {
@@ -99,17 +100,45 @@ fn a_declaration_without_its_projections_is_refused_and_the_reverse() {
     );
 }
 
-/// WALK and DESCRIBE compare tokens with features directly, which a
-/// projection between them makes meaningless.
+/// WALK and DESCRIBE meet a token where the stack does: through
+/// `project_in` as a query, through `project_out` as a promoted word.
 #[test]
-fn the_browse_roles_are_refused_by_name() {
+fn the_browse_view_reads_each_side_through_its_own_projection() {
     let run = run();
-    let tokenizer = crate::tokenizers::Tokenizer::new(
-        crate::tokenizers::models::wordlevel::WordLevel::default(),
-    );
-    let err = KnowledgeView::from_plan(&run.plan, &run.store, &tokenizer)
-        .err()
-        .expect("refused")
-        .to_string();
-    assert!(err.contains("projected to the stack's width"), "{err}");
+    let words = (0..OPT_VOCAB as u32).map(|id| (format!("w{id}"), id));
+    let model = crate::tokenizers::models::wordlevel::WordLevel::builder()
+        .vocab(words.collect())
+        .unk_token("w0".to_string())
+        .build()
+        .unwrap();
+    let tokenizer = crate::tokenizers::Tokenizer::new(model);
+    let view = KnowledgeView::from_plan(&run.plan, &run.store, &tokenizer).unwrap();
+    assert_eq!(view.hidden_size(), OPT_HIDDEN);
+
+    let m = &run.model;
+    let row = |token: usize| &m.embed_tokens[token * NARROW..][..NARROW];
+    let (embedding, scale) = view.embedding();
+    assert_eq!(scale, 1.0);
+    for hidden in 0..OPT_HIDDEN {
+        let up = &m.project_in[hidden * NARROW..][..NARROW];
+        let want: f32 = up.iter().zip(row(3)).map(|(a, b)| a * b).sum();
+        assert!((embedding[[3, hidden]] - want).abs() < BROWSE_TOLERANCE);
+    }
+
+    // Feature 0's output, read out as the head reads the stack.
+    let feature: Vec<f32> = (0..OPT_HIDDEN)
+        .map(|h| m.layers[0].fc2_w[h * OPT_INNER])
+        .collect();
+    let narrow: Vec<f32> = (0..NARROW)
+        .map(|w| {
+            let down = &m.project_out[w * OPT_HIDDEN..][..OPT_HIDDEN];
+            down.iter().zip(&feature).map(|(a, b)| a * b).sum()
+        })
+        .collect();
+    let logit = |token: usize| -> f32 { row(token).iter().zip(&narrow).map(|(a, b)| a * b).sum() };
+    let best = (0..OPT_VOCAB)
+        .max_by(|a, b| logit(*a).total_cmp(&logit(*b)))
+        .unwrap();
+    let meta = view.feature_meta(0, 0).unwrap();
+    assert_eq!(meta.top_token_id, best as u32);
 }

@@ -24,7 +24,8 @@ takes a token row to 1024 before its position row is added, and
 `project_out` takes the stack's output to 512 before the tied head. The head
 surface declares the token width (`projected_width`), and the plan carries
 the matrices as `EmbeddingOp.projection` and `OutputOp.input_projection`.
-The miniature runs; the real 350M checkpoint has not been run.
+WALK and DESCRIBE take a token through `project_in` as a query and rank a
+feature's output through `project_out`.
 
 ## OPT: ways to be silently wrong, and what stops each
 
@@ -50,8 +51,7 @@ more, and refuses the container.
 - The plan names the key: `layer_norm_elementwise_affine: false`, and an activation LARQL does not
   know.
 - Lowered Metal: "the lowering has no ungated kernel for activation Relu".
-- With a projected token width: WALK and DESCRIBE, whose tokens and features
-  sit on opposite sides of the projection, and lowered Metal.
+- With a projected token width: lowered Metal and GGUF export.
 - GGUF export, attention-head replay, and `INSERT ... MODE COMPOSE`.
 
 ## BLOOM: reference semantics
@@ -172,6 +172,8 @@ position. The records are in [model-qualification/](model-qualification/).
 |---|---|---|---|---|---|
 | OPT 125M | `reference` | 1.3e-4 | 1.3e-4 | 1.3e-4 | 1.2e-4 |
 | OPT 125M | `production` | 7.9e-6 | 7.9e-6 | 1.6e-5 | 1.2e-4 |
+| OPT 350M | `reference` | 4.3e-5 | 4.4e-5 | 5.8e-5 | 5.2e-5 |
+| OPT 350M | `production` | 7.2e-6 | 7.2e-6 | 1.3e-5 | 5.2e-5 |
 | BLOOM 560M | `reference` | 8.5e-4 | **1.1e-3** | **1.7e-3** | 1.7e-3 |
 | BLOOM 560M | `production` | 1.2e-4 | 1.2e-4 | 6.9e-4 | 1.7e-3 |
 | tiny random GPT-J | `reference` | 1.4e-7 | 1.5e-7 | 2.1e-7 | 1.9e-7 |

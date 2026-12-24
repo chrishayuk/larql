@@ -29,6 +29,7 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `EleutherAI/pythia-410m` @ 9879c9b5 | 7.4e-03 | 1.8e-03 (to 64, over its gate) | 5.9e-03 (to 300) | 7.7e-03 (to 300) | 6.2e-03 (to 300) | pass | pass | pass | pass | pass |
 | `EleutherAI/pythia-70m` @ a39f36b1 | 1.6e-02 | 1.4e-02 (to 300, over its gate) | 1.8e-02 (to 300) | 1.9e-02 (to 300) | 2.0e-02 (to 300) | pass | pass | pass | pass | pass |
 | `facebook/opt-125m` @ 27dcfa74 | 1.2e-04 | 1.3e-04 (to 300) | 1.6e-05 (to 300) | 1.1e-05 (to 300) | refused | pass | pass | pass | pass | pass |
+| `facebook/opt-350m` @ 08ab08cc | 5.2e-05 | 5.8e-05 (to 300) | 1.3e-05 (to 300) | 1.3e-05 (to 300) | not run | pass | pass | pass | pass | pass |
 | `google/gemma-3-1b-it` @ dcc83ea8 | 2.7e-04 | 1.1e-04 (to 64) | 2.3e-04 (to 528) | 1.6e-04 (to 528) | 1.3e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-270m` @ 9b0cfec8 | 5.6e-03 | 2.1e-04 (to 300) | 1.5e-04 (to 528) | 2.8e-04 (to 528) | 1.9e-03 (to 528) | pass | pass | pass | pass | pass |
 | `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | 2.4e-04 (to 300) | refused | pass | pass | pass | pass | pass |
