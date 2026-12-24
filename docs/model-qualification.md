@@ -43,10 +43,11 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `Qwen/Qwen3.5-2B` @ 15852e8c | - | 3.5e-05 (to 8) | 3.5e-04 (to 300) | refused | refused | pass | pass | pass | pass | refused |
 | `roneneldan/TinyStories-1M` @ 77f1b168 | 1.5e-04 | 1.6e-04 (to 300) | 1.3e-04 (to 300) | refused | 5.6e-02 (to 300, over its gate) | pass | pass | pass | pass | pass |
 | `roneneldan/TinyStories-33M` @ 2ad0a164 | 1.1e-04 | 1.2e-04 (to 300) | 3.4e-05 (to 300) | refused | 2.6e-02 (to 300) | pass | pass | pass | pass | pass |
-| `roneneldan/TinyStories-8M` @ 8612e3b1 | - | 6.3e-05 (to 64) | 7.8e-05 (to 300) | refused | refused | pass | pass | pass | pass | pass |
+| `roneneldan/TinyStories-8M` @ 8612e3b1 | 8.9e-05 | 7.7e-05 (to 64) | 3.9e-05 (to 300) | refused | 1.9e-02 (to 300) | pass | pass | pass | pass | pass |
 | `TinyLlama/TinyLlama-1.1B-Chat-v1.0` @ fe8a4ea1 | - | 4.2e-05 (to 8) | 1.9e-04 (to 300) | 1.8e-04 (to 300) | 1.8e-04 (to 300) | pass | pass | pass | pass | pass |
 
-GPT-1 is not in the table yet. Its parity is in
+GPT-2 XL's lowered-Metal cell was recorded before that arm could run GPT-2, and
+is due a rerun. GPT-1 is not in the table yet. Its parity is in
 [GPT-1 and GPT-NeoX admission](gpt1-gptneox-admission.md).
 
 ## Limits

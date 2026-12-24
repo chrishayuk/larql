@@ -2,9 +2,9 @@
  "schema": "model-qualification/1",
  "repo": "roneneldan/TinyStories-8M",
  "revision": "8612e3b15c66ffa94eaa6ee0de5c96edd2d630af",
- "started": "2026-12-24T01:54:03.520546+00:00",
+ "started": "2026-12-24T03:52:46.994082+00:00",
  "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
- "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": "converted from pytorch_model.bin (weights_only); LARQL reads safetensors only",
  "stages": {
   "admission": {
@@ -20,15 +20,15 @@
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 4.551916021711122e-05,
-      "median_abs_logprob": 3.136714651486017e-05,
+      "max_abs_logprob": 7.689633387286676e-05,
+      "median_abs_logprob": 3.1939886478760116e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 6.324612144581465e-05,
-      "median_abs_logprob": 3.802214188297626e-05,
+      "max_abs_logprob": 6.160285990475245e-05,
+      "median_abs_logprob": 3.383578080384808e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      }
@@ -37,77 +37,77 @@
      "n300",
      "past_window"
     ],
-    "max_abs_logprob": 6.324612144581465e-05
+    "max_abs_logprob": 7.689633387286676e-05
    },
    "production-stored": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 5.4568964756640526e-05,
-      "median_abs_logprob": 3.324394058790148e-05,
+      "max_abs_logprob": 3.8594721083029526e-05,
+      "median_abs_logprob": 1.205844162122105e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 5.270744901508806e-05,
-      "median_abs_logprob": 3.490577243958626e-05,
+      "max_abs_logprob": 2.8161921843405935e-05,
+      "median_abs_logprob": 1.4939649978451541e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 7.768958842468976e-05,
-      "median_abs_logprob": 3.101857892140458e-05,
+      "max_abs_logprob": 3.143062601651536e-05,
+      "median_abs_logprob": 1.0696223101014368e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      },
      "past_window": {
       "positions": 272,
-      "max_abs_logprob": 6.055577393837552e-05,
-      "median_abs_logprob": 3.090141344941344e-05,
+      "max_abs_logprob": 3.143062601651536e-05,
+      "median_abs_logprob": 1.0677362414668323e-05,
       "top1_agree": 272,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 7.768958842468976e-05
+    "max_abs_logprob": 3.8594721083029526e-05
    },
    "production": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 5.4568964756640526e-05,
-      "median_abs_logprob": 3.324394058790148e-05,
+      "max_abs_logprob": 3.8594721083029526e-05,
+      "median_abs_logprob": 1.205844162122105e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 5.270744901508806e-05,
-      "median_abs_logprob": 3.490577243958626e-05,
+      "max_abs_logprob": 2.8161921843405935e-05,
+      "median_abs_logprob": 1.4939649978451541e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 7.768958842468976e-05,
-      "median_abs_logprob": 3.101857892140458e-05,
+      "max_abs_logprob": 3.143062601651536e-05,
+      "median_abs_logprob": 1.0696223101014368e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      },
      "past_window": {
       "positions": 272,
-      "max_abs_logprob": 6.055577393837552e-05,
-      "median_abs_logprob": 3.090141344941344e-05,
+      "max_abs_logprob": 3.143062601651536e-05,
+      "median_abs_logprob": 1.0677362414668323e-05,
       "top1_agree": 272,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 7.768958842468976e-05
+    "max_abs_logprob": 3.8594721083029526e-05
    },
    "metal-device": {
     "status": "REFUSED",
@@ -115,29 +115,65 @@
     "reason": "weights resident in 0.1 s \u2014 layers 0..8 of 8 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
    },
    "metal-lowered-f16": {
-    "status": "REFUSED",
-    "case": "n8",
-    "reason": "Error: parse error: the plan adds a learned input position table, which this lowering does not express; refusing"
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.013017633481783975,
+      "median_abs_logprob": 0.010806793011512994,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.01641274465685072,
+      "median_abs_logprob": 0.011815758420826938,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.018823549093479386,
+      "median_abs_logprob": 0.011683640359859027,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     },
+     "past_window": {
+      "positions": 272,
+      "max_abs_logprob": 0.017780331563926666,
+      "median_abs_logprob": 0.011492152036812975,
+      "top1_agree": 272,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.018823549093479386
    }
   },
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 54.0,
-    "peak_memory_bytes": 245515008,
-    "load_average_1m": 101.10400390625
+    "steady_ms_per_token": 26.0,
+    "peak_memory_bytes": 244957976,
+    "load_average_1m": 16.4794921875
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 8.0,
-    "peak_memory_bytes": 246285080,
-    "load_average_1m": 101.10400390625
+    "steady_ms_per_token": 1.0,
+    "peak_memory_bytes": 246186776,
+    "load_average_1m": 16.4794921875
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 10.0,
-    "peak_memory_bytes": 246301464,
-    "load_average_1m": 101.10400390625
+    "steady_ms_per_token": 1.0,
+    "peak_memory_bytes": 245531416,
+    "load_average_1m": 18.76318359375
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "steady_ms_per_token": 0.45,
+    "peak_memory_bytes": 435749920,
+    "load_average_1m": 18.76318359375
    }
   },
   "tokens": {
@@ -285,6 +321,7 @@
   },
   "ablation": {
    "status": "PASS",
+   "head": "L5H4",
    "untouched": {
     "257": -1.0495569590480045,
     "845": -1.8468210581690983,
@@ -293,11 +330,11 @@
     "511": -4.084925878420563
    },
    "ablated": {
-    "257": -1.0133474197315024,
-    "845": -1.9103057708667563,
-    "262": -2.5284841384815024,
-    "281": -3.7446172561572837,
-    "523": -4.081022056572323
+    "257": -1.072489354545116,
+    "262": -2.2379451727213855,
+    "845": -2.4466663336100574,
+    "281": -3.6632524465861316,
+    "511": -3.803467366630077
    }
   },
   "edge": {
@@ -308,5 +345,11 @@
    "shared_top": 5,
    "top1_kept": true
   }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 8.861725300590706e-05,
+  "n64": 5.073426575030737e-05,
+  "n300": 7.686082907731873e-05,
+  "past_window": 6.449512259720791e-05
  }
 }
