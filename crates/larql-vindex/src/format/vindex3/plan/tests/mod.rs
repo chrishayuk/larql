@@ -8,6 +8,7 @@ mod compare;
 mod gemma3;
 mod gemma3_text_flat;
 mod gemma4;
+mod gemma4_layer_inputs;
 mod hybrid_linear_attention;
 mod identity;
 mod k3_representable;

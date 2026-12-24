@@ -30,6 +30,7 @@ fn component(id: &str, role: ComponentRole, layers: usize) -> Component {
         ]),
         execution: None,
         perception: None,
+        layer_input_stream: None,
     }
 }
 

@@ -23,6 +23,9 @@ pub const GRAPH_SCHEMA_FEATURES: u32 = 7;
 pub enum GraphFeature {
     /// A layer's attention reads keys and values another layer produced.
     KvSource,
+    /// Every layer reads its slice of a per-token stream computed ahead of
+    /// the stack.
+    LayerInputStream,
 }
 
 impl SystemGraph {
@@ -34,10 +37,17 @@ impl SystemGraph {
             .filter_map(|c| c.attention.as_ref())
             .flatten()
             .any(|layer| layer.kv_producer().is_some());
-        reads_kv
-            .then_some(GraphFeature::KvSource)
-            .into_iter()
-            .collect()
+        let has_stream = self
+            .components
+            .iter()
+            .any(|c| c.layer_input_stream.is_some());
+        [
+            reads_kv.then_some(GraphFeature::KvSource),
+            has_stream.then_some(GraphFeature::LayerInputStream),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     /// State the schema and features this graph's contents require. The

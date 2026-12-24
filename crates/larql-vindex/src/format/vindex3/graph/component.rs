@@ -1,6 +1,6 @@
 //! Components: the executable units of a model system.
 
-use larql_models::config::PositionPolicy;
+use larql_models::config::{LayerInputStream, PositionPolicy};
 use serde::{Deserialize, Serialize};
 
 use super::policy::AttentionLayerPolicy;
@@ -133,6 +133,10 @@ pub struct Component {
     /// permanently.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub perception: Option<PerceptionComponent>,
+    /// The per-token stream computed ahead of the stack, of which each
+    /// layer reads its own slice. Absent on a model that has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer_input_stream: Option<LayerInputStream>,
 }
 
 impl Component {

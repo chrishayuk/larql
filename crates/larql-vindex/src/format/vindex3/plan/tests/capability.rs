@@ -82,6 +82,7 @@ fn perception(id: &str, modality: Modality, encoder: bool) -> Component {
                 PerceptionTransform::DirectProjection(ProjectionGeometry::default())
             },
         }),
+        layer_input_stream: None,
     }
 }
 
@@ -95,6 +96,7 @@ fn language() -> Component {
         attention: None,
         execution: None,
         perception: None,
+        layer_input_stream: None,
     }
 }
 

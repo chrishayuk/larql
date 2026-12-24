@@ -30,6 +30,15 @@ pub enum ObjectKind {
     /// `[embedding, hidden]`: takes the stack's output to the head's width
     /// (OPT's `project_out`). Present iff `InputProjection` is.
     OutputProjection,
+    /// `[vocab, layers × width]`: one row per token, cut into a slice for
+    /// each layer (Gemma 4's `embed_tokens_per_layer`). Placed, like the two
+    /// below, only on a model that declares the stream.
+    LayerInputTable,
+    /// `[layers × width, hidden]`: the stream's other half, projected from
+    /// the token embedding.
+    LayerInputProjection,
+    /// `[width]`: the norm of each projected slice.
+    LayerInputNorm,
     /// The per-layer transformer stack (attention + FFN + norms).
     DecoderStack,
     /// The final norm before the output head.
@@ -94,6 +103,9 @@ impl ObjectKind {
             Self::EmbeddingNorm => "embedding_norm",
             Self::InputProjection => "input_projection",
             Self::OutputProjection => "output_projection",
+            Self::LayerInputTable => "layer_input_table",
+            Self::LayerInputProjection => "layer_input_projection",
+            Self::LayerInputNorm => "layer_input_norm",
             Self::DecoderStack => "decoder_stack",
             Self::FinalNorm => "final_norm",
             Self::OutputHead => "output_head",

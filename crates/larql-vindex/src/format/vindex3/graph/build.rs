@@ -11,6 +11,7 @@ use larql_models::config::ResidualTopology;
 use larql_models::inventory::ArchitectureInventory;
 
 use super::component::{Component, ComponentRole, Modality};
+use super::object::ObjectKind;
 use super::roles::{is_hyper_connection_head_group, ATTENTION_RESIDUAL_EXIT_LEAVES};
 use super::SystemGraph;
 
@@ -171,6 +172,27 @@ const GROUP_PATTERNS: &[(GroupClass, &[&str])] = &[
     (GroupClass::Stack, &["layers", "blocks"]),
 ];
 
+/// The per-layer input stream's groups, each matched as a whole segment.
+const LAYER_INPUT_GROUPS: [(&str, ObjectKind); 3] = [
+    ("embed_tokens_per_layer", ObjectKind::LayerInputTable),
+    (
+        "per_layer_model_projection",
+        ObjectKind::LayerInputProjection,
+    ),
+    ("per_layer_projection_norm", ObjectKind::LayerInputNorm),
+];
+
+/// The refusal one of them gets on an artifact that declares no stream.
+const LAYER_INPUT_UNDECLARED_REASON: &str =
+    "recognised as part of a per-layer input stream, but the artifact declares no \
+     hidden_size_per_layer_input this build knows how to compute, so the operand has no owner";
+
+/// Whether this artifact declares a per-layer input stream.
+fn declares_layer_inputs(inventory: &ArchitectureInventory) -> bool {
+    let execution = inventory.resolved.execution.as_ref();
+    execution.is_some_and(|e| e.layer_input_stream.is_some())
+}
+
 /// The GPT-2 lineage's decoder block list, matched as a whole segment.
 const GPT2_BLOCK_LIST: &str = "h";
 
@@ -215,6 +237,9 @@ enum GroupClass {
     EmbeddingNorm,
     InputProjection,
     OutputProjection,
+    /// One of the per-layer input stream's three groups, and the object it
+    /// belongs to when the artifact declares the stream.
+    LayerInput(ObjectKind),
     Head,
     Norm,
     Stack,
@@ -360,6 +385,12 @@ fn classify_group(prefix: &str) -> GroupClass {
     // segment, never a substring: every prefix contains an `h`.
     if prefix.rsplit('.').next() == Some(GPT2_BLOCK_LIST) {
         return GroupClass::Stack;
+    }
+    // A whole last segment, before the fragments below: the table's name
+    // contains `embed_tokens` and the norm's contains `norm`.
+    let leaf = prefix.rsplit('.').next().unwrap_or(prefix);
+    if let Some((_, kind)) = LAYER_INPUT_GROUPS.iter().find(|(name, _)| *name == leaf) {
+        return GroupClass::LayerInput(*kind);
     }
     for (class, patterns) in GROUP_PATTERNS {
         if patterns.iter().any(|p| prefix.contains(p)) {

@@ -35,5 +35,23 @@
       "head and edge interventions on a reader (refused by name)",
       "C2 against the v0.2.1 release"
     ]
+  },
+  "R2_placement": {
+    "written": "2026-12-24, on a four-layer miniature; before any checkpoint was read and before any oracle output",
+    "what_landed": [
+      "embed_tokens_per_layer, per_layer_model_projection and per_layer_projection_norm are objects of their own, matched as whole name segments ahead of the embedding and norm fragments, and only on a model that declares the stream; undeclared, they are refused by name",
+      "Component.layer_input_stream states every scale and the norm's epsilon, and is a schema 7 feature"
+    ],
+    "deviations_from_the_frozen_design": [
+      {
+        "what": "the stream's declaration (part of R4) landed with the placement",
+        "why": "placement is gated on the declaration, and one source for it is better than a width now and a full statement later. Planner semantics 30."
+      }
+    ],
+    "not_done": [
+      "roles and shape checks for the per-layer gate, projection and post-norm: they land with the operation that binds them (R4)",
+      "P-PRES1 per-tensor provenance",
+      "F-R2 on the real checkpoints and on the uniform 117-row cache"
+    ]
   }
 }

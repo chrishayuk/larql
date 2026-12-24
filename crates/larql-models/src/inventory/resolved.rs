@@ -337,6 +337,7 @@ pub fn resolve_with_tensor_evidence(
         head_reuses_embedding: arch.output_head_reuses_embedding(),
         head_bias: arch.output_head_bias(),
         projected_embedding_width: arch.projected_embedding_width(),
+        layer_input_stream: arch.layer_input_stream(),
     };
     let topology = ResolvedTopology {
         context_length: cfg.max_position_embeddings,

@@ -1,6 +1,7 @@
 //! The [`Embeddings`] slice of [`super::ModelArchitecture`].
 
 use super::{LatentAttention, IDENTITY_SCALE};
+use crate::config::LayerInputStream;
 
 /// Embedding and output scaling: PLE, embedding/logit scales, residual
 /// multipliers and final softcaps.
@@ -42,6 +43,14 @@ pub trait Embeddings: LatentAttention {
     /// When true, each layer adds a gated embedding lookup to the hidden state.
     fn has_per_layer_embeddings(&self) -> bool {
         self.config().per_layer_embed_dim.unwrap_or(0) > 0
+    }
+
+    /// The per-token stream each layer reads a slice of, when this build
+    /// knows how the family computes it. `None` beside a declared
+    /// `hidden_size_per_layer_input` means it does not, and the planner
+    /// refuses: another family may inject the same tensors elsewhere.
+    fn layer_input_stream(&self) -> Option<LayerInputStream> {
+        None
     }
 
     /// Per-layer embedding dimension. 0 if PLE is not used.

@@ -29,6 +29,7 @@ pub mod conv_qkv_attn;
 pub mod experts;
 pub mod interleave;
 pub mod latent_moe;
+pub mod layer_input;
 pub mod layer_types;
 pub mod linear_attn;
 pub mod mamba2;
@@ -70,6 +71,7 @@ pub use interleave::{
     ResolvedInterleave,
 };
 pub use latent_moe::{LatentNormSpec, RoutedExpertForm};
+pub use layer_input::LayerInputStream;
 pub use layer_types::{
     is_full_at_period, LAYER_TYPE_FULL_ATTENTION, LAYER_TYPE_LINEAR_ATTENTION,
     LAYER_TYPE_SLIDING_ATTENTION, LAYER_TYPE_WINDOW_ATTENTION,

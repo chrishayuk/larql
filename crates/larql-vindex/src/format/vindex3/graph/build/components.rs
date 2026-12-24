@@ -56,6 +56,11 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
             attention: Some(attention_table(inventory)),
             execution: None, // attached in pass 3, once objects are known
             perception: None,
+            layer_input_stream: inventory
+                .resolved
+                .execution
+                .as_ref()
+                .and_then(|e| e.layer_input_stream),
         });
         for nested in &inventory.nested_components {
             let id = unique_id(&nested.name, &components);
@@ -106,6 +111,7 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
                 attention: nested_attention_table(nested),
                 execution: None, // attached in pass 3
                 perception,
+                layer_input_stream: None,
             });
         }
     }
@@ -184,8 +190,12 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
                         .clone()
                         .map(|c| (c, ObjectKind::AttentionResidualExit))
                 }
+                GroupClass::LayerInput(kind) if declares_layer_inputs(inventory) => {
+                    text_component.clone().map(|c| (c, kind))
+                }
                 GroupClass::HyperConnectionHead
                 | GroupClass::AttentionResidualExit
+                | GroupClass::LayerInput(_)
                 | GroupClass::Unknown => None,
             };
             match placement {
@@ -212,6 +222,7 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
                         // CI mutation run on this wave's diff proved it dead —
                         // replacing the guard with `true` changed nothing.
                         GroupClass::HyperConnectionHead => HC_HEAD_UNDECLARED_REASON.to_string(),
+                        GroupClass::LayerInput(_) => LAYER_INPUT_UNDECLARED_REASON.to_string(),
                         // Unguarded for the same reason the arm above is:
                         // every artifact gets a non-perception component
                         // in pass 1, so an exit group reaches here for ONE

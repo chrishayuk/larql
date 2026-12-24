@@ -1,5 +1,20 @@
+//! `absent_op`/`expected_shape`/`required_roles` are private pure
+//! functions over private `LayerOps`/`StackGeometry` structs, so — unlike
+//! the rest of this crate's tests, which build a real component/plan
+//! through `opplan/tests/` — these have to live beside the code they
+//! test (same reasoning `quant/convert.rs` and `opplan/gated_delta.rs`
+//! already use for their own pure-function arms). Every arm here is one
+//! no dense/softmax/non-MoE fixture reaches: hybrid dense+routed FFN,
+//! Gemma 4's router conditioning, a declared-false router bias, an
+//! unsplit expert scale stream, and the Gated DeltaNet operand-shape
+//! table (nothing in this crate encodes a `linear_attention` checkpoint
+//! through the real closure path yet — Qwen3.8's ladder is tracked
+//! separately).
+
 use super::super::super::graph::surface::MoeLatent;
 use super::*;
+
+mod layer_inputs;
 
 fn base_ops() -> LayerOps {
     LayerOps {

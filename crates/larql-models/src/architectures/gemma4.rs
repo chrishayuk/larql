@@ -16,8 +16,8 @@
 //! 3. Default pattern of 6 (every 6th layer is full)
 
 use crate::config::{
-    Activation, ExpertFormat, GateUpLayout, ModelArchitecture, ModelConfig, PositionPolicy,
-    PostNormEps, RotaryFrequencyBasis,
+    Activation, ExpertFormat, GateUpLayout, LayerInputStream, ModelArchitecture, ModelConfig,
+    PositionPolicy, PostNormEps, RotaryFrequencyBasis,
 };
 use crate::detect::LayerBandSplit;
 use crate::tensor_keys::qk_norm;
@@ -442,6 +442,21 @@ impl FeedForward for Gemma4Arch {
 impl Embeddings for Gemma4Arch {
     fn embed_scale(&self) -> Option<f32> {
         Some((self.config.hidden_size as f32).sqrt())
+    }
+
+    /// Hugging Face's form. Google's own code has no `projection_scale`,
+    /// which leaves the projected half the same but for its norm's
+    /// effective epsilon.
+    fn layer_input_stream(&self) -> Option<LayerInputStream> {
+        let width = self.per_layer_embed_dim();
+        self.has_per_layer_embeddings().then(|| LayerInputStream {
+            width,
+            lookup_scale: (width as f64).sqrt(),
+            projection_scale: (self.config.hidden_size as f64).sqrt().recip(),
+            norm_eps: f64::from(self.norm_eps()),
+            combine_scale: std::f64::consts::FRAC_1_SQRT_2,
+            activation: self.activation(),
+        })
     }
 }
 

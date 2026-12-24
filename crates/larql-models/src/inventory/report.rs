@@ -551,6 +551,11 @@ pub struct ResolvedExecution {
     /// at the stack's own width and no projection exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub projected_embedding_width: Option<usize>,
+    /// The per-token stream each layer reads a slice of
+    /// (`ModelArchitecture::layer_input_stream`). `None` = the model has
+    /// none this build can compute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer_input_stream: Option<crate::config::LayerInputStream>,
 }
 
 /// Counts over [`ResolvedTopology::layers`].
