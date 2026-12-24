@@ -35,6 +35,7 @@ one per checkpoint revision. `scripts/model_qualification.py` writes them and
 | `google/gemma-3-1b-it` @ dcc83ea8 | 2.7e-04 | 1.1e-04 (to 64) | 2.3e-04 (to 528) | 1.6e-04 (to 528) | 1.3e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-1b-pt` @ fcf18a2a | 3.5e-04 | 2.7e-04 (to 528) | 6.7e-05 (to 528) | 7.6e-05 (to 528) | 1.7e-04 (to 528) | pass | pass | pass | pass | pass |
 | `google/gemma-3-270m` @ 9b0cfec8 | 5.6e-03 | 5.7e-03 (to 528, over its gate) | 1.5e-04 (to 528) | 2.8e-04 (to 528) | 1.9e-03 (to 528) | pass | pass | pass | pass | pass |
+| `google/gemma-3-4b-pt` @ cc012e0a | 2.1e-03 | 3.0e-04 (to 300) | 6.3e-03 (to 1040) | 5.2e-03 (to 1040) | 1.2e-03 (to 1040) | pass | pass | pass | pass | pass |
 | `hf-internal-testing/tiny-random-GPTJForCausalLM` @ 7362d24c | 1.9e-07 | 2.1e-07 (to 300) | 1.2e-07 (to 300) | 2.4e-04 (to 300) | refused | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-1.7B` @ effd688a | 2.4e-04 | 2.6e-04 (to 8) | 4.4e-05 (to 300) | 4.6e-05 (to 300) | 3.8e-05 (to 300) | pass | pass | pass | pass | pass |
 | `HuggingFaceTB/SmolLM2-135M` @ 93efa2f0 | 2.3e-04 | 2.1e-04 (to 300) | 9.2e-05 (to 300) | 4.1e-05 (to 300) | 6.0e-05 (to 300) | pass | pass | pass | pass | pass |
