@@ -64,6 +64,12 @@ const GEMMA_3_12B_IT_JSON: &str = include_str!("../../../../registry/models/gemm
 /// `registry/models/gemma-4-12b-it.json` — see [`embedded_model_json`].
 const GEMMA_4_12B_IT_JSON: &str = include_str!("../../../../registry/models/gemma-4-12b-it.json");
 
+/// `registry/models/openai-gpt.json` — see [`embedded_model_json`].
+const OPENAI_GPT_JSON: &str = include_str!("../../../../registry/models/openai-gpt.json");
+
+/// `registry/models/pythia-1b.json` — see [`embedded_model_json`].
+const PYTHIA_1B_JSON: &str = include_str!("../../../../registry/models/pythia-1b.json");
+
 /// `registry/index.json`'s own shape: schema version plus the list of
 /// model names this registry claims. Not [`RegistryManifest`] itself —
 /// that type's `models` map holds full bodies; the index only names
@@ -102,6 +108,8 @@ fn embedded_model_json(name: &str) -> Option<&'static str> {
         "gemma-3-1b-it" => Some(GEMMA_3_1B_IT_JSON),
         "gemma-3-12b-it" => Some(GEMMA_3_12B_IT_JSON),
         "gemma-4-12b-it" => Some(GEMMA_4_12B_IT_JSON),
+        "openai-gpt" => Some(OPENAI_GPT_JSON),
+        "pythia-1b" => Some(PYTHIA_1B_JSON),
         "qwen3-0.6b" => Some(QWEN3_0_6B_JSON),
         _ => None,
     }
