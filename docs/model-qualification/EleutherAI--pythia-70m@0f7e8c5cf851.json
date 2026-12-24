@@ -2,9 +2,9 @@
  "schema": "model-qualification/1",
  "repo": "EleutherAI/pythia-70m",
  "revision": "0f7e8c5cf8516bd66e2d994c9468806e182616ca",
- "started": "2026-12-24T03:15:11.444166+00:00",
+ "started": "2026-12-24T04:05:06.603871+00:00",
  "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
- "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
  "source_conversion": null,
  "stages": {
   "admission": {
@@ -20,84 +20,84 @@
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 4.364287442726322e-05,
-      "median_abs_logprob": 2.8638260499036505e-05,
+      "max_abs_logprob": 2.5098491232000697e-05,
+      "median_abs_logprob": 2.176872859571688e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 7.277415338080573e-05,
-      "median_abs_logprob": 3.208400350551699e-05,
+      "max_abs_logprob": 0.00011524679207397526,
+      "median_abs_logprob": 2.2280358114912246e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00013408916146673278,
-      "median_abs_logprob": 4.00425836311058e-05,
+      "max_abs_logprob": 0.00011524679207752797,
+      "median_abs_logprob": 3.108790342487566e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00013408916146673278
+    "max_abs_logprob": 0.00011524679207752797
    },
    "production-stored": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 6.0039165248326753e-05,
-      "median_abs_logprob": 2.9211724201338995e-05,
+      "max_abs_logprob": 1.65921419004178e-05,
+      "median_abs_logprob": 1.0508528557551244e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 6.739934420352256e-05,
-      "median_abs_logprob": 3.0300336035793407e-05,
+      "max_abs_logprob": 3.769276793974541e-05,
+      "median_abs_logprob": 1.0859612425306864e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00010699832719041069,
-      "median_abs_logprob": 3.888413897534804e-05,
+      "max_abs_logprob": 8.487266508439006e-05,
+      "median_abs_logprob": 1.753828762396381e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00010699832719041069
+    "max_abs_logprob": 8.487266508439006e-05
    },
    "production": {
     "status": "PASS",
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 6.0039165248326753e-05,
-      "median_abs_logprob": 2.9211724201338995e-05,
+      "max_abs_logprob": 1.65921419004178e-05,
+      "median_abs_logprob": 1.0508528557551244e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 6.739934420352256e-05,
-      "median_abs_logprob": 3.0300336035793407e-05,
+      "max_abs_logprob": 3.769276793974541e-05,
+      "median_abs_logprob": 1.0859612425306864e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00010699832719041069,
-      "median_abs_logprob": 3.888413897534804e-05,
+      "max_abs_logprob": 8.487266508439006e-05,
+      "median_abs_logprob": 1.753828762396381e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00010699832719041069
+    "max_abs_logprob": 8.487266508439006e-05
    },
    "metal-device": {
     "status": "REFUSED",
@@ -109,54 +109,54 @@
     "cases": {
      "n8": {
       "positions": 8,
-      "max_abs_logprob": 3.710374393151028e-05,
-      "median_abs_logprob": 2.459471103399835e-05,
+      "max_abs_logprob": 1.6914548790936124e-05,
+      "median_abs_logprob": 1.080796422137098e-05,
       "top1_agree": 8,
       "top1_wrong_beyond_tie": []
      },
      "n64": {
       "positions": 64,
-      "max_abs_logprob": 6.962661712961449e-05,
-      "median_abs_logprob": 2.929097397252889e-05,
+      "max_abs_logprob": 3.601757759241764e-05,
+      "median_abs_logprob": 1.1995375011508713e-05,
       "top1_agree": 64,
       "top1_wrong_beyond_tie": []
      },
      "n300": {
       "positions": 300,
-      "max_abs_logprob": 0.00013598974542716746,
-      "median_abs_logprob": 3.8032577720059635e-05,
+      "max_abs_logprob": 8.67459322151376e-05,
+      "median_abs_logprob": 1.746767652477388e-05,
       "top1_agree": 300,
       "top1_wrong_beyond_tie": []
      }
     },
     "skipped": [],
-    "max_abs_logprob": 0.00013598974542716746
+    "max_abs_logprob": 8.67459322151376e-05
    }
   },
   "performance": {
    "reference": {
     "status": "PASS",
-    "steady_ms_per_token": 85.0,
-    "peak_memory_bytes": 511149040,
-    "load_average_1m": 29.4443359375
+    "steady_ms_per_token": 81.0,
+    "peak_memory_bytes": 507626456,
+    "load_average_1m": 44.09375
    },
    "production-stored": {
     "status": "PASS",
-    "steady_ms_per_token": 5.0,
-    "peak_memory_bytes": 508625904,
-    "load_average_1m": 29.4443359375
+    "steady_ms_per_token": 7.0,
+    "peak_memory_bytes": 508494832,
+    "load_average_1m": 44.09375
    },
    "production": {
     "status": "PASS",
-    "steady_ms_per_token": 10.0,
-    "peak_memory_bytes": 508281840,
-    "load_average_1m": 29.4443359375
+    "steady_ms_per_token": 8.0,
+    "peak_memory_bytes": 507855832,
+    "load_average_1m": 44.09375
    },
    "metal-lowered-f16": {
     "status": "PASS",
     "steady_ms_per_token": 0.64,
-    "peak_memory_bytes": 594822296,
-    "load_average_1m": 29.4443359375
+    "peak_memory_bytes": 594281600,
+    "load_average_1m": 44.09375
    }
   },
   "tokens": {
@@ -312,5 +312,10 @@
    "shared_top": 5,
    "top1_kept": true
   }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 4.649559002345427e-05,
+  "n64": 6.726423229608258e-05,
+  "n300": 0.00010819845256548888
  }
 }

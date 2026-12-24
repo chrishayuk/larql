@@ -392,6 +392,151 @@
    ],
    "backend_regex": "^\\[vindex3-production-",
    "doc_form": "the documentation names the model `Qwen3-0.6B`; the harness passes the pinned snapshot path so this run attests its own model identity"
+  },
+  {
+   "id": "gpt1-induction",
+   "doc": "README.md (GPT-1 and Pythia)",
+   "model": {
+    "ref": "hf://larql/openai-gpt",
+    "revision": "22c643c7d884a70fe10849fa78e1c83e643b81bd",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "lql",
+    "USE \"hf://larql/openai-gpt@22c643c7d884a70fe10849fa78e1c83e643b81bd\"; LET repeat = TOKENS (30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859,30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859); INDUCTION repeat TOP 3;"
+   ],
+   "expect": [
+    {
+     "regex": "second time through\\s+([0-9.e-]+)",
+     "value": 0.00022,
+     "tol": 5e-06
+    },
+    {
+     "regex": "^\\s+L8H8\\s+([0-9.]+)",
+     "value": 0.421,
+     "tol": 0.0005
+    }
+   ],
+   "note": "INDUCTION has no --json form, so it runs alone in text mode",
+   "backend_regex": "^Execution: representation source stored"
+  },
+  {
+   "id": "pythia-70m-induction",
+   "doc": "README.md (GPT-1 and Pythia)",
+   "model": {
+    "ref": "hf://larql/pythia-70m",
+    "revision": "b4c79e175ff7ce19c276b358d08ec233b501224f",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "lql",
+    "USE \"hf://larql/pythia-70m@b4c79e175ff7ce19c276b358d08ec233b501224f\"; LET repeat = TOKENS (30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859,30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859); INDUCTION repeat TOP 3;"
+   ],
+   "expect": [
+    {
+     "regex": "second time through\\s+([0-9.e-]+)",
+     "value": 0.0052,
+     "tol": 5e-05
+    },
+    {
+     "regex": "^\\s+L3H6\\s+([0-9.]+)",
+     "value": 0.774,
+     "tol": 0.0005
+    }
+   ],
+   "note": "INDUCTION has no --json form, so it runs alone in text mode",
+   "backend_regex": "^Execution: representation source stored"
+  },
+  {
+   "id": "pythia-160m-induction",
+   "doc": "README.md (GPT-1 and Pythia)",
+   "model": {
+    "ref": "hf://larql/pythia-160m",
+    "revision": "bd06520eb2f6384bb1cd1922a4010122850b9aac",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "lql",
+    "USE \"hf://larql/pythia-160m@bd06520eb2f6384bb1cd1922a4010122850b9aac\"; LET repeat = TOKENS (30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859,30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859); INDUCTION repeat TOP 3;"
+   ],
+   "expect": [
+    {
+     "regex": "second time through\\s+([0-9.e-]+)",
+     "value": 0.35,
+     "tol": 0.005
+    },
+    {
+     "regex": "^\\s+L4H6\\s+([0-9.]+)",
+     "value": 0.952,
+     "tol": 0.0005
+    }
+   ],
+   "note": "INDUCTION has no --json form, so it runs alone in text mode",
+   "backend_regex": "^Execution: representation source stored"
+  },
+  {
+   "id": "pythia-410m-induction",
+   "doc": "README.md (GPT-1 and Pythia)",
+   "model": {
+    "ref": "hf://larql/pythia-410m",
+    "revision": "3a2ea2699a35cf6e52953e518181b788f03efff5",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "lql",
+    "USE \"hf://larql/pythia-410m@3a2ea2699a35cf6e52953e518181b788f03efff5\"; LET repeat = TOKENS (30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859,30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859); INDUCTION repeat TOP 3;"
+   ],
+   "expect": [
+    {
+     "regex": "second time through\\s+([0-9.e-]+)",
+     "value": 0.6,
+     "tol": 0.005
+    },
+    {
+     "regex": "^\\s+L8H6\\s+([0-9.]+)",
+     "value": 0.975,
+     "tol": 0.0005
+    }
+   ],
+   "note": "INDUCTION has no --json form, so it runs alone in text mode",
+   "backend_regex": "^Execution: representation source stored"
+  },
+  {
+   "id": "pythia-1b-induction",
+   "doc": "README.md (GPT-1 and Pythia)",
+   "model": {
+    "ref": "hf://larql/pythia-1b",
+    "revision": "0dfb1eb0a7ddfcc757cb1e67e747c2fde1f7aca1",
+    "identity_regex": "snapshots/([0-9a-f]{40})"
+   },
+   "backend": "production CPU (larql default), representation source stored",
+   "argv": [
+    "{larql}",
+    "lql",
+    "USE \"hf://larql/pythia-1b@0dfb1eb0a7ddfcc757cb1e67e747c2fde1f7aca1\"; LET repeat = TOKENS (30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859,30390,4251,32095,17649,7168,12843,38658,2732,10107,27207,13314,3691,10570,36026,4111,1435,7764,23061,23532,35254,28756,3032,14526,8979,1859); INDUCTION repeat TOP 3;"
+   ],
+   "expect": [
+    {
+     "regex": "second time through\\s+([0-9.e-]+)",
+     "value": 0.76,
+     "tol": 0.005
+    },
+    {
+     "regex": "^\\s+L4H4\\s+([0-9.]+)",
+     "value": 0.913,
+     "tol": 0.0005
+    }
+   ],
+   "note": "INDUCTION has no --json form, so it runs alone in text mode",
+   "backend_regex": "^Execution: representation source stored"
   }
  ]
 }
