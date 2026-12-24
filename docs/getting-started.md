@@ -297,7 +297,11 @@ first recorded on 2026-11-06, with later rows dated:
 | `openai-gpt`, `pythia-1b` (registry; base models) | **runs** via `larql pull` (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)) | `production` (CPU) |
 | `hf://larql/pythia-70m`, `-160m`, `-410m` (hosted containers; base models) | **runs** (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)) | `production` (CPU) |
 | `openai/gpt-oss-20b` | **runs** on the lowered Metal backends, measured with `larql bench` ([head-fid-2](head-fid-2.md)); a `larql run hf://` encode is not recorded here | `metal-lowered`, `metal-lowered-f16` |
-| Llama 3.2 1B | **runs** on lowered Metal: prompt logits bit-identical to the control ([#927](https://github.com/chrishayuk/larql/pull/927)); a real-model CPU run is not established | lowered Metal |
+| `hf://larql/llama-3.2-1b`, `-3b`, and their `-instruct` versions (hosted containers) | **runs** (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)); on 1B, lowered Metal prompt logits are also bit-identical to the control ([#927](https://github.com/chrishayuk/larql/pull/927)) | `production` (CPU) |
+| `hf://larql/gemma-1.1-2b-it`, `gemma-2-2b`, `gemma-2-2b-it`, `gemma-3-270m`, `gemma-3-1b-pt` (hosted containers) | **runs** (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)) | `production` (CPU) |
+| `hf://larql/gpt2-medium`, `gpt2-large`, `gpt2-xl`, `tinystories-33m` (hosted containers; base models) | **runs** (2026-12-24), and from v0.8.0 on Metal with `--metal`; Metal rounds their weights to f16 ([measurements](model-qualification.md)) | `production` (CPU) |
+| `hf://larql/smollm2-135m`, `-360m`, `-1.7b`, `-135m-instruct`, `-360m-instruct`, `olmo-2-0425-1b`, `tinyllama-1.1b-chat-v1.0` (hosted containers) | **runs** (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)) | `production` (CPU) |
+| `hf://larql/qwen3.5-0.8b`, `qwen3.5-2b` (hosted containers; need v0.8.0) | **runs** (2026-12-24); Metal is refused | `production` (CPU) |
 | `Qwen/Qwen3-1.7B`, `Qwen/Qwen3-4B`, `Qwen/Qwen2.5-1.5B-Instruct` | admitted, not yet run end to end | — |
 | `mistralai/Mistral-7B-Instruct-v0.3` | admitted, not yet run end to end | — |
 | `HuggingFaceTB/SmolLM2-1.7B-Instruct` | admitted (its 135M and 360M siblings are [measured](model-qualification.md)), not yet run end to end | — |
