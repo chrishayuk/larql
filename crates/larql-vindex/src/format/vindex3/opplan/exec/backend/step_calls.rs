@@ -130,6 +130,40 @@ impl<'a> AttentionStepCall<'a> {
     }
 }
 
+/// One position's attention over rows ANOTHER layer computed, this
+/// position's included.
+///
+/// Its own type rather than a flag on [`AttentionStepCall`]: that call
+/// makes a backend project K and V, and this one has neither to project.
+pub struct SharedKvStepCall<'a> {
+    /// The resolved operation. `w_k` and `w_v` hold nothing.
+    pub op: AttentionCall<'a>,
+    /// Absolute position of the row in `op.inputs`.
+    pub position: usize,
+    rows: super::super::kv_view::KvView<'a>,
+}
+
+impl<'a> SharedKvStepCall<'a> {
+    /// A step at `position` reading the source layer's `rows`. Refused, by
+    /// name, unless they hold every position the plan says it may read, up
+    /// to and including its own: the source runs first. Rows past
+    /// `position` are a batch's later positions, which the kernels' causal
+    /// range leaves unread.
+    pub fn new(
+        op: AttentionCall<'a>,
+        position: usize,
+        rows: super::super::kv_view::KvView<'a>,
+    ) -> Result<Self, super::super::kv_view::ViewRefusal> {
+        rows.covers(op.history().required_range(position))?;
+        Ok(Self { op, position, rows })
+    }
+
+    /// The source layer's rows, already checked against the plan.
+    pub fn rows(&self) -> super::super::kv_view::KvView<'a> {
+        self.rows
+    }
+}
+
 /// One position's projected, conditioned (Q, K, V) — the intermediate
 /// every backend's projection helper produces.
 pub type ProjectedQkv = (Vec<f32>, Vec<f32>, Vec<f32>);
@@ -238,6 +272,15 @@ impl<T: PlanBackend + Send + ?Sized> PlanBackend for std::sync::Arc<T> {
 
     fn attention_step(&self, call: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError> {
         (**self).attention_step(call)
+    }
+
+    fn attention_over_shared_kv(
+        &self,
+        call: SharedKvStepCall<'_>,
+        tap: Option<&mut dyn FnMut(super::super::observe::AttentionHeadRecord<'_>)>,
+        head_intervene: Option<&mut HeadIntervene<'_>>,
+    ) -> Result<Vec<f32>, VindexError> {
+        (**self).attention_over_shared_kv(call, tap, head_intervene)
     }
 
     fn serves_attention_heads(&self) -> bool {

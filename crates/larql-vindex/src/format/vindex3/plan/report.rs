@@ -489,7 +489,13 @@ pub const PLAN_SCHEMA: u32 = 6;
 /// to admissible; `hidden_activation: "gelu"` is still refused. A token
 /// table narrower than the stack is represented, with the projection on each
 /// side of it (`projected_width`): OPT-350M becomes admissible.
-pub const PLANNER_SEMANTICS_VERSION: u32 = 28;
+///
+/// **29** — a layer reading another layer's keys and values is represented
+/// (`kv_source`), so `num_kv_shared_layers` is judged against the readers the
+/// graph names. A checkpoint on which the family's two published source
+/// rules disagree is refused. No row changes verdict: Gemma 4 E2B and E4B
+/// lose this blocker and keep their others.
+pub const PLANNER_SEMANTICS_VERSION: u32 = 29;
 
 /// Who judged a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -252,6 +252,9 @@ pub(super) struct LayerOps {
     /// V is the K projection on this layer: no V operand is required, and
     /// one present is a stray.
     pub(super) v_from_k: bool,
+    /// This layer reads another layer's K/V (`kv_source`): its own K/V
+    /// operands are not required, and any it ships are recorded as unused.
+    pub(super) reads_kv: bool,
     /// The component declares the Sinkhorn hyper-connection topology, so
     /// every transformer layer must supply its two sites' six operands —
     /// and a single-stream component refuses the same six as strays.

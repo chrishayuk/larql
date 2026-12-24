@@ -211,6 +211,10 @@ pub fn resolve_with_tensor_evidence(
                 head_dim: arch.head_dim_for_layer(layer),
                 num_kv_heads: arch.num_kv_heads_for_layer(layer),
                 v_from_k: arch.v_shares_k(layer),
+                kv_source: arch.kv_shared_source_layer(layer),
+                kv_source_disputed: arch
+                    .kv_shared_source_layer_second_rule(layer)
+                    .filter(|second| Some(*second) != arch.kv_shared_source_layer(layer)),
                 expert_bank: expert_bank_prefix(arch.as_ref(), layer),
             }
         })

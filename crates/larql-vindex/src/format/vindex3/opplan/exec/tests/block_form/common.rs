@@ -4,12 +4,13 @@ use crate::format::vindex3::encode::encode_system;
 use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::exec::backend::PlanBackend;
 use crate::format::vindex3::opplan::exec::decode::DecodeSession;
-use crate::format::vindex3::opplan::exec::execute_plan;
 use crate::format::vindex3::opplan::exec::kv::RowKvState;
 use crate::format::vindex3::opplan::exec::operands::OperandStore;
+use crate::format::vindex3::opplan::exec::prepared::ExecutionSlice;
 use crate::format::vindex3::opplan::exec::production::ProductionBackend;
 use crate::format::vindex3::opplan::exec::reference::ReferenceBackend;
-use crate::format::vindex3::opplan::{plan_component_ops, ComponentOpPlan};
+use crate::format::vindex3::opplan::exec::{execute_plan, execute_slice_in};
+use crate::format::vindex3::opplan::{plan_component_ops, ComponentOpPlan, LayerPlan};
 use crate::format::vindex3::plan::plan_system;
 use larql_models::inventory::{build_inventory, ArchitectureInventory};
 
@@ -91,10 +92,15 @@ pub(super) fn blockers<M>(write: impl FnOnce(&std::path::Path) -> M) -> Vec<Stri
 
 impl<M> Encoded<M> {
     pub(super) fn batch<B: PlanBackend>(&self, backend: &B, tokens: &[u32]) -> Vec<f32> {
-        execute_plan(&self.plan, &self.store, tokens, backend)
-            .unwrap()
-            .logits
-            .unwrap()
+        let shares = |layer: &LayerPlan| layer.attention.shared_kv().is_some();
+        let trace = if self.plan.layers.iter().any(shares) {
+            let state = Box::new(RowKvState::default());
+            let slice = ExecutionSlice::Full;
+            execute_slice_in(&self.plan, &self.store, tokens, backend, slice, state)
+        } else {
+            execute_plan(&self.plan, &self.store, tokens, backend)
+        };
+        trace.unwrap().logits.unwrap()
     }
 
     pub(super) fn session<'a, B: PlanBackend>(&'a self, backend: &'a B) -> DecodeSession<'a, B> {

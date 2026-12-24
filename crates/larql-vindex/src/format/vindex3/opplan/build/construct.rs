@@ -9,9 +9,9 @@ use super::super::{
     AffineOperands, AttentionOp, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp,
     CarrierNormsOp, ComponentOpPlan, EmbeddingOp, ExpertBank, FfnOp, GateOp, GatedDeltaOp,
     HcSiteOp, HybridFfnOp, HyperConnectionHeadOp, HyperConnectionLayerOp, KdaOp, KdaOutputGate,
-    LatentBranchOp, LatentNormOp, LayerAttention, LayerFfn, LayerPlan, Mamba2Op, MlaOp,
-    MlaQueryProjection, NormOp, OperandRef, OutputOp, PackedProjection, PositionTableOp, QkNormOp,
-    RoutedFfnOp, SharedExpertBranchGateOp, SharedExpertOp, SinkOp,
+    LatentBranchOp, LatentNormOp, LayerAttention, LayerFfn, LayerPlan, Mamba2Op, NormOp,
+    OperandRef, OutputOp, PackedProjection, PositionTableOp, QkNormOp, RoutedFfnOp,
+    SharedExpertBranchGateOp, SharedExpertOp, SinkOp,
 };
 use larql_models::config::ExpertFormat;
 use larql_models::config::MoeRouterKind;
@@ -242,7 +242,9 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
             };
             declared.then(|| operand(&stack_id, get(role)))
         };
-        let qk_norm = match (attn, slot.contains_key(&OperandRole::AttnQNorm)) {
+        let normed_here =
+            policy.kv_producer().is_none() && slot.contains_key(&OperandRole::AttnQNorm);
+        let qk_norm = match (attn, normed_here) {
             (Some(a), true) => Some(QkNormOp {
                 scope: a.qk_norm_scope,
                 weight_offset: a.qk_norm_weight_offset,
@@ -607,38 +609,7 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
                          built"
                     )
                 });
-                LayerAttention::Mla(Box::new(MlaOp {
-                    num_heads: m.num_heads,
-                    kv_lora_rank: m.kv_lora_rank,
-                    qk_nope_head_dim: m.qk_nope_head_dim,
-                    qk_rope_head_dim: m.qk_rope_head_dim,
-                    v_head_dim: m.v_head_dim,
-                    // The form is the DECLARATION's; closure has already
-                    // held the shipped operands to it, so the roles read
-                    // here are the ones the declaration made required.
-                    query: match m.query.rank() {
-                        None => MlaQueryProjection::Direct {
-                            q_proj: operand(&stack_id, get(OperandRole::MlaQProj)),
-                        },
-                        Some(_) => MlaQueryProjection::LowRank {
-                            q_a_proj: operand(&stack_id, get(OperandRole::MlaQAProj)),
-                            q_a_norm: operand(&stack_id, get(OperandRole::MlaQANorm)),
-                            q_b_proj: operand(&stack_id, get(OperandRole::MlaQBProj)),
-                            q_a_norm_eps: m.query.norm_eps(),
-                        },
-                    },
-                    kv_a_proj: operand(&stack_id, get(OperandRole::MlaKvAProj)),
-                    kv_b_proj: operand(&stack_id, get(OperandRole::MlaKvBProj)),
-                    kv_a_norm: operand(&stack_id, get(OperandRole::MlaKvANorm)),
-                    out_proj: operand(&stack_id, get(OperandRole::MlaOutProj)),
-                    // Present exactly when the surface declares the gate;
-                    // an undeclared `g_proj` never reaches here (closure
-                    // refuses it by name).
-                    output_gate: m
-                        .output_gate
-                        .map(|_| operand(&stack_id, get(OperandRole::MlaOutputGate))),
-                    kv_a_norm_eps: m.kv_a_norm_eps,
-                }))
+                LayerAttention::Mla(Box::new(mla_op(m, &|role| operand(&stack_id, get(role)))))
             } else {
                 let a = attn.unwrap_or_else(|| {
                     panic!(
@@ -647,75 +618,87 @@ pub(super) fn construct_plan(c: ClosedComponent<'_>) -> ComponentOpPlan {
                          the plan was built"
                     )
                 });
-                LayerAttention::Softmax(Box::new(AttentionOp {
-                    num_q_heads: geometry.num_q_heads,
-                    num_kv_heads: geometry.num_kv_heads,
-                    head_dim: geometry.head_dim,
-                    query_scale: a.query_scale,
-                    score_scale: a.score_scale,
-                    logit_softcapping: a.logit_softcapping,
-                    // The graph carries no span exactly when it recorded
-                    // a recurrence for this layer. Reaching here means the
-                    // layer ships softmax operands anyway — the checkpoint
-                    // contradicting itself, config against tensors — and
-                    // the mirror of the panic above: an invariant the
-                    // builder upholds, not a case to paper over with a
-                    // default span.
-                    span: policy.span.unwrap_or_else(|| {
-                        panic!(
-                            "layer {layer} ships softmax attention operands while the graph \
+                if let Some(source) = policy.kv_producer() {
+                    LayerAttention::SharedKv(Box::new(shared_kv_op(SharedKvInputs {
+                        source,
+                        policy,
+                        surface: a,
+                        geometry,
+                        slot,
+                        operand: &|tensor| operand(&stack_id, tensor),
+                        retained: retained_in(tables, layer),
+                    })))
+                } else {
+                    LayerAttention::Softmax(Box::new(AttentionOp {
+                        num_q_heads: geometry.num_q_heads,
+                        num_kv_heads: geometry.num_kv_heads,
+                        head_dim: geometry.head_dim,
+                        query_scale: a.query_scale,
+                        score_scale: a.score_scale,
+                        logit_softcapping: a.logit_softcapping,
+                        // The graph carries no span exactly when it recorded
+                        // a recurrence for this layer. Reaching here means the
+                        // layer ships softmax operands anyway — the checkpoint
+                        // contradicting itself, config against tensors — and
+                        // the mirror of the panic above: an invariant the
+                        // builder upholds, not a case to paper over with a
+                        // default span.
+                        span: policy.span.unwrap_or_else(|| {
+                            panic!(
+                                "layer {layer} ships softmax attention operands while the graph \
                              records a recurrence for it (no span); the checkpoint's \
                              layer_types and its tensors disagree"
-                        )
-                    }),
-                    window: policy.window,
-                    position: policy.position,
-                    qk_norm,
-                    parameter_free_qk_norm: a.parameter_free_qk_norm,
-                    q: operand(&stack_id, get(OperandRole::AttnQ)),
-                    k: operand(&stack_id, get(OperandRole::AttnK)),
-                    // On a K≡V layer the value operand IS the key operand:
-                    // the op reads one matrix twice, and says so.
-                    v: operand(
-                        &stack_id,
-                        get(if policy.v_from_k {
-                            OperandRole::AttnK
-                        } else {
-                            OperandRole::AttnV
+                            )
                         }),
-                    ),
-                    v_from_k: policy.v_from_k,
-                    o: operand(&stack_id, get(OperandRole::AttnO)),
-                    // On a fused source the gate has NO operand of its
-                    // own: it is the per-head second half of the query
-                    // projection, so the op names `q_proj` and reads one
-                    // matrix for both roles — the same "one matrix, two
-                    // roles" statement `v_from_k` makes for K≡V layers.
-                    output_gate: a.output_gate.map(|spec| GateOp {
-                        spec,
-                        projection: operand(
+                        window: policy.window,
+                        position: policy.position,
+                        qk_norm,
+                        parameter_free_qk_norm: a.parameter_free_qk_norm,
+                        q: operand(&stack_id, get(OperandRole::AttnQ)),
+                        k: operand(&stack_id, get(OperandRole::AttnK)),
+                        // On a K≡V layer the value operand IS the key operand:
+                        // the op reads one matrix twice, and says so.
+                        v: operand(
                             &stack_id,
-                            get(match spec.source {
-                                larql_models::config::GateSource::AttentionInput => {
-                                    OperandRole::AttnOutputGate
-                                }
-                                larql_models::config::GateSource::FusedQueryProjection => {
-                                    OperandRole::AttnQ
-                                }
+                            get(if policy.v_from_k {
+                                OperandRole::AttnK
+                            } else {
+                                OperandRole::AttnV
                             }),
                         ),
-                    }),
-                    // Closure held, so `Some(true)` means all four are here
-                    // and anything else means none is.
-                    q_bias: bias(OperandRole::AttnQBias),
-                    k_bias: bias(OperandRole::AttnKBias),
-                    v_bias: bias(OperandRole::AttnVBias),
-                    o_bias: bias(OperandRole::AttnOBias),
-                    sinks: a.sinks.map(|spec| SinkOp {
-                        spec,
-                        logits: operand(&stack_id, get(OperandRole::AttnSinks)),
-                    }),
-                }))
+                        v_from_k: policy.v_from_k,
+                        o: operand(&stack_id, get(OperandRole::AttnO)),
+                        // On a fused source the gate has NO operand of its
+                        // own: it is the per-head second half of the query
+                        // projection, so the op names `q_proj` and reads one
+                        // matrix for both roles — the same "one matrix, two
+                        // roles" statement `v_from_k` makes for K≡V layers.
+                        output_gate: a.output_gate.map(|spec| GateOp {
+                            spec,
+                            projection: operand(
+                                &stack_id,
+                                get(match spec.source {
+                                    larql_models::config::GateSource::AttentionInput => {
+                                        OperandRole::AttnOutputGate
+                                    }
+                                    larql_models::config::GateSource::FusedQueryProjection => {
+                                        OperandRole::AttnQ
+                                    }
+                                }),
+                            ),
+                        }),
+                        // Closure held, so `Some(true)` means all four are here
+                        // and anything else means none is.
+                        q_bias: bias(OperandRole::AttnQBias),
+                        k_bias: bias(OperandRole::AttnKBias),
+                        v_bias: bias(OperandRole::AttnVBias),
+                        o_bias: bias(OperandRole::AttnOBias),
+                        sinks: a.sinks.map(|spec| SinkOp {
+                            spec,
+                            logits: operand(&stack_id, get(OperandRole::AttnSinks)),
+                        }),
+                    }))
+                }
             },
             post_attention_norm,
             // Absent under post-norm placement: the FFN reads the raw

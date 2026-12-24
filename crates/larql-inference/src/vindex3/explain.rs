@@ -275,6 +275,27 @@ fn explain_layer(
                 operands,
             }
         }
+        LayerAttention::SharedKv(op) => ExplainAttention {
+            mode: format!(
+                "{} over the K/V of layer {}",
+                if op.window.is_some() {
+                    "sliding"
+                } else {
+                    "full"
+                },
+                op.source
+            ),
+            window: op.window,
+            q_heads: Some(op.num_q_heads),
+            kv_heads: Some(op.num_kv_heads),
+            head_dim: Some(op.head_dim),
+            state_elements: None,
+            gated: false,
+            qk_norm: op.q_norm.is_some(),
+            sinks: false,
+            biased: false,
+            operands: vec![operand("q", &op.q), operand("o", &op.o)],
+        },
         LayerAttention::GatedDelta(op) => ExplainAttention {
             mode: layer.attention.declared_name().into(),
             window: None,

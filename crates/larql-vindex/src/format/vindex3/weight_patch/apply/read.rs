@@ -8,7 +8,7 @@ use super::super::error::WeightPatchError;
 use super::locate::locate;
 use super::{DeclaredPatch, ResultEdit, ResultPatch, BF16_BYTES};
 use crate::format::filenames::INDEX_JSON;
-use crate::format::vindex3::graph::{ObjectKind, SystemGraph};
+use crate::format::vindex3::graph::{parse_system_graph, ObjectKind};
 use crate::format::vindex3::graph_seal::read_graph;
 use crate::format::vindex3::index::Vindex3Index;
 
@@ -56,8 +56,7 @@ pub(in crate::format::vindex3::weight_patch) fn tensor_object_kind(
         .as_deref()
         .ok_or_else(|| undetermined("the container declares no system graph".into()))?;
     let graph_text = read_graph(src, graph_name, index.system_graph_sha256.as_deref())?;
-    let graph: SystemGraph = serde_json::from_str(&graph_text)
-        .map_err(|e| crate::error::VindexError::Parse(format!("parse {graph_name}: {e}")))?;
+    let graph = parse_system_graph(&graph_text, graph_name)?;
     graph
         .objects
         .iter()

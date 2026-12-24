@@ -12,6 +12,7 @@
 mod bloom;
 mod common;
 mod contradictions;
+mod gemma4_shared;
 mod gpt1;
 mod gptj;
 mod independent;

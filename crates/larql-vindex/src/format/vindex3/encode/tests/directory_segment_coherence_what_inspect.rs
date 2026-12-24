@@ -319,6 +319,7 @@ fn an_object_matching_no_source_tensors_refuses() {
     inventories.insert("only-artifact", &inventory);
 
     let object = LogicalObject {
+        retained: Vec::new(),
         id: "target.embedding".to_string(),
         component: "target".to_string(),
         kind: ObjectKind::Embedding,
@@ -361,6 +362,7 @@ fn binding_owner_matches_on_segment_boundaries_not_text_prefixes() {
     };
 
     let object = LogicalObject {
+        retained: Vec::new(),
         id: "target.stack".to_string(),
         component: "target".to_string(),
         kind: ObjectKind::DecoderStack,
@@ -467,6 +469,7 @@ fn one_object_binding_one_name_in_two_artifacts_is_refused() {
     let name = inventory.tensors.tensors[0].name.clone();
     let inventories = std::collections::BTreeMap::from([("a", &inventory), ("b", &inventory)]);
     let object = |artifacts: [&str; 2]| LogicalObject {
+        retained: Vec::new(),
         id: "target.embedding".to_string(),
         component: "target".to_string(),
         kind: ObjectKind::Embedding,

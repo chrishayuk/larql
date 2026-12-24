@@ -40,16 +40,22 @@ mod closures;
 mod construct;
 mod head_objects;
 mod layer_closure;
+mod mla;
+mod retained;
 mod roles;
 mod shapes;
+mod shared_kv;
 pub(super) use absent::*;
 use block_form::block_form_defects;
 use closures::*;
 use construct::*;
 use head_objects::*;
 use layer_closure::*;
+use mla::mla_op;
+use retained::{check_retained, retained_in};
 use roles::*;
 use shapes::*;
+use shared_kv::*;
 
 /// The post-norm epsilon, named as [`ClosureDefect::UnjudgedSemantic`]
 /// reports it.
@@ -520,7 +526,11 @@ pub fn plan_component_ops(
             continue;
         };
         let names: BTreeSet<&str> = tensors.iter().map(|t| t.name.as_str()).collect();
+        check_retained(object, names.iter().copied(), attention_table, &mut defects);
         for tensor in tensors {
+            if object.retains(&tensor.name) {
+                continue;
+            }
             // A stream stored APART is not an operand of its own: its fate
             // is its base tensor's, and classifying it would report an
             // unclassified operand for something the representation

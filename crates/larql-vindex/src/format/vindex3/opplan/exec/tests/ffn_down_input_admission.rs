@@ -53,8 +53,8 @@ impl StepObserver for DownInputProbe {
 
 /// Reference arithmetic behind a backend that declares nothing about the
 /// down-input tap: `serves_ffn_down_input` and `ffn_observed` are the
-/// trait's defaults.
-struct NoDownInputBackend(ReferenceBackend);
+/// trait's defaults, as is every other optional kernel.
+pub(super) struct NoDownInputBackend(pub(super) ReferenceBackend);
 
 impl PlanBackend for NoDownInputBackend {
     fn name(&self) -> &str {

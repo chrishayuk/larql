@@ -30,6 +30,7 @@ use larql_compute_metal::trait_impl::mla::MlaShape;
 
 use crate::error::VindexError;
 use crate::format::vindex3::encode::segment::read_segment_header;
+use crate::format::vindex3::graph::features::check_graph_schema;
 use crate::format::vindex3::represent::physical::{PhysicalStore, WeightRegion};
 
 mod model;
@@ -103,6 +104,7 @@ fn graph_value(dir: &Path) -> Result<serde_json::Value, VindexError> {
         .to_string();
     let declared = index["system_graph_sha256"].as_str();
     let graph = crate::format::vindex3::graph_seal::read_graph(dir, &graph_name, declared)?;
+    check_graph_schema(&graph, &graph_name)?;
     serde_json::from_str(&graph).map_err(|e| VindexError::Parse(format!("system_graph: {e}")))
 }
 

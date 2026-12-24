@@ -50,6 +50,8 @@ pub mod encode;
 /// the frozen fixture geometry the executor's parity gates certify.
 pub mod fixtures;
 pub mod fixtures_bloom;
+#[cfg(test)]
+pub(crate) mod fixtures_gemma4_shared;
 pub mod fixtures_gpt2;
 pub mod fixtures_gpt_neo;
 pub mod fixtures_gpt_neox;

@@ -412,6 +412,7 @@ impl OperandStore {
     /// caller that converts to a representation other than f32 (and for
     /// [`Self::load`] itself, so there is exactly one resolution path).
     pub fn load_raw(&self, operand: &OperandRef) -> Result<RawOperand, VindexError> {
+        self.refuse_retained(operand)?;
         self.loads
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.touched.lock().unwrap().insert(operand.object.clone());

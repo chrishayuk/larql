@@ -175,9 +175,12 @@ pub(super) fn required_roles(ops: &LayerOps) -> Vec<OperandRole> {
             roles.push(OperandRole::MlaOutputGate);
         }
     } else {
-        roles.extend([OperandRole::AttnQ, OperandRole::AttnK, OperandRole::AttnO]);
-        if !ops.v_from_k {
-            roles.push(OperandRole::AttnV);
+        roles.extend([OperandRole::AttnQ, OperandRole::AttnO]);
+        if !ops.reads_kv {
+            roles.push(OperandRole::AttnK);
+            if !ops.v_from_k {
+                roles.push(OperandRole::AttnV);
+            }
         }
     }
     match ops.placement {

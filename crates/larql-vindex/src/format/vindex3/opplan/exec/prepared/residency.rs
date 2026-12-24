@@ -382,6 +382,12 @@ impl PreparedOperands {
                     }
                     census.glue.widened_f32 += ops.glue_bytes();
                 }
+                PreparedAttention::SharedKv(ops) => {
+                    for w in ops.loaded_matrices() {
+                        census.attention.add(w);
+                    }
+                    census.glue.widened_f32 += ops.glue_bytes();
+                }
                 // MLA attends — over a compressed cache, but it attends.
                 PreparedAttention::Mla(ops) => {
                     for w in ops.loaded_matrices() {
@@ -470,6 +476,9 @@ impl PreparedOperands {
                 }
                 PreparedAttention::Kda(ops) => ops.loaded_matrices().iter().for_each(|w| add(w)),
                 PreparedAttention::Mla(ops) => ops.loaded_matrices().iter().for_each(|w| add(w)),
+                PreparedAttention::SharedKv(ops) => {
+                    ops.loaded_matrices().iter().for_each(|w| add(w))
+                }
             }
             if let Some(ffn) = &layer.ffn {
                 ffn.loaded_matrices().iter().for_each(|w| add(w));
@@ -507,6 +516,9 @@ impl PreparedOperands {
                 }
                 PreparedAttention::Kda(ops) => ops.loaded_matrices().iter().for_each(|w| add(w)),
                 PreparedAttention::Mla(ops) => ops.loaded_matrices().iter().for_each(|w| add(w)),
+                PreparedAttention::SharedKv(ops) => {
+                    ops.loaded_matrices().iter().for_each(|w| add(w))
+                }
             }
             if let Some(ffn) = &layer.ffn {
                 ffn.loaded_matrices().iter().for_each(|w| add(w));

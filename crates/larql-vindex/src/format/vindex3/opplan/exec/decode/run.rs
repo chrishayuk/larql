@@ -361,6 +361,23 @@ impl<'a, B: PlanBackend> DecodeSession<'a, B> {
                     self.kv.state_mut().append(index, key, value);
                     planes.output.remove(0)
                 }
+                super::super::prepared::PreparedAttention::SharedKv(ops) => {
+                    let op = layer
+                        .attention
+                        .shared_kv()
+                        .expect("prepared shared-K/V operands imply a shared-K/V op");
+                    super::super::shared_kv::attend_batch(
+                        op,
+                        ops,
+                        &inputs,
+                        layer.declared_norm_eps,
+                        hidden,
+                        self.backend,
+                        self.kv.state_mut(),
+                        0,
+                    )?
+                    .remove(0)
+                }
                 super::super::prepared::PreparedAttention::Softmax(sops) => {
                     let call = sops.call(
                         layer

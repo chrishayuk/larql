@@ -425,12 +425,13 @@ fn probe_rope_type(component: &Component, ctx: &ProbeContext<'_>) -> Option<Valu
     Some(json!(class))
 }
 
-/// The KV-sharing count the table represents: none. Every layer in the
-/// graph projects its own K/V, so the only declaration the schema agrees
-/// with is `0`.
+/// How many layers read another layer's K/V.
 fn probe_kv_shared_layers(component: &Component, _ctx: &ProbeContext<'_>) -> Option<Value> {
-    component.attention.as_ref()?;
-    Some(json!(0))
+    let table = component.attention.as_ref()?;
+    Some(json!(table
+        .iter()
+        .filter(|l| l.kv_producer().is_some())
+        .count()))
 }
 
 /// Whether any layer takes V from its K projection.

@@ -10,6 +10,7 @@ use super::super::backend::WeightSlice;
 use super::super::experts::FfnOperands;
 use super::super::hyper_connection::{HeadWeights, HC_HEAD_SCALE_LEN};
 use super::super::operands::OperandSource;
+use super::super::shared_kv::SharedKvOperands;
 use super::super::weights::{load_weight, LoadedWeight};
 use super::super::AttentionOperands;
 use crate::error::VindexError;
@@ -311,6 +312,7 @@ pub(in super::super) enum PreparedAttention {
     ConvQkv(Box<ConvQkvOperands>),
     Kda(Box<KdaOperands>),
     Mla(Box<MlaOperands>),
+    SharedKv(Box<SharedKvOperands>),
 }
 
 impl PreparedAttention {
@@ -327,6 +329,7 @@ impl PreparedAttention {
             (Self::ConvQkv(ops), LayerAttention::ConvQkv(op)) => ops.bound(op),
             (Self::Kda(ops), LayerAttention::Kda(op)) => ops.bound(op),
             (Self::Mla(ops), LayerAttention::Mla(op)) => ops.bound(op),
+            (Self::SharedKv(ops), LayerAttention::SharedKv(op)) => ops.bound(op),
             _ => {
                 return Err(VindexError::Parse(
                     "the prepared attention and the plan's attention are different programs"
@@ -341,6 +344,7 @@ impl PreparedAttention {
     pub(in super::super) fn matrices(&self) -> Vec<&LoadedWeight> {
         match self {
             Self::Softmax(ops) => ops.loaded_matrices(),
+            Self::SharedKv(ops) => ops.loaded_matrices().to_vec(),
             Self::GatedDelta(ops) => ops.loaded_matrices().to_vec(),
             Self::Mamba2(ops) => ops.loaded_matrices().to_vec(),
             Self::ConvQkv(ops) => ops.loaded_matrices().to_vec(),
@@ -358,6 +362,7 @@ impl PreparedAttention {
     pub(super) fn weight_slices(&self) -> Vec<WeightSlice<'_>> {
         match self {
             Self::Softmax(ops) => ops.weight_slices(),
+            Self::SharedKv(ops) => ops.loaded_matrices().map(LoadedWeight::slice).to_vec(),
             Self::GatedDelta(_)
             | Self::Mamba2(_)
             | Self::ConvQkv(_)

@@ -86,6 +86,18 @@ pub(super) fn run_ops(args: OpsArgs) -> Result<(), Box<dyn std::error::Error>> {
                             layer_plan.operands_accounted,
                             layer_plan.operands_present,
                         ),
+                        LayerAttention::SharedKv(op) => println!(
+                            "layer {:3}: {:?}{} position {:?}  K/V of layer {}  \
+                             {}/{} operands accounted ({} kept and never read)",
+                            layer_plan.layer,
+                            op.span,
+                            op.window.map(|w| format!("({w})")).unwrap_or_default(),
+                            op.position,
+                            op.source,
+                            layer_plan.operands_accounted,
+                            layer_plan.operands_present,
+                            op.retained.len(),
+                        ),
                         LayerAttention::GatedDelta(op) => println!(
                             "layer {:3}: GatedDelta({}k/{}v heads) state {} elems  \
                              {}/{} operands accounted",
@@ -207,6 +219,15 @@ fn print_layer(component: &str, layer: &LayerPlan) {
     }
     match &layer.attention {
         LayerAttention::Softmax(op) => print_softmax(op),
+        LayerAttention::SharedKv(op) => {
+            println!(
+                "  Attention({} heads over the {} K/V heads of layer {}, {:?}, {:?})",
+                op.num_q_heads, op.num_kv_heads, op.source, op.span, op.position
+            );
+            for kept in &op.retained {
+                println!("    kept, never read: {kept}");
+            }
+        }
         LayerAttention::GatedDelta(op) => print_gated_delta(op),
         LayerAttention::Kda(op) => print_kda(op),
         LayerAttention::Mla(op) => print_mla(op),

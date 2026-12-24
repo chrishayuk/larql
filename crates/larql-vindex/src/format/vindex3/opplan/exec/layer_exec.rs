@@ -325,6 +325,26 @@ pub(super) fn execute_layer<B: PlanBackend + ?Sized, K: KvState + ?Sized>(
             }
             planes.output
         }
+        PreparedAttention::SharedKv(ops) => {
+            let op = layer
+                .attention
+                .shared_kv()
+                .expect("prepared shared-K/V operands imply a shared-K/V op");
+            let Some((provider, _)) = kv else {
+                return Err(VindexError::Parse(format!(
+                    "layer {} reads the keys and values of layer {}, and this traversal was \
+                     given no provider to hold them",
+                    layer.layer, op.source
+                )));
+            };
+            let from = if last_row_only {
+                inputs.len().saturating_sub(1)
+            } else {
+                0
+            };
+            let eps = layer.declared_norm_eps;
+            shared_kv::attend_batch(op, ops, &inputs, eps, hidden, backend, provider, from)?
+        }
         PreparedAttention::Softmax(ops) => {
             let attention_op = layer
                 .attention

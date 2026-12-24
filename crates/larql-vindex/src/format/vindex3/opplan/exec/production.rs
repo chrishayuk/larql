@@ -44,6 +44,7 @@ mod edged;
 mod helpers;
 mod plan_backend;
 mod select;
+mod shared_kv;
 pub(super) use helpers::*;
 pub(crate) use select::*;
 
@@ -239,6 +240,10 @@ pub(super) fn qk_norm_in_place(
     scope: larql_models::config::QkNormScope,
     eps: f64,
 ) {
+    // A query over another layer's rows has no key to condition.
+    if values.is_empty() {
+        return;
+    }
     if let Some((w, offset)) = weight {
         let normed = rms_norm_qk_eps(&as_row(values), w, num_heads, head_dim, offset, scope, eps);
         values.copy_from_slice(&from_row(normed));

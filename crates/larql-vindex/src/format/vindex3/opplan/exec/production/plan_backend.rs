@@ -2,7 +2,7 @@
 
 use super::super::backend::{
     AttentionCall, AttentionOut, AttentionStepCall, AttentionStepOut, ExpertSlices, FfnCall,
-    FfnManyCall, NormCall, PlanBackend, ProjectCall, RoutedFfnCall, WeightSlice,
+    FfnManyCall, NormCall, PlanBackend, ProjectCall, RoutedFfnCall, SharedKvStepCall, WeightSlice,
 };
 use super::super::cpu::physical::{
     kquant_execution, project_matrix, project_matrix_many, ExecutorProjections,
@@ -120,6 +120,15 @@ impl PlanBackend for ProductionBackend {
 
     fn attention_step(&self, step: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError> {
         Self::attention_step_tapped(step, None, None)
+    }
+
+    fn attention_over_shared_kv(
+        &self,
+        step: SharedKvStepCall<'_>,
+        tap: Option<&mut dyn FnMut(AttentionHeadRecord<'_>)>,
+        head_intervene: Option<&mut super::super::backend::HeadIntervene<'_>>,
+    ) -> Result<Vec<f32>, VindexError> {
+        Self::shared_kv_step(step, tap, head_intervene)
     }
 
     fn serves_attention_heads(&self) -> bool {

@@ -259,6 +259,16 @@ impl Attention for Gemma4Arch {
         self.kv_sources.get(layer).copied().flatten()
     }
 
+    /// Google's own code goes by position: a full layer reads the last layer
+    /// that computes K/V, and a sliding one the layer before it
+    /// (google-deepmind/gemma `_config.py` at 9e1f7413). Transformers, which
+    /// [`Self::kv_shared_source_layer`] follows, goes by layer type.
+    fn kv_shared_source_layer_second_rule(&self, layer: usize) -> Option<usize> {
+        self.kv_shared_source_layer(layer)?;
+        let owning = self.kv_sources.iter().take_while(|s| s.is_none()).count();
+        owning.checked_sub(if self.is_global_layer(layer) { 1 } else { 2 })
+    }
+
     // Gemma 4 uses QK-norm which already normalizes dot products.
     // No additional 1/sqrt(head_dim) scaling is applied (scaling = 1.0).
     fn attention_scale(&self) -> f64 {

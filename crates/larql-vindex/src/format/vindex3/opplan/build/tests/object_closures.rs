@@ -26,6 +26,7 @@ const EXIT_PROJ: &str = "output_attn_res_proj.weight";
 
 fn object(kind: ObjectKind, id: &str) -> LogicalObject {
     LogicalObject {
+        retained: Vec::new(),
         id: format!("{COMPONENT}.{id}"),
         component: COMPONENT.to_string(),
         kind,

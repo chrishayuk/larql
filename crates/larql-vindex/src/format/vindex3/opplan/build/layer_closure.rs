@@ -84,6 +84,14 @@ pub(super) fn check_layer_closure(c: LayerClosureInputs<'_>, defects: &mut Vec<C
             .unwrap_or_default();
         for (layer, policy) in attention_table.iter().enumerate() {
             check_sliding_window(component, layer, policy, defects);
+            check_kv_source(
+                &component.id,
+                layer,
+                attention_table,
+                attn,
+                layer_geometry,
+                defects,
+            );
             let geometry = layer_geometry(layer);
             let present = by_layer.get(&layer);
             let bank = bank_by_layer.get(&layer);
@@ -154,6 +162,7 @@ pub(super) fn check_layer_closure(c: LayerClosureInputs<'_>, defects: &mut Vec<C
                 mamba2: surface.mamba2,
                 conv_qkv: surface.conv_qkv,
                 v_from_k: policy.v_from_k,
+                reads_kv: policy.kv_producer().is_some(),
                 hyper_connection: hyper_connection.is_some(),
                 attention_residual,
                 // Which operand family this layer must supply, taken from
@@ -195,8 +204,9 @@ pub(super) fn check_layer_closure(c: LayerClosureInputs<'_>, defects: &mut Vec<C
                     required_by: HC_ON_MIXER_REQUIRED_BY.to_string(),
                 });
             }
-            // QK norms travel as a pair.
-            if let Some(slot) = present {
+            // QK norms travel as a pair, except where the key is another
+            // layer's.
+            if let Some(slot) = present.filter(|_| !ops.reads_kv) {
                 match (
                     slot.contains_key(&OperandRole::AttnQNorm),
                     slot.contains_key(&OperandRole::AttnKNorm),

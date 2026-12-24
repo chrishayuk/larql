@@ -287,6 +287,13 @@ fn test_detect_gemma4_e2b() {
     assert_eq!(arch.kv_shared_source_layer(15), Some(13)); // sliding shared
     assert_eq!(arch.kv_shared_source_layer(19), Some(14)); // global shared
     assert_eq!(arch.kv_shared_source_layer(34), Some(14)); // last layer (global)
+    for layer in 0..35 {
+        assert_eq!(
+            arch.kv_shared_source_layer_second_rule(layer),
+            arch.kv_shared_source_layer(layer),
+            "the two published rules agree on E2B, layer {layer}"
+        );
+    }
 
     // V-norm, attention scale
     assert!(arch.has_v_norm());

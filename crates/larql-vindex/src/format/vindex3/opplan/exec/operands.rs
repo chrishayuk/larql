@@ -25,6 +25,7 @@ mod instance;
 mod load;
 mod open;
 mod overrides;
+mod retained;
 
 pub use edit_identity::EditIdentity;
 #[cfg(target_os = "macos")]
@@ -178,6 +179,10 @@ pub struct OperandStore {
     /// attention and remotely placed FFN operands.
     #[cfg(test)]
     touched_operands: std::sync::Mutex<std::collections::BTreeSet<(String, String)>>,
+    /// Tensors the graph keeps and no operation may read, by object. Closure
+    /// refuses a plan that binds one; this refuses the read itself, for a
+    /// plan that did not come from closure.
+    retained: BTreeMap<String, std::collections::BTreeSet<String>>,
 }
 
 /// How much of each dependency to read, by the name its OWNER declared.
@@ -298,6 +303,7 @@ impl OperandStore {
         operand: &OperandRef,
         expected_len: u64,
     ) -> Result<WeightRegion, VindexError> {
+        self.refuse_retained(operand)?;
         let segment = self.segments.get(&operand.object).ok_or_else(|| {
             VindexError::Parse(format!("no segment for object `{}`", operand.object))
         })?;

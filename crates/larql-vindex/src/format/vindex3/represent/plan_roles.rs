@@ -96,6 +96,11 @@ fn collect_attention(attention: &LayerAttention, roles: &mut PlanRoles) {
                 put(roles, Role::DecoderLinear, &g.projection);
             }
         }
+        LayerAttention::SharedKv(a) => {
+            for op in [&a.q, &a.o] {
+                put(roles, Role::DecoderLinear, op);
+            }
+        }
         // A recurrence's bulk matmuls are ordinary linear work — the same
         // shape of operation a softmax layer's q/k/v/o are, at the same
         // scale. Its *control* projections are structurally different:

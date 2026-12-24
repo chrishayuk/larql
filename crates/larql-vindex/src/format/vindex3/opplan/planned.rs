@@ -213,6 +213,12 @@ fn attention(attention: &LayerAttention, layer: usize, out: &mut Vec<PlannedOper
                 }
             }
         }
+        // What the layer reads. The K/V it ships and never reads is not a
+        // projection anything performs.
+        LayerAttention::SharedKv(op) => {
+            push(&op.q);
+            push(&op.o);
+        }
         LayerAttention::GatedDelta(op) => {
             for operand in [
                 &op.in_proj_qkv,

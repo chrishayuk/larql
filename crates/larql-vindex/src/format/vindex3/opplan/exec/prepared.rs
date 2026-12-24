@@ -250,6 +250,18 @@ impl ExecutionSlice {
                 plan.layers.len()
             )));
         }
+        if matches!(self, Self::LayerRange { .. }) {
+            let split = plan.layers[*start..*end]
+                .iter()
+                .find_map(|l| Some((l.layer, l.attention.shared_kv()?.source)))
+                .filter(|(_, source)| source < start);
+            if let Some((layer, source)) = split {
+                return Err(VindexError::Parse(format!(
+                    "execution slice {start}..{end} holds layer {layer} and not layer {source}, \
+                     whose keys and values it reads; no state travels between slices"
+                )));
+            }
+        }
         Ok(())
     }
 }

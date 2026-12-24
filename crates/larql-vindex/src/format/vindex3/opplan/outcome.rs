@@ -70,6 +70,12 @@ pub enum ClosureDefect {
     /// resolved in favour of either: choosing one would execute a program
     /// the checkpoint's other declaration contradicts.
     ContradictoryDeclaration { component: String, detail: String },
+    /// An operation would read a tensor the graph keeps only for
+    /// provenance.
+    RetainedTensorBound { object: String, tensor: String },
+    /// A tensor is kept as unreachable for a reason the graph does not
+    /// bear out, or is unreachable and not marked.
+    RetainedWithoutReason { object: String, tensor: String },
     /// The structure requires a semantic fact nothing has established.
     ///
     /// Distinct from [`Self::MissingOperand`]: no tensor is absent, and
@@ -120,6 +126,15 @@ impl std::fmt::Display for ClosureDefect {
             Self::ContradictoryDeclaration { component, detail } => {
                 write!(f, "component {component}: contradictory declaration: {detail}")
             }
+            Self::RetainedTensorBound { object, tensor } => write!(
+                f,
+                "`{tensor}` in `{object}` is kept only so the source can be recovered, and an \
+                 operation would read it"
+            ),
+            Self::RetainedWithoutReason { object, tensor } => write!(
+                f,
+                "`{tensor}` in `{object}` and the graph disagree about whether the model reads it"
+            ),
             Self::MissingSurface { component } => {
                 write!(f, "component `{component}` has no complete execution surface")
             }

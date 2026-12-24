@@ -294,9 +294,9 @@ fn k_eq_v_is_carried_on_the_full_layer_and_judged() {
 }
 
 /// The knobs the graph represents only as absent agree at their absent
-/// value and block at any other: PLE width, the double-wide MLP,
-/// KV-shared layers. Each is a declared fact, so the mismatch names the
-/// declared value rather than dropping it.
+/// value and block at any other: PLE width and the double-wide MLP. Each
+/// is a declared fact, so the mismatch names the declared value rather than
+/// dropping it. KV-shared layers are counted from the graph.
 #[test]
 fn absent_only_knobs_agree_when_off_and_block_when_on() {
     let dir = tempfile::tempdir().unwrap();
@@ -328,10 +328,14 @@ fn absent_only_knobs_agree_when_off_and_block_when_on() {
         },
         |_| {},
     ));
+    // The only full layer is one of the two, so it has no earlier full layer
+    // to read: one reader, where two are declared.
+    let shared = finding_for(&plan, "text_config.num_kv_shared_layers");
+    assert_eq!(shared.category, FindingCategory::Mismatched);
+    assert_eq!(shared.resolved, Some(serde_json::json!(1)));
     for subject in [
         "text_config.hidden_size_per_layer_input",
         "text_config.use_double_wide_mlp",
-        "text_config.num_kv_shared_layers",
     ] {
         let f = finding_for(&plan, subject);
         assert_eq!(
@@ -488,4 +492,38 @@ fn a_per_layer_class_pair_is_not_a_duplicate_spelling() {
         thetas.contains(&GEMMA4_FULL_THETA) && thetas.contains(&GEMMA4_SLIDING_THETA),
         "the fixture must actually declare two disagreeing thetas: {thetas:?}"
     );
+}
+
+/// The readers are counted from the graph. Where the family's two published
+/// source rules name different layers, nothing says which holds, and the
+/// checkpoint is refused.
+#[test]
+fn shared_kv_layers_are_represented_only_where_both_source_rules_agree() {
+    const S: &str = "sliding_attention";
+    const F: &str = "full_attention";
+    for (types, readers, disputed) in [([S, F, S, F], 2, None), ([F, S, S, S], 1, Some((2, 1)))] {
+        let dir = tempfile::tempdir().unwrap();
+        let plan = plan_of(gemma4_shaped_target_with(
+            dir.path(),
+            |config| {
+                config["text_config"]["num_kv_shared_layers"] = serde_json::json!(readers);
+                config["text_config"]["layer_types"] = serde_json::json!(types);
+            },
+            |_| {},
+        ));
+        let counted = finding_for(&plan, "text_config.num_kv_shared_layers");
+        assert_eq!(counted.category, FindingCategory::Representable);
+        assert_eq!(counted.resolved, Some(serde_json::json!(readers)));
+        let refused = plan
+            .artifacts
+            .iter()
+            .flat_map(|a| &a.findings)
+            .find(|f| f.subject == "kv_source");
+        assert_eq!(refused.is_some(), disputed.is_some(), "{types:?}");
+        if let (Some(finding), Some((by_type, by_position))) = (refused, disputed) {
+            assert!(finding.blocks());
+            assert_eq!(finding.resolved, Some(serde_json::json!(by_type)));
+            assert_eq!(finding.declared, Some(serde_json::json!(by_position)));
+        }
+    }
 }

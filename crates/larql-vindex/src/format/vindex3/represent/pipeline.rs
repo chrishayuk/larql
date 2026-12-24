@@ -515,8 +515,7 @@ pub(super) fn compile_into(
     let src_graph = src.join(SYSTEM_GRAPH_JSON);
     if src_graph.exists() {
         let graph_raw = read_graph(src, SYSTEM_GRAPH_JSON, index.system_graph_sha256.as_deref())?;
-        let mut graph: super::super::graph::SystemGraph = serde_json::from_str(&graph_raw)
-            .map_err(|e| VindexError::Parse(format!("parse {SYSTEM_GRAPH_JSON}: {e}")))?;
+        let mut graph = super::super::graph::parse_system_graph(&graph_raw, SYSTEM_GRAPH_JSON)?;
         for object in &mut graph.objects {
             if !compiled_object_ids.contains(&object.id) {
                 continue;

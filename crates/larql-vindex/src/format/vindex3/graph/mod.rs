@@ -35,8 +35,10 @@ pub mod build;
 pub mod complete;
 pub mod component;
 pub mod edge;
+pub mod features;
 pub mod object;
 pub mod policy;
+pub(crate) mod retained;
 pub mod roles;
 pub mod surface;
 
@@ -52,8 +54,14 @@ pub use component::{
     ProjectionGeometry,
 };
 pub use edge::HiddenStateEdge;
-pub use object::{most_specific_owner, LogicalObject, ObjectKind, Representation, SourceBinding};
-pub use policy::{AttentionLayerPolicy, HeadGeometry, LayerOperator};
+pub use features::{parse_system_graph, GraphFeature, GRAPH_SCHEMA_FEATURES};
+pub use object::{
+    most_specific_owner, LogicalObject, ObjectKind, Representation, RetainedReason, RetainedTensor,
+    SourceBinding,
+};
+pub use policy::{
+    AttentionLayerPolicy, HeadGeometry, KvSource, LayerOperator, ValueRef, ValueSite,
+};
 pub use roles::{NormPlacement, OperandRole};
 pub use surface::ExecutionSurface;
 
@@ -105,8 +113,12 @@ pub const GRAPH_SCHEMA: u32 = 6;
 /// The complete executable-system description.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SystemGraph {
-    /// Always [`GRAPH_SCHEMA`].
+    /// [`GRAPH_SCHEMA`], or [`GRAPH_SCHEMA_FEATURES`] when
+    /// `required_features` is not empty.
     pub schema: u32,
+    /// What a reader must know to compute this graph's function.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_features: Vec<GraphFeature>,
     /// Components, sorted by id.
     pub components: Vec<Component>,
     /// Logical objects, sorted by id.

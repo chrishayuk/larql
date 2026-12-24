@@ -41,7 +41,8 @@ pub fn seam_refusal(plan: &ComponentOpPlan, planned: &PlannedOperand) -> Option<
                     | LayerAttention::Mamba2(_)
                     | LayerAttention::ConvQkv(_)
                     | LayerAttention::Kda(_)
-                    | LayerAttention::Mla(_),
+                    | LayerAttention::Mla(_)
+                    | LayerAttention::SharedKv(_),
                 )
                 | None => Some(WHY_OTHER_MIXER),
             },

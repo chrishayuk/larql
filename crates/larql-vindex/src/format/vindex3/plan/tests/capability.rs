@@ -101,6 +101,7 @@ fn language() -> Component {
 /// An object with real tensors behind it.
 fn backed(component: &str) -> LogicalObject {
     LogicalObject {
+        retained: Vec::new(),
         id: format!("{component}.perception_tower"),
         component: component.to_string(),
         kind: ObjectKind::PerceptionTower,
@@ -117,6 +118,7 @@ fn backed(component: &str) -> LogicalObject {
 fn graph(components: Vec<Component>, objects: Vec<LogicalObject>) -> SystemGraph {
     SystemGraph {
         schema: GRAPH_SCHEMA,
+        required_features: Vec::new(),
         components,
         objects,
         edges: Vec::new(),

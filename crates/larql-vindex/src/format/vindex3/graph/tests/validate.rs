@@ -23,6 +23,7 @@ fn component(id: &str, role: ComponentRole, layers: usize) -> Component {
                 position: PositionPolicy::Rope { theta: 10000.0 },
                 geometry: None,
                 v_from_k: false,
+                kv_source: Default::default(),
                 declared_span: None,
             };
             layers
@@ -34,6 +35,7 @@ fn component(id: &str, role: ComponentRole, layers: usize) -> Component {
 
 fn object(id: &str, component: &str, kind: ObjectKind) -> LogicalObject {
     LogicalObject {
+        retained: Vec::new(),
         id: id.to_string(),
         component: component.to_string(),
         kind,
@@ -50,6 +52,7 @@ fn object(id: &str, component: &str, kind: ObjectKind) -> LogicalObject {
 fn valid_graph() -> SystemGraph {
     SystemGraph {
         schema: GRAPH_SCHEMA,
+        required_features: Vec::new(),
         components: vec![
             component("target", ComponentRole::PrimaryText, 8),
             component("draft", ComponentRole::Drafter, 2),
@@ -145,6 +148,7 @@ fn graph_round_trips_through_json_with_nope_policies() {
         position: PositionPolicy::None,
         geometry: None,
         v_from_k: false,
+        kv_source: Default::default(),
         declared_span: None,
     };
     let json = serde_json::to_string_pretty(&graph).unwrap();
@@ -175,6 +179,7 @@ fn primary_text_resolution_is_unique_or_refused() {
     // fallback depends on the distinction).
     let none = SystemGraph {
         schema: GRAPH_SCHEMA,
+        required_features: Vec::new(),
         components: vec![component("draft", ComponentRole::Drafter, 2)],
         objects: vec![],
         edges: vec![],
@@ -187,6 +192,7 @@ fn primary_text_resolution_is_unique_or_refused() {
     // Two: refused, naming both candidates — never first-wins.
     let two = SystemGraph {
         schema: GRAPH_SCHEMA,
+        required_features: Vec::new(),
         components: vec![
             component("target", ComponentRole::PrimaryText, 8),
             component("second_text", ComponentRole::PrimaryText, 4),

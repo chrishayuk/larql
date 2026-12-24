@@ -240,6 +240,7 @@ pub fn operands(operator: LayerOperator, layer: &LayerPlan) -> MixerOperands {
 fn bound_name(attention: &LayerAttention) -> &'static str {
     match attention {
         LayerAttention::Softmax(_) => "SOFTMAX ATTENTION",
+        LayerAttention::SharedKv(_) => "SOFTMAX ATTENTION OVER ANOTHER LAYER'S K/V",
         LayerAttention::GatedDelta(_) => "GATED DELTANET",
         LayerAttention::Kda(_) => "KDA",
         LayerAttention::Mla(_) => "MLA",

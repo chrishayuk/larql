@@ -6,6 +6,7 @@ use crate::format::vindex3::graph::{
 
 fn object(id: &str, artifact: &str, prefix: &str) -> LogicalObject {
     LogicalObject {
+        retained: Vec::new(),
         id: id.to_string(),
         component: id.to_string(),
         kind: ObjectKind::DecoderStack,

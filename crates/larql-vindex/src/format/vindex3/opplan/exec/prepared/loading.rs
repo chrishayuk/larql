@@ -5,6 +5,7 @@ use super::super::accounting::ResidencyBudget;
 use super::super::backend::{MatrixClass, PlanBackend, WeightFormat};
 use super::super::experts::FfnOperands;
 use super::super::operands::OperandSource;
+use super::super::shared_kv::SharedKvOperands;
 use super::super::weights::load_weight;
 use super::super::AttentionOperands;
 use super::width_projection::WidthProjection;
@@ -234,6 +235,9 @@ impl PreparedOperands {
                 attention: match &layer.attention {
                     LayerAttention::Softmax(op) => PreparedAttention::Softmax(Box::new(
                         AttentionOperands::load(op, store, &attention_format)?,
+                    )),
+                    LayerAttention::SharedKv(op) => PreparedAttention::SharedKv(Box::new(
+                        SharedKvOperands::load(op, store, &attention_format)?,
                     )),
                     // No executor exists for this operator yet. The
                     // operands are bound and the geometry is stated, but

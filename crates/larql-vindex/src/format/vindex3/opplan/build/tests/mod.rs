@@ -23,6 +23,7 @@ fn base_ops() -> LayerOps {
         hybrid: false,
         moe: None,
         v_from_k: false,
+        reads_kv: false,
         // Softmax by default: these fixtures predate the hybrid
         // ladder, and a recurrent default would silently retarget
         // every one of them at the operator they were not written for.
@@ -594,6 +595,7 @@ fn attention_residual_shapes_close_over_the_width_and_not_the_period() {
 #[test]
 fn the_exit_pair_on_an_undeclared_component_names_what_it_requires() {
     let object = LogicalObject {
+        retained: Vec::new(),
         id: "target.attention_residual_exit".to_string(),
         component: "target".to_string(),
         kind: ObjectKind::AttentionResidualExit,

@@ -144,7 +144,6 @@ impl ReferenceBackend {
             }
         }
 
-        Self::apply_qk_norm(call, &mut q, &mut k)?;
         // The parameter-free V norm (Gemma 4 `v_norm`): per head, no
         // weight, the same epsilon — applied to the raw value projection
         // (on a K≡V layer that is the raw K projection, before its norm
@@ -155,13 +154,28 @@ impl ReferenceBackend {
                 head.copy_from_slice(&normed);
             }
         }
+        Self::condition_qk(call, position, &mut q, &mut k, keep)?;
+        Ok((q, k, v))
+    }
+
+    /// QK norm, query scale and position encoding, in the judged order. An
+    /// empty `k` conditions a query alone.
+    pub(super) fn condition_qk(
+        call: &AttentionCall<'_>,
+        position: usize,
+        q: &mut [f32],
+        k: &mut [f32],
+        keep: Option<&mut UnpositionedQk>,
+    ) -> Result<(), VindexError> {
+        let head_dim = call.head_dim;
+        Self::apply_qk_norm(call, q, k)?;
         if let Some(query_scale) = call.query_scale {
-            for value in &mut q {
+            for value in q.iter_mut() {
                 *value *= query_scale as f32;
             }
         }
         if let Some(keep) = keep {
-            keep.keep(&q, &k);
+            keep.keep(q, k);
         }
         // PREC-DIAG-1 E0b: under `RopeAngles::HfF32` Q and K are rotated
         // here and the match below sees `None`; by default it sees the
@@ -171,8 +185,8 @@ impl ReferenceBackend {
             call.position,
             head_dim,
             position,
-            &mut q,
-            &mut k,
+            q,
+            k,
         )?;
         match policy {
             PositionPolicy::Rope { theta } => {
@@ -236,8 +250,8 @@ impl ReferenceBackend {
                 let inv_freq: Vec<f64> = (0..rotary_dim / 2)
                     .map(|i| theta.powf(-2.0 * i as f64 / rotary_dim as f64))
                     .collect();
-                rope_rotate_adjacent(&mut q, head_dim, position, &inv_freq)?;
-                rope_rotate_adjacent(&mut k, head_dim, position, &inv_freq)?;
+                rope_rotate_adjacent(q, head_dim, position, &inv_freq)?;
+                rope_rotate_adjacent(k, head_dim, position, &inv_freq)?;
             }
             // ALiBi acts on the scores ([`DistanceBias`]), not on Q and K.
             PositionPolicy::Alibi | PositionPolicy::None => {}
@@ -302,7 +316,7 @@ impl ReferenceBackend {
                 }
             }
         }
-        Ok((q, k, v))
+        Ok(())
     }
 
     /// [`Self::attend_position`] with a deliberate defect in the gate

@@ -600,8 +600,19 @@ impl Session {
                 // said only what the layer is NOT. The columns still read
                 // `-` — a recurrence's head counts describe a fixed-size
                 // state, not retained positions.
+                None if layer.attention.shared_kv().is_some() => {
+                    let op = layer.attention.shared_kv().expect("checked by the guard");
+                    (
+                        "shared-kv",
+                        op.window.map_or(dash.clone(), |w| w.to_string()),
+                        op.num_q_heads.to_string(),
+                        format!("L{}", op.source),
+                        op.head_dim.to_string(),
+                    )
+                }
                 None => (
                     match &layer.attention {
+                        LayerAttention::SharedKv(_) => unreachable!("shared K/V handled above"),
                         LayerAttention::GatedDelta(_) => "gated-delta",
                         LayerAttention::Kda(_) => "kda",
                         LayerAttention::Mamba2(_) => "mamba2",

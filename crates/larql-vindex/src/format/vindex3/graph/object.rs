@@ -125,6 +125,28 @@ pub struct LogicalObject {
     pub source_bindings: Vec<SourceBinding>,
     /// Materialisations of this object. At minimum the canonical one.
     pub representations: Vec<Representation>,
+    /// Tensors kept byte for byte that no operation may bind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retained: Vec<RetainedTensor>,
+}
+
+/// A tensor the checkpoint ships and the model never reads. It is kept so
+/// the source stays recoverable, and carries the reason it is unreachable,
+/// which closure holds the graph to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RetainedTensor {
+    /// Name within the object, as its segment spells it.
+    pub tensor: String,
+    pub reason: RetainedReason,
+}
+
+/// Why a [`RetainedTensor`] is unreachable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetainedReason {
+    /// Layer `layer` reads another layer's keys and values, so its own
+    /// projections of them are never run.
+    ShadowedByKvSource { layer: usize },
 }
 
 /// Where an object's bytes physically come from.
@@ -154,6 +176,13 @@ pub enum Fidelity {
     Canonical,
     /// A lossy re-encoding selected by a profile.
     Approximate,
+}
+
+impl LogicalObject {
+    /// Whether `tensor` is kept here without being executable.
+    pub fn retains(&self, tensor: &str) -> bool {
+        self.retained.iter().any(|kept| kept.tensor == tensor)
+    }
 }
 
 impl SourceBinding {

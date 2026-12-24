@@ -4,7 +4,7 @@ use super::super::component::{Component, ComponentRole};
 use super::super::edge::HiddenStateEdge;
 use super::super::object::{Fidelity, LogicalObject, ObjectKind, Representation, SourceBinding};
 use super::super::policy::{
-    resolve_layer_kind, AttentionLayerPolicy, AttentionSpan, HeadGeometry, LayerOperator,
+    resolve_layer_kind, AttentionLayerPolicy, AttentionSpan, HeadGeometry, KvSource, LayerOperator,
 };
 use larql_models::config::{PositionPolicy, LAYER_TYPE_LINEAR_ATTENTION};
 use larql_models::inventory::{ArchitectureInventory, TensorGroup};
@@ -71,6 +71,7 @@ pub(super) fn attention_table(inventory: &ArchitectureInventory) -> Vec<Attentio
                     num_kv_heads: layer.num_kv_heads,
                 }),
                 v_from_k: layer.v_from_k,
+                kv_source: KvSource::from_layer(layer.kv_source),
                 // Carried alongside the boolean-derived `span` verbatim, so a
                 // declared spelling the vocabulary cannot express (a hybrid
                 // linear-attention interleave) is recorded rather than
@@ -154,6 +155,7 @@ pub(super) fn nested_attention_table(
                 // whole tower; the surface carries it.
                 geometry: None,
                 v_from_k: false,
+                kv_source: KvSource::Own,
                 declared_span: Some(entry.clone()),
             })
         })
@@ -172,6 +174,7 @@ pub(super) fn merge_binding(
 ) {
     let id = format!("{component}.{}", kind.name());
     let object = objects.entry(id.clone()).or_insert_with(|| LogicalObject {
+        retained: Vec::new(),
         id,
         component: component.to_string(),
         kind,
@@ -227,6 +230,7 @@ pub(super) fn carve_expert_banks(
     let bank = objects
         .entry(bank_id.clone())
         .or_insert_with(|| LogicalObject {
+            retained: Vec::new(),
             id: bank_id,
             component: component.to_string(),
             kind: ObjectKind::ExpertBank,

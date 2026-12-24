@@ -386,15 +386,10 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
     CarriageRule {
         leaf: "num_kv_shared_layers",
         reaches: Carriage::Represented,
-        // Gemma 4 E2B/E4B: the last N layers read the KV state of the last
-        // non-shared layer of their type instead of projecting their own —
-        // attention reading ANOTHER op's state, a cross-layer dependency
-        // the graph does not represent (V3-F0's open ontology question,
-        // scored by that witness). The table represents "no layer shares"
-        // and nothing else, so `0` agrees and any other count is dropped
-        // at the boundary and blocks — refused, never mis-served as
-        // per-layer projections.
-        site: "Component.attention[] — no KV-sharing relationship exists; only 0 is representable",
+        // Gemma 4 E2B/E4B: the last N layers read the K/V state of the last
+        // non-sharing layer of their type instead of computing their own.
+        // The probe counts the readers the graph names.
+        site: "Component.attention[].kv_source → SharedKvOp.source",
         probe: Some(probe_kv_shared_layers),
     },
     // ── Gemma 4 (V3-F0 witness 3) ──────────────────────────────────
@@ -441,8 +436,9 @@ pub(super) const SURFACE_RULES: &[CarriageRule] = &[
     CarriageRule {
         leaf: "use_double_wide_mlp",
         reaches: Carriage::Represented,
-        // Doubles the MLP width on KV-shared layers; no KV-shared layer is
-        // representable (see `num_kv_shared_layers`), so only `false` is.
+        // Doubles the MLP width on the layers that read another's K/V. The
+        // per-layer widths are not derived yet, so only `false` is
+        // representable.
         site: "no schema field — only `false` is representable",
         probe: Some(probe_false),
     },

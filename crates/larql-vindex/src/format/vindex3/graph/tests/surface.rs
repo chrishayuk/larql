@@ -379,6 +379,7 @@ fn a_decoder_stack_without_a_norm_placement_is_a_defect() {
     // rule is the one under test — otherwise this passes on the head rule
     // and says nothing about norm placement.
     built.graph.objects.push(LogicalObject {
+        retained: Vec::new(),
         id: "target.decoder_stack".to_string(),
         component: "target".to_string(),
         kind: ObjectKind::DecoderStack,

@@ -128,6 +128,7 @@ pub(super) fn plan_artifact(
     findings.extend(excluded_tensor_findings(inventory));
     findings.extend(unplaced_group_findings(name, built));
     findings.extend(attention_policy_findings(name, built));
+    findings.extend(disputed_kv_source_findings(inventory));
     findings.extend(execution_surface_findings(name, built));
     findings.extend(unresolved_interface_findings(name, built));
     ArtifactPlan {

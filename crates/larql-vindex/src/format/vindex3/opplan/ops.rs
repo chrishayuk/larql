@@ -386,4 +386,7 @@ pub enum LayerAttention {
     /// one: the compressed-KV operands have no softmax counterpart, and
     /// the shared `q_proj`/`o_proj` SUFFIXES are a different WIDTH.
     Mla(Box<MlaOp>),
+    /// Softmax attention over another layer's keys and values. See
+    /// [`shared_kv`].
+    SharedKv(Box<SharedKvOp>),
 }

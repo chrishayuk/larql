@@ -28,6 +28,8 @@
 //! layer needs something I cannot describe", and would size memory for both
 //! identically.
 
+use std::collections::BTreeSet;
+
 use larql_models::inventory::report::RecurrentStateDtype;
 
 use super::super::{ComponentOpPlan, LayerAttention};
@@ -252,6 +254,14 @@ pub fn region_name(geometry: &LayerContinuationGeometry) -> &'static str {
 pub fn plan_continuation_geometry(
     plan: &ComponentOpPlan,
 ) -> Result<Vec<LayerContinuationGeometry>, String> {
+    // A reader runs after its source has appended the current position, and
+    // in a batch after it has appended every position. The source's own
+    // window says nothing about that, so its rows are all kept.
+    let read_elsewhere: BTreeSet<usize> = plan
+        .layers
+        .iter()
+        .filter_map(|layer| layer.attention.shared_kv().map(|op| op.source))
+        .collect();
     plan.layers
         .iter()
         .map(|layer| match &layer.attention {
@@ -259,8 +269,13 @@ pub fn plan_continuation_geometry(
                 kv_dim: op.num_kv_heads * op.head_dim,
                 head_dim: op.head_dim,
                 window: op.window,
-                history: op.history(),
+                history: if read_elsewhere.contains(&layer.layer) {
+                    HistoryRange::Full
+                } else {
+                    op.history()
+                },
             })),
+            LayerAttention::SharedKv(_) => Ok(LayerContinuationGeometry::Stateless),
             // KDA's state geometry is known — one `Dk × Dv` matrix per
             // head — but the precision to hold it at is not: KDA declares
             // no `mamba_ssm_dtype`, and picking one here would run the

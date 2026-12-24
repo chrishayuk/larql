@@ -25,6 +25,7 @@ impl OperandStore {
         offset: u64,
         len: u64,
     ) -> Result<RawOperand, VindexError> {
+        self.refuse_retained(operand)?;
         let segment = self
             .segments
             .get(&operand.object)
@@ -271,6 +272,7 @@ impl OperandStore {
             touched: std::sync::Mutex::new(std::collections::BTreeSet::new()),
             #[cfg(test)]
             touched_operands: std::sync::Mutex::new(std::collections::BTreeSet::new()),
+            retained: retained::by_object(&inspection.graph),
         })
     }
 

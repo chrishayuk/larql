@@ -118,6 +118,20 @@ pub trait PlanBackend: Sync {
     /// borrow another backend's step to fill the gap.
     fn attention_step(&self, call: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError>;
 
+    /// One position's attention output over another layer's rows. There is
+    /// no K or V to return. A backend without this kernel refuses.
+    fn attention_over_shared_kv(
+        &self,
+        _call: SharedKvStepCall<'_>,
+        _tap: Option<&mut dyn FnMut(super::super::observe::AttentionHeadRecord<'_>)>,
+        _head_intervene: Option<&mut HeadIntervene<'_>>,
+    ) -> Result<Vec<f32>, VindexError> {
+        Err(VindexError::Parse(format!(
+            "attention over another layer's keys and values is not served by the {} backend",
+            self.name()
+        )))
+    }
+
     /// V3-HEAD-OBS-1: whether this backend's softmax attention core can
     /// hand an observer one [`super::super::observe::AttentionHeadRecord`] per
     /// query head. `false` by default, and a request against a backend

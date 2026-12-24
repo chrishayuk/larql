@@ -7,6 +7,7 @@ use super::super::component::{
 use super::super::edge::HiddenStateEdge;
 use super::super::object::{LogicalObject, ObjectKind};
 use super::super::policy::{AttentionSpan, LayerOperator, RecurrenceKind};
+use super::super::retained::retained_tensors;
 use super::super::surface::{
     attach_stack_evidence, gate_evidence, head_from_resolved, surface_from_nested,
     surface_from_resolved,
@@ -310,14 +311,30 @@ pub fn build_from_inventories(named: &[(String, ArchitectureInventory)]) -> Buil
         }
     }
 
+    for component in &components {
+        let Some((_, inventory)) = named.iter().find(|(n, _)| *n == component.source_artifact)
+        else {
+            continue;
+        };
+        let stack = objects
+            .values_mut()
+            .find(|o| o.component == component.id && o.kind == ObjectKind::DecoderStack);
+        if let (Some(stack), Some(table)) = (stack, &component.attention) {
+            stack.retained = retained_tensors(inventory, stack, table);
+        }
+    }
+
     components.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut graph = SystemGraph {
+        schema: GRAPH_SCHEMA,
+        required_features: Vec::new(),
+        components,
+        objects: objects.into_values().collect(),
+        edges,
+    };
+    graph.seal_features();
     BuiltGraph {
-        graph: SystemGraph {
-            schema: GRAPH_SCHEMA,
-            components,
-            objects: objects.into_values().collect(),
-            edges,
-        },
+        graph,
         unplaced,
         unresolved_interfaces,
         incomplete_surfaces,

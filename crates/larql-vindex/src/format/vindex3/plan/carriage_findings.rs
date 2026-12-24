@@ -382,6 +382,38 @@ pub(super) fn excluded_tensor_findings(inventory: &ArchitectureInventory) -> Vec
         .collect()
 }
 
+/// Blocking finding when a family's published rules for shared keys and
+/// values name different source layers. The graph states one source for each
+/// reader, so choosing between them here would be a guess.
+pub(super) fn disputed_kv_source_findings(inventory: &ArchitectureInventory) -> Vec<Finding> {
+    let disputed = inventory
+        .resolved
+        .layers
+        .iter()
+        .enumerate()
+        .find_map(|(index, layer)| Some((index, layer.kv_source?, layer.kv_source_disputed?)));
+    disputed
+        .map(|(layer, first, second)| Finding {
+            category: FindingCategory::Mismatched,
+            class: SemanticClass::ExecutionSemantic,
+            component: String::new(),
+            subject: KV_SOURCE_SUBJECT.to_string(),
+            declared: Some(serde_json::json!(second)),
+            resolved: Some(serde_json::json!(first)),
+            carriage: None,
+            detail: format!(
+                "layer {layer} reads the keys and values of layer {first} under one published \
+                 rule and of layer {second} under the other; they agree on every released \
+                 checkpoint, and nothing says which holds here"
+            ),
+        })
+        .into_iter()
+        .collect()
+}
+
+/// The subject [`disputed_kv_source_findings`] reports under.
+const KV_SOURCE_SUBJECT: &str = "kv_source";
+
 /// Blocking finding per tensor group the builder could not place.
 pub(super) fn unplaced_group_findings(artifact: &str, built: &BuiltGraph) -> Vec<Finding> {
     built

@@ -609,6 +609,15 @@ pub struct LayerPolicy {
     /// recorded.
     #[serde(default)]
     pub v_from_k: bool,
+    /// The earlier layer whose keys and values this one reads instead of
+    /// computing its own (Gemma 4 E2B's `num_kv_shared_layers`). `None` =
+    /// the layer computes its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kv_source: Option<usize>,
+    /// The same under the family's second published rule, when that names
+    /// another layer. The planner refuses a checkpoint that has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kv_source_disputed: Option<usize>,
     /// Source-name prefix of this layer's packed expert bank (the parent of
     /// its `gate_up`/`down` operands), when the layer's FFN is routed —
     /// `model.layers.3.mlp.experts`. `None` = a dense-FFN layer. Per layer,

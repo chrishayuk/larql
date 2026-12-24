@@ -2,6 +2,7 @@
 //! representation, and what each operation requires — checked against the
 //! loader that binds those operands, byte for byte.
 
+use crate::format::vindex3::fixtures_gemma4_shared::miniature_gemma4_shared;
 use std::collections::BTreeSet;
 
 use super::conv_qkv::miniature_hybrid;
@@ -75,6 +76,16 @@ fn every_plan() -> Vec<(&'static str, Planned)> {
         (
             "kda-mla",
             planned(hybrid_kda_mla_f32_model, "kimi", "target"),
+        ),
+        (
+            "shared-kv",
+            planned(
+                |dir: &std::path::Path| {
+                    miniature_gemma4_shared(dir, Default::default());
+                },
+                "gemma4",
+                "target",
+            ),
         ),
     ]
 }
@@ -159,6 +170,11 @@ fn each_variant_lists_exactly_its_matrices_in_loader_order() {
                     seen.insert("mla");
                     4
                 }
+                // Not the K and V it ships and never reads.
+                LayerAttention::SharedKv(_) => {
+                    seen.insert("shared-kv");
+                    2
+                }
             };
             let per_ffn = match &layer.ffn {
                 None => 0,
@@ -198,14 +214,23 @@ fn each_variant_lists_exactly_its_matrices_in_loader_order() {
                 LayerAttention::ConvQkv(_) => "conv-qkv",
                 LayerAttention::Kda(_) => "kda",
                 LayerAttention::Mla(_) => "mla",
+                LayerAttention::SharedKv(_) => "shared-kv",
             })
         })
         .collect();
     assert_eq!(
         reached,
-        ["softmax", "gated-delta", "mamba2", "conv-qkv", "kda", "mla"]
-            .into_iter()
-            .collect()
+        [
+            "softmax",
+            "gated-delta",
+            "mamba2",
+            "conv-qkv",
+            "kda",
+            "mla",
+            "shared-kv"
+        ]
+        .into_iter()
+        .collect()
     );
 }
 

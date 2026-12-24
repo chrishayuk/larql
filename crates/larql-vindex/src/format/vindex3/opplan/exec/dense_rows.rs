@@ -126,7 +126,7 @@ pub(super) fn refuse_unconsumable_plan(
             .get(ops.first_layer() + offset)
             .map_or(offset, |l| l.layer);
         match &prepared.attention {
-            PreparedAttention::Softmax(_) => {}
+            PreparedAttention::Softmax(_) | PreparedAttention::SharedKv(_) => {}
             PreparedAttention::GatedDelta(o) => {
                 consuming_projector(projector, &o.weights()?, layer)?;
             }

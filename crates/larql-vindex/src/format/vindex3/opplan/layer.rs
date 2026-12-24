@@ -19,7 +19,8 @@ impl LayerAttention {
             | Self::Kda(_)
             | Self::Mla(_)
             | Self::Mamba2(_)
-            | Self::ConvQkv(_) => None,
+            | Self::ConvQkv(_)
+            | Self::SharedKv(_) => None,
         }
     }
 
@@ -31,7 +32,8 @@ impl LayerAttention {
             | Self::Kda(_)
             | Self::Mla(_)
             | Self::Mamba2(_)
-            | Self::ConvQkv(_) => None,
+            | Self::ConvQkv(_)
+            | Self::SharedKv(_) => None,
         }
     }
 
@@ -43,9 +45,12 @@ impl LayerAttention {
     pub fn gated_delta(&self) -> Option<&GatedDeltaOp> {
         match self {
             Self::GatedDelta(op) => Some(op.as_ref()),
-            Self::Softmax(_) | Self::Kda(_) | Self::Mla(_) | Self::Mamba2(_) | Self::ConvQkv(_) => {
-                None
-            }
+            Self::Softmax(_)
+            | Self::Kda(_)
+            | Self::Mla(_)
+            | Self::Mamba2(_)
+            | Self::ConvQkv(_)
+            | Self::SharedKv(_) => None,
         }
     }
 
@@ -57,7 +62,8 @@ impl LayerAttention {
             | Self::GatedDelta(_)
             | Self::Mla(_)
             | Self::Mamba2(_)
-            | Self::ConvQkv(_) => None,
+            | Self::ConvQkv(_)
+            | Self::SharedKv(_) => None,
         }
     }
 
@@ -69,7 +75,8 @@ impl LayerAttention {
             | Self::GatedDelta(_)
             | Self::Kda(_)
             | Self::Mamba2(_)
-            | Self::ConvQkv(_) => None,
+            | Self::ConvQkv(_)
+            | Self::SharedKv(_) => None,
         }
     }
 
@@ -81,6 +88,20 @@ impl LayerAttention {
             | Self::GatedDelta(_)
             | Self::Kda(_)
             | Self::Mla(_)
+            | Self::ConvQkv(_)
+            | Self::SharedKv(_) => None,
+        }
+    }
+
+    /// The op reading another layer's keys and values, when this is one.
+    pub fn shared_kv(&self) -> Option<&SharedKvOp> {
+        match self {
+            Self::SharedKv(op) => Some(op.as_ref()),
+            Self::Softmax(_)
+            | Self::GatedDelta(_)
+            | Self::Kda(_)
+            | Self::Mla(_)
+            | Self::Mamba2(_)
             | Self::ConvQkv(_) => None,
         }
     }
@@ -100,6 +121,8 @@ impl LayerAttention {
             // history is a fixed-size extra region, not a recurrence),
             // so it answers as the cache-keeping operators do.
             Self::Softmax(_) | Self::Mla(_) | Self::ConvQkv(_) => None,
+            // Its rows are its source's; it keeps neither state nor cache.
+            Self::SharedKv(_) => None,
             Self::GatedDelta(op) => Some(op.state_elements()),
             Self::Kda(op) => Some(op.state_elements()),
             Self::Mamba2(op) => Some(op.state_elements()),
@@ -112,6 +135,7 @@ impl LayerAttention {
     pub fn declared_name(&self) -> &'static str {
         match self {
             Self::Softmax(op) => op.span.declared_name(),
+            Self::SharedKv(op) => op.span.declared_name(),
             Self::GatedDelta(_) | Self::Kda(_) | Self::Mamba2(_) => {
                 larql_models::config::LAYER_TYPE_LINEAR_ATTENTION
             }

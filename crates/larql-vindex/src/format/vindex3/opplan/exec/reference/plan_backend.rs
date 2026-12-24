@@ -2,7 +2,7 @@
 
 use super::super::backend::{
     AttentionCall, AttentionOut, AttentionStepCall, AttentionStepOut, ExpertSlices, FfnCall,
-    NormCall, PlanBackend, ProjectCall, RoutedFfnCall, WeightSlice,
+    NormCall, PlanBackend, ProjectCall, RoutedFfnCall, SharedKvStepCall, WeightSlice,
 };
 use super::super::kernels::{activate, matvec, norm, sigmoid, softcap, GateMutation};
 use super::super::lowering::LoweringIdentity;
@@ -303,6 +303,15 @@ impl PlanBackend for ReferenceBackend {
 
     fn attention_step(&self, step: AttentionStepCall<'_>) -> Result<AttentionStepOut, VindexError> {
         Self::attention_step_tapped(step, None, None)
+    }
+
+    fn attention_over_shared_kv(
+        &self,
+        step: SharedKvStepCall<'_>,
+        tap: Option<&mut dyn FnMut(AttentionHeadRecord<'_>)>,
+        head_intervene: Option<&mut super::super::backend::HeadIntervene<'_>>,
+    ) -> Result<Vec<f32>, VindexError> {
+        Self::shared_kv_step(step, tap, head_intervene)
     }
 
     fn serves_attention_heads(&self) -> bool {

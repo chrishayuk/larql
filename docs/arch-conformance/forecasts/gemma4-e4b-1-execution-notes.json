@@ -1,0 +1,39 @@
+{
+  "artifact": "gemma4-e4b-1-execution-notes",
+  "purpose": "What GEMMA4-E4B-1 learned while being built, kept apart from what was frozen before it. Append-only.",
+  "forecast": "gemma4-e4b-1-freeze.json",
+  "R3_kv_source": {
+    "written": "2026-12-24, after the graph relationship and the reference, production and interpreter-Metal execution of it were built on a six-layer miniature; before any checkpoint was read and before any oracle output",
+    "what_landed": [
+      "KvSource and ValueRef in the graph; schema 7 with required_features, written only by a graph that uses a feature; one reader (graph::parse_system_graph) for inspect, the represent pipeline and weight patches, and the same schema check for the untyped Kimi reader",
+      "the readers' k_proj, v_proj and k_norm kept in the container as retained tensors with their reason; closure refuses a plan that binds one, and the operand store refuses to read one whoever asks",
+      "LayerAttention::SharedKv: a reader's op holds no K or V operand; readers are Stateless; the producer appends before its readers run, in batch and in decode",
+      "both published source rules, compared by the planner; a slice that holds a reader without its producer is refused"
+    ],
+    "deviations_from_the_frozen_design": [
+      {
+        "what": "R3 was built before R2",
+        "why": "R3 needs nothing from the per-layer input placement; R2 and R4 follow."
+      },
+      {
+        "what": "built on a main 23 days past the frozen base, at planner semantics 28",
+        "why": "the freeze pins bumps relative to whatever main carries; this rung takes 29"
+      },
+      {
+        "what": "a separate attention op (SharedKvOp) and step call instead of AttentionStepCall::reading over the ordinary kernel",
+        "why": "a consumer that knows only the ordinary op then fails to compile or refuses by name, rather than finding a K operand that is not there. K9's requirement, that the reader sees the producer's rows through position p, holds and is tested by parity."
+      },
+      {
+        "what": "a producer with readers keeps its full history instead of the union of the ranges",
+        "why": "the reader runs after the producer has appended the current row, so a window that evicts on append would drop the oldest row the reader needs. Full is a superset of the union, so no answer changes; K12's memory figures are not met on sliding producers until this is narrowed."
+      }
+    ],
+    "not_done": [
+      "K10 codec-provider refusal",
+      "K12 exact bytes",
+      "K13 lowered Metal",
+      "head and edge interventions on a reader (refused by name)",
+      "C2 against the v0.2.1 release"
+    ]
+  }
+}

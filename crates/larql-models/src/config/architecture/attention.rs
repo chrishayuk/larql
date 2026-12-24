@@ -184,6 +184,13 @@ pub trait Attention: Position {
         None
     }
 
+    /// The source under a second published rule, for a family whose
+    /// implementations derive it differently. The planner refuses a
+    /// checkpoint on which the two disagree.
+    fn kv_shared_source_layer_second_rule(&self, layer: usize) -> Option<usize> {
+        self.kv_shared_source_layer(layer)
+    }
+
     /// Attention logit softcapping value (None = disabled).
     /// Applied before softmax: scores = tanh(scores / cap) * cap
     fn attn_logit_softcapping(&self) -> Option<f32> {

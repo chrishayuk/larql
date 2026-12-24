@@ -321,6 +321,11 @@ pub struct AttentionLayerPolicy {
     /// written before it was recorded.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub v_from_k: bool,
+    /// Where this layer's keys and values come from. Written only when they
+    /// are another layer's, which is a
+    /// [`GraphFeature::KvSource`](super::GraphFeature) graph.
+    #[serde(default, skip_serializing_if = "KvSource::is_own")]
+    pub kv_source: KvSource,
     /// The checkpoint's own `layer_types` entry for this layer, verbatim,
     /// when it declares one. `None` when the config states no per-layer
     /// array.
@@ -461,4 +466,60 @@ pub fn resolve_layer_kind(
 pub struct HeadGeometry {
     pub head_dim: usize,
     pub num_kv_heads: usize,
+}
+
+/// A value some layer of the same component computes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValueRef {
+    pub layer: usize,
+    pub site: ValueSite,
+}
+
+/// Which of a layer's values a [`ValueRef`] names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueSite {
+    /// The layer's retained attention rows: K after its norm and rotation,
+    /// V after its norm, one row for each position.
+    AttentionKv,
+}
+
+/// Where a layer's keys and values come from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KvSource {
+    /// The layer computes them.
+    #[default]
+    Own,
+    /// The layer computes only a query, and reads the producer's rows, the
+    /// current position's included. Closure holds the producer to an earlier
+    /// layer that computes its own, under the same geometry, span and
+    /// position policy.
+    Layer { producer: ValueRef },
+}
+
+impl KvSource {
+    /// Read the attention rows of `layer`, or compute them for `None`.
+    pub fn from_layer(layer: Option<usize>) -> Self {
+        layer.map_or(Self::Own, |layer| Self::Layer {
+            producer: ValueRef {
+                layer,
+                site: ValueSite::AttentionKv,
+            },
+        })
+    }
+
+    fn is_own(&self) -> bool {
+        *self == Self::Own
+    }
+}
+
+impl AttentionLayerPolicy {
+    /// The layer whose keys and values this one reads, if not its own.
+    pub fn kv_producer(&self) -> Option<usize> {
+        match self.kv_source {
+            KvSource::Own => None,
+            KvSource::Layer { producer } => Some(producer.layer),
+        }
+    }
 }

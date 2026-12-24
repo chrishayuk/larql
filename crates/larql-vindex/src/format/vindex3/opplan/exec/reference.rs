@@ -15,6 +15,7 @@ use rayon::prelude::*;
 
 mod ops;
 mod plan_backend;
+mod shared_kv;
 pub(super) use plan_backend::*;
 
 /// Name reported by [`PlanBackend::name`].

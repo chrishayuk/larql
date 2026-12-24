@@ -49,13 +49,14 @@ use larql_models::config::{GateActivation, GateCombine, GatePlacement, GateSourc
 use super::super::planned::Operation;
 use super::backend::{
     AttentionCall, AttentionOut, AttentionStepCall, AttentionStepOut, DispatchStats, ExpertSlices,
-    FfnCall, GateCall, MatrixClass, NormCall, PlanBackend, ProjectCall, ProjectedQkv,
-    RoutedFfnCall, WeightFormat, WeightFormats, WeightSlice,
+    FfnCall, GateCall, HeadIntervene, MatrixClass, NormCall, PlanBackend, ProjectCall,
+    ProjectedQkv, RoutedFfnCall, SharedKvStepCall, WeightFormat, WeightFormats, WeightSlice,
 };
+use super::observe::AttentionHeadRecord;
 use super::production::{
     add_bias_in_place, add_expert_bias, add_output_bias, aggregate_heads, condition_projections,
-    expert_inner, ffn_activation, refuse_gated_up_bias, router_input, select_experts,
-    ProductionBackend, FUSED_BRANCHES,
+    condition_qk_in_place, expert_inner, ffn_activation, refuse_gated_up_bias, router_input,
+    select_experts, ProductionBackend, FUSED_BRANCHES,
 };
 use crate::error::VindexError;
 use ndarray::ArrayView2;
@@ -656,6 +657,34 @@ impl<M: MatMul + Send> PlanBackend for DevicePlanBackend<M> {
             value: v,
             output,
         })
+    }
+
+    /// The query and output projections on the device, over rows another
+    /// layer computed; the glue is the production backend's.
+    fn attention_over_shared_kv(
+        &self,
+        step: SharedKvStepCall<'_>,
+        tap: Option<&mut dyn FnMut(AttentionHeadRecord<'_>)>,
+        head_intervene: Option<&mut HeadIntervene<'_>>,
+    ) -> Result<Vec<f32>, VindexError> {
+        if tap.is_some() || head_intervene.is_some() {
+            return Err(VindexError::Parse(format!(
+                "per-head observation and intervention are not served by the {} backend",
+                self.name()
+            )));
+        }
+        let call = &step.op;
+        let q_rows = call.num_q_heads * call.head_dim;
+        let mut q = self.gemv(call.w_q, q_rows, call.hidden, &call.inputs[0])?;
+        condition_qk_in_place(call, step.position, &mut q, &mut [])?;
+        let concat = aggregate_heads(
+            call,
+            step.position,
+            &q,
+            |p| step.rows().key(p),
+            |p| step.rows().value(p),
+        );
+        self.gemv(call.w_o, call.hidden, q_rows, &concat)
     }
 
     /// The routed FFN on the device: router, then each selected expert's
