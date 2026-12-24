@@ -88,7 +88,8 @@ from prec_diag import op_probes  # noqa: E402
 #: /3 (#897): forward-mode AD's op set is admitted (exact: _efficientzerotensor, is_same_size,
 #: _has_same_storage_numel, prims.add/prims.mul on meta tensors only; probed: mul.Scalar, div_, prims.add,
 #: prims.mul, silu_backward), the record gains `shape_inference`, and `ops_by_class` counts per call.
-SCHEMA = "larql.prec-diag-1.a64-op-audit/3"
+#: /4: the layer-norm families' ops are admitted (probed: native_layer_norm, rsub.Scalar).
+SCHEMA = "larql.prec-diag-1.a64-op-audit/4"
 REQUIRED = {False: torch.float64, True: torch.complex128}  # keyed by is_complex
 #: Python frames recorded per site, innermost first.
 CALLSITE_FRAMES = 3

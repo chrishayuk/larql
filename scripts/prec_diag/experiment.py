@@ -98,8 +98,14 @@ OP_AUDIT_SCHEMA_NAME = "SCHEMA"
 REQUIRED_VALUES = ("larql_environment", "python", "capture_positions", "resource_limits", "packages", "threads")
 
 
-def plan(experiment: str) -> list[dict]:
-    """The runs of one experiment, in execution order."""
+def plan(experiment: str, family: str | None = None) -> list[dict]:
+    """The runs of one experiment, in execution order: every arm, or, for a
+    `family`, every arm it has a counterpart for (`families.omitted_arms`)."""
+    omitted = fam.omitted_arms(family) if family is not None else {}
+    return [r for r in _every_run(experiment) if r["arm"] not in omitted]
+
+
+def _every_run(experiment: str) -> list[dict]:
     runs = []
     if experiment == "E1":
         for i in INPUTS:
@@ -227,6 +233,11 @@ def rope_layer_types(manifest: dict) -> list[str]:
 
 def rope_table_labels(manifest: dict) -> list[str]:
     return [f"rope_table.{lt}.{t}" for lt in rope_layer_types(manifest) for t in ("cos", "sin")]
+
+
+def family_plan(manifest: dict, experiment: str) -> list[dict]:
+    """The runs of one experiment for the frozen checkpoint's family."""
+    return plan(experiment, fam.family_of(checkpoint_config(manifest)))
 
 
 def family_module_label(manifest: dict) -> str | None:
@@ -498,7 +509,7 @@ def run_experiment(manifest_path: Path, freeze_sha256: str, root: Path, experime
     pre.complete(["checks.json"])
     records, started = [], time.monotonic()
     total = total_limit(manifest, experiment)
-    for run in plan(experiment):
+    for run in family_plan(manifest, experiment):
         run_dir = root / experiment / run["run_id"]
         if time.monotonic() - started > total:
             rr = ev.RunRecord.begin(run_dir, run["run_id"], "prec-diag-1",
@@ -526,7 +537,7 @@ def runs_and_identities(manifest: dict, freeze_sha256: str, root: Path,
         raise ValueError(f"experiments must be a non-empty subset of {READING_EXPERIMENTS}: {experiments!r}")
     runs, expected = {}, {}
     for experiment in experiments:
-        for run in plan(experiment):
+        for run in family_plan(manifest, experiment):
             if run["arm"] == "A32-rep2":
                 continue  # consumed by the repeatability reading, not by analysis
             key = (run["arm"], run["input"])

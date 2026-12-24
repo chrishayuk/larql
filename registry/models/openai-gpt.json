@@ -1,0 +1,20 @@
+{
+  "default_variant": "f32",
+  "variants": {
+    "f32": {
+      "artifact": {
+        "repo": "larql/openai-gpt",
+        "revision": "cc7df5cc7c1c8e155ce0255268830dd693118d98"
+      },
+      "abi": 1,
+      "source": {
+        "repo": "openai-community/openai-gpt",
+        "revision": "1e0d4f3028acbffb47fe933cea64619c5ec1a002",
+        "attestation": {
+          "kind": "hand_attested",
+          "by": "chrishayuk"
+        }
+      }
+    }
+  }
+}

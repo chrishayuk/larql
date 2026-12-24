@@ -7,6 +7,8 @@
     "gemma-3-4b-it",
     "gemma-4-12b-it",
     "granite-4.1-3b",
+    "openai-gpt",
+    "pythia-1b",
     "qwen3-0.6b"
   ]
 }

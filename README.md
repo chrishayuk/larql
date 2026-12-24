@@ -110,8 +110,8 @@ larql run  granite-4.1-3b "Write a haiku about Rust."
 ```
 
 `qwen3-0.6b`, `gemma-3-270m-it`, `gemma-3-1b-it`, `gemma-3-4b-it`,
-`gemma-3-12b-it` and `gemma-4-12b-it` are ready to pull the same way
-([registry](registry/index.json)).
+`gemma-3-12b-it` and `gemma-4-12b-it` are ready to pull the same way, and so are
+the base models `openai-gpt` (GPT-1) and `pythia-1b` ([registry](registry/index.json)).
 
 **2. Serve it** over an OpenAI-compatible API:
 

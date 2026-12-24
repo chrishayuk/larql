@@ -19,6 +19,10 @@ A family is keyed by `config.json`'s `model_type`:
                excluded under one of `excluded_prefixes`, never silently
                skipped. Only full-attention layers consume rotary
                embeddings (`rope_layer_types`).
+  gpt_neox     GPT-NeoX (Pythia). Logits only. Partial rotary on every layer.
+  openai-gpt   GPT-1. Logits only. Learned positions, so no rotary, and
+               transformers has no sdpa path for it: the arms that need
+               either are not planned (`omitted_arms`).
 
 `modeling_sha256` is transformers 5.5.0's modeling file for the family: the
 file whose f32 forcings A64 patches. A different file is refused.
@@ -54,12 +58,41 @@ FAMILIES = {
             "mtp": "multi-token-prediction head: not on the next-token logits path, out of scope",
         },
     },
+    "gpt_neox": {
+        "modeling": "gpt_neox",
+        "modeling_sha256": "f65fa451a89e572f066ed585214b237e1d79244eda7d7dac4f2092f72a74d3ab",
+        "captures": False,
+        "oracle_module": "hf_layernorm.py",
+        # The first Pythia freezes (2026-12-24) planned these two; every run was refused by LARQL.
+        "omitted_arms": {
+            "C32a": "LARQL's --rope-angles hf-f32 refuses partial rotary",
+            "D32a": "LARQL's --rope-angles hf-f32 refuses partial rotary",
+        },
+    },
+    "openai-gpt": {
+        "modeling": "openai",
+        "modeling_sha256": "a3109a802dc258ecf3014cc781e4f2f471378d560f33b72b0f9344c1a2e5561e",
+        "captures": False,
+        "oracle_module": "hf_layernorm.py",
+        # Diagnostic arms the architecture has no counterpart for. None is
+        # read by `hf-f64-accuracy` (A32, A64, C and D only).
+        "omitted_arms": {
+            "A32s": "transformers has no sdpa attention for GPT-1",
+            "A32r": "GPT-1 has learned positions: there is no rotary table to replace",
+            "C32a": "GPT-1 has no rotary angles",
+            "D32a": "GPT-1 has no rotary angles",
+        },
+    },
 }
 
 #: Layer types per family that apply rotary position embeddings. A family
 #: absent here applies them on every layer type it has. Qwen3.5's DeltaNet
 #: layers take no positions at all, so a RoPE table has no meaning there.
-ROPE_LAYER_TYPES = {"qwen3_5": ("full_attention",)}
+ROPE_LAYER_TYPES = {"qwen3_5": ("full_attention",), "openai-gpt": ()}
+#: Families whose every layer is full attention and whose config lists no layer types.
+FULL_ATTENTION_FAMILIES = ("gpt_neox", "openai-gpt")
+#: The names a config gives its layer count, in the order they are read.
+LAYER_COUNT_KEYS = ("num_hidden_layers", "n_layer")
 #: The layer types a qwen3_5 config may list (anything else has no patch).
 QWEN3_5_LAYER_TYPES = ("full_attention", "linear_attention")
 
@@ -79,6 +112,11 @@ def oracle_module_label(family: str) -> str | None:
     """The freeze label binding a family's own oracle module, if it has one."""
     module = FAMILIES[family].get("oracle_module")
     return f"script.{module.removesuffix('.py')}" if module else None
+
+
+def omitted_arms(family: str) -> dict:
+    """The arms this family has no counterpart for, each with its reason."""
+    return FAMILIES[family].get("omitted_arms", {})
 
 
 def text_config(config: dict) -> dict:
@@ -111,6 +149,7 @@ def config_layer_types(config: dict) -> list[str]:
     - Qwen3 with `use_sliding_window` false is full attention throughout.
       With it true, or any layer not full attention, the config is
       refused: no window is patched.
+    - GPT-NeoX and GPT-1 are full attention throughout.
     """
     if config.get("model_type") == "qwen3_5":
         types = text_config(config).get("layer_types")
@@ -126,6 +165,11 @@ def config_layer_types(config: dict) -> list[str]:
         if set(types) != {"full_attention"}:
             raise UnsupportedFamily(f"qwen3 layer_types {sorted(set(types))}: only full attention")
         return list(types)
+    if config.get("model_type") in FULL_ATTENTION_FAMILIES:
+        count = next((config[k] for k in LAYER_COUNT_KEYS if k in config), None)
+        if count is None:
+            raise UnsupportedFamily(f"{config['model_type']}: the config names no layer count")
+        return ["full_attention"] * count
     if config.get("layer_types"):
         return list(config["layer_types"])
     pattern = config.get("sliding_window_pattern") or config.get("_sliding_window_pattern")

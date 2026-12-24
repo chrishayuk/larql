@@ -97,10 +97,11 @@ larql pull granite-4.1-3b       # 6.8 GB
 larql run  granite-4.1-3b "Write a haiku about Rust."
 ```
 
-The ready-made models are `gemma-3-270m-it` (0.5 GB), `qwen3-0.6b` (1.5 GB),
-`gemma-3-1b-it` (2.0 GB), `granite-4.1-3b` (6.8 GB), `gemma-3-4b-it` (8.6 GB),
-`gemma-3-12b-it` (24.4 GB) and `gemma-4-12b-it` (24.0 GB). Each was checked
-against Hugging Face transformers on the same checkpoint; the model card on
+The ready-made models are `openai-gpt` (0.5 GB; GPT-1, a base model that continues
+text), `gemma-3-270m-it` (0.5 GB), `qwen3-0.6b` (1.5 GB),
+`gemma-3-1b-it` (2.0 GB), `pythia-1b` (2.0 GB; another base model),
+`granite-4.1-3b` (6.8 GB), `gemma-3-4b-it` (8.6 GB), `gemma-3-12b-it` (24.4 GB)
+and `gemma-4-12b-it` (24.0 GB). Each was checked against Hugging Face transformers on the same checkpoint; the model card on
 Hugging Face (`larql/<name>`) records the comparison. `gemma-3-270m-it` was
 checked against an audited float64 transformers reference
 (`hf-f64-accuracy/1`); its card also reports the failed bf16 comparison and
@@ -109,6 +110,9 @@ a post-run reporting repair, and failed the original v1 criterion; its card
 gives both. `gemma-3-1b-it` failed `hf-f64-accuracy/1` at one position and
 passed `hf-f64-accuracy/2` retrospectively (the v2 rule was adopted after that
 failure); its card says so and does not present the two as equivalent.
+`openai-gpt` and `pythia-1b` passed `hf-f64-accuracy/2` as prospective
+measurements, and the v1 criterion too. The other hosted Pythia models failed v2
+and are not in the registry ([results](hf-f64-accuracy-gpt1-pythia.md)).
 
 **Manage your models:**
 
@@ -290,7 +294,8 @@ first recorded on 2026-11-06, with later rows dated:
 | `gemma-3-270m-it` (registry) | **runs** via `larql pull` (2026-11-16) | `production` (CPU) |
 | `qwen3-0.6b` (registry) | **runs** via `larql pull` (2026-11-20) | `production` (CPU) |
 | `gemma-3-1b-it` (registry) | **runs** via `larql pull` (2026-11-21) | `production` (CPU) |
-| `hf://larql/openai-gpt`, `hf://larql/pythia-70m`, `-160m`, `-410m`, `-1b` (hosted containers; base models) | **runs** (2026-12-24); `--metal` is refused; `larql vindex3 exec --backend metal-lowered-f16` runs them on Metal ([measurements](model-qualification.md)) | `production` (CPU) |
+| `openai-gpt`, `pythia-1b` (registry; base models) | **runs** via `larql pull` (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)) | `production` (CPU) |
+| `hf://larql/pythia-70m`, `-160m`, `-410m` (hosted containers; base models) | **runs** (2026-12-24), and on Metal with `--metal` ([measurements](model-qualification.md)) | `production` (CPU) |
 | `openai/gpt-oss-20b` | **runs** on the lowered Metal backends, measured with `larql bench` ([head-fid-2](head-fid-2.md)); a `larql run hf://` encode is not recorded here | `metal-lowered`, `metal-lowered-f16` |
 | Llama 3.2 1B | **runs** on lowered Metal: prompt logits bit-identical to the control ([#927](https://github.com/chrishayuk/larql/pull/927)); a real-model CPU run is not established | lowered Metal |
 | `Qwen/Qwen3-1.7B`, `Qwen/Qwen3-4B`, `Qwen/Qwen2.5-1.5B-Instruct` | admitted, not yet run end to end | — |

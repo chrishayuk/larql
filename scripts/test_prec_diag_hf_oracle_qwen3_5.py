@@ -641,7 +641,8 @@ class ExperimentScoping(Fixture):
         self.assertEqual(ex.rope_table_labels(manifest), ["rope_table.full_attention.cos",
                                                           "rope_table.full_attention.sin"])
         self.assertEqual(ex.family_module_label(manifest), "script.hf_qwen3_5")
-        self.assertEqual(ex.FAMILY_MODULES, {"script.hf_qwen3_5": "hf_qwen3_5.py"})
+        self.assertEqual(ex.FAMILY_MODULES, {"script.hf_qwen3_5": "hf_qwen3_5.py",
+                                             "script.hf_layernorm": "hf_layernorm.py"})
 
 
 if __name__ == "__main__":

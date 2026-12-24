@@ -1,0 +1,20 @@
+{
+  "default_variant": "f16",
+  "variants": {
+    "f16": {
+      "artifact": {
+        "repo": "larql/pythia-1b",
+        "revision": "ba9424575eb9bfd60c35276fd8f53d11e4c4d2eb"
+      },
+      "abi": 1,
+      "source": {
+        "repo": "EleutherAI/pythia-1b",
+        "revision": "f73d7dcc545c8bd326d8559c8ef84ffe92fea6b2",
+        "attestation": {
+          "kind": "hand_attested",
+          "by": "chrishayuk"
+        }
+      }
+    }
+  }
+}
