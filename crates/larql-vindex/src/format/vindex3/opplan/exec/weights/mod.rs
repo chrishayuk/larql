@@ -32,6 +32,7 @@ pub const DEVICE_PAGE_ALIGN: usize = 16384;
 
 /// Safetensors dtypes this loader can narrow to f16. bf16 converts
 /// exactly (normal range); f32 rounds to nearest-even.
+const DTYPE_F16: &str = "F16";
 const DTYPE_BF16: &str = "BF16";
 const DTYPE_F32: &str = "F32";
 

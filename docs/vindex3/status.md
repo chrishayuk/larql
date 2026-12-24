@@ -21,8 +21,24 @@ owns the versioned format contract; its byte-level ABI remains candidate.
 | Intervene | `observe --intervene` supports declared carrier changes and in-kernel CPU softmax head counterfactuals; backend/operator scope is explicit |
 | Graph walks | Active transition-support research; its prediction, attribution and executability claims have separate gates |
 | Integrity | New containers record `system_graph_sha256` in `index.json` (encode, `represent`, `COMPILE`); inspection, verification and execution refuse a mismatched or malformed digest and never repair it. Containers without the field stay readable and are reported as *not covered*. The independent verifier accepts weight-edited containers with and without the digest and refuses one whose digest was dropped, changed or added (PR #944) |
-| Continuation identity | Saved server K/V state resumes only on the prepared load that wrote it; otherwise refused as `model_changed` with a fresh prefill. Per load and per process; `ExecutionIdentity` does not yet cover ordered edits, CPU features or settings read outside the executor (PR #945; [runtime §4.1](../vindex3-runtime.md#41-three-identities-and-what-each-one-settles)) |
+| Continuation identity | Saved server K/V state resumes only on the prepared load that wrote it; otherwise refused as `model_changed` with a fresh prefill. Per load and per process; `ExecutionIdentity` names ordered edits, the platform, the BLAS linkage and the CPU features the kernels choose between, and a backend that does not declare its settings covered is refused reuse (PRs #945, #954; [runtime §4.1](../vindex3-runtime.md#41-three-identities-and-what-each-one-settles)) |
 | V2 / LQL | Existing extraction, query, patch and compilation surfaces remain supported; generation selection is deliberate. A staged retirement of VINDEX2 is proposed, not scheduled ([VINDEX2 retirement](../vindex2-retirement.md), PR #941) |
+
+## Changes since v0.6.1
+
+The [v0.7.0 release notes](../releases/v0.7.0.md) carry the full list with
+limitations.
+
+| Change | What it means for users | PR |
+|---|---|---|
+| GPT-1 and GPT-NeoX (Pythia) | Two new block layouts, declared in the container's graph; five hosted models | #967 |
+| Metal for GPT-1, GPT-2, GPT-Neo and Pythia | `metal-lowered-f16` runs them; three f32 checkpoints are over tolerance there ([measurements](../model-qualification.md)) | #969 |
+| Raw-prompt BOS | SmolLM2 and gpt-oss prompts no longer start with BOS, as in Hugging Face | #969 |
+| Hosted containers on first use | `larql run`, `serve` and `USE` on an `hf://` VINDEX3 repo fetch the whole container; before, they failed until `larql pull` had run | v0.7.0 release pull request |
+| Container writers | Outputs are staged and published only once checked; `represent` onto its own output no longer empties the source | #966 |
+| Full review | Silent fallbacks and ignored clauses became refusals; some outputs changed on purpose | #968 |
+| Resident LQL | `--resident-memory` keeps prepared weights between statements; off by default | #955 |
+| Execution identity | Names ordered edits and the host's arithmetic; reuse it can't vouch for is refused | #954 |
 
 ## Changes since v0.5.0
 
@@ -59,8 +75,8 @@ it. "Not established" means no such evidence was found — not that it fails.
 | `gemma4` | gemma-4-12b-it, gemma-4-26B-A4B | 12b in registry; 26B-A4B GREEN in sweep | Miniature on every CPU backend; registry 12b runs via `larql pull` | Not established on a real model (lowering covers its semantics in code) | `opplan/exec/tests/gemma4.rs`; getting started |
 | `granite` | granite-4.1-3b | In the registry | Runs via `larql pull` | Interpreter `metal` and `metal-lowered-f16` agree token-for-token | registry; getting started; PR #524 |
 | `llama` | Llama-3.2-1B | GREEN after wave 4 | Dense fixture only; real-model CPU run not established | Lowered: llama-3.2-1b measured | `fixtures.rs`; PR #927 |
-| `gpt2`, `gpt_neo` | gpt2, TinyStories-1M | Admitted, encoded | `reference`/`production` match HF (≤3.4e-4 GPT-2, ≤1.1e-4 GPT-Neo) | **Refused** by lowered arms (learned position table, norm/FFN biases) and the interpreter device backend (FFN biases) | PR #905; `metal_lowered/construct.rs` `refuse_unlowered_glue`; PR #927 |
-| `openai-gpt` (GPT-1), `gpt_neox` (Pythia) | openai-gpt, pythia-70m, 160m, 410m, 1b | Admitted, encoded, verified | `production` matches HF f64 over the whole vocabulary at up to 2044 tokens: ≤5.5e-6 GPT-1, ≤5.9e-3 Pythia (HF's own f32: 2.8e-5, 9.5e-3) | **Refused** by lowered arms (carrier norms; parallel branches) and the interpreter device backend (FFN biases) | [admission](../gpt1-gptneox-admission.md); `opplan/exec/tests/block_form` |
+| `gpt2`, `gpt_neo` | gpt2, TinyStories-1M | Admitted, encoded | `reference`/`production` match HF (≤3.4e-4 GPT-2, ≤1.1e-4 GPT-Neo on PR #905's prompts; [more prompts](../model-qualification.md)) | GPT-2 Small runs on `metal-lowered-f16`: ≤3.5e-4 from the CPU when both hold f16-rounded weights. Its checkpoint is f32, and rounding that to f16 moves log-probabilities by up to 1.7e-1 at 300 tokens, over the 5e-2 production tolerance. TinyStories 8M and 33M stay within it; 1M is just over (5.6e-2). Every size: [model qualification](../model-qualification.md). **Refused** by the interpreter device backend (FFN biases) | PR #905; `metal_lowered/tests/parity` |
+| `openai-gpt` (GPT-1), `gpt_neox` (Pythia) | openai-gpt, pythia-70m, 160m, 410m, 1b | Admitted, encoded, verified | `production` matches HF f64 over the whole vocabulary at up to 2044 tokens: ≤5.5e-6 GPT-1, ≤5.9e-3 Pythia on the admission record's prompts (HF's own f32: 2.8e-5, 9.5e-3); [more prompts](../model-qualification.md) give up to 3.1e-2 (HF's own f32: 4.8e-2) | GPT-1 and Pythia 70M, 160M, 410M and 1B run on `metal-lowered-f16`: Pythia ≤2.0e-2 at 300 tokens ([model qualification](../model-qualification.md)), GPT-1 ≤7.2e-5 on f16-representable weights and ≤2.9e-2 on the f32 checkpoint (f16 rounding). **Refused** by the interpreter device backend (FFN biases) | [admission](../gpt1-gptneox-admission.md); `opplan/exec/tests/block_form` |
 | `gpt_oss` | gpt-oss-20b | GREEN in sweep | Routed-MoE miniature on every backend | Lowered `metal-lowered`/`metal-lowered-f16` measured on gpt-oss-20b | `opplan/exec/tests/routed.rs`; [head-fid-2](../head-fid-2.md) |
 | `kimi_linear` | Kimi-Linear-48B-A3B | GREEN in sweep | Real-weight stack, logits and greedy tokens (ignored tests, fixture env vars) | Interpreter: KDA and MoE on device with MLA on CPU; lowered: **refused** (non-softmax layers) | `opplan/exec/tests/{stack_real,generate_real,generate_metal}.rs`; `construct.rs` |
 | `qwen` (Qwen3.8 hybrid, Gated DeltaNet) | Qwen3.8-27B | GREEN in sweep | Gated DeltaNet executes; HF parity test on real weights (fixture env var) | **Refused**: no DeltaNet Metal kernel; fused query/gate projection refused by the interpreter device path | `opplan/exec/tests/gated_delta_parity.rs`; `vindex3_cmd/args.rs` (`ProductionNvfp4` doc); `construct.rs`; `device_refusal.rs` |
@@ -78,9 +94,7 @@ CPU (`.github/workflows/release.yml`).
 
 ## In-progress research (not capabilities)
 
-These are not merged and are not part of the current surface: **resident LQL
-execution** (each LQL statement still loads the model afresh, PR #926 aside),
-**REUSE-002** incremental execution, a **batched Shannon scorer**, and **QLM
+These are not merged and are not part of the current surface: **REUSE-002** incremental execution, a **batched Shannon scorer**, and **QLM
 interoperability**. The resident-execution design and its prerequisites are in
 the [hardening inventory](../engine-hardening-inventory.md) §5.1.
 

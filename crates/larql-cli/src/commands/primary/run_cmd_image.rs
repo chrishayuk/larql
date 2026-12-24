@@ -208,9 +208,8 @@ pub fn run_with_images(
         .clone()
         .or_else(|| std::env::var("LARQL_KV_ENGINE").ok());
     let kind = match engine_spec {
-        Some(spec) => {
-            EngineKind::from_name(&spec).unwrap_or(EngineKind::Standard { window_size: None })
-        }
+        Some(spec) => EngineKind::from_name(&spec)
+            .ok_or_else(|| format!("--engine {spec:?}: unknown engine or parameter"))?,
         None => EngineKind::Standard { window_size: None },
     };
     let backend = larql_inference::default_engine_backend();

@@ -22,14 +22,16 @@ use metal::Buffer;
 
 use super::profile::{Stage, StageEncoders};
 
-use super::{LoweredMatrix, MatmulRowsTarget, MatvecTarget};
+use super::{LoweredMatrix, LoweredNorm, MatmulRowsTarget, MatvecTarget};
 use crate::MetalBackend;
 
 /// What the head reads.
 pub struct HeadWeights<'a> {
     pub projection: LoweredMatrix<'a>,
-    /// Final norm weight (f32).
-    pub norm_weight: &'a Buffer,
+    /// The final norm, with its own offset: Glimmer's is **uncentred**
+    /// (0.0) where its branch norms are centred (1.0). `None` = absent:
+    /// the head projects the residual stream as the last layer left it.
+    pub norm: Option<LoweredNorm<'a>>,
 }
 
 /// Device scratch: `hidden` then `vocab` floats.
@@ -42,10 +44,6 @@ pub struct HeadScratch<'a> {
 pub struct HeadShape {
     pub hidden: usize,
     pub vocab: usize,
-    pub norm_eps: f32,
-    /// Glimmer's final norm is **uncentred** (0.0) where its branch norms
-    /// are centred (1.0).
-    pub norm_weight_offset: f32,
     /// `None` = the op is absent.
     pub multiplier: Option<f32>,
     /// `None` = the op is absent.
@@ -64,23 +62,12 @@ impl MetalBackend {
         shape: &HeadShape,
     ) {
         let enc = encs.stage(Stage::Head);
-        crate::stages::input_norm::encode_f32(
-            enc,
-            &self.norms.rms_norm_pipeline,
-            h_final,
-            0,
-            w.norm_weight,
-            s.normed,
-            0,
-            shape.hidden,
-            shape.norm_eps,
-            shape.norm_weight_offset,
-        );
+        let x = self.encode_pre_norm(enc, w.norm.as_ref(), h_final, s.normed, shape.hidden);
         self.encode_matvec(
             enc,
             &w.projection,
             &MatvecTarget {
-                x: s.normed,
+                x,
                 out: s.raw_logits,
                 out_offset: 0,
                 n: shape.vocab,
@@ -118,23 +105,13 @@ impl MetalBackend {
         rows: usize,
     ) -> Result<(), String> {
         let enc = encs.stage(Stage::Head);
-        self.encode_rms_norm_rows(
-            enc,
-            h_final,
-            0,
-            w.norm_weight,
-            s.normed,
-            0,
-            shape.hidden,
-            rows,
-            shape.norm_eps,
-            shape.norm_weight_offset,
-        );
+        let x =
+            self.encode_pre_norm_rows(enc, w.norm.as_ref(), h_final, s.normed, shape.hidden, rows);
         self.encode_matmul_rows(
             enc,
             &w.projection,
             &MatmulRowsTarget {
-                x: s.normed,
+                x,
                 x_offset: 0,
                 out: s.raw_logits,
                 out_offset: 0,

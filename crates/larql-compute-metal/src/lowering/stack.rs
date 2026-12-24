@@ -112,6 +112,10 @@ pub struct HybridFfnLowering<'a> {
 
 /// A layer's FFN: dense, routed, or both. The stack encoder runs the
 /// arm into the same hidden-state slot.
+///
+/// The dense arm is not boxed: it is the common one, built per layer for
+/// every encoded token, and a box would buy nothing but that allocation.
+#[allow(clippy::large_enum_variant)]
 pub enum LayerFfnLowering<'a> {
     Dense {
         weights: FfnWeights<'a>,
@@ -123,8 +127,21 @@ pub enum LayerFfnLowering<'a> {
     Hybrid(Box<HybridFfnLowering<'a>>),
 }
 
+/// What a layer's FFN branch reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockOrder {
+    /// The stream attention has already written.
+    Sequential,
+    /// The stream entering the layer, as attention does; both writes then
+    /// join it, attention's first.
+    Parallel,
+}
+
 /// One layer's complete lowering input.
 pub struct LayerLowering<'a> {
+    /// Dense FFNs only: the routed and hybrid encodes read and write one
+    /// residual stream.
+    pub order: BlockOrder,
     pub attn: AttnWeights<'a>,
     pub attn_shape: AttnShape,
     pub ffn: LayerFfnLowering<'a>,
@@ -251,6 +268,15 @@ impl MetalBackend {
             };
             self.encode_attention(encs, src, mid, &layer.attn, &ascratch, &layer.attn_shape);
 
+            let ffn_in = match layer.order {
+                BlockOrder::Sequential => mid,
+                BlockOrder::Parallel => src,
+            };
+            assert!(
+                layer.order == BlockOrder::Sequential
+                    || matches!(layer.ffn, LayerFfnLowering::Dense { .. }),
+                "only a dense FFN has a parallel-block lowering"
+            );
             let hidden = match &layer.ffn {
                 LayerFfnLowering::Dense { weights, shape } => {
                     let fscratch = FfnScratch {
@@ -260,7 +286,7 @@ impl MetalBackend {
                         act: s.ffn_act,
                         down: s.ffn_down,
                     };
-                    self.encode_gated_ffn(encs, mid, dst, weights, &fscratch, shape);
+                    self.encode_plan_ffn_from(encs, ffn_in, mid, dst, weights, &fscratch, shape);
                     shape.hidden
                 }
                 // The routed FFN reads the post-attention residual (`mid`)
@@ -343,6 +369,11 @@ impl MetalBackend {
                 inv_freq: layer.inv_freq,
                 splitk: s.splitk.as_ref(),
             };
+            if layer.order == BlockOrder::Parallel
+                && !matches!(layer.ffn, LayerFfnLowering::Dense { .. })
+            {
+                return Err("only a dense FFN has a parallel-block lowering".into());
+            }
             self.encode_attention_rows(
                 encs,
                 src,
@@ -362,8 +393,12 @@ impl MetalBackend {
                         act: s.ffn_act,
                         down: s.ffn_down,
                     };
-                    self.encode_gated_ffn_rows(
-                        encs, mid, dst, weights, &fscratch, s.ffn_post, shape, rows,
+                    let ffn_in = match layer.order {
+                        BlockOrder::Sequential => mid,
+                        BlockOrder::Parallel => src,
+                    };
+                    self.encode_plan_ffn_rows_from(
+                        encs, ffn_in, mid, dst, weights, &fscratch, s.ffn_post, shape, rows,
                     )?;
                 }
                 // Each row runs the single-position routed layer at its byte
@@ -445,7 +480,13 @@ impl MetalBackend {
         // offset 0) — share one reduction when they share `eps`; they
         // are three serialised ~11 µs reductions otherwise.
         let enc = encs.stage(Stage::FfnNorms);
-        let one_eps = h.dense_shape.norm_eps == h.branch_norm_eps
+        let pre_ffn = h
+            .dense
+            .norm
+            .as_ref()
+            .expect("a hybrid layer's dense half carries a pre-FFN norm");
+        let one_eps = pre_ffn.is_plain_rms()
+            && pre_ffn.eps == h.branch_norm_eps
             && crate::lowering::nvfp4_residual_fusion_enabled();
         if one_eps {
             self.encode_rms_norm_multi(
@@ -455,8 +496,8 @@ impl MetalBackend {
                 h.branch_norm_eps,
                 &[
                     NormOutput {
-                        weight: h.dense.norm_weight,
-                        offset: h.dense_shape.norm_weight_offset,
+                        weight: pre_ffn.weight,
+                        offset: pre_ffn.weight_offset,
                         out: fscratch.normed,
                     },
                     NormOutput {
@@ -500,9 +541,9 @@ impl MetalBackend {
         // Dense branch: d = post_dense_norm(dense(pre_ffn_norm(r))).
         let enc = encs.stage(Stage::DenseFfn);
         if one_eps {
-            self.encode_gated_ffn_branch_prenormed(enc, &h.dense, fscratch, &h.dense_shape);
+            self.encode_plan_ffn_branch_prenormed(enc, &h.dense, fscratch, &h.dense_shape);
         } else {
-            self.encode_gated_ffn_branch(enc, mid, &h.dense, fscratch, &h.dense_shape);
+            self.encode_plan_ffn_branch(enc, mid, &h.dense, fscratch, &h.dense_shape);
         }
         crate::stages::input_norm::encode_f32(
             enc,

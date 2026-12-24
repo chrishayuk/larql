@@ -349,9 +349,9 @@ impl BackendVisitor for ExecVisitor<'_> {
 fn report_representation_work(store: &OperandStore, want: Option<&str>, ok: bool) {
     // A refused run has quantised nothing, but saying "served entirely
     // from stored bytes" over a failure would read as success.
-    if want.is_none() || !ok {
+    let Some(want) = want.filter(|_| ok) else {
         return;
-    }
+    };
     let n = store.runtime_quantised();
     println!(
         "runtime compile: {n} tensor(s){}",
@@ -361,6 +361,9 @@ fn report_representation_work(store: &OperandStore, want: Option<&str>, ok: bool
             ""
         }
     );
+    if let Some(notice) = super::prepare::requantised_notice(want, n) {
+        eprintln!("{notice}");
+    }
     let held = store.bound_at_stored_precision();
     if held > 0 {
         // Honouring a precision map means running higher precision than the

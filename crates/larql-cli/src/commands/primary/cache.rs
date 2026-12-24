@@ -374,7 +374,7 @@ pub fn resolve_model(model: &str) -> Result<PathBuf, Box<dyn std::error::Error>>
 /// encode — [`super::hf_auto`] decides which.
 fn resolve_hf(spec: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let resolution = super::hf_auto::resolve_hf_model(spec, &mut |s| {
-        larql_vindex::resolve_hf_vindex(s).map_err(Into::into)
+        super::pull_cmd::resolve_with_indicatif(s).map_err(Into::into)
     })?;
     Ok(resolution.into_path())
 }

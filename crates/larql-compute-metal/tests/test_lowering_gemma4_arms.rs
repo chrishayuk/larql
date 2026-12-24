@@ -26,10 +26,11 @@ use larql_compute_metal::lowering::attention::{
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnScratch, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::stack::{
-    Checkpoint, HybridFfnLowering, HybridScratch, LayerFfnLowering, LayerLowering,
+    BlockOrder, Checkpoint, HybridFfnLowering, HybridScratch, LayerFfnLowering, LayerLowering,
     RoutedFfnLowering, StackScratch,
 };
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::LoweredNorm;
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_compute_metal::MetalBackend;
 use support::hybrid_stack::{
     build_layer, cpu_stack, upload_layer, LayerDevice, StackLayer, Tweak, ATTN_NORM,
@@ -190,7 +191,7 @@ fn run_attention(gpu: &MetalBackend, fx: &AttnFixture, arms: AttnArms) -> Vec<f3
             k: &k_norm,
             weight_offset: RAW_OFFSET,
         }),
-        norm_weight: &norm_w,
+        norm: Some(LoweredNorm::rms(&norm_w, EPS, RAW_OFFSET)),
         post_norm: None,
     };
     let s = AttnScratch {
@@ -210,8 +211,6 @@ fn run_attention(gpu: &MetalBackend, fx: &AttnFixture, arms: AttnArms) -> Vec<f3
         num_q_heads: A_NUM_Q,
         num_kv_heads: A_NUM_KV,
         head_dim: A_HEAD_DIM,
-        norm_eps: EPS,
-        norm_weight_offset: RAW_OFFSET,
         qk_norm_eps: EPS,
         parameter_free_q: false,
         parameter_free_k: false,
@@ -345,10 +344,12 @@ fn run_ffn(
     let [normed, down] = [(); 2].map(|_| gpu.lowering_scratch(HIDDEN));
     let [gate, up, act_buf] = [(); 3].map(|_| gpu.lowering_scratch(F_INTER));
     let weights = FfnWeights {
-        gate: LoweredMatrix::F16 { bytes: &gate_b },
+        gate: Some(LoweredMatrix::F16 { bytes: &gate_b }),
         up: LoweredMatrix::F16 { bytes: &up_b },
         down: LoweredMatrix::F16 { bytes: &down_b },
-        norm_weight: &norm,
+        up_bias: None,
+        down_bias: None,
+        norm: Some(LoweredNorm::rms(&norm, EPS, RAW_OFFSET)),
         post_norm: None,
     };
     let scratch = FfnScratch {
@@ -361,13 +362,11 @@ fn run_ffn(
     let shape = FfnShape {
         hidden: HIDDEN,
         intermediate: F_INTER,
-        norm_eps: EPS,
-        norm_weight_offset: RAW_OFFSET,
         activation: act,
         residual_scale: None,
     };
     run_once(gpu, |enc| {
-        gpu.encode_gated_ffn(
+        gpu.encode_plan_ffn(
             &mut SingleEncoder(enc),
             &h_in,
             &h_out,
@@ -496,6 +495,7 @@ fn encode_hybrid_stack(
         .iter()
         .zip(fx)
         .map(|(d, l)| LayerLowering {
+            order: BlockOrder::Sequential,
             attn: AttnWeights {
                 q: LoweredMatrix::F16 { bytes: &d.f16[0] },
                 k: LoweredMatrix::F16 { bytes: &d.f16[1] },
@@ -512,23 +512,27 @@ fn encode_hybrid_stack(
                     k: &d.f32[K_NORM],
                     weight_offset: RAW_OFFSET,
                 }),
-                norm_weight: &d.f32[ATTN_NORM],
+                norm: Some(LoweredNorm::rms(&d.f32[ATTN_NORM], EPS, CENTRED_OFFSET)),
                 post_norm: None,
             },
             attn_shape: l.attn_shape(),
             ffn: LayerFfnLowering::Hybrid(Box::new(HybridFfnLowering {
                 dense: FfnWeights {
-                    gate: LoweredMatrix::F16 { bytes: &d.f16[4] },
+                    gate: Some(LoweredMatrix::F16 { bytes: &d.f16[4] }),
                     up: LoweredMatrix::F16 { bytes: &d.f16[5] },
                     down: LoweredMatrix::F16 { bytes: &d.f16[6] },
-                    norm_weight: &d.f32[PRE_FFN],
+                    up_bias: None,
+                    down_bias: None,
+                    norm: Some(LoweredNorm::rms(
+                        &d.f32[PRE_FFN],
+                        l.dense_norm_eps,
+                        CENTRED_OFFSET,
+                    )),
                     post_norm: None,
                 },
                 dense_shape: FfnShape {
                     hidden: HIDDEN,
                     intermediate: DENSE_INTER,
-                    norm_eps: l.dense_norm_eps,
-                    norm_weight_offset: CENTRED_OFFSET,
                     activation: FfnActivation::GeluTanh,
                     residual_scale: None,
                 },
@@ -546,9 +550,8 @@ fn encode_hybrid_stack(
                 branch_norm_eps: EPS,
                 branch_norm_weight_offset: CENTRED_OFFSET,
                 post_ffn_norm: Some(PostNorm {
-                    weight: &d.f32[POST_FFN],
-                    eps: POST_EPS,
-                    weight_offset: CENTRED_OFFSET,
+                    site: PostNormSite::Branch,
+                    norm: LoweredNorm::rms(&d.f32[POST_FFN], POST_EPS, CENTRED_OFFSET),
                     scratch: post_scratch,
                 }),
                 layer_scale: Some(l.layer_scale),

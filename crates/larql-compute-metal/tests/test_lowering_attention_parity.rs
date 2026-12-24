@@ -45,6 +45,7 @@ use larql_compute_metal::lowering::attention::{
 };
 use larql_compute_metal::lowering::profile::SingleEncoder;
 use larql_compute_metal::lowering::LoweredMatrix;
+use larql_compute_metal::lowering::LoweredNorm;
 use larql_models::quant::nvfp4;
 
 const HIDDEN: usize = 512;
@@ -338,13 +339,12 @@ fn run_lowered(
         o_bias: None,
         sinks: None,
         qk_norm: None,
-        norm_weight: &norm_buf,
+        norm: Some(LoweredNorm::rms(&norm_buf, EPS, NORM_OFFSET)),
         post_norm: post_buf
             .as_ref()
             .map(|b| larql_compute_metal::lowering::PostNorm {
-                weight: b,
-                eps: POST_EPS,
-                weight_offset: NORM_OFFSET,
+                site: larql_compute_metal::lowering::PostNormSite::Branch,
+                norm: LoweredNorm::rms(b, POST_EPS, NORM_OFFSET),
                 scratch: &post_scratch,
             }),
     };
@@ -365,8 +365,6 @@ fn run_lowered(
         num_q_heads: NUM_Q,
         num_kv_heads: NUM_KV,
         head_dim: HEAD_DIM,
-        norm_eps: EPS,
-        norm_weight_offset: NORM_OFFSET,
         qk_norm_eps: QK_EPS,
         parameter_free_q: true,
         parameter_free_k: true,

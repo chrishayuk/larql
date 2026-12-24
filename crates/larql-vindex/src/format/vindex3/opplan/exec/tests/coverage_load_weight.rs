@@ -129,11 +129,25 @@ fn bf16_residency_binds_a_bf16_stored_projection_as_stored() {
     assert!(!loaded.is_widened_f32());
 }
 
-/// The f16 arm narrows bf16 and f32 only; an f16-STORED operand is a
-/// dtype it has no judged narrowing for, and it says so by name.
+/// An f16-stored projection needs no narrowing: f16 residency keeps its
+/// bytes.
+#[test]
+fn f16_residency_binds_an_f16_stored_projection_as_stored() {
+    let dense = Dense::build(Some(Transcode::F16));
+    let (store, q) = dense.open();
+    let loaded = load_weight((&store).into(), &q, WeightFormat::F16).unwrap();
+    let LoadedWeight::F16(bytes) = &loaded else {
+        panic!("f16 residency must bind the f16 form");
+    };
+    let stored = store.load_raw(&q).unwrap().bytes;
+    assert_eq!(bytes.as_slice()[..bytes.logical_len()], stored[..]);
+}
+
+/// The f16 arm narrows bf16 and f32 only; it has no judged narrowing for a
+/// compressed image, and it says so by name.
 #[test]
 fn f16_residency_refuses_a_dtype_it_has_no_judged_narrowing_for() {
-    let dense = Dense::build(Some(Transcode::F16));
+    let dense = Dense::build(Some(Transcode::Bf16Zlib));
     let (store, q) = dense.open();
     let err = refusal(&store, &q, WeightFormat::F16);
     assert!(

@@ -231,3 +231,99 @@ fn resolve_hf_vindex_with_progress_v3_hard_fails_when_a_listed_file_is_missing()
         "error must name the missing file: {err}"
     );
 }
+
+/// Serve `files` as the repo `owner/repo`; the mocks live as long as the vector.
+fn serve_repo(
+    server: &mut mockito::ServerGuard,
+    files: &[(String, Vec<u8>)],
+) -> Vec<mockito::Mock> {
+    let siblings: Vec<_> = files
+        .iter()
+        .map(|(rel, _)| serde_json::json!({"rfilename": rel}))
+        .collect();
+    let info = serde_json::json!({"sha": "deadbeef", "siblings": siblings}).to_string();
+    let mut mocks = vec![server
+        .mock(
+            "GET",
+            mockito::Matcher::Regex(r"/api/models/owner/repo".into()),
+        )
+        .with_status(200)
+        .with_header("Content-Type", "application/json")
+        .with_body(info)
+        .create()];
+    for (rel, bytes) in files {
+        let regex = rel.replace('.', r"\.");
+        mocks.extend(mock_hf_file_resolve(server, &regex, rel, bytes));
+    }
+    mocks
+}
+
+fn fixture_files(write: impl FnOnce(&std::path::Path)) -> Vec<(String, Vec<u8>)> {
+    let checkpoint = tempfile::tempdir().unwrap();
+    let container = tempfile::tempdir().unwrap();
+    crate::format::vindex3::fixtures::encode_fixture_container(
+        write,
+        checkpoint.path(),
+        container.path(),
+        "pull-fixture",
+    );
+    walk_fixture_files(container.path())
+}
+
+/// `larql run hf://owner/repo` on a hosted container nothing has pulled yet:
+/// the plain resolver has to hand back one that opens.
+#[test]
+#[serial]
+fn resolve_hf_vindex_fetches_a_v3_container_whole_and_then_needs_no_network() {
+    let files = fixture_files(crate::format::vindex3::fixtures::miniature_glimmer);
+    let mut server = mockito::Server::new();
+    let _g = HfTestEnv::new(&server.url());
+    let mocks = serve_repo(&mut server, &files);
+
+    let dir = resolve_hf_vindex("hf://owner/repo").expect("a hosted VINDEX3 container resolves");
+    crate::format::vindex3::inspect::inspect_container(&dir, true)
+        .expect("and what it resolves to opens");
+
+    drop(mocks);
+    drop(server);
+    let again = resolve_hf_vindex("hf://owner/repo").expect("the cached container needs no hub");
+    assert_eq!(dir, again);
+}
+
+#[test]
+fn a_v3_directory_is_present_only_with_every_file_its_index_names() {
+    use super::payloads::{named_files_present, verify_v3_payloads, VERIFIED_MARKER};
+    let files = fixture_files(crate::format::vindex3::fixtures::miniature_glimmer);
+    let dir = tempfile::tempdir().unwrap();
+    let write = |rel: &str, bytes: &[u8]| {
+        let path = dir.path().join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    };
+    for (rel, bytes) in &files {
+        write(rel, bytes);
+    }
+    assert!(named_files_present(dir.path()).unwrap());
+    for (rel, bytes) in files
+        .iter()
+        .filter(|(rel, _)| rel.ends_with(".bin") || rel == "system_graph.json")
+    {
+        std::fs::remove_file(dir.path().join(rel)).unwrap();
+        assert!(!named_files_present(dir.path()).unwrap(), "{rel}");
+        write(rel, bytes);
+    }
+
+    // A routed programme's segments are not in the index, so only a verified pull vouches for them.
+    let index = dir.path().join(INDEX_JSON);
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&index).unwrap()).unwrap();
+    json["moe_manifest"] = "moe_manifest.json".into();
+    std::fs::write(&index, json.to_string()).unwrap();
+    assert!(!named_files_present(dir.path()).unwrap());
+    verify_v3_payloads(dir.path(), true).unwrap();
+    assert!(dir.path().join(VERIFIED_MARKER).exists());
+    assert!(named_files_present(dir.path()).unwrap());
+
+    std::fs::write(&index, "{}").unwrap();
+    assert!(named_files_present(dir.path()).is_err());
+}

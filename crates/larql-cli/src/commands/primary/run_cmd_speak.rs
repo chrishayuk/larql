@@ -97,14 +97,9 @@ pub fn run_speak(args: &RunArgs) -> Result<(), BoxErr> {
     );
 
     // ── Generate, timing every frame ──
-    // `--metal` routes the backbone through the default backend
-    // composition (Metal + CPU fallback when built with the gpu
-    // feature); the depth transformer stays on CPU either way for now.
-    let backend = if args.metal {
-        larql_inference::default_engine_backend()
-    } else {
-        larql_inference::cpu_engine_backend()
-    };
+    // `--metal` runs the backbone on Metal or refuses; the depth
+    // transformer stays on CPU either way for now.
+    let backend = crate::backend_select::engine_backend_for_metal_flag(args.metal)?;
     let backbone_dense = WeightFfn { weights: &weights };
     let depth_dense = WeightFfn {
         weights: &depth.weights,

@@ -6,6 +6,15 @@ use metal::{Buffer, ComputeCommandEncoderRef};
 #[allow(unused_imports)]
 use super::*;
 
+/// How one policy turns a head: the leading `rotary_dim` coordinates
+/// rotate as one rotate-half block and the rest pass through, with
+/// `cos`/`sin` scaled by `amplitude`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rotation {
+    pub rotary_dim: usize,
+    pub amplitude: f32,
+}
+
 impl MetalBackend {
     /// Encode weightless per-head RMS over `x` **in place**, one
     /// threadgroup per head.
@@ -119,11 +128,11 @@ impl MetalBackend {
 
     /// Encode RoPE over `num_heads` heads at `position`, in place.
     ///
-    /// `inv_freq` is host-computed as `theta^(-2i/head_dim)` to match the
-    /// interpreter's `rope_rotate`; both use the half-split convention
-    /// (`x[i]`, `x[i + head_dim/2]` are the real/imaginary pair), which
-    /// is the detail an interleaved-convention kernel would get silently
-    /// wrong.
+    /// `inv_freq` is host-computed (`theta^(-2i/rotary_dim)` for a plain
+    /// rotary) to match the interpreter's `rope_rotate`; both use the
+    /// half-split convention over the rotated block (`x[i]`,
+    /// `x[i + rotary_dim/2]` are the real/imaginary pair), which is the
+    /// detail an interleaved-convention kernel would get silently wrong.
     ///
     /// One position is a one-row [`Self::encode_rope_rows`]: decode and a
     /// VERIFY-N block must rotate through the SAME kernel. `rope_rows` and
@@ -146,10 +155,10 @@ impl MetalBackend {
         head_dim: usize,
         inv_freq: &Buffer,
         position: usize,
-        amplitude: f32,
+        rotation: Rotation,
     ) {
         self.encode_rope_rows(
-            enc, x, x_offset, num_heads, head_dim, inv_freq, position, amplitude, 1,
+            enc, x, x_offset, num_heads, head_dim, inv_freq, position, rotation, 1,
         );
     }
 
@@ -172,6 +181,27 @@ impl MetalBackend {
             bias,
             len,
         );
+    }
+
+    /// Encode `x[i] += table[row][i]` over a `[rows, len]` table — one
+    /// row of a learned input position table joining the embedded token.
+    pub fn encode_table_row_add(
+        &self,
+        enc: &ComputeCommandEncoderRef,
+        x: &Buffer,
+        table: &Buffer,
+        row: usize,
+        len: usize,
+    ) {
+        enc.set_compute_pipeline_state(&self.attention.bias_add_pipeline);
+        enc.set_buffer(0, Some(x), 0);
+        enc.set_buffer(
+            1,
+            Some(table),
+            (row * len * std::mem::size_of::<f32>()) as u64,
+        );
+        set_u32(enc, 2, len as u32);
+        dispatch_linear(enc, &self.attention.bias_add_pipeline, len);
     }
 
     /// Encode `out = a + b_scale * b`.
@@ -216,16 +246,15 @@ pub fn dispatch_linear(
 }
 
 impl MetalBackend {
-    /// Encode `out = branch, normalised if the plan carries a post-norm`,
-    /// then `h_out = h_in + residual_scale * out` (`residual_scale` is 1.0
-    /// when the plan carries no residual-scale op).
+    /// Encode `h_out = h_in + residual_scale * branch` (`residual_scale` is
+    /// 1.0 when the plan carries no residual-scale op), with the plan's
+    /// post-norm, if any, on the branch before the add or on the sum after
+    /// it.
     ///
     /// The order is load-bearing and the reason this is one function
-    /// rather than two calls at each site: the interpreter normalises the
-    /// **branch output** and then adds it to the residual stream. Adding
-    /// first and normalising the sum is a different model, and
-    /// "post-attention norm" is an ambiguous enough name that a lowering
-    /// could plausibly do either.
+    /// rather than two calls at each site: the two orders are different
+    /// models, and "post-attention norm" is an ambiguous enough name that a
+    /// lowering could plausibly do either. [`PostNormSite`] says which.
     #[allow(clippy::too_many_arguments)]
     pub fn encode_branch_norm_then_residual(
         &self,
@@ -237,33 +266,28 @@ impl MetalBackend {
         hidden: usize,
         residual_scale: f32,
     ) {
-        let addend = match post {
-            Some(p) => {
-                crate::stages::input_norm::encode_f32(
-                    enc,
-                    &self.norms.rms_norm_pipeline,
-                    branch,
-                    0,
-                    p.weight,
-                    p.scratch,
-                    0,
-                    hidden,
-                    p.eps,
-                    p.weight_offset,
-                );
-                p.scratch
-            }
-            None => branch,
-        };
-        self.encode_residual_add(enc, h_in, addend, h_out, hidden, residual_scale);
+        match post {
+            None => self.encode_residual_add(enc, h_in, branch, h_out, hidden, residual_scale),
+            Some(p) => match p.site {
+                PostNormSite::Branch => {
+                    self.encode_norm(enc, &p.norm, branch, p.scratch, hidden);
+                    self.encode_residual_add(enc, h_in, p.scratch, h_out, hidden, residual_scale);
+                }
+                PostNormSite::Carrier => {
+                    self.encode_residual_add(enc, h_in, branch, p.scratch, hidden, residual_scale);
+                    self.encode_norm(enc, &p.norm, p.scratch, h_out, hidden);
+                }
+            },
+        }
     }
 }
 
 impl MetalBackend {
     /// VERIFY-N: [`Self::encode_branch_norm_then_residual`] over `rows`
-    /// positions — the post-norm (a per-row reduction, one threadgroup per
-    /// row) into `post_scratch` (`[rows, hidden]`), then ONE residual add
-    /// over the whole block, which is elementwise.
+    /// positions — the post-norm a per-row reduction, one threadgroup per
+    /// row, and ONE residual add over the whole block, which is
+    /// elementwise. `post_scratch` (`[rows, hidden]`) stands in for the
+    /// post-norm's single-position scratch.
     #[allow(clippy::too_many_arguments)]
     pub fn encode_branch_norm_then_residual_rows(
         &self,
@@ -277,25 +301,22 @@ impl MetalBackend {
         rows: usize,
         residual_scale: f32,
     ) {
-        let addend = match post {
-            Some(p) => {
-                self.encode_rms_norm_rows(
-                    enc,
-                    branch,
-                    0,
-                    p.weight,
-                    post_scratch,
-                    0,
-                    hidden,
-                    rows,
-                    p.eps,
-                    p.weight_offset,
-                );
-                post_scratch
-            }
-            None => branch,
+        let add = |branch: &Buffer, out: &Buffer| {
+            self.encode_residual_add(enc, h_in, branch, out, rows * hidden, residual_scale);
         };
-        self.encode_residual_add(enc, h_in, addend, h_out, rows * hidden, residual_scale);
+        match post {
+            None => add(branch, h_out),
+            Some(p) => match p.site {
+                PostNormSite::Branch => {
+                    self.encode_norm_rows(enc, &p.norm, branch, post_scratch, hidden, rows);
+                    add(post_scratch, h_out);
+                }
+                PostNormSite::Carrier => {
+                    add(branch, post_scratch);
+                    self.encode_norm_rows(enc, &p.norm, post_scratch, h_out, hidden, rows);
+                }
+            },
+        }
     }
 }
 
@@ -349,22 +370,25 @@ impl MetalBackend {
         head_dim: usize,
         inv_freq: &Buffer,
         position: usize,
-        amplitude: f32,
+        rotation: Rotation,
         rows: usize,
     ) {
+        let Rotation {
+            rotary_dim,
+            amplitude,
+        } = rotation;
         let pipeline = &self.attention.rope_rows_pipeline;
         enc.set_compute_pipeline_state(pipeline);
         enc.set_buffer(0, Some(x), x_offset);
         set_u32(enc, 1, head_dim as u32);
         enc.set_buffer(2, Some(inv_freq), 0);
         set_u32(enc, 3, position as u32);
-        // rotary_dim 0 = rotate the whole head, matching `rope_rotate`.
-        set_u32(enc, 4, 0);
+        set_u32(enc, 4, rotary_dim as u32);
         set_u32(enc, 5, num_heads as u32);
         set_f32(enc, 6, amplitude);
         set_u32(enc, 7, (rows * num_heads) as u32);
         enc.dispatch_thread_groups(
-            metal::MTLSize::new((head_dim / 2) as u64, (rows * num_heads) as u64, 1),
+            metal::MTLSize::new((rotary_dim / 2) as u64, (rows * num_heads) as u64, 1),
             metal::MTLSize::new(1, 1, 1),
         );
     }

@@ -151,7 +151,8 @@ pub enum ExecBackend {
     MetalNvfp4Ffn,
     /// VINDEX3-G6d: the plan lowered onto GPU-resident execution — the
     /// whole stack and head in one command buffer per token, KV resident,
-    /// host out of the dependency chain. All-NVFP4.
+    /// host out of the dependency chain. All-NVFP4, which is lossy: small
+    /// models can lose most of their top tokens to it.
     #[cfg(all(feature = "gpu", target_os = "macos"))]
     MetalLowered,
     /// Lowered execution, NVFP4 FFN with attention and head f16 — the

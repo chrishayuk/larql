@@ -1,6 +1,6 @@
 //! Position, weights, scratch and shape for one lowered attention op.
 
-use super::super::{LoweredMatrix, PostNorm};
+use super::super::{LoweredMatrix, LoweredNorm, PostNorm, Rotation};
 use metal::Buffer;
 
 #[allow(unused_imports)]
@@ -16,19 +16,28 @@ pub enum LoweredPosition {
     /// carries (YaRN's ramped blend), with this amplitude on `cos`/`sin`
     /// — the part of YaRN that rescales every logit at every position.
     Scaled { theta: f64, amplitude: f32 },
+    /// Rotary over the first `rotary_dim` coordinates of each head as
+    /// their own rotate-half block, at frequencies over that width; the
+    /// rest of the head carries no position.
+    Prefix { theta: f64, rotary_dim: usize },
     /// The layer attends position-agnostically (NoPE).
     None,
 }
 
 impl LoweredPosition {
-    /// The `cos`/`sin` scalar this policy applies; `None` for a layer
-    /// that does not rotate.
-    pub(super) fn amplitude(self) -> Option<f32> {
-        match self {
-            Self::Rope { .. } => Some(1.0),
-            Self::Scaled { amplitude, .. } => Some(amplitude),
-            Self::None => None,
-        }
+    /// The rotation this policy applies to a `head_dim`-wide head; `None`
+    /// for a layer that does not rotate.
+    pub(super) fn rotation(self, head_dim: usize) -> Option<Rotation> {
+        let (rotary_dim, amplitude) = match self {
+            Self::Rope { .. } => (head_dim, 1.0),
+            Self::Scaled { amplitude, .. } => (head_dim, amplitude),
+            Self::Prefix { rotary_dim, .. } => (rotary_dim, 1.0),
+            Self::None => return None,
+        };
+        Some(Rotation {
+            rotary_dim,
+            amplitude,
+        })
     }
 }
 
@@ -56,10 +65,11 @@ pub struct AttnWeights<'a> {
     /// after the projections and before the query scale and rotation,
     /// with the plan's weight offset. `None` = the op is absent.
     pub qk_norm: Option<QkNormWeights<'a>>,
-    /// Pre-attention norm weight (f32).
-    pub norm_weight: &'a Buffer,
-    /// The post-attention norm, under four-norm placement. `None` =
-    /// absent.
+    /// The pre-attention norm. `None` = absent: the projections read the
+    /// residual stream as it is.
+    pub norm: Option<LoweredNorm<'a>>,
+    /// The norm after the branch, on its output or on the stream it
+    /// joined. `None` = absent.
     pub post_norm: Option<PostNorm<'a>>,
 }
 
@@ -78,8 +88,8 @@ pub struct AttnScratch<'a> {
     pub gated: &'a Buffer,
     /// `hidden` floats — o_proj output, before the residual.
     pub attn_out: &'a Buffer,
-    /// `head_dim / 2` floats, host-computed to match the interpreter's
-    /// `theta^(-2i/head_dim)`.
+    /// One float per rotated pair, host-computed to match the
+    /// interpreter's table for this layer's policy.
     pub inv_freq: &'a Buffer,
     /// SPLITK-1 partials. `None` = split-K is never dispatched and the
     /// planner's seqpar/serial choice runs unchanged.
@@ -101,8 +111,6 @@ pub struct AttnShape {
     pub num_q_heads: usize,
     pub num_kv_heads: usize,
     pub head_dim: usize,
-    pub norm_eps: f32,
-    pub norm_weight_offset: f32,
     pub qk_norm_eps: f32,
     pub parameter_free_q: bool,
     pub parameter_free_k: bool,

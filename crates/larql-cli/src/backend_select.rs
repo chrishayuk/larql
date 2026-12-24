@@ -48,9 +48,37 @@ pub fn backend_for_metal_flag(
     backend_for_kind(BackendKind::from_metal_flag(metal))
 }
 
+/// [`backend_for_metal_flag`] for the commands that drive a KV engine. Metal
+/// asked for by name is Metal or an error, with the reason it could not start.
+pub fn engine_backend_for_metal_flag(
+    metal: bool,
+) -> Result<Box<dyn larql_inference::EngineBackend>, Box<dyn std::error::Error>> {
+    if !metal {
+        return Ok(larql_inference::cpu_engine_backend());
+    }
+    #[cfg(all(feature = "gpu", target_os = "macos"))]
+    {
+        Ok(Box::new(larql_compute_metal::MetalBackend::try_new()?))
+    }
+    #[cfg(not(all(feature = "gpu", target_os = "macos")))]
+    {
+        Err("the metal backend is not compiled into this binary".into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_engine_backend_is_the_cpu_only_when_metal_was_not_asked_for() {
+        let cpu = engine_backend_for_metal_flag(false).expect("the CPU always resolves");
+        assert!(cpu.name().starts_with("cpu"), "{}", cpu.name());
+        // A host without a device may refuse; it may not answer with the CPU.
+        if let Ok(metal) = engine_backend_for_metal_flag(true) {
+            assert!(metal.name().contains("metal"), "{}", metal.name());
+        }
+    }
 
     #[test]
     fn cpu_flag_always_resolves() {

@@ -1,0 +1,478 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "HuggingFaceTB/SmolLM2-1.7B",
+ "revision": "effd688a12921b4cc83e3312b6feb579f70f9c71",
+ "started": "2026-12-24T02:05:06.277969+00:00",
+ "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f32 eager, torch 2.14.0",
+ "source_conversion": null,
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.final_norm@BF16                      0.000 GB  1 tensors  sha256 2774ce5ffb03\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 7.544112079571619e-05,
+      "median_abs_logprob": 6.030528172296101e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [
+     "n64",
+     "n300"
+    ],
+    "max_abs_logprob": 7.544112079571619e-05
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00022118335860454863,
+      "median_abs_logprob": 9.276257212498251e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0002134211876700931,
+      "median_abs_logprob": 6.496244217935043e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00021033941465731232,
+      "median_abs_logprob": 7.393796800547747e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.00022118335860454863
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.00022118335860454863,
+      "median_abs_logprob": 9.276257212498251e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0002134211876700931,
+      "median_abs_logprob": 6.496244217935043e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00021033941465731232,
+      "median_abs_logprob": 7.393796800547747e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.00022118335860454863
+   },
+   "metal-device": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.0002661785822084539,
+      "median_abs_logprob": 8.446633581193908e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.00019820461047359572,
+      "median_abs_logprob": 6.249470912145227e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00019820461047359572,
+      "median_abs_logprob": 7.308930138094638e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0002661785822084539
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 0.0002329752041418942,
+      "median_abs_logprob": 8.124047209534524e-05,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 0.0002018524866542748,
+      "median_abs_logprob": 6.235327542469804e-05,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 0.00019887944322860562,
+      "median_abs_logprob": 7.329602607519803e-05,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 0.0002329752041418942
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 3754.0,
+    "peak_memory_bytes": 1640684000,
+    "load_average_1m": 106.14306640625
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 603.0,
+    "peak_memory_bytes": 4500623080,
+    "load_average_1m": 101.1279296875
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 543.0,
+    "peak_memory_bytes": 4500606648,
+    "load_average_1m": 102.93310546875
+   },
+   "metal-device": {
+    "status": "PASS",
+    "steady_ms_per_token": 43.0,
+    "peak_memory_bytes": 4687253488,
+    "load_average_1m": 102.21728515625
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "steady_ms_per_token": 22.27,
+    "peak_memory_bytes": 4681224128,
+    "load_average_1m": 98.6923828125
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    504,
+    3575,
+    282,
+    4649,
+    314
+   ],
+   "hf": [
+    504,
+    3575,
+    282,
+    4649,
+    314
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L9H7",
+     "index": 7,
+     "layer": 9,
+     "score": 0.7846370194016433
+    },
+    {
+     "head": "L0H13",
+     "index": 13,
+     "layer": 0,
+     "score": 0.6715234394480543
+    },
+    {
+     "head": "L11H11",
+     "index": 11,
+     "layer": 11,
+     "score": 0.6189656991784166
+    },
+    {
+     "head": "L17H31",
+     "index": 31,
+     "layer": 17,
+     "score": 0.38418717409779385
+    },
+    {
+     "head": "L16H15",
+     "index": 15,
+     "layer": 16,
+     "score": 0.35536855640934734
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 42713,
+      "logprob": -1.5064521707485987,
+      "token": " subdu"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 5791,
+      "logprob": -0.4947141640529722,
+      "token": " neighb"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 5791,
+      "logprob": -0.6129846191561725,
+      "token": " neighb"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 5791,
+      "logprob": -0.2371754967972457,
+      "token": " neighb"
+     }
+    },
+    {
+     "layer": 4,
+     "top": {
+      "id": 5791,
+      "logprob": -0.7393753104696543,
+      "token": " neighb"
+     }
+    },
+    {
+     "layer": 5,
+     "top": {
+      "id": 13339,
+      "logprob": -1.368965169531105,
+      "token": " pries"
+     }
+    },
+    {
+     "layer": 6,
+     "top": {
+      "id": 13339,
+      "logprob": -0.45901937872705645,
+      "token": " pries"
+     }
+    },
+    {
+     "layer": 7,
+     "top": {
+      "id": 13339,
+      "logprob": -0.06382401806364513,
+      "token": " pries"
+     }
+    },
+    {
+     "layer": 8,
+     "top": {
+      "id": 13339,
+      "logprob": -1.0820086888755185,
+      "token": " pries"
+     }
+    },
+    {
+     "layer": 9,
+     "top": {
+      "id": 12129,
+      "logprob": -0.9525071319000347,
+      "token": " immers"
+     }
+    },
+    {
+     "layer": 10,
+     "top": {
+      "id": 42371,
+      "logprob": -2.0123154429416488,
+      "token": " LIMITED"
+     }
+    },
+    {
+     "layer": 11,
+     "top": {
+      "id": 7859,
+      "logprob": -1.3241469433321207,
+      "token": " practition"
+     }
+    },
+    {
+     "layer": 12,
+     "top": {
+      "id": 7859,
+      "logprob": -1.4375422299244534,
+      "token": " practition"
+     }
+    },
+    {
+     "layer": 13,
+     "top": {
+      "id": 7859,
+      "logprob": -0.21338629708645485,
+      "token": " practition"
+     }
+    },
+    {
+     "layer": 14,
+     "top": {
+      "id": 7859,
+      "logprob": -0.17754401014271082,
+      "token": " practition"
+     }
+    },
+    {
+     "layer": 15,
+     "top": {
+      "id": 7859,
+      "logprob": -0.6825431625771756,
+      "token": " practition"
+     }
+    },
+    {
+     "layer": 16,
+     "top": {
+      "id": 13339,
+      "logprob": -0.5738900739431969,
+      "token": " pries"
+     }
+    },
+    {
+     "layer": 17,
+     "top": {
+      "id": 32493,
+      "logprob": -1.6868637926879337,
+      "token": "leanor"
+     }
+    },
+    {
+     "layer": 18,
+     "top": {
+      "id": 37809,
+      "logprob": -1.9323653410611463,
+      "token": " fierc"
+     }
+    },
+    {
+     "layer": 19,
+     "top": {
+      "id": 43996,
+      "logprob": -0.869830522945378,
+      "token": "uckingham"
+     }
+    },
+    {
+     "layer": 20,
+     "top": {
+      "id": 43996,
+      "logprob": -0.578821957033476,
+      "token": "uckingham"
+     }
+    },
+    {
+     "layer": 21,
+     "top": {
+      "id": 43996,
+      "logprob": -0.8604372867709458,
+      "token": "uckingham"
+     }
+    },
+    {
+     "layer": 22,
+     "top": {
+      "id": 7042,
+      "logprob": -0.5649136623377693,
+      "token": " Paris"
+     }
+    },
+    {
+     "layer": 23,
+     "top": {
+      "id": 7042,
+      "logprob": -0.8795915037960746,
+      "token": " Paris"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "7268": -0.533047432086466,
+    "260": -2.990658516070841,
+    "19997": -3.2719123307681066,
+    "253": -3.977473014972208,
+    "28676": -4.357539886615275
+   },
+   "transplanted": {
+    "7268": -0.533047432086466,
+    "260": -2.990658516070841,
+    "19997": -3.2719123307681066,
+    "253": -3.977473014972208,
+    "28676": -4.357539886615275
+   },
+   "untouched": {
+    "7042": -0.8795915037960746,
+    "260": -2.7024407774777153,
+    "253": -3.3058257490963676,
+    "1217": -3.579842129406426,
+    "3807": -3.5897965819210746
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L9H7",
+   "untouched": {
+    "7042": -0.8795915037960746,
+    "260": -2.7024407774777153,
+    "253": -3.3058257490963676,
+    "1217": -3.579842129406426,
+    "3807": -3.5897965819210746
+   },
+   "ablated": {
+    "7042": -0.8506272473617891,
+    "260": -2.7142575421615938,
+    "253": -3.3854344525619844,
+    "3807": -3.523753468064914,
+    "1217": -3.5902360120102266
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L9H7",
+   "score": 0.7846370194016433,
+   "max_abs_logprob_on_shared_top": 0.015651323576701515,
+   "shared_top": 5,
+   "top1_kept": true
+  }
+ }
+}

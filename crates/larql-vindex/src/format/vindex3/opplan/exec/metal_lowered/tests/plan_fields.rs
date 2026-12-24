@@ -3,7 +3,8 @@
 //! so each refusal is about that fact alone. None of this needs a device.
 
 use larql_models::config::{
-    EmbeddingNorm, NormType, PositionPolicy, QkNormScope, ResidualTopology,
+    EmbeddingNorm, NormType, PositionPolicy, QkNormScope, ResidualTopology, RotaryFrequencyBasis,
+    SublayerOrder,
 };
 use larql_models::{ExpertRoutingPolicy, MoeRouterKind};
 
@@ -14,13 +15,17 @@ use crate::format::vindex3::inspect::inspect_container;
 use crate::format::vindex3::opplan::exec::tests::gemma4::{closure, encoded, miniature_gemma4};
 use crate::format::vindex3::opplan::{
     plan_component_ops, AttentionResidualExitOp, AttentionResidualLayerOp, AttnResSiteOp,
-    ComponentOpPlan, HybridFfnOp, LayerFfn, NormOp, OperandRef, QkNormOp, RoutedFfnOp,
-    SharedExpertOp,
+    CarrierNormsOp, ComponentOpPlan, HybridFfnOp, LayerFfn, NormOp, OperandRef, QkNormOp,
+    RoutedFfnOp, SharedExpertOp,
 };
 
 /// The layer every per-layer mutation lands on; not 0, so a refusal that
 /// always names the first layer is caught.
 const L: usize = 1;
+const PARALLEL: &str =
+    "a routed or hybrid FFN in a block that runs attention and the FFN in parallel";
+const CARRIER: &str =
+    "a routed or hybrid FFN in a block that normalises the residual stream itself";
 const OTHER_EPS: f64 = 1e-2;
 const OTHER_OFFSET: f32 = 0.5;
 
@@ -74,8 +79,16 @@ fn routed_op(plan: &mut ComponentOpPlan) -> &mut RoutedFfnOp {
     }
 }
 
-fn pre_attention(plan: &mut ComponentOpPlan) -> &mut NormOp {
-    plan.layers[L].pre_attention_norm.as_mut().unwrap()
+fn pre_ffn(plan: &mut ComponentOpPlan) -> &mut NormOp {
+    plan.layers[L].pre_ffn_norm.as_mut().unwrap()
+}
+
+fn carrier_norms(plan: &ComponentOpPlan) -> Option<CarrierNormsOp> {
+    let norm = plan.layers[L].pre_ffn_norm.clone().unwrap();
+    Some(CarrierNormsOp {
+        attention: norm.clone(),
+        ffn: norm,
+    })
 }
 
 fn any_operand(plan: &ComponentOpPlan) -> OperandRef {
@@ -123,9 +136,6 @@ fn whole_plan_facts_are_refused() {
                     eps: OTHER_EPS,
                 })
             }),
-            ("the final norm declares a LayerNorm", |p| {
-                p.final_norm.as_mut().unwrap().kind = NormType::LayerNorm
-            }),
         ],
     );
 }
@@ -136,28 +146,27 @@ fn layer_and_attention_facts_are_refused() {
         &dense(),
         true,
         &[
-            ("pre-attention norm declares a LayerNorm", |p| {
-                pre_attention(p).kind = NormType::LayerNorm
-            }),
-            ("pre-attention norm declares a norm bias", |p| {
+            ("an up-projection bias on a gated FFN", |p| {
                 let operand = any_operand(p);
-                pre_attention(p).bias = Some(operand)
+                match &mut p.layers[L].ffn {
+                    Some(LayerFfn::Dense(op)) => op.up_bias = Some(operand),
+                    other => panic!("not dense: {other:?}"),
+                }
             }),
-            ("pre-attention norm declares an epsilon", |p| {
-                pre_attention(p).eps = OTHER_EPS
-            }),
-            ("pre-FFN norm declares a LayerNorm", |p| {
-                p.layers[L].pre_ffn_norm.as_mut().unwrap().kind = NormType::LayerNorm
-            }),
-            ("post-attention norm declares a LayerNorm", |p| {
-                let mut norm = pre_attention(p).clone();
-                norm.kind = NormType::LayerNorm;
-                p.layers[L].post_attention_norm = Some(norm)
-            }),
-            ("post-FFN norm declares a LayerNorm", |p| {
-                let mut norm = pre_attention(p).clone();
-                norm.kind = NormType::LayerNorm;
-                p.layers[L].post_ffn_norm = Some(norm)
+            (
+                "a norm on a branch output beside one on the residual stream",
+                |p| {
+                    p.layers[L].carrier_norms = carrier_norms(p);
+                    p.layers[L].post_ffn_norm = p.layers[L].pre_ffn_norm.clone();
+                },
+            ),
+            ("a rotary block of width 1, which rotates nothing", |p| {
+                let op = p.layers[L].attention.softmax_mut().unwrap();
+                op.position = PositionPolicy::PartialRope {
+                    theta: 10_000.0,
+                    rotary_fraction: 1.0 / op.head_dim as f64,
+                    basis: RotaryFrequencyBasis::RotaryWidth,
+                }
             }),
             ("relative position", |p| {
                 p.layers[L].attention.softmax_mut().unwrap().position = PositionPolicy::Relative {
@@ -217,12 +226,23 @@ fn routed_facts_are_refused() {
             ("TopKSoftmax router whose weights are", |p| {
                 routed_op(p).router_kind = MoeRouterKind::TopKSoftmax
             }),
+            (PARALLEL, |p| {
+                p.layers[L].sublayer_order = SublayerOrder::Parallel
+            }),
+            (CARRIER, |p| p.layers[L].carrier_norms = carrier_norms(p)),
             ("post-FFN norm on a routed FFN", |p| {
                 let norm = p.layers[L].pre_ffn_norm.clone();
                 p.layers[L].post_ffn_norm = norm
             }),
+            ("pre-FFN norm declares a LayerNorm", |p| {
+                pre_ffn(p).kind = NormType::LayerNorm
+            }),
+            ("pre-FFN norm declares a norm bias", |p| {
+                let operand = any_operand(p);
+                pre_ffn(p).bias = Some(operand)
+            }),
             ("pre-FFN norm weight offset of 0.5", |p| {
-                p.layers[L].pre_ffn_norm.as_mut().unwrap().weight_offset = OTHER_OFFSET
+                pre_ffn(p).weight_offset = OTHER_OFFSET
             }),
         ],
     );
@@ -240,6 +260,17 @@ fn hybrid_facts_are_refused() {
             ("router bias", |p| {
                 let operand = any_operand(p);
                 hybrid_op(p).routed.router_bias = Some(operand)
+            }),
+            ("pre-FFN norm declares a LayerNorm", |p| {
+                pre_ffn(p).kind = NormType::LayerNorm
+            }),
+            (PARALLEL, |p| {
+                p.layers[L].sublayer_order = SublayerOrder::Parallel
+            }),
+            (CARRIER, |p| p.layers[L].carrier_norms = carrier_norms(p)),
+            ("projection biases on a hybrid FFN's dense half", |p| {
+                let operand = any_operand(p);
+                hybrid_op(p).dense.down_bias = Some(operand)
             }),
             ("pre-experts norm declares a LayerNorm", |p| {
                 hybrid_op(p).pre_experts_norm.kind = NormType::LayerNorm

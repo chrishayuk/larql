@@ -12,6 +12,7 @@ pub mod speech;
 pub(crate) mod tensor_keys;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod test_fixtures;
+pub mod tokenizer_class;
 pub mod validation;
 pub mod vectors;
 pub mod weights;

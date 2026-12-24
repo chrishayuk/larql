@@ -80,7 +80,13 @@ pub fn run_expert(
                     "per-layer entry missing for layer {layer} expert {expert_id}"
                 ))
             })?;
-        (gu, dn, larql_inference::QuantFormat::Q4_K)
+        let format = larql_inference::ffn::expert_fold::fold::per_layer_format(&weights, layer)
+            .ok_or_else(|| {
+                ServerError::Internal(format!(
+                    "layer {layer} stores its experts in a format this build cannot decode"
+                ))
+            })?;
+        (gu, dn, format)
     } else {
         let gate_up_key = arch.packed_experts_gate_up_key(layer).ok_or_else(|| {
             ServerError::BadRequest(format!("no MoE gate/up weights for layer {layer}"))

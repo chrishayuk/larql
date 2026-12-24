@@ -148,6 +148,34 @@ fn a_gpt2_lineage_family_adds_no_bos_unless_its_tokenizer_config_says_so() {
     }
 }
 
+/// SmolLM2 is a Llama with GPT-2's tokenizer class, and gpt-oss ships the
+/// plain fast class: both declare a BOS id Hugging Face never prepends. The
+/// class decides whatever the family, and an explicit flag still wins.
+#[test]
+fn a_tokenizer_class_that_adds_no_bos_outranks_the_declared_id() {
+    let bos_of = |config: serde_json::Value| {
+        let dir = container_with(&[
+            ("index.json", json!({"family": "llama"})),
+            ("generation_config.json", json!({"bos_token_id": BOS})),
+            ("tokenizer_config.json", config),
+        ]);
+        declared_prompt_bos(dir.path())
+    };
+    assert_eq!(bos_of(json!({"tokenizer_class": "GPT2Tokenizer"})), None);
+    assert_eq!(
+        bos_of(json!({"tokenizer_class": "PreTrainedTokenizerFast"})),
+        None
+    );
+    assert_eq!(
+        bos_of(json!({"tokenizer_class": "GPT2Tokenizer", "add_bos_token": true})),
+        Some(BOS)
+    );
+    assert_eq!(
+        bos_of(json!({"tokenizer_class": "LlamaTokenizer"})),
+        Some(BOS)
+    );
+}
+
 /// The family rule changes nothing for any other family: the same silent
 /// container under every other registered family keeps the declared BOS,
 /// and only these rows carry the judgment at all.

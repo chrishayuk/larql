@@ -21,7 +21,8 @@ use larql_compute_metal::lowering::attention::{
 };
 use larql_compute_metal::lowering::ffn::{FfnActivation, FfnScratch, FfnShape, FfnWeights};
 use larql_compute_metal::lowering::profile::{Stage, StageEncoders};
-use larql_compute_metal::lowering::{LoweredMatrix, PostNorm};
+use larql_compute_metal::lowering::LoweredNorm;
+use larql_compute_metal::lowering::{LoweredMatrix, PostNorm, PostNormSite};
 use larql_compute_metal::MetalBackend;
 use larql_models::quant::nvfp4;
 use metal::ComputeCommandEncoderRef;
@@ -104,14 +105,15 @@ fn ffn_runs(post_norm: bool) -> Vec<Stage> {
         gpu.lowering_scratch(HIDDEN),
     );
     let w = FfnWeights {
-        gate: resident(&gpu, INTER, HIDDEN, 2),
+        gate: Some(resident(&gpu, INTER, HIDDEN, 2)),
         up: resident(&gpu, INTER, HIDDEN, 3),
         down: resident(&gpu, HIDDEN, INTER, 4),
-        norm_weight: &norm_w,
+        up_bias: None,
+        down_bias: None,
+        norm: Some(LoweredNorm::rms(&norm_w, EPS, 0.0)),
         post_norm: post_norm.then_some(PostNorm {
-            weight: &post_w,
-            eps: EPS,
-            weight_offset: 0.0,
+            site: PostNormSite::Branch,
+            norm: LoweredNorm::rms(&post_w, EPS, 0.0),
             scratch: &post_scratch,
         }),
     };
@@ -125,8 +127,6 @@ fn ffn_runs(post_norm: bool) -> Vec<Stage> {
     let shape = FfnShape {
         hidden: HIDDEN,
         intermediate: INTER,
-        norm_eps: EPS,
-        norm_weight_offset: 0.0,
         activation: FfnActivation::Silu,
         residual_scale: None,
     };
@@ -136,7 +136,7 @@ fn ffn_runs(post_norm: bool) -> Vec<Stage> {
         enc,
         runs: Vec::new(),
     };
-    gpu.encode_gated_ffn(&mut rec, &h_in, &h_out, &w, &s, &shape);
+    gpu.encode_plan_ffn(&mut rec, &h_in, &h_out, &w, &s, &shape);
     enc.end_encoding();
     cmd.commit();
     cmd.wait_until_completed();
@@ -213,7 +213,7 @@ fn attn_tail_runs(case: AttnCase) -> Vec<Stage> {
         o_bias: case.o_bias.then_some(&o_bias),
         sinks: None,
         qk_norm: None,
-        norm_weight: &norm_w,
+        norm: Some(LoweredNorm::rms(&norm_w, EPS, 0.0)),
         post_norm: None,
     };
     let s = AttnScratch {
@@ -233,8 +233,6 @@ fn attn_tail_runs(case: AttnCase) -> Vec<Stage> {
         num_q_heads: NUM_Q,
         num_kv_heads: NUM_KV,
         head_dim: HEAD_DIM,
-        norm_eps: EPS,
-        norm_weight_offset: 0.0,
         qk_norm_eps: EPS,
         parameter_free_q: false,
         parameter_free_k: false,

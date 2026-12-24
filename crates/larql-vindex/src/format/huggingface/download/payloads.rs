@@ -89,6 +89,28 @@ pub(super) fn verify_v3_payloads(dir: &Path, fetched_any: bool) -> Result<(), Vi
     PendingVerification::begin(dir)?.finish(fetched_any)
 }
 
+/// Whether `dir` already holds every file its `index.json` names. Presence
+/// only: a cached container opens with no network, as it always has.
+///
+/// A routed programme's segment files are composed from its manifest rather
+/// than named by the index, so such a container counts as present only once a
+/// pull has verified it.
+pub(super) fn named_files_present(dir: &Path) -> Result<bool, VindexError> {
+    let index: Vindex3Index = serde_json::from_slice(&std::fs::read(dir.join(INDEX_JSON))?)
+        .map_err(|e| VindexError::Parse(format!("parse {INDEX_JSON}: {e}")))?;
+    if index.moe_manifest.is_some() {
+        return Ok(
+            std::fs::read_to_string(dir.join(VERIFIED_MARKER)).ok() == Some(digest_of_index(dir)?)
+        );
+    }
+    Ok(index
+        .representations
+        .values()
+        .map(|entry| entry.segment.as_str())
+        .chain(index.system_graph.as_deref())
+        .all(|file| dir.join(file).is_file()))
+}
+
 fn digest_of_index(dir: &Path) -> Result<String, VindexError> {
     Ok(format!(
         "{:x}",

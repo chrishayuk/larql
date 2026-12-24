@@ -94,42 +94,13 @@ pub(crate) fn run_full_output_core(
                 larql_inference::forward::run_ffn(weights, &x, layer, &proxy, false);
             let h1 = &h_post_ffn_dense - &x;
 
-            // Build router weights from model vectors.
-            fn get_vec(
-                vectors: &std::collections::HashMap<String, Vec<f32>>,
-                k: Option<String>,
-            ) -> &[f32] {
-                k.and_then(|k| vectors.get(&k))
-                    .map(|v| v.as_slice())
-                    .unwrap_or(&[])
-            }
-
-            let router_proj_key = arch.moe_router_key(layer).ok_or_else(|| {
-                ServerError::BadRequest(format!("layer {layer}: no MoE router weights"))
-            })?;
-            let router_proj = weights
-                .vectors
-                .get(&router_proj_key)
+            // The router every other remote-expert path uses, so an
+            // architecture whose routing rule it does not compute is refused.
+            let router = larql_inference::vindex::build_moe_router_weights(weights, arch, layer)
+                .map_err(|e| ServerError::BadRequest(e.to_string()))?
                 .ok_or_else(|| {
-                    ServerError::BadRequest(format!("layer {layer}: router_proj not in vectors"))
-                })?
-                .as_slice();
-
-            let router = larql_inference::ffn::MoeRouterWeights {
-                router_proj,
-                router_scale: get_vec(&weights.vectors, arch.moe_router_scale_key(layer)),
-                router_per_expert_scale: get_vec(
-                    &weights.vectors,
-                    arch.moe_router_per_expert_scale_key(layer),
-                ),
-                router_norm: get_vec(&weights.vectors, arch.moe_router_norm_key(layer)),
-                router_norm_parameter_free: arch.moe_router_norm_parameter_free(),
-                router_input_scalar: arch.moe_router_input_scalar().unwrap_or(1.0),
-                pre_experts_norm: get_vec(&weights.vectors, arch.moe_pre_experts_norm_key(layer)),
-                post_experts_norm: get_vec(&weights.vectors, arch.moe_post_experts_norm_key(layer)),
-                num_experts: arch.num_experts(),
-                top_k: arch.num_experts_per_token(),
-            };
+                    ServerError::BadRequest(format!("layer {layer}: no MoE router weights"))
+                })?;
 
             // Remote expert dispatch — returns the expert-block contribution
             // (same shape as x).

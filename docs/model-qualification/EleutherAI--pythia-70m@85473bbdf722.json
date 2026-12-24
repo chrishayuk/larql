@@ -1,0 +1,321 @@
+{
+ "schema": "model-qualification/1",
+ "repo": "EleutherAI/pythia-70m",
+ "revision": "85473bbdf722c86eaf9d22d22bdbfea8b505380d",
+ "started": "2026-12-24T03:56:23.047596+00:00",
+ "larql": "larql 0.6.1 (commit undeclared, aarch64-apple-darwin)",
+ "oracle": "transformers 5.5.0 f64 eager, torch 2.14.0",
+ "source_conversion": null,
+ "stages": {
+  "admission": {
+   "status": "PASS"
+  },
+  "encoding": {
+   "status": "PASS",
+   "verdict": "  target.output_head@F32                      0.103 GB  1 tensors  sha256 6d86866ce36f\u2026 | edges:"
+  },
+  "parity": {
+   "reference": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 4.425490219617245e-06,
+      "median_abs_logprob": 3.895855424040917e-06,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 5.187245307070043e-06,
+      "median_abs_logprob": 4.216137986290391e-06,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 5.39707021829372e-06,
+      "median_abs_logprob": 4.165598816108229e-06,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 5.39707021829372e-06
+   },
+   "production-stored": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 9.059814178868919e-07,
+      "median_abs_logprob": 8.025140640910422e-07,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 1.0619702592862268e-06,
+      "median_abs_logprob": 7.920996951682469e-07,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.1391442100716631e-06,
+      "median_abs_logprob": 8.173810090994493e-07,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.1391442100716631e-06
+   },
+   "production": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 9.059814178868919e-07,
+      "median_abs_logprob": 8.025140640910422e-07,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 1.0619702592862268e-06,
+      "median_abs_logprob": 7.920996951682469e-07,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.1391442100716631e-06,
+      "median_abs_logprob": 8.173810090994493e-07,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.1391442100716631e-06
+   },
+   "metal-device": {
+    "status": "REFUSED",
+    "case": "n8",
+    "reason": "weights resident in 0.3 s \u2014 layers 0..6 of 6 | Error: parse error: device backend: FFN projection biases are not lowered on this backend; run the reference or production backend"
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "cases": {
+     "n8": {
+      "positions": 8,
+      "max_abs_logprob": 8.226334813343783e-07,
+      "median_abs_logprob": 7.717375973825824e-07,
+      "top1_agree": 8,
+      "top1_wrong_beyond_tie": []
+     },
+     "n64": {
+      "positions": 64,
+      "max_abs_logprob": 9.074222262484e-07,
+      "median_abs_logprob": 7.697806472251045e-07,
+      "top1_agree": 64,
+      "top1_wrong_beyond_tie": []
+     },
+     "n300": {
+      "positions": 300,
+      "max_abs_logprob": 1.0607195086720367e-06,
+      "median_abs_logprob": 7.862954767290375e-07,
+      "top1_agree": 300,
+      "top1_wrong_beyond_tie": []
+     }
+    },
+    "skipped": [],
+    "max_abs_logprob": 1.0607195086720367e-06
+   }
+  },
+  "performance": {
+   "reference": {
+    "status": "PASS",
+    "steady_ms_per_token": 109.0,
+    "peak_memory_bytes": 509133784,
+    "load_average_1m": 51.060546875
+   },
+   "production-stored": {
+    "status": "PASS",
+    "steady_ms_per_token": 5.0,
+    "peak_memory_bytes": 508167128,
+    "load_average_1m": 51.060546875
+   },
+   "production": {
+    "status": "PASS",
+    "steady_ms_per_token": 6.0,
+    "peak_memory_bytes": 508298224,
+    "load_average_1m": 51.060546875
+   },
+   "metal-lowered-f16": {
+    "status": "PASS",
+    "steady_ms_per_token": 0.66,
+    "peak_memory_bytes": 594838680,
+    "load_average_1m": 53.2177734375
+   }
+  },
+  "tokens": {
+   "status": "PASS",
+   "larql": [
+    510,
+    5347,
+    273,
+    6181,
+    310
+   ],
+   "hf": [
+    510,
+    5347,
+    273,
+    6181,
+    310
+   ]
+  },
+  "inspection": {
+   "status": "PASS",
+   "previous_token_heads": [
+    {
+     "head": "L5H7",
+     "index": 7,
+     "layer": 5,
+     "score": 0.07488917347130387
+    },
+    {
+     "head": "L0H6",
+     "index": 6,
+     "layer": 0,
+     "score": 0.07402839197582284
+    },
+    {
+     "head": "L1H2",
+     "index": 2,
+     "layer": 1,
+     "score": 0.07379321691168603
+    },
+    {
+     "head": "L1H0",
+     "index": 0,
+     "layer": 1,
+     "score": 0.07350883957778298
+    },
+    {
+     "head": "L4H2",
+     "index": 2,
+     "layer": 4,
+     "score": 0.0734498023683595
+    }
+   ],
+   "lens": [
+    {
+     "layer": 0,
+     "top": {
+      "id": 15393,
+      "logprob": -8.4293348567959,
+      "token": "ozy"
+     }
+    },
+    {
+     "layer": 1,
+     "top": {
+      "id": 15933,
+      "logprob": -8.459268358060543,
+      "token": ",\u2019"
+     }
+    },
+    {
+     "layer": 2,
+     "top": {
+      "id": 34715,
+      "logprob": -8.606314558916447,
+      "token": " sop"
+     }
+    },
+    {
+     "layer": 3,
+     "top": {
+      "id": 31553,
+      "logprob": -8.577781039327936,
+      "token": " monomer"
+     }
+    },
+    {
+     "layer": 4,
+     "top": {
+      "id": 31970,
+      "logprob": -8.516134854571996,
+      "token": " cyn"
+     }
+    },
+    {
+     "layer": 5,
+     "top": {
+      "id": 30236,
+      "logprob": -8.57372256923994,
+      "token": " plainly"
+     }
+    }
+   ]
+  },
+  "transplant": {
+   "status": "PASS",
+   "max_abs_logprob": 0.0,
+   "donor": {
+    "30236": -8.26757801123533,
+    "22240": -8.558464890202615,
+    "26006": -8.642040615758035,
+    "45820": -8.742799406727883,
+    "6980": -8.76791465826902
+   },
+   "transplanted": {
+    "30236": -8.26757801123533,
+    "22240": -8.558464890202615,
+    "26006": -8.642040615758035,
+    "45820": -8.742799406727883,
+    "6980": -8.76791465826902
+   },
+   "untouched": {
+    "30236": -8.57372256923994,
+    "37134": -8.621335713160839,
+    "757": -8.665407149089184,
+    "26156": -8.696022955668774,
+    "28314": -8.765345303309765
+   }
+  },
+  "ablation": {
+   "status": "PASS",
+   "head": "L5H7",
+   "untouched": {
+    "30236": -8.57372256923994,
+    "37134": -8.621335713160839,
+    "757": -8.665407149089184,
+    "26156": -8.696022955668774,
+    "28314": -8.765345303309765
+   },
+   "ablated": {
+    "37134": -8.596995786349007,
+    "757": -8.653431848208138,
+    "30236": -8.687320426623055,
+    "26971": -8.75724144331617,
+    "26156": -8.796195701281258
+   }
+  },
+  "edge": {
+   "status": "PASS",
+   "head": "L5H7",
+   "score": 0.07488917347130387,
+   "max_abs_logprob_on_shared_top": 0.06772384251579311,
+   "shared_top": 4,
+   "top1_kept": true
+  }
+ },
+ "hf_f32_max_abs_logprob": {
+  "n8": 4.548091203204763e-06,
+  "n64": 4.917320470809727e-06,
+  "n300": 5.340338390169563e-06
+ }
+}

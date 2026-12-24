@@ -136,6 +136,7 @@ pub(crate) fn encode_system_finished<T>(
 ) -> Result<(EncodeOutcome, T), VindexError> {
     let plan = plan_system(named);
     super::plan::admission::admit(&plan, capability)?;
+    refuse_without_tensors(named)?;
     publish_encode(
         out,
         |staging| {
@@ -150,6 +151,19 @@ pub(crate) fn encode_system_finished<T>(
         // 2.7B hybrid witness caught this path not enforcing it.
         checkpoint::enforce_closure_at_encode,
     )
+}
+
+/// Refuse an artifact with no tensors at all. A plan admits one, because a
+/// config on its own is still inspectable; there is nothing to encode, and
+/// the usual cause is a repo that ships only PyTorch pickles.
+fn refuse_without_tensors(named: &[(String, ArchitectureInventory)]) -> Result<(), VindexError> {
+    match named.iter().find(|(_, i)| i.tensors.total_tensors == 0) {
+        Some((name, _)) => Err(VindexError::Parse(format!(
+            "artifact `{name}` has no safetensors tensors, so there is nothing to encode; \
+             PyTorch `.bin` checkpoints are not read and must be converted to safetensors first"
+        ))),
+        None => Ok(()),
+    }
 }
 
 /// Run `write` in a staging directory beside `out` and move the result

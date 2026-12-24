@@ -10,7 +10,7 @@ use crate::format::vindex3::opplan::exec::weights::{AlignedBytes, LoadedWeight};
 use crate::format::vindex3::opplan::{FfnOp, LayerPlan};
 use larql_compute_metal::MetalBackend;
 
-use super::resident::resident_matrix;
+use super::resident::{resident_matrix, resident_vector};
 use super::DeviceMatrix;
 
 /// A layer's resident FFN: dense gate/up/down matrices, or a routed
@@ -18,9 +18,12 @@ use super::DeviceMatrix;
 /// scratch and descriptor table.
 pub(super) enum FfnResident {
     Dense {
-        gate: DeviceMatrix,
+        /// `None` = an ungated FFN.
+        gate: Option<DeviceMatrix>,
         up: DeviceMatrix,
         down: DeviceMatrix,
+        up_bias: Option<super::DeviceBuffer>,
+        down_bias: Option<super::DeviceBuffer>,
     },
     Routed(Box<RoutedLayer>),
     /// Gemma 4: both branches plus the router conditioning, the branch
@@ -33,7 +36,10 @@ impl FfnResident {
     /// through this layer's FFN.
     pub(super) fn bytes_per_token(&self) -> (usize, usize) {
         match self {
-            FfnResident::Dense { gate, up, down } => (gate.bytes() + up.bytes() + down.bytes(), 0),
+            FfnResident::Dense { gate, up, down, .. } => {
+                let gate = gate.as_ref().map_or(0, DeviceMatrix::bytes);
+                (gate + up.bytes() + down.bytes(), 0)
+            }
             FfnResident::Routed(r) => (0, r.active_expert_bytes()),
             FfnResident::Hybrid(h) => (
                 h.gate.bytes() + h.up.bytes() + h.down.bytes(),
@@ -286,18 +292,14 @@ pub(super) fn build_ffn(
     }
     let dense = dense_ffn(layer)?;
     Ok(FfnResident::Dense {
-        gate: resident_matrix(
-            gpu,
-            store,
-            dense
-                .gate
-                .as_ref()
-                .ok_or_else(|| VindexError::Parse("lowering requires a gated FFN".into()))?,
-            formats.ffn,
-            keep,
-        )?,
+        gate: match &dense.gate {
+            Some(gate) => Some(resident_matrix(gpu, store, gate, formats.ffn, keep)?),
+            None => None,
+        },
         up: resident_matrix(gpu, store, &dense.up, formats.ffn, keep)?,
         down: resident_matrix(gpu, store, &dense.down, formats.ffn, keep)?,
+        up_bias: resident_vector(gpu, store, dense.up_bias.as_ref())?,
+        down_bias: resident_vector(gpu, store, dense.down_bias.as_ref())?,
     })
 }
 
