@@ -298,6 +298,11 @@ struct ChatArgs {
     #[arg(long)]
     raw: bool,
 
+    /// VINDEX3 only: skip checking the container's segments against the
+    /// hashes in its index, as in `larql run`.
+    #[arg(long)]
+    no_verify: bool,
+
     /// Route FFN to a remote larql-server.
     #[arg(long, value_name = "URL")]
     ffn: Option<String>,
@@ -319,6 +324,7 @@ impl From<ChatArgs> for run_cmd::RunArgs {
             prompt: None,
             max_tokens: c.max_tokens,
             raw: c.raw,
+            no_verify: c.no_verify,
             top: 1,
             kv_cache: run_cmd::KvCacheKind::Standard,
             context_window: 0,

@@ -5,8 +5,10 @@
 //! container's own `index.json` seals — a repo whose segments were
 //! re-uploaded under an old index, or one assembled to mislead, arrives
 //! intact and wrong. Every runtime opener reads containers with payload
-//! hashing off (it is a full read of the model), so the one place the
-//! container's word about itself is checked is here.
+//! hashing off (it is a full read of the model), so the container's word
+//! about itself is checked here: when a pull lands, and by
+//! [`check_local_payloads`] before `larql run` executes a container whose
+//! segments have changed since they last passed.
 //!
 //! # The marker is a cache optimisation, not an attestation
 //!
@@ -109,6 +111,112 @@ pub(super) fn named_files_present(dir: &Path) -> Result<bool, VindexError> {
         .map(|entry| entry.segment.as_str())
         .chain(index.system_graph.as_deref())
         .all(|file| dir.join(file).is_file()))
+}
+
+/// What [`check_local_payloads`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PayloadCheck {
+    /// The container already passed, and no segment has changed since.
+    AlreadyVerified,
+    /// Every segment present was hashed and matched the index.
+    Verified,
+}
+
+/// Check a container that is about to run against its own index, hashing
+/// only when something could have changed.
+///
+/// The marker vouches here only while it names this exact index AND is
+/// newer than every segment, so an edited or replaced segment is hashed
+/// again. A process that rewrites a segment and restores its timestamp is
+/// not caught: this finds damage, and `larql verify` always hashes.
+///
+/// `before_hashing` is told how many bytes are about to be read, because
+/// that is a pause the caller has to explain. A segment that is absent is
+/// left for the opener to report: a layer worker's container may not hold
+/// them all, and no marker is written for one that does not.
+pub fn check_local_payloads(
+    dir: &Path,
+    before_hashing: &mut dyn FnMut(u64),
+) -> Result<PayloadCheck, VindexError> {
+    let index_digest = digest_of_index(dir)?;
+    let index: Vindex3Index = serde_json::from_slice(&std::fs::read(dir.join(INDEX_JSON))?)
+        .map_err(|e| VindexError::Parse(format!("parse {INDEX_JSON}: {e}")))?;
+    let before = present_segments(dir, &index)?;
+    if marker_covers(dir, &index_digest, &before) {
+        return Ok(PayloadCheck::AlreadyVerified);
+    }
+    before_hashing(before.values().map(|state| state.len).sum());
+    let mut mismatches = Vec::new();
+    let mut hashed = std::collections::BTreeSet::new();
+    for entry in index.representations.values() {
+        let segment = entry.segment.as_str();
+        if before.contains_key(segment) && hashed.insert((segment, entry.segment_sha256.as_str())) {
+            mismatches.extend(segment_digest_mismatch(dir, entry)?);
+        }
+    }
+    if !mismatches.is_empty() {
+        return Err(VindexError::PayloadDigestMismatch {
+            container: dir.to_path_buf(),
+            mismatches,
+        });
+    }
+    // The marker also tells `named_files_present` that a routed container
+    // is complete, which this check does not establish.
+    let complete = index.moe_manifest.is_none()
+        && index
+            .representations
+            .values()
+            .all(|entry| before.contains_key(entry.segment.as_str()));
+    if complete && present_segments(dir, &index)? == before {
+        // A read-only container still runs; it is hashed again next time.
+        let _ = write_marker(dir, &index_digest);
+    }
+    Ok(PayloadCheck::Verified)
+}
+
+/// What has to stay the same for an earlier hash of a segment to stand.
+#[derive(Debug, PartialEq, Eq)]
+struct SegmentState {
+    len: u64,
+    modified: std::time::SystemTime,
+}
+
+fn present_segments(
+    dir: &Path,
+    index: &Vindex3Index,
+) -> Result<std::collections::BTreeMap<String, SegmentState>, VindexError> {
+    let mut present = std::collections::BTreeMap::new();
+    for entry in index.representations.values() {
+        match std::fs::metadata(dir.join(&entry.segment)) {
+            Ok(meta) => {
+                let state = SegmentState {
+                    len: meta.len(),
+                    modified: meta.modified()?,
+                };
+                present.insert(entry.segment.clone(), state);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(present)
+}
+
+/// A segment as new as the marker does not count as covered: on a
+/// filesystem with coarse timestamps it may have been written after it.
+fn marker_covers(
+    dir: &Path,
+    index_digest: &str,
+    segments: &std::collections::BTreeMap<String, SegmentState>,
+) -> bool {
+    let marker = dir.join(VERIFIED_MARKER);
+    if std::fs::read_to_string(&marker).ok().as_deref() != Some(index_digest) {
+        return false;
+    }
+    let Ok(verified_at) = std::fs::metadata(&marker).and_then(|m| m.modified()) else {
+        return false;
+    };
+    segments.values().all(|state| state.modified < verified_at)
 }
 
 fn digest_of_index(dir: &Path) -> Result<String, VindexError> {

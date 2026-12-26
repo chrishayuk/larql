@@ -1,7 +1,7 @@
 {
   "facts_schema": 1,
   "scope": "source-checkout",
-  "vindex_cli_version": "0.8.0",
+  "vindex_cli_version": "0.9.0",
   "spec_version": "3.0-candidate",
   "constants": {
     "V3_CURRENT_SCHEMA": 4,

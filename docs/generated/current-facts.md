@@ -6,7 +6,7 @@ These describe the source checkout, not the latest published binary. [Documentat
 
 | Fact | Value |
 |---|---|
-| vindex package version (not release availability) | `0.8.0` |
+| vindex package version (not release availability) | `0.9.0` |
 | Candidate specification version | `3.0-candidate` |
 | V3_CURRENT_SCHEMA | `4` |
 | GRAPH_SCHEMA | `6` |

@@ -113,6 +113,12 @@ pub struct RunArgs {
     #[arg(long)]
     pub raw: bool,
 
+    /// VINDEX3 only: skip checking the container's segments against the
+    /// hashes in its index. The check reads the whole model the first time
+    /// it runs, and again only when a segment has changed since.
+    #[arg(long)]
+    pub no_verify: bool,
+
     /// KV cache strategy for autoregressive decode (legacy flag).
     ///
     ///   standard         — Full FP32 K/V, unbounded. Correct over any
@@ -458,6 +464,14 @@ pub fn run(mut args: RunArgs) -> Result<(), Box<dyn std::error::Error>> {
         return Err(
             "--raw applies to a VINDEX3 container; a VINDEX2 run reads LARQL_RAW_PROMPT=1 \
              to send the prompt without its chat template"
+                .into(),
+        );
+    }
+
+    if args.no_verify {
+        return Err(
+            "--no-verify applies to a VINDEX3 container; a VINDEX2 run does not check hashes \
+             (`larql verify` does)"
                 .into(),
         );
     }
