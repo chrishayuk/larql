@@ -59,8 +59,8 @@ pub enum VindexError {
     /// index seals. Transport integrity is the host's; this is the
     /// container's word about itself, checked on arrival.
     #[error(
-        "the container at {} does not match its own index: {}; remove it from the \
-         download cache and fetch it again",
+        "the container at {} does not match its own index: {}; the files changed after it was \
+         written, so fetch or encode it again",
         container.display(),
         mismatches.join("; ")
     )]

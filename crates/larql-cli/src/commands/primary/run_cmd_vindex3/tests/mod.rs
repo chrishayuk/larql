@@ -348,9 +348,10 @@ fn ids_and_timings_go_to_the_status_stream() {
 fn explicit_kv_providers_preserve_text_ids_and_stop_strings() {
     let root = tempfile::tempdir().unwrap();
     let container = fixture_container(root.path(), true);
-    let baseline =
-        run_capturing_with_status(&container, &[PROMPT, "--max-tokens", "9", "--emit-ids"], "")
-            .unwrap();
+    // The one-off payload check announces itself on the first run only,
+    // and these compare whole status streams.
+    let shared = [PROMPT, "--max-tokens", "9", "--emit-ids", "--no-verify"];
+    let baseline = run_capturing_with_status(&container, &shared, "").unwrap();
     for flags in [
         vec!["--engine", "standard"],
         vec!["--engine", "row"],
@@ -358,7 +359,7 @@ fn explicit_kv_providers_preserve_text_ids_and_stop_strings() {
         vec!["--engine", "no-cache"],
         vec!["--kv-cache", "none"],
     ] {
-        let argv = [vec![PROMPT, "--max-tokens", "9", "--emit-ids"], flags].concat();
+        let argv = [shared.to_vec(), flags].concat();
         assert_eq!(
             run_capturing_with_status(&container, &argv, "").unwrap(),
             baseline
@@ -457,14 +458,15 @@ fn cpu_profile_preserves_ids_and_refuses_to_overwrite() {
     let root = tempfile::tempdir().unwrap();
     let container = fixture_container(root.path(), true);
     let profile = root.path().join("profile.jsonl");
-    let plain =
-        run_capturing_with_status(&container, &[PROMPT, "--max-tokens", "3", "--emit-ids"], "")
-            .unwrap();
+    // Whole status streams are compared, so the one-off check stays out.
+    let shared = [PROMPT, "--max-tokens", "3", "--emit-ids", "--no-verify"];
+    let plain = run_capturing_with_status(&container, &shared, "").unwrap();
     let flags = [
         PROMPT,
         "--max-tokens",
         "3",
         "--emit-ids",
+        "--no-verify",
         "--v3-profile",
         profile.to_str().unwrap(),
     ];
@@ -545,4 +547,55 @@ fn every_run_path_reports_the_continuation_identity_it_resolved() {
     }
     let err = run_capturing(&container, &[PROMPT, "--engine", "turbo-quant"], "").unwrap_err();
     assert!(err.contains("--engine"), "{err}");
+}
+
+/// Flip the last byte of one segment: a weight, not the header.
+fn damage_a_segment(container: &Path) {
+    let segment = std::fs::read_dir(container.join("segments"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.is_file())
+        .expect("the fixture has a segment");
+    let mut bytes = std::fs::read(&segment).unwrap();
+    *bytes.last_mut().unwrap() ^= 0xFF;
+    std::fs::write(&segment, bytes).unwrap();
+}
+
+#[test]
+fn a_damaged_container_is_refused_before_any_text_unless_told_not_to_check() {
+    let root = tempfile::tempdir().unwrap();
+    let container = fixture_container(root.path(), true);
+    run_capturing(&container, &[PROMPT, "-n", "1"], "").expect("intact: runs");
+    damage_a_segment(&container);
+    let refusal = run_capturing(&container, &[PROMPT, "-n", "1"], "").unwrap_err();
+    assert!(
+        refusal.contains("does not match its own index"),
+        "{refusal}"
+    );
+    run_capturing(&container, &[PROMPT, "-n", "1", "--no-verify"], "")
+        .expect("--no-verify runs it as it is");
+}
+
+#[test]
+fn the_check_is_announced_once() {
+    let root = tempfile::tempdir().unwrap();
+    let container = fixture_container(root.path(), true);
+    // A filesystem with coarse times could stamp the segments and the
+    // marker alike, and a tie is checked again.
+    let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for entry in std::fs::read_dir(container.join("segments")).unwrap() {
+        let segment = std::fs::File::options()
+            .write(true)
+            .open(entry.unwrap().path())
+            .unwrap();
+        segment.set_modified(an_hour_ago).unwrap();
+    }
+    let announced = |container: &Path| {
+        run_capturing_with_status(container, &[PROMPT, "-n", "1"], "")
+            .unwrap()
+            .1
+            .contains("against its index")
+    };
+    assert!(announced(&container));
+    assert!(!announced(&container));
 }

@@ -15,6 +15,7 @@
 
 mod helpers;
 mod payloads;
+pub use payloads::{check_local_payloads, PayloadCheck};
 
 use std::path::{Path, PathBuf};
 

@@ -33,7 +33,7 @@ target conditions, default-feature choices and explicit example targets.
 | [larql-vindex](../../crates/larql-vindex/Cargo.toml) | `0.8.0` | `larql-compute`, `larql-compute-metal` (optional), `larql-core`, `larql-execution`, `larql-models`, `larql-vindex-spec` | None |
 | [larql-vindex-spec](../../crates/larql-vindex-spec/Cargo.toml) | `0.8.0` | None | None |
 | [model-compute](../../crates/model-compute/Cargo.toml) | `0.8.0` | None | `native` |
-| [vindex-cli](../../crates/vindex-cli/Cargo.toml) | `0.8.0` | `larql-models`, `larql-vindex` | None |
+| [vindex-cli](../../crates/vindex-cli/Cargo.toml) | `0.9.0` | `larql-models`, `larql-vindex` | None |
 
 ## `crates/larql-experts/Cargo.toml`
 

@@ -2015,7 +2015,7 @@
       "name": "vindex-cli",
       "path": "crates/vindex-cli",
       "workspace": "Cargo.toml",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "description": "Format-native VINDEX3 tooling: plan, encode, inspect, verify, compile representations and export.",
       "features": {},
       "local_dependencies": [

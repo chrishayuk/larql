@@ -240,6 +240,7 @@ larql run <MODEL> [PROMPT] [OPTIONS]
 | `[PROMPT]` | Prompt text; omit to enter chat mode | — |
 | `-n, --max-tokens <N>` | Max tokens to generate autoregressively | 64 |
 | `--raw` | VINDEX3 only: send the prompt verbatim (plain completion) instead of through the container's chat template. VINDEX2 runs refuse it; set `LARQL_RAW_PROMPT=1` there | false |
+| `--no-verify` | VINDEX3 only: skip checking segments against the hashes in `index.json`. The check reads the whole model on the first run, then only when a file has changed; a mismatch refuses the run | false |
 | `--top <N>` | Show the top-K prediction table per step instead of just the argmax (implied by `--verbose`) | 1 |
 | `--kv-cache <KIND>` | KV cache strategy: `standard` (full FP32, unbounded), `markov-bounded` (sliding window), `none` (no cache, O(N²)) | standard |
 | `--context-window <N>` | Sliding-window size when `--kv-cache markov-bounded`; `0` = unbounded | 0 |
@@ -315,6 +316,7 @@ larql chat <MODEL> [OPTIONS]
 | `<MODEL>` | Vindex dir, `hf://owner/name`, or cache shorthand | — |
 | `-n, --max-tokens <N>` | Max tokens per chat response | 64 |
 | `--raw` | VINDEX3 only: send each line verbatim (no template, no history) | false |
+| `--no-verify` | VINDEX3 only: skip the segment check, as in `larql run` | false |
 | `--ffn <URL>` | Route FFN to a remote larql-server | — |
 | `--ffn-timeout-secs <N>` | HTTP timeout for `--ffn` | 60 |
 | `-v, --verbose` | Verbose load / timing output | false |

@@ -126,6 +126,9 @@ pub(super) fn run_to(
     status: &mut dyn Write,
 ) -> Result<(), BoxErr> {
     refuse_inapplicable_flags(args)?;
+    if !args.no_verify {
+        check_payloads(container, status)?;
+    }
     let Some(path) = &args.v3_profile else {
         return run_inner(container, args, input, out, status);
     };
@@ -158,6 +161,24 @@ pub(super) fn run_to(
         writeln!(file)?;
     }
     result
+}
+
+/// Bytes in the decimal gigabyte the other reports print.
+const BYTES_PER_GB: f64 = 1e9;
+
+/// Refuse a container whose segments are not the ones its index names.
+/// Said before it starts, because on a large model it is a long read.
+fn check_payloads(container: &Path, status: &mut dyn Write) -> Result<(), BoxErr> {
+    larql_vindex::format::huggingface::check_local_payloads(container, &mut |bytes| {
+        // A status line that cannot be written is no reason not to check.
+        let _ = writeln!(
+            status,
+            "{ENGINE_PREFIX} checking {:.2} GB against its index, once unless a file changes \
+             (--no-verify skips this)",
+            bytes as f64 / BYTES_PER_GB
+        );
+    })?;
+    Ok(())
 }
 
 fn run_inner(

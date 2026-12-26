@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use super::payloads::{verify_v3_payloads, PendingVerification, VERIFIED_MARKER};
+use super::payloads::{
+    check_local_payloads, verify_v3_payloads, PayloadCheck, PendingVerification, VERIFIED_MARKER,
+};
 use crate::error::VindexError;
 use crate::format::filenames::INDEX_JSON;
 use crate::format::vindex3::fixtures::{encode_fixture_container, miniature_glimmer};
@@ -187,4 +189,76 @@ fn a_skipped_check_re_arms_the_marker() {
     verify_v3_payloads(root.path(), true).unwrap();
     verify_v3_payloads(root.path(), false).unwrap();
     assert!(marker(root.path()).is_some());
+}
+
+/// Run the local check, and say how many bytes it announced it would hash.
+fn local_check(root: &Path) -> (Result<PayloadCheck, VindexError>, Option<u64>) {
+    let mut announced = None;
+    let result = check_local_payloads(root, &mut |bytes| announced = Some(bytes));
+    (result, announced)
+}
+
+#[test]
+fn a_local_container_is_hashed_once_while_nothing_changes() {
+    let (_c, root) = pulled();
+    // A filesystem with coarse times could stamp the segments and the
+    // marker alike, and a tie is checked again.
+    let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for entry in std::fs::read_dir(root.path().join("segments")).unwrap() {
+        let segment = std::fs::File::options()
+            .write(true)
+            .open(entry.unwrap().path())
+            .unwrap();
+        segment.set_modified(an_hour_ago).unwrap();
+    }
+    let (first, announced) = local_check(root.path());
+    assert_eq!(first.unwrap(), PayloadCheck::Verified);
+    assert!(announced.unwrap() > 0, "the read is announced");
+    let (second, announced) = local_check(root.path());
+    assert_eq!(second.unwrap(), PayloadCheck::AlreadyVerified);
+    assert_eq!(announced, None, "nothing is read the second time");
+}
+
+#[test]
+fn a_segment_changed_after_it_passed_is_refused_by_name_every_time() {
+    let (_c, root) = pulled();
+    local_check(root.path()).0.unwrap();
+    let segment = corrupt_one_segment(root.path());
+    for _ in 0..2 {
+        match local_check(root.path()).0 {
+            Err(VindexError::PayloadDigestMismatch { mismatches, .. }) => {
+                assert!(mismatches.iter().any(|m| m.contains(&segment)));
+            }
+            other => panic!("a changed segment must be refused, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_marker_copied_beside_newer_segments_does_not_vouch_for_them() {
+    // Copying a cached container carries the marker along.
+    let (_c, root) = pulled();
+    verify_v3_payloads(root.path(), true).unwrap();
+    corrupt_one_segment(root.path());
+    assert!(local_check(root.path()).0.is_err());
+}
+
+#[test]
+fn an_absent_segment_is_left_to_the_opener_and_earns_no_marker() {
+    let (_c, root) = pulled();
+    let segment = corrupt_one_segment(root.path());
+    std::fs::remove_file(root.path().join(segment)).unwrap();
+    assert_eq!(local_check(root.path()).0.unwrap(), PayloadCheck::Verified);
+    assert!(marker(root.path()).is_none());
+}
+
+#[test]
+fn an_edited_index_is_checked_again() {
+    let (_c, root) = pulled();
+    local_check(root.path()).0.unwrap();
+    let path = root.path().join(INDEX_JSON);
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    text.push('\n');
+    std::fs::write(&path, text).unwrap();
+    assert_eq!(local_check(root.path()).0.unwrap(), PayloadCheck::Verified);
 }
