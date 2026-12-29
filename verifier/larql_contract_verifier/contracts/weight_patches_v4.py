@@ -38,6 +38,10 @@ from refcheck import container as C
 from refcheck import numconv
 
 from . import vlp_numerics as V
+# How a container directory is read (and what this module has always exported from it).
+from .container_files import (CONTAINER_FILES_READ, FILES_READ, LAYOUT_DIRECTORY, LAYOUT_HF_SNAPSHOT,  # noqa: F401
+                              CannotEvaluate, ContainerFiles, Resolution, file_digests, hf_snapshot_blobs,
+                              report_resolution, settle)
 
 CONTRACT = "WEIGHT_PATCHES_V4"
 STATEMENT = (
@@ -104,10 +108,6 @@ CHUNK = 1 << 20
 BF16_FMT = (8, -126, 127)
 NOT_CHECKED = "not_checked"
 BAD_INPUT = (OSError, ValueError, KeyError, TypeError, IndexError, C.ContainerError)
-
-
-class CannotEvaluate(Exception):
-    """Nothing can be judged (an input can't be read, or the ledger is of an unknown schema)."""
 
 
 class Half:
@@ -198,21 +198,6 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def file_digests(root: str) -> dict[str, tuple[int, str]]:
-    """`{relative path: (size, sha256)}` of every regular file under `root`. A symlink is refused: the comparison of
-    files and the container digest must cover the bytes that are actually there."""
-    out = {}
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames.sort()
-        for name in sorted(filenames + [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]):
-            p = os.path.join(dirpath, name)
-            if os.path.islink(p):
-                raise CannotEvaluate(f"{p} is a symlink; this contract reads regular files only")
-            rel = os.path.relpath(p, root).replace(os.sep, "/")
-            out[rel] = (os.path.getsize(p), sha256_file(p))
-    return out
-
-
 def container_digest(files: dict[str, tuple[int, str]]) -> str:
     """The package's container digest (`checkpoint.container_sha256`): sorted `<path>\\0<size>\\0<sha256>\\n` lines."""
     lines = sorted(f"{rel}\0{size}\0{sha}\n" for rel, (size, sha) in files.items())
@@ -228,12 +213,14 @@ class Store:
     representation, and that module's own segment parser and digest check (framing, contiguity, lengths, counts, unique
     names, both digests) on demand, through `seg`, only to the segments this contract parses: the edited and
     re-derived ones (§7 step 4). It does not apply that reader's Qwen3-0.6B profile rules that are not about framing,
-    such as exactly one source binding per graph object, which Gemma 3's vision objects do not meet."""
+    such as exactly one source binding per graph object, which Gemma 3's vision objects do not meet.
 
-    def __init__(self, root: str):
+    Every byte it reads comes from `files`, the descriptors `file_digests` hashed, never from opening a name again."""
+
+    def __init__(self, root: str, files: ContainerFiles):
         root = os.path.abspath(root)
-        self.root = root
-        index = C._read_json_file(os.path.join(root, INDEX_FILE), INDEX_FILE)
+        self.root, self.files = root, files
+        index = C._strict_json(files.read(INDEX_FILE, INDEX_FILE), INDEX_FILE)
         if not isinstance(index, dict) or not is_int(index.get("version")) or index["version"] != C.INDEX_VERSION:
             raise C.ContainerError(f"index.json version is not {C.INDEX_VERSION}")
         for refused in ("moe_manifest", "auxiliary_references"):
@@ -241,7 +228,8 @@ class Store:
                 raise C.ContainerError(f"index.json has {refused}, outside what this contract reads")
         if "system_graph" not in index:
             raise C.ContainerError("index.json has no system_graph")
-        graph = C._read_json_file(C._safe_relpath(root, index["system_graph"], "index.system_graph"), "system graph")
+        C._safe_relpath(root, index["system_graph"], "index.system_graph")
+        graph = C._strict_json(files.read(index["system_graph"], "system graph"), "system graph")
         if not isinstance(graph, dict) or graph.get("schema") != C.GRAPH_SCHEMA or not isinstance(graph.get("objects"), list):
             raise C.ContainerError(f"system_graph.json is not a schema {C.GRAPH_SCHEMA} graph with objects")
         self.objects: dict[str, tuple[str, list[str]]] = {}
@@ -276,9 +264,12 @@ class Store:
         that is neither is judged as a whole file and never parsed."""
         if rid not in self.segments:
             e = self.reps[rid]
-            seg = C._parse_segment(rid, C._safe_relpath(self.root, e["segment"], f"representation {rid} segment"), e, [])
+            what = f"representation {rid} segment"
+            # refcheck's reader takes a path: it is given the descriptor's own name, not the file's.
+            seg = C._parse_segment(rid, self.files.fd_path(e["segment"], what), e, [])
             if e["encoding"] == C.BF16 and any(t.dtype != C.BF16 for t in seg.tensors):
                 raise C.ContainerError(f"segment {rid}: a BF16 representation holds a non-BF16 tensor")
+            self.files.fd_path(e["segment"], what)  # rewound for the digest check's own read
             C._verify_digests(seg, e)
             self.segments[rid] = seg
         return self.segments[rid]
@@ -286,27 +277,16 @@ class Store:
     def read(self, rid: str, name: str) -> bytes:
         seg = self.seg(rid)
         e = seg.by_name[name]
-        with open(seg.path, "rb") as f:
-            f.seek(seg.payload_start + e.offset)
-            data = f.read(e.len)
-        if len(data) != e.len:
-            raise C.ContainerError(f"short read of {rid}/{name}")
-        return data
+        return self.files.pread(self.reps[rid]["segment"], seg.payload_start + e.offset, e.len, f"{rid}/{name}")
+
+    def header(self, rid: str) -> bytes:
+        """A segment's length prefix and header, the bytes before its payload."""
+        return self.files.pread(self.reps[rid]["segment"], 0, self.seg(rid).payload_start, f"segment {rid}")
 
 
 def tensor_bits(c: Store, rep_id: str, name: str) -> tuple[np.ndarray, bytes, tuple]:
     raw = c.read(rep_id, name)
     return np.frombuffer(raw, dtype="<u2").astype(np.uint16), raw, c.seg(rep_id).by_name[name].shape
-
-
-def read_file(root: str, rel: str) -> bytes:
-    with open(os.path.join(root, rel), "rb") as f:
-        return f.read()
-
-
-def segment_header(seg: C.Segment) -> bytes:
-    with open(seg.path, "rb") as f:
-        return f.read(seg.payload_start)
 
 
 def position(index: int, cols: int) -> str:
@@ -532,21 +512,22 @@ class Judge:
     def run(self) -> None:
         V.check_platform()
         self.base_files = file_digests(self.base_root)
+        self.check_base()
         self.new_files = file_digests(self.new_root)
         try:
-            self.bc = Store(self.base_root)
-            self.nc = Store(self.new_root)
+            self.bc = Store(self.base_root, self.base_files)
+            self.nc = Store(self.new_root, self.new_files)
         except C.ContainerError as e:
             raise CannotEvaluate(f"a container fails the validating reader: {e}") from None
-        new_index = strict_json(read_file(self.new_root, INDEX_FILE), INDEX_FILE)
-        self.base_index = strict_json(read_file(self.base_root, INDEX_FILE), INDEX_FILE)
+        new_index = strict_json(self.new_files.read(INDEX_FILE, INDEX_FILE), INDEX_FILE)
+        self.base_index = strict_json(self.base_files.read(INDEX_FILE, INDEX_FILE), INDEX_FILE)
         self.new_index = new_index
         rel = new_index.get(LEDGER_POINTER)
         if not isinstance(rel, str):
             raise CannotEvaluate("the compiled container's index.json names no weight-patch ledger")
         C._safe_relpath(self.new_root, rel, "index.weight_patches")
         self.ledger_rel = rel
-        ledger_bytes = read_file(self.new_root, rel)
+        ledger_bytes = self.new_files.read(rel, "the ledger")
         self.engine["ledger_sha256"] = hashlib.sha256(ledger_bytes).hexdigest()
         try:
             ledger = strict_json(ledger_bytes, "the ledger", parse_float=DecimalFloat, parse_int=ledger_int)
@@ -581,6 +562,10 @@ class Judge:
         finally:
             if self.patch_problem is not None:
                 self.N.cannot(self.patch_problem)
+
+    def check_base(self) -> None:
+        """Refuse a base this contract does not judge, from its files as they were hashed. Every base is judged here;
+        `weight_patches_v2v3.py` refuses a compiled edit."""
 
     def schema_refusal(self, schema) -> tuple[str, str]:
         """Why a ledger of another schema is not judged: the ledger half's reason, and the numerical half's."""
@@ -1229,7 +1214,7 @@ class Judge:
         bseg, nseg = self.bc.seg(self.rep), self.nc.seg(self.rep)
         if [(e.name, e.dtype, e.shape, e.offset, e.len) for e in bseg.tensors] != \
                 [(e.name, e.dtype, e.shape, e.offset, e.len) for e in nseg.tensors] \
-                or segment_header(bseg) != segment_header(nseg):
+                or self.bc.header(self.rep) != self.nc.header(self.rep):
             L.violate(f"{self.rep} segment header", "the edited segment's header differs from the base's")
         seen = set()
         for p in plans:
@@ -1404,6 +1389,12 @@ def evaluate(out: dict, base: str, container: str, patch: bytes | None = None,
         reason = f"an input can't be read: {type(e).__name__}: {e}"
         judge.L.cannot(reason)
         judge.N.cannot(reason)
+    moved = settle(getattr(judge, "base_files", None), getattr(judge, "new_files", None))
+    if moved:  # nothing judged from bytes that changed under it stands
+        for half in (judge.L, judge.N):
+            half.offending.clear()
+            half.cannot(moved)
+        judge.stale, judge.digests_checked = None, 0
     N, L = judge.N, judge.L
     N.measure("elements compared", judge.elements_compared)
     N.measure("elements expected to change", judge.expected_changes)
@@ -1445,6 +1436,7 @@ def evaluate(out: dict, base: str, container: str, patch: bytes | None = None,
     for side, held in (("base", files[0]), ("container", files[1])):
         if held is not None:
             out[side]["sha256"] = digest_or_none(held)
+            out["measurements"] += report_resolution(out[side], FILES_READ[side], held)
     return out
 
 

@@ -179,6 +179,86 @@ There's no `source`.
 
 **What it does not establish:** the derived (quantised) representations a compile re-derives, the digest the op carries (which detects accidental damage, not tampering), and the operand's `origin`. It recomputes with exact rational arithmetic, not by running LARQL's interpreter, so agreement between the two is evidence that neither shares the other's mistake; the interpreter's profile definitions are the common specification.
 
+## How a container directory is read: pack, residency and ledger contracts
+
+A container is its files, by relative path and bytes. A regular file is read where it is. **A symlink is refused**, as
+it always was, with one exception: a Hugging Face snapshot, the layout `larql pull` leaves
+(`<cache>/models--<org>--<name>/snapshots/<revision>/`, each file a link to `../../blobs/<sha256>`). The layout is
+decided from the structure, `snapshots/<revision>` with a real directory `blobs/` (not a symlink) beside
+`snapshots/`, in a repository directory named `models--…`. A directory merely named `snapshots` is an ordinary
+container.
+
+**The trust boundary for a followed link.** In a snapshot, a link is followed only straight to a regular file whose
+directory is that repository's `blobs/`, compared by device and inode, not by name. The link's target is walked one
+component at a time from the link's own directory, each directory opened relative to the last with `O_NOFOLLOW`, so
+no symlink is passed through unseen. Any symlink met on the way is refused, whether it is a directory component, a
+second link in a chain, or a link inside the snapshot or inside `blobs/`; so is a target in another snapshot, in
+`refs/`, below `blobs/` or anywhere else. A link out of a snapshot is never followed beyond one hop.
+
+Anything else is `could_not_evaluate`, with the reason:
+
+| Entry | Reason |
+|---|---|
+| A symlink in an ordinary container | `<path> is a symlink; this contract reads regular files only` |
+| A snapshot link to a place other than a file directly in `blobs/` | `<path> is a symlink that escapes its boundary: it resolves to <place>, not a file directly inside <blobs> (hf_snapshot layout)` |
+| A snapshot link whose target passes through another symlink (a directory link, a chain, a loop) | `<path> is a symlink whose target passes through another symlink, <place>: a snapshot file must link straight to a file in <blobs>` |
+| A snapshot link to nothing | `<path> is a dangling symlink: its target '<target>' does not exist` |
+| A snapshot link to a directory in `blobs/` | `<path> is a symlink to a directory (<place>); this contract reads regular files only` |
+| A snapshot link to a FIFO, device or socket in `blobs/` | `<path> is a symlink to a file that is not a regular file (<place>); this contract reads regular files only` |
+| A FIFO, device or socket itself | `<path> is not a regular file; this contract reads regular files only` (refused from `lstat` without being opened; one that appears in a race is opened non-blocking and refused on `fstat`) |
+| A file that changes while it is read | `<path> changed while it was read: …`, or `<files> under <container> changed while it was read, so the bytes judged may not be the bytes hashed` |
+
+**The bytes judged are the bytes hashed.** Every file of the container is opened once, by `os.fwalk` and an open
+relative to its directory with `O_NOFOLLOW` (or, for a snapshot link, the walk above), checked to be a regular file
+with `fstat`, and hashed from that descriptor. The descriptor stays open for the evaluation, and everything the verdict
+reads comes from it: `index.json`, the system graph, the ledger, segment headers and tensors. The pinned segment reader
+in `refcheck/`, which takes a path, is given `/dev/fd/<n>`, the name of that open descriptor, and the verifier checks
+first that the name leads to the same file. No file is opened by its name again, so a link repointed or a file renamed
+over after the digest cannot change what is judged. When the verdict is complete, each descriptor's size, modification
+time and status-change time are compared with those it had when it was hashed; if any differs, every finding is
+withdrawn and the answer is `could_not_evaluate`. A container with more files than the process may hold open raises
+the soft open-file limit toward the hard limit, and is refused if that is not enough.
+
+A followed file is hashed exactly as a regular file is, so the container digest, the file comparisons and every
+recomputation cover the same bytes as for a regular copy of the container, and the answer is the same apart from where
+the files were read. That is reported for each container as `<side>.resolution` (`layout`, `boundaries`,
+`symlinks_followed`) and as the measurement `<side>: where its files were read`, where `<side>` is `container` or, for
+a ledger contract, `base`.
+
+**The post-run digest check.** After the contract has answered, the command digests each container again, by name,
+with `checkpoint.container_sha256`, and withdraws a verdict whose container digest differs. That second read is a
+separate walk: it follows file links with no boundary and skips symlinked directories, so it is not a boundary check.
+What it adds is that the named directory still holds the bytes judged when the answer is returned. It does not detect
+a change made and undone between the two reads; the descriptor check above covers that for writes to the files held,
+and the descriptors themselves cover renames and repointed links.
+
+**Concurrent modification: the threat model.** These guarantees hold against another local process that can write to
+the container or the cache while the verifier runs:
+
+- it cannot make the verdict rest on bytes other than those hashed and reported in `sha256`: a repointed link or a
+  renamed file is not reread, and a write in place to a file held withdraws the verdict;
+- it cannot make a snapshot link resolve outside `blobs/` through a directory link, a chain or a swap between check
+  and open: a symlink met is refused, a directory opened with `O_NOFOLLOW` that has become a link is refused as a
+  change, and the final directory is compared with `blobs/` by device and inode.
+
+They do not cover:
+
+- the container's own path and the directories above it: the verifier reads the directory named on the command line,
+  and a process that can move it or its parents chooses what is judged, as the person running the command does;
+- a write in place that leaves a file's size, modification time and status-change time unchanged. An unprivileged
+  process cannot set a status-change time, but a file system with coarse timestamps can leave it unchanged for a write
+  in the same clock tick as the file's previous change, and a process that can set the clock or write the block
+  device directly is out of scope;
+- a writer who replaces bytes before they are first hashed: the verdict is then honest about those bytes, and the
+  digest reported identifies them;
+- the `contract` (Q8_0_T2) and `patch` commands, and the operator contracts: they read their containers by name
+  through other readers (the operator contracts refuse any symlink first). `patch` and the operator contracts compare
+  a digest taken before with one taken after, so a change made and undone during the evaluation is not detected;
+  `contract` digests its container once, before judging, and checks nothing after (issue #863).
+
+The patch file of a ledger contract is not a container: it is read once, only as a regular file, never through a
+symlink. The operator contracts read a container with no symlinks at all (above).
+
 ## Pack contracts: `larql-verify-pack/1`
 
 The same arrangement, for whether a container's re-derived (quantised) representations are what their declared derivation

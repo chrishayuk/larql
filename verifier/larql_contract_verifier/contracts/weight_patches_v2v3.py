@@ -29,7 +29,6 @@ What is added (spec §7 steps 2, 3, 8 and 9):
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import PurePosixPath
 
 from . import vlp_numerics as V
@@ -90,15 +89,6 @@ def delta_op_digest(op: dict) -> str:
     return hashlib.sha256("".join(line + "\n" for line in lines).encode("utf-8")).hexdigest()
 
 
-def directories(root: str) -> set[str]:
-    """Every directory under `root`, by relative path. (A symlinked one was refused when the files were read.)"""
-    out = set()
-    for dirpath, dirnames, _ in os.walk(root):
-        for name in dirnames:
-            out.add(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
-    return out
-
-
 class ElementLedgerJudge(W.Judge):
     """The judge of `weight_patches_v4.py`, for a ledger made of element targets only."""
 
@@ -130,14 +120,13 @@ class ElementLedgerJudge(W.Judge):
         ]
 
     # -- spec §7 step 1: the inputs ----------------------------------------------------------------------------
-    def run(self) -> None:
+    def check_base(self) -> None:
         """A base whose `index.json` names a ledger is a compiled edit. The engine refuses to stage an edit on one,
         so no compile has it as its base, and there is nothing to judge."""
-        base_index = W.strict_json(W.read_file(self.base_root, W.INDEX_FILE), W.INDEX_FILE)
+        base_index = W.strict_json(self.base_files.read(W.INDEX_FILE, W.INDEX_FILE), W.INDEX_FILE)
         if isinstance(base_index, dict) and W.LEDGER_POINTER in base_index:
             raise W.CannotEvaluate("the base's index.json names a weight-patch ledger: it is a compiled edit, which "
                                    "the engine never edits, so it is the base of no compile (§7 step 1)")
-        super().run()
 
     # -- spec §7 step 2: the schema ---------------------------------------------------------------------------
     def schema_refusal(self, schema) -> tuple[str, str]:
@@ -411,7 +400,7 @@ class ElementLedgerJudge(W.Judge):
         if ledger_path in self.base_files:
             L.violate(self.ledger_rel, "the ledger's path is a file of the base: a compile writes its ledger as a new "
                                        "file, and this one stands where the base holds another (§5 D6)")
-        base_dirs, new_dirs = directories(self.base_root), directories(self.new_root)
+        base_dirs, new_dirs = self.base_files.directories, self.new_files.directories
         for rel in sorted(base_dirs ^ new_dirs):
             L.violate(f"{rel}/", "a directory present in only one of the containers (§5)")
 
@@ -420,7 +409,7 @@ class ElementLedgerJudge(W.Judge):
         is chained by digest and not recomputed."""
         super().check_derived()
         for rid in self.derived:
-            if rid in self.nc.reps and W.segment_header(self.bc.seg(rid)) != W.segment_header(self.nc.seg(rid)):
+            if rid in self.nc.reps and self.bc.header(rid) != self.nc.header(rid):
                 self.L.violate(f"{rid} segment header", "the re-derived segment's header differs from the base's "
                                                         "(§5 D3)")
 
